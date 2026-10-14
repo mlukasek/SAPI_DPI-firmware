@@ -46,7 +46,11 @@ smyslu tedy neexistuje.
 **Karty bez I/O portů:** AND-1/1A/1B/1Z/1V, CGA-1V, DGD-1/1V, BGP-1S, REM-1, RAM-1/1Z/1V (kromě MAP), CRM-1, BDK-1.
 Paměťové karty dekódující A15–A8 ruší své čekání při /IOR a /IOW, horní bajt adresy u IN/OUT tedy nevadí.
 
-## Doporučení
+## Rozhodnutí (autor, 2026-10-15)
+
+**Okno DPI B0–BFh, Repository API na B0h (příkaz/stav) a B1h (data).** Obojí nastavitelné v konfiguraci.
+
+## Doporučení (podklad pro rozhodnutí)
 
 - **Repository API: B0h = příkaz/stav, B1h = data**, nastavitelné v konfiguraci (`dpi.ini`).
   - Žádná SAPI karta tam nemá výchozí adresu a běžné karty tam nejdou ani přepnout (kromě volně přeadresovatelných).

@@ -224,7 +224,7 @@ Frugal Board je stejný koncept jako DPI-1L: Pico bez logiky na sběrnici Z80. A
 
 - **Převzít** `src/mz_devices/unicard.cpp`/`.hpp` (dva porty: příkaz/status a data).
 - **Porty:** 50h–51h z MZ-800 na SAPI-1 nejdou, tam je MPH-1V (50h–57h). Analýza všech kart (`docs/porty.md`,
-  2026-10-15) doporučuje **B0h/B1h** a okno DPI **B0–BFh** (80h/81h ne, tam zrcadlí DMT-1). Původně navrženo:
+  2026-10-15) a **rozhodnutí autora: okno DPI B0–BFh, API na B0h/B1h** (80h/81h ne, tam zrcadlí DMT-1). Původně navrženo:
   například 80h/81h. Pevně se zvolí s rozhraním DPI v okně 80h–BFh (otevřený bod ze SOUHRN) a půjdou přenastavit
   v ini.
 - **Klient Z80:** `external/manager/mz-comm.c`/`.h` (z88dk, ten je v `E:\SAPI_GIT\Tools\z88dk`). Stačí změnit
