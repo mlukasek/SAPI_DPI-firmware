@@ -27,3 +27,6 @@ Sestava (2026-10-14): JPR-1V (ECMON v PicoROM), AND-1V (konzole), DSM-1V, ZRD-1V
   tedy záznamy po 128 B od 006000h. Mezi nimi čtení 60h (`INIR`). Shoduje se s `SAPIemu/docs/software/ECMON.md`.
 - Za těmito zápisy byly všechny bity D0–D7 v 0 i v 1, A7 nikdy v 1 (žádný port ≥ 80h). Na úplný test vstupů je
   `z80/iotest.asm` a příkaz `iotest`.
+- **`iotest` PASSED (2026-10-14):** testovací ROM `z80/iotest.asm` přes PicoROM, 320 zápisů na 16 portů s 20 vzory,
+  0 chyb. Všechny vstupy A0–A7 a D0–D7 čtou správně v 0 i v 1, /IOW funguje. Spolu s `count` a `rtl` z kroku 2
+  jsou ověřené všechny vstupy DPI-1L kromě /INTA|/HLDA (zatím jen klidová úroveň H).
