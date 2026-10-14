@@ -1,0 +1,8 @@
+# výstupy překladu (CMake, Ninja)
+build/
+# pasmo, skripty
+*.bin
+*.sym
+__pycache__/
+# VS Code: soukromé nastavení
+.vscode/*.log

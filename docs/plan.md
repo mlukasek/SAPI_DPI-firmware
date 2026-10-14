@@ -1,0 +1,243 @@
+# DPI-1L, fáze 1: vývojové prostředí, první program, oživení na SAPI-1
+
+## Kontext
+
+Desky DPI-1L rev 1.1 dorazily a jsou osazené: RN1 100 Ω, slot microSD + RN2 (karta zatím není), Pico 2 W v patici,
+lišty J3/J4, JP1/JP2 v poloze BM (/HOLD, /HLDA). Pico je přes USB vidět jako disk F: (RP2350), do SAPI zatím nebylo
+zasunuté. Firmware zatím neexistuje.
+
+Cíl fáze 1: rozjet vývojové prostředí, dostat do desky program a ověřit krok za krokem každý pin a každou
+funkci desky v SAPI-1. Teprve potom začne vlastní firmware (fáze 2: nakrmení ZRD-1V HEXem přes USB
+v režimu BM a emulace DSM-1V, ZRD-1V a ZRMD-1).
+
+Martin se chce učit vývoj pro Pico 2 W:
+- Kód píšu většinou já, ale po malých krocích, s výkladem a ukázkou. Martin překládá, nahrává a zkouší.
+- Ke každému kroku vysvětlím nové pojmy: CMake a SDK, GPIO a pady, přerušení, PIO, USB CDC, SWD.
+- Po každém kroku se zastavíme a jdeme dál, až Martin řekne.
+
+## Rozhodnutí
+
+- **Repo `E:\SAPI_GIT\SAPI_DPI-firmware`:**
+  - Nové, společné pro DPI-1 i DPI-1L. Deska se vybírá při překladu (`DPI_BOARD=DPI1L`).
+  - `git init`, commity jen lokálně, push jen na pokyn.
+  - Do `SAPI_DPI-1L/docs/SOUHRN.md` zapsat rozhodnutí a odkaz na nové repo.
+- **Struktura:**
+  - `NN_nazev/`: výukové kroky. Každý je samostatný CMake projekt s README v češtině.
+  - `z80/`: testovací ROM pro SAPI (pasmo).
+  - `tools/`: skripty v Pythonu na PC.
+  - `docs/`: poznatky, ať se dá pokračovat z jiného počítače.
+  - `CLAUDE.md`: kontext repa pro Clauda.
+- **Nástroje:** VS Code + rozšíření Raspberry Pi Pico. Jazyk C (Pico SDK).
+  - Všechno už je nainstalované v `C:\Users\kiwis\.pico-sdk`: SDK 2.2.0, GCC 14_2_Rel1, CMake 3.31.5, Ninja,
+    picotool 2.2.0-a4, OpenOCD a pioasm.
+  - Ve VS Code je Cortex-Debug a Serial Monitor. Nic dalšího se instalovat nemusí.
+  - Visual Studio 2022 tu nepoužijeme, na ARM nemá dobrou podporu.
+- **Debug Probe (SWD)** se zapojí od kroku 2 na 3pinový konektor DEBUG na Pico 2 W.
+  - UART z Probe použít nejde, protože GP0/GP1 jsou D0/D1.
+  - Konzole pro výpisy proto vždy běží přes USB CDC (virtuální COM port Pico).
+
+## Co převezmeme (nepsat znovu)
+
+**Pro Pico:** `E:\SAPI_GIT\SAPI_DPI-1\firmware\` (necommitnuté, zatím jen lokálně).
+- Krok `01_hello`: `CMakeLists.txt` s blokem pro rozšíření VS Code, `pico_sdk_import.cmake`, `main.c` s LED přes CYW43
+  a printf přes USB.
+- `README.md`: návod k překladu z příkazové řádky a k nahrání přes UF2, picotool a SWD.
+- **Přesunout do nového repa.** README v DPI-1 nechat jen s odkazem.
+
+**Pro SAPI:** `E:\SAPI_GIT\SAPIemu\tools\hwbench\`.
+- `bench.py`: upload do PicoROM, reset přes /RTL, čtení COM13, záznam ze Saleae.
+- `build.py`: překlad `*.asm` pasmem.
+- `hello.asm`: inicializace UART DSM-1V, tedy `OUT +3; OUT +0,0; OUT +1,0Dh` a nutné čtení z RAM `LD A,(8000h)`.
+- `logic_stop.py`.
+
+**Vzor architektury pro Pico na sběrnici Z80 bez logiky:** `E:\SAPI_GIT\MZPico-firmware`.
+- Konkrétní soubory jsou ve fázi 2.
+- Už ve fázi 1 se podle něj dají psát PIO programy (krok 5) a microSD (krok 11).
+
+**Pravidla pro firmware:** `SAPI_DPI-1L/docs/navrh.md` (ř. 61–135 mapa GPIO a obecná pravidla, ř. 172–199 režim BM).
+
+**Pasti laboratorní sestavy:**
+- PicoROM sleduje jen A0–A10. I/O s A10=1 trefí jeho okno pro komunikaci, proto v testech `OUT (C),A` s B=0.
+  Nikdy `OUT (n),A`, kde horní byte adresy je A.
+- `OUT (00h)` vypne BOOT ROM na JPR-1V.
+- Do 63h nezapisovat, je to MAP RAM-1V i ZRD-1V.
+- ZRD-1V obsahuje Martinův CP/M disk. Ve fázi 1 do 60h nezapisovat.
+
+## Kroky fáze 1
+
+Každý krok má: cíl → co se naučíme → co postavíme → ověření.
+
+### Krok 0: repo a prostředí
+- Založit repo, přesunout `01_hello`, napsat README a CLAUDE.md.
+- Výklad:
+  - jak vypadá projekt Pico SDK: CMake, `pico_sdk_import`, `PICO_BOARD pico2_w`, `target_link_libraries`;
+  - co je `.uf2`, `.elf`, `.bin`;
+  - k čemu je `pico_cyw43_arch` (LED je na čipu Wi-Fi, ne na GPIO RP2350).
+- Ověření: překlad ve VS Code (Compile) i z příkazové řádky.
+
+### Krok 1: první program do desky (01_hello, verze DPI-1L)
+- Bliká LED a `printf` přes USB.
+- Navíc vypíše revizi čipu (CHIP_ID.REVISION, kvůli erratu E9), unikátní ID desky a frekvenci systému.
+- **Firmware nesahá na GP0–22.** Piny zůstanou v klidovém stavu po resetu, tedy jako vstupy.
+- Nahrání:
+  - přetažením `.uf2` na disk F: (BOOTSEL);
+  - pak `picotool load -f -x`, které přepne běžící Pico do BOOTSEL samo.
+- Ověření: LED bliká, ve VS Code Serial Monitor (COMx Pico) běží výpis.
+
+### Krok 2: Debug Probe a ladění
+- Zapojit Probe na DEBUG (SWCLK, GND, SWDIO).
+- Ve VS Code přes F5 nahrát, zastavit na breakpointu, prohlédnout proměnné a registry (peripheral viewer).
+- Výklad: SWD, OpenOCD, Cortex-Debug; rozdíl oproti UF2 a picotool.
+- Ověření: breakpoint v cyklu blikání, krokování.
+- **Zkontrolovat, jestli jde Probe připojit i s kartou v rámu SAPI** (kabel, sousední sloty).
+
+### Krok 3: 02_pins, piny jako vstupy a test zkratů mimo SAPI
+- Modul `dpi_bus` s konfigurací pinů podle navrh.md:
+  - vstupy bez pull-up a pull-down, Schmitt trigger zapnutý, INPUT_SYNC_BYPASS;
+  - open-drain linky s OUT=0 a směrem vstup.
+- Konzolové příkazy po USB:
+  - `pins`: stav všech signálů pojmenovaně (A, D, /IOR, /IOW, /RES, RDY, /HOLD, /HLDA, /RTL);
+  - `watch`: výpis při změně.
+- **Test zkratů (jen mimo SAPI, příkaz `padtest`):**
+  - Postupně na jednom pinu zapne pull-up a na ostatních pull-down, pak přečte všechny piny.
+  - Odhalí zkrat mezi piny, na GND a na 3V3 i za RN1, až na straně konektoru FRB.
+  - Pull rezistory (~50k) jsou proti 100 Ω zanedbatelné.
+- Výklad: pady RP2350, izolace po resetu, 5V tolerance jen při napájeném IOVDD, proč na sběrnici nedávat
+  pull rezistory.
+- Ověření:
+  - `padtest` vyjde čistě;
+  - když se pin dotkne drátkem na GND, `pins` to ukáže.
+
+### Krok 4: první zasunutí do SAPI-1, jen poslouchat
+- **Postup:**
+  - SAPI vypnuté, kartu zasunout.
+  - Ve flash je firmware z kroku 3, ten je pasivní.
+  - USB může zůstat připojené; D1 a dioda ve VBUS tvoří diodový součet napájení.
+- Zapnout SAPI, potom na konzoli Pico:
+  - `pins` / `watch`;
+  - čítače hran přes GPIO IRQ: /RES (náběh asi 350 ms, tlačítko RESET dá asi 6,2 µs, pollingem by se nechytil),
+    /IOR a /IOW za sekundu.
+- Výklad: přerušení GPIO, `gpio_set_irq_enabled_with_callback`, proč nepollovat krátké pulzy.
+- Ověření:
+  - po zapnutí SAPI /RES přejde do H;
+  - ECMON běží na COM13 jako dřív;
+  - /IOR a /IOW se mění, když se na COM13 píše.
+
+### Krok 5: 03_sniffer, první PIO a test všech vstupů
+- **PIO program:** čeká na sestupnou hranu /IOW nebo /IOR, na náběžné hraně přečte `in pins, 18`
+  (D0–7, A0–7, /IOR, /IOW) a pošle data do FIFO. ARM pak vypisuje `W 81 55` / `R 11 C0`.
+- **Testovací ROM `z80/iotest.asm`** (pasmo, nahraje se do PicoROM, `org 0`, 2 KB):
+  - inicializuje UART DSM-1V jako `hello.asm`;
+  - posílá `OUT (C),A` s B=0 na volné porty:
+    - adresy s postupující jedničkou a postupující nulou (81, 82, 84 … C0h a FE, FD … 7Fh);
+    - data 00, FF, 55, AA a postupující jednička i nula;
+  - čte status DSM-1V a hlásí výsledky na COM13.
+  - Přesný seznam portů projdeme podle `SAPIemu/docs/porty.md` a karet v rámu.
+- **Skript `tools/iotest.py`** (vychází z `bench.py`):
+  - upload ROM a reset přes PicoROM;
+  - čte současně COM13 a USB konzoli Pico;
+  - porovná očekávanou sekvenci a vypíše PASS/FAIL pro každý signál A0–A7, D0–D7, /IOR, /IOW.
+- Výklad PIO: stavové automaty, `wait`, `in`, `push`, autopush, dělička hodin, pioasm, `.pio` → header.
+- Ověření:
+  - PASS všech 18 vstupů;
+  - kontrola Saleae na DKS-1 (mapování kanálů před měřením zkontrolovat s Martinem).
+
+### Krok 6: 04_port_in, první aktivní výstup (D0–D7)
+- PIO dekóduje vlastní port (například B0h z volného okna 80h–BFh) a vystaví data jen během vlastního /IOR.
+  Hned po náběžné hraně se vrátí do high-Z.
+- Hlídá /RES; při /RES=L nikdy nebudí sběrnici.
+- Testovací ROM čte port opakovaně, Pico vrací vzory (čítač, postupující bity), ROM výsledky vypíše na COM13.
+- Ověření:
+  - data na COM13 sedí;
+  - Saleae: odezva je v limitu (≤ 450 ns, TURBO 4 MHz), na sběrnici není kolize.
+
+### Krok 7: RDY (WAIT)
+- Na vlastním portu Pico podrží RDY v L po nastavitelnou dobu.
+- Ověření: Saleae ukáže prodloužený /IOR, ROM čte správná data.
+
+### Krok 8: /RTL (reset SAPI z Pico)
+- Příkaz `rtl`: nejdřív uvolní RDY, pak drží /RTL v L ≥ 100 ms.
+- Ověření: čítač /RES se zvýší o 1, na COM13 naběhne ECMON.
+
+### Krok 9: /HOLD a /HLDA (JP1/JP2 v BM, tak jak jsou teď)
+- Příkaz `hold`:
+  - podmínka /RES=H a /HLDA=H;
+  - stáhnout /HOLD a čekat na /HLDA s timeoutem;
+  - změřit latenci, uvolnit.
+- Sběrnici zatím nebudí.
+- Před fází 2 zkontrolovat **JP3 na ARB-1C v poloze 2–3** (odpojení adres 8282 přes /AEN).
+- Ověření: Saleae (/HOLD, /HLDA), SAPI běží dál bez chyb.
+
+### Krok 10: /INT0 a /INTA (přepnout JP1/JP2 do INT)
+- Testovací ROM s přerušením. Pico stáhne /INT0, uvidí /INTA (volitelně dodá vektor IM2), ROM v obsluze zapíše
+  na port Pico a Pico /INT0 uvolní.
+- Ověření: počty přerušení sedí na COM13 i v konzoli Pico.
+- **Potom jumpery zpět do BM** kvůli fázi 2.
+
+### Krok 11: microSD (SPI1, GP26–28)
+- Na tento krok Martin vloží kartu. Nezávisí na SAPI, jde udělat kdykoli.
+- **Převzít z MZPico-firmware** (stejné piny GP26–28, SPI1, a také bez CS):
+  - knihovnu carlk3 no-OS-FatFS-SD-SDIO-SPI-RPi-Pico v3.6.2+ jako submodul;
+  - `src/hw_config.c` (`ss_gpio = -1`, 25 MHz);
+  - `src/ffconf.h` (LFN, exFAT).
+- Ověření: init karty, CID/CSD, výpis adresáře, zápis a čtení testovacího souboru.
+
+## Výhled: fáze 2 (plánovat podrobně až po fázi 1)
+
+### Vzor: MZPico-firmware (`E:\SAPI_GIT\MZPico-firmware`)
+
+Frugal Board je stejný koncept jako DPI-1L: Pico bez logiky na sběrnici Z80. Architekturu převezmeme.
+
+- **Jádra:** core 1 obsluhuje sběrnici v `listen_loop()` (`src/device.cpp:156`): čte FIFO PIO, nastaví WAIT,
+  zavolá obsluhu portu, vystaví data, uvolní WAIT. Core 0 má na starost USB a Wi-Fi.
+- **PIO:** `src/bus_io.pio` (`bus_read_frugal`, `bus_write_frugal`, `bus_reset`). Upravíme na signály SAPI
+  /IOR, /IOW a /RES (MZ-800 má /IORQ+/RD+/WR) a na mapu GPIO DPI-1L.
+- **Obsluha portů:** tabulka 256 obsluh podle A0–A7 (`src/mz_devices.hpp:134-138`), porty jdou nastavit v ini
+  (`base_port=`).
+- **Konfigurace:** iniparser, soubor `dpi.ini` na sd:/ nebo flash:/.
+- **Úložiště:** flash svazek FatFS (`src/flash_fs.c`).
+
+### Repository API (Unicard MZFREPO)
+
+- **Převzít** `src/mz_devices/unicard.cpp`/`.hpp` (dva porty: příkaz/status a data).
+- **Porty:** 50h–51h z MZ-800 na SAPI-1 nejdou, tam je MPH-1V (50h–57h). Navrhnu dva porty z volného okna 80h–BFh,
+  například 80h/81h. Pevně se zvolí s rozhraním DPI v okně 80h–BFh (otevřený bod ze SOUHRN) a půjdou přenastavit
+  v ini.
+- **Klient Z80:** `external/manager/mz-comm.c`/`.h` (z88dk, ten je v `E:\SAPI_GIT\Tools\z88dk`). Stačí změnit
+  konstanty portů.
+- **Test shody:** `tests/unicard_sim/`.
+- **API spoléhá na WAIT.** Pico drží EXWAIT, dokud není bajt připravený, při čtení sektoru SD až asi 3 ms.
+  - Na SAPI je to RDY (GP18), ověřené v kroku 7.
+  - RAM-1V je SRAM, takže WAIT nevadí obnovování DRAM.
+  - Dlouhý WAIT ale zdrží přerušení a příjem na DSM-1V. Řešením je cache a předčítání.
+- **Licence:**
+  - MZPico je Apache-2.0.
+  - Původní Unicard je GPLv2+.
+  - `sharpmz_ascii.c` je GPLv3. Ten nepotřebujeme (SharpASCII je jen pro MZ-800), takže ho vynecháme.
+  - Licenci repa SAPI_DPI-firmware rozhodneme při založení.
+
+### Pořadí prací se ZRD-1V (BM, JP1/JP2 v BM, JP3 na ARB-1C 2–3)
+
+1. **Stažení obsahu ZRD-1V do PC (jen čtení), jako první krok:**
+   - Pico v BM nastaví 61h–63h, čte 60h v krátkých dávkách a posílá data přes USB.
+   - Stažená data porovnáme s Z80 `INIR` výpisem a s obrazem `SAPIemu/media/zrmd-1/SAPI_CPM_Martin_2019-10-07.bin`.
+   - Vznikne tím i záloha disku před prvním zápisem.
+   - **Pozor:** 63h je zároveň MAP registr RAM-1V (bity 6/7 = MAP1/MAP2). Při zápisu 63h v BM je nutné zachovat
+     MAP bity a potom obnovit ukazatel ZRD (pravidlo BM 6, snoop posledních zápisů 61h–63h).
+2. **Nahrání HEX přes USB do ZRD-1V:**
+   - Nejdřív do volné oblasti a ověřit zpětným čtením.
+   - Potom podle potřeby oblast systému.
+   - Před tím záloha z bodu 1.
+
+### Emulace portových karet
+
+- DSM-1V a ZRD-1V / ZRMD-1, s modelem registrů z SAPIemu (`src/cards/dsm1.cpp`, `zrmd1.cpp`, `chips/mhb1012.h`).
+- Repository API jako nová karta SAPI.
+
+## Ověření fáze 1 jako celku
+
+- `iotest.py` hlásí PASS pro všech 18 vstupů.
+- Krok 6 ukáže správná data čtená Z80 z portu emulovaného Pico.
+- RDY, /RTL, /HOLD+/HLDA a /INT0+/INTA ověřené záznamem ze Saleae.
+- microSD zapíše a přečte soubor.
+- Výsledky a změřené časy jsou zapsané v `SAPI_DPI-firmware/docs/` a stav v `SAPI_DPI-1L/docs/SOUHRN.md`.
