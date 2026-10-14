@@ -20,7 +20,7 @@ Stav 2026-10-14. Karty v rámu se mění, před měřením ověřit.
 | Pico na DPI-1L | 2E8A:0009 | COM14 | konzole firmwaru, autor používá Tera Term |
 | Debug Probe | 2E8A:000C | COM15 | firmware 2.3.1, UART Probe na DPI-1L nevyužijeme (GP0/GP1 = D0/D1) |
 | PicoROM `SAPI_P28-01` | 2E8A:000A | – | |
-| MOXA na DSM-1V kanál A | – | COM13 | 9600 Bd; konzole SAPI je ale na AND-1V |
+| MOXA na DSM-1V kanál A (10h) | – | COM17 | 9600 Bd (do 2026-10-14 COM13); konzole SAPI je ale na AND-1V |
 
 ## PicoROM
 
