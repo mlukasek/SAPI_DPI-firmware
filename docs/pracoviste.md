@@ -1,0 +1,59 @@
+# Laboratorní pracoviště (SAPI-1 u autora)
+
+Stav 2026-10-14. Karty v rámu se mění, před měřením ověřit.
+
+## Sestava
+
+- **SAPI-1 „V“:** JPR-1V, AND-1V, DSM-1V, ZRD-1V (rev 1.1, bez zámku zápisu), RAM-1V, DKS-1 a **DPI-1L**.
+  MPH-1V teď v rámu není.
+- **Konzole SAPI** je AND-1V s klávesnicí, ne sériová linka.
+- **ECMON** (`E:\SAPI_GIT\PicoROM\ECMON_2k_Martin.bin`) běží z PicoROM v patici ROM na JPR-1V. Boot CP/M ze ZRD-1V
+  je varianta 3 (HDD).
+- **DKS-1** je karta pro analyzátor: vede na ni reset z PicoROM na /RTL a je na ní připojený Saleae Logic Pro 16.
+- **DPI-1L:** Pico 2 W s RP2350 **A2** (sériové číslo USB = ID desky `A2B45BF3FCC5DE2A`), JP1/JP2 v poloze **BM**,
+  osazené RN1 100 Ω, slot microSD (karta zatím není vložená), J3/J4.
+
+## USB a COM porty (PC autora)
+
+| Zařízení | VID:PID | COM | Poznámka |
+|---|---|---|---|
+| Pico na DPI-1L | 2E8A:0009 | COM14 | konzole firmwaru, autor používá Tera Term |
+| Debug Probe | 2E8A:000C | COM15 | firmware 2.3.1, UART Probe na DPI-1L nevyužijeme (GP0/GP1 = D0/D1) |
+| PicoROM `SAPI_P28-01` | 2E8A:000A | – | |
+| MOXA na DSM-1V kanál A | – | COM13 | 9600 Bd; konzole SAPI je ale na AND-1V |
+
+## PicoROM
+
+```sh
+E:/SAPI_GIT/PicoROM/picorom.exe list
+E:/SAPI_GIT/PicoROM/picorom.exe upload SAPI_P28-01 soubor.bin 16KBit      # jen do RAM, flash drží ECMON
+E:/SAPI_GIT/PicoROM/picorom.exe reset SAPI_P28-01 low                     # /RTL přes DKS-1, ~0,3 s, pak:
+E:/SAPI_GIT/PicoROM/picorom.exe reset SAPI_P28-01 z                       # nikdy nenechat low
+E:/SAPI_GIT/PicoROM/picorom.exe upload SAPI_P28-01 E:/SAPI_GIT/PicoROM/ECMON_2k_Martin.bin 16KBit   # zpět ECMON
+```
+
+Reset jde i z DPI-1L příkazem `rtl` (kroky 02 a 03). Vypnutí SAPI vrátí ECMON z flash PicoROM.
+
+## Pravidla pro testovací ROM (z80/)
+
+- Překlad: `E:/SAPI_GIT/Tools/pasmo-0.5.3/pasmo.exe z80/x.asm z80/x.bin` (pasti pasma v globálním CLAUDE.md autora).
+- Kód a tabulky pod **0400h**. Okno 0400h–07FFh je komunikační kanál PicoROM.
+- I/O s **A10 = 0**: `OUT (C),A` / `IN r,(C)` s B = 0. PicoROM sleduje jen A0–A10, takže při A10 = 1 vidí přístup
+  do svého okna a může se zaseknout. Nepoužívat `OUT (n),A`, kde horní bajt adresy je A.
+- **Nepsat na 00h** (vypne BOOT ROM na JPR-1V), na 63h (MAP na RAM-1V i ZRD-1V) ani na 60h–62h (ZRD-1V nese
+  CP/M disk autora).
+- Volné porty v této sestavě: 80h–FFh a další. Karty v rámu používají 00h–02h (JPR-1V), 10h–17h (DSM-1V)
+  a 60h–63h (ZRD-1V). ECMON zapisuje také na 2Bh a 2Fh (DPP-1, ta v rámu není).
+- DSM-1V: po nastavení UART jednou přečíst RAM, jinak UART zůstane v resetu (zjištěno v SAPIemu).
+
+## Saleae Logic Pro 16
+
+Logic 2 (2.4.48) se spouští jen na měření. Automation API je na portu 10430, MCP na `http://127.0.0.1:10530/mcp`.
+Postupy a skripty z dřívějších měření jsou v `E:\SAPI_GIT\SAPIemu\tools\hwbench\` (`bench.py`). Mapování kanálů
+na DKS-1 před každým měřením ověřit u autora. Sondy jdou připojit i přímo na lišty J3/J4 na DPI-1L.
+
+## Emulátor
+
+Na ověřování chování SAPI se spouští release **SAPIemu alpha 0.5.0** z `E:\SAPI_GIT\SAPIemu-release\`. Pracovní
+kopie `E:\SAPI_GIT\SAPIemu\` může být rozpracovaná. Z ní se berou jen dokumentace (`docs/desky/`, `docs/software/`)
+a modely karet (`src/cards/dsm1.cpp`, `zrmd1.cpp`).

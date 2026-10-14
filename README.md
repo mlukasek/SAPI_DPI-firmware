@@ -8,6 +8,28 @@ Firmware pro karty **DPI-1** a **DPI-1L** počítače SAPI-1, obě s Raspberry P
 Firmware vzniká od nuly po malých krocích, zároveň jako výuka vývoje pro Pico. Každý krok je samostatný projekt
 v podsložce `NN_nazev/` a má vlastní README s výkladem.
 
+Kde co je:
+- **Stav, plán fáze 1 a výhled fáze 2:** `docs/plan.md` (tabulka stavu je nahoře).
+- **Výsledky měření na SAPI:** `docs/mereni.md`.
+- **Laboratorní pracoviště** (sestava, COM porty, PicoROM, pravidla pro testovací ROM, Saleae, emulátor):
+  `docs/pracoviste.md`.
+- **Testovací ROM pro Z80:** `z80/`.
+
+Licence: GPLv3 (`LICENSE`), stejně jako hardware. Kód převzatý z Unicardu (GPLv2+) a MZPico-firmware
+(Apache-2.0) se dá do GPLv3 zařadit.
+
+## Na jiném počítači
+
+1. Naklonovat vedle `SAPI_DPI-1L` (odkazy v dokumentaci počítají se sousedními složkami v `E:\SAPI_GIT\`).
+2. Nainstalovat VS Code a rozšíření **Raspberry Pi Pico**, **Cortex-Debug** a **C/C++**.
+3. Otevřít složku kroku, např. `03_sniffer`. Rozšíření podle bloku „DO NOT EDIT“ v `CMakeLists.txt` nabídne
+   stažení SDK 2.3.1, toolchainu 15_2_Rel1 a picotoolu 2.3.1 do `~/.pico-sdk`.
+4. **Na ladění (F5) je potřeba i toolchain 14_2_Rel1** kvůli GDB (viz Poznámky). Buď ho nainstalovat přes
+   rozšíření (příkaz „Switch Pico SDK“ na chvíli přepnout a vrátit), nebo v `.vscode/launch.json` změnit `gdbPath`.
+5. Úloha Run vybírá Pico podle sériového čísla `A2B45BF3FCC5DE2A` (`.vscode/tasks.json`). Pro jiné Pico ho
+   změnit, číslo vypíše `01_hello` jako „board ID“.
+6. Testovací ROM: pasmo 0.5.3 a PicoROM CLI, viz `docs/pracoviste.md`.
+
 ## Nástroje
 
 - VS Code a rozšíření **Raspberry Pi Pico** (`raspberry-pi.raspberry-pi-pico`). Rozšíření samo nainstaluje
@@ -30,7 +52,7 @@ v podsložce `NN_nazev/` a má vlastní README s výkladem.
   RP-series device to be targeted“. Úloha Run proto vybírá Pico podle sériového čísla (`--ser A2B45BF3FCC5DE2A`,
   jedinečné ID desky, které vypíše `01_hello`). Po výměně Pico je potřeba ho v `.vscode/tasks.json` změnit.
   Volby výběru zařízení musí být až za jménem souboru: `picotool load -x x.elf --ser … -f`.
-- **picotool:** `picotool load -f -x build/hello.uf2`. Volba `-f` restartuje běžící Pico do BOOTSEL (funguje, když
+- **picotool:** `picotool load -x build/hello.elf --ser A2B45BF3FCC5DE2A -f`. Volba `-f` restartuje běžící Pico do BOOTSEL (funguje, když
   firmware má USB stdio), `-x` po nahrání program spustí.
 - **Debug Probe (SWD):** ve VS Code „Run“ nebo F5, přes OpenOCD a Cortex-Debug. UART z Debug Probe na DPI-1L použít
   nejde, protože GP0/GP1 jsou datová sběrnice D0/D1. Konzole proto běží vždy přes USB (virtuální COM port Pico).
@@ -42,7 +64,7 @@ v podsložce `NN_nazev/` a má vlastní README s výkladem.
 | 01_hello | LED (přes CYW43), `printf` přes USB (COM14), informace o čipu | běží na DPI-1L |
 | 02_pins | piny sběrnice jako vstupy, konzole, test zkratů, přerušení GPIO, reset přes /RTL | ověřeno v SAPI |
 | 03_sniffer | první PIO: odposlech I/O cyklů, test všech vstupů s testovací ROM | ověřeno v SAPI, iotest PASSED |
-| 04_port_in | první emulovaný port (čtení), RDY, /RTL, /HOLD+/HLDA, /INT0+/INTA | |
+| 04_port_in | první emulovaný port (čtení), RDY, /HOLD+/HLDA, /INT0+/INTA | **další na řadě** |
 | 05_sd | microSD přes SPI1 + FatFS | |
 
 ## Poznámky
@@ -59,6 +81,10 @@ v podsložce `NN_nazev/` a má vlastní README s výkladem.
   občas odpoví na první příkaz až po 3–10 s (změřeno 2026-10-14), Cortex-Debug čeká jen 5 s. GDB z 14_2_Rel1
   odpovídá do 20 ms, proto má `launch.json` natvrdo `gdbPath` na 14_2_Rel1 (s programem přeloženým GCC 15 funguje).
 - `.vscode/` je v gitu: cesty v něm jsou přes `${userHome}`, takže funguje na každém počítači s `~/.pico-sdk`.
-
+- **IntelliSense hlásí neznámé hlavičky**, dokud neexistuje `build/compile_commands.json`. Ten vznikne prvním
+  překladem (`CMAKE_EXPORT_COMPILE_COMMANDS ON` v `CMakeLists.txt`). Pak Reload Window.
+- **Pico na první DPI-1L má RP2350 A2** (koupeno u Mouseru v říjnu 2026, i když Raspberry Pi A2 stáhlo z prodeje).
+  Erratum E9: interní pull-down nepoužívat, plovoucí vstup může zůstat na ~2,2 V. Revize A3/A4 to mají opravené,
+  `01_hello` vypíše `chip version : 3`.
 - LED na Pico 2 W není na GPIO RP2350, ale na pinu WL_GPIO0 Wi-Fi čipu CYW43. Proto `pico_cyw43_arch_none`
   a `cyw43_arch_gpio_put(CYW43_WL_GPIO_LED_PIN, …)`. GP23–25 a GP29 jsou na Pico W obsazené rozhraním CYW43.

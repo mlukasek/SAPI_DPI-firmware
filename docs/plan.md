@@ -1,5 +1,21 @@
 # DPI-1L, fáze 1: vývojové prostředí, první program, oživení na SAPI-1
 
+## Stav (2026-10-14)
+
+| Krok plánu | Projekt | Stav |
+|---|---|---|
+| 0 repo a prostředí | – | hotovo (SDK 2.3.1, toolchain 15_2_Rel1, picotool 2.3.1) |
+| 1 první program | `01_hello` | hotovo, Pico má RP2350 **A2** (erratum E9) |
+| 2 Debug Probe | `01_hello` | hotovo (firmware Probe 2.3.1, F5 s GDB z 14_2_Rel1) |
+| 3 piny, test zkratů | `02_pins` | hotovo, `padtest` OK |
+| 4 zasunutí do SAPI | `02_pins` | hotovo, `count` (přerušení GPIO) |
+| 8 /RTL | `02_pins` | hotovo předem (příkaz `rtl`), /RES 20,7 ms po /RTL |
+| 5 první PIO, test vstupů | `03_sniffer` | hotovo, `iotest` PASSED (A0–A7, D0–D7) |
+| **6 první emulovaný port** | `04_port_in` | **další na řadě**, s analyzátorem Saleae (Logic 2) |
+| 7 RDY, 9 /HOLD+/HLDA, 10 /INT0+/INTA, 11 microSD | | čeká |
+
+Výsledky měření jsou v `docs/mereni.md`. Číslování projektů (`NN_`) neodpovídá číslům kroků plánu.
+
 ## Kontext
 
 Desky DPI-1L rev 1.1 dorazily a jsou osazené: RN1 100 Ω, slot microSD + RN2 (karta zatím není), Pico 2 W v patici,
@@ -28,8 +44,8 @@ Martin se chce učit vývoj pro Pico 2 W:
   - `docs/`: poznatky, ať se dá pokračovat z jiného počítače.
   - `CLAUDE.md`: kontext repa pro Clauda.
 - **Nástroje:** VS Code + rozšíření Raspberry Pi Pico. Jazyk C (Pico SDK).
-  - Všechno už je nainstalované v `C:\Users\kiwis\.pico-sdk`: SDK 2.2.0, GCC 14_2_Rel1, CMake 3.31.5, Ninja,
-    picotool 2.2.0-a4, OpenOCD a pioasm.
+  - Rozšíření instaluje nástroje do `~/.pico-sdk`. Používáme SDK 2.3.1, GCC 15_2_Rel1, CMake 4.3.4, Ninja 1.13.2,
+    picotool 2.3.1 a OpenOCD 0.12.0+dev. Na ladění se používá GDB ze 14_2_Rel1 (viz README).
   - Ve VS Code je Cortex-Debug a Serial Monitor. Nic dalšího se instalovat nemusí.
   - Visual Studio 2022 tu nepoužijeme, na ARM nemá dobrou podporu.
 - **Debug Probe (SWD)** se zapojí od kroku 2 na 3pinový konektor DEBUG na Pico 2 W.
