@@ -12,6 +12,7 @@
 //   snoop [n]      capture the next n I/O cycles (reads and writes), then print them
 //   snoopw [n]     the same, writes only (reads of polled status ports would fill the buffer)
 //   stats          count reads and writes per port for one second
+//   iotest         check A0-A7 and D0-D7 against the test ROM z80/iotest.asm
 //   rtl            reset SAPI over /RTL (for example right after 'snoopw')
 
 #include <stdio.h>
@@ -34,7 +35,8 @@ static void print_help(void) {
     printf("  snoop [n]   capture next n I/O cycles (default 64, max %d), any key stops early\n", CAPTURE_MAX);
     printf("  snoopw [n]  the same, writes only\n");
     printf("  stats       reads and writes per port during one second\n");
-    printf("  rtl         reset SAPI over /RTL\n");
+    printf("  iotest      check A0-A7, D0-D7 with the test ROM z80/iotest.bin running in SAPI\n");
+    printf("  rtl        reset SAPI over /RTL\n");
 }
 
 static inline unsigned pin_level(uint pin) {
@@ -111,6 +113,92 @@ static void cmd_stats(void) {
     }
 }
 
+// --- iotest: check every address and data input against the test ROM z80/iotest.asm ---
+//
+// The ROM writes each of the 20 data patterns to each of the 16 test ports (320 writes),
+// pauses and repeats. Both tables must stay identical to the ones in iotest.asm.
+
+static const uint8_t test_ports[] = {
+    0x80, 0x81, 0x82, 0x84, 0x88, 0x90, 0xA0, 0xC0,
+    0xFE, 0xFD, 0xFB, 0xF7, 0xEF, 0xDF, 0xBF, 0x7F,
+};
+static const uint8_t test_data[] = {
+    0x00, 0xFF, 0x55, 0xAA,
+    0x01, 0x02, 0x04, 0x08, 0x10, 0x20, 0x40, 0x80,
+    0xFE, 0xFD, 0xFB, 0xF7, 0xEF, 0xDF, 0xBF, 0x7F,
+};
+#define N_PORTS   (sizeof(test_ports) / sizeof(test_ports[0]))
+#define N_DATA    (sizeof(test_data) / sizeof(test_data[0]))
+#define N_ROUND   (N_PORTS * N_DATA)
+
+// Print one line per signal: did it ever read wrong, was it seen both as 0 and as 1.
+static int report_bits(const char *name, uint8_t wrong, uint8_t seen0, uint8_t seen1) {
+    int bad = 0;
+    for (int bit = 0; bit < 8; bit++) {
+        uint8_t m = (uint8_t)(1u << bit);
+        bool ok = !(wrong & m) && (seen0 & m) && (seen1 & m);
+        printf("  %s%d  %s%s%s\n", name, bit, ok ? "PASS" : "FAIL",
+               (wrong & m) ? "  (read wrong)" : "",
+               (!(seen0 & m) || !(seen1 & m)) ? "  (not seen in both levels)" : "");
+        bad += ok ? 0 : 1;
+    }
+    return bad;
+}
+
+static void cmd_iotest(void) {
+    printf("waiting for the test ROM writes (2 rounds of %u), any key stops...\n", (unsigned)N_ROUND);
+
+    // capture two full rounds, so that one complete round is surely inside
+    uint32_t want = 2 * N_ROUND, count = 0;
+    sniffer_flush();
+    while (count < want) {
+        if (sniffer_poll(&capture[count], false, true)) {
+            count++;
+        } else if (key_pressed()) {
+            printf("stopped, %lu writes captured\n", (unsigned long)count);
+            return;
+        }
+    }
+
+    // find the start of a round: port 80h, data 00h, followed by port 80h, data FFh
+    uint32_t s = 0;
+    while (s + N_ROUND <= count &&
+           !(capture[s].addr == 0x80 && capture[s].data == 0x00 &&
+             capture[s + 1].addr == 0x80 && capture[s + 1].data == 0xFF)) {
+        s++;
+    }
+    if (s + N_ROUND > count) {
+        printf("no complete round found - is iotest.bin running? first writes:\n");
+        print_capture(count < 16 ? count : 16);
+        return;
+    }
+
+    uint8_t a_wrong = 0, a_seen0 = 0, a_seen1 = 0;
+    uint8_t d_wrong = 0, d_seen0 = 0, d_seen1 = 0;
+    uint32_t mismatches = 0;
+    for (uint32_t k = 0; k < N_ROUND; k++) {
+        const io_cycle_t *c = &capture[s + k];
+        uint8_t ea = test_ports[k / N_DATA];
+        uint8_t ed = test_data[k % N_DATA];
+        a_wrong |= c->addr ^ ea;
+        d_wrong |= c->data ^ ed;
+        a_seen0 |= (uint8_t)~c->addr;   a_seen1 |= c->addr;
+        d_seen0 |= (uint8_t)~c->data;   d_seen1 |= c->data;
+        if (c->addr != ea || c->data != ed) {
+            if (mismatches < 10) {
+                printf("  #%lu: expected W %02X %02X, got W %02X %02X\n",
+                       (unsigned long)k, ea, ed, c->addr, c->data);
+            }
+            mismatches++;
+        }
+    }
+
+    printf("one round of %u writes checked, %lu mismatch(es)\n", (unsigned)N_ROUND, (unsigned long)mismatches);
+    int bad = report_bits("A", a_wrong, a_seen0, a_seen1);
+    bad += report_bits("D", d_wrong, d_seen0, d_seen1);
+    printf("iotest %s: A0-A7, D0-D7 and /IOW\n", bad == 0 && mismatches == 0 ? "PASSED" : "FAILED");
+}
+
 // Reset SAPI the same way as in step 2: /RTL is open-drain, its output value is 0,
 // so switching the pin to output pulls the line low. Held 100 ms (navrh.md).
 static void cmd_rtl(void) {
@@ -141,6 +229,8 @@ static void execute(char *line) {
         cmd_snoop(n, false);
     } else if (strcmp(cmd, "stats") == 0) {
         cmd_stats();
+    } else if (strcmp(cmd, "iotest") == 0) {
+        cmd_iotest();
     } else if (strcmp(cmd, "rtl") == 0) {
         cmd_rtl();
     } else {

@@ -57,3 +57,19 @@ done:
 
 `snoop` nejdřív v těsné smyčce sbírá cykly z FIFO do pole v RAM a vypisuje je až potom. Výpis přes USB je řádově
 pomalejší než sběrnice (ECMON čte stav UART až 60 000× za sekundu).
+
+## Test všech vstupů: `iotest` s testovací ROM
+
+`z80/iotest.asm` zapisuje 20 datových vzorů (00, FF, 55, AA, postupující jednička a nula) na 16 volných portů
+(80h + jeden bit a FFh − jeden bit), tedy 320 zápisů, pak asi 0,4 s čeká a opakuje. Pico zachytí dvě kola,
+najde začátek kola a zkontroluje každý zápis. Pro každý bit A0–A7 a D0–D7 vypíše PASS, pokud nikdy nebyl
+přečten špatně a objevil se v 0 i v 1.
+
+```sh
+E:/SAPI_GIT/Tools/pasmo-0.5.3/pasmo.exe z80/iotest.asm z80/iotest.bin
+E:/SAPI_GIT/PicoROM/picorom.exe upload SAPI_P28-01 z80/iotest.bin 16KBit   # jen do RAM PicoROM
+# reset SAPI (příkaz rtl na DPI-1L nebo tlačítko), na DPI-1L příkaz iotest
+E:/SAPI_GIT/PicoROM/picorom.exe upload SAPI_P28-01 E:/SAPI_GIT/PicoROM/ECMON_2k_Martin.bin 16KBit   # zpět ECMON
+```
+
+Upload jde jen do RAM PicoROM, ve flash zůstává ECMON. Vypnutí SAPI ho vrátí také.
