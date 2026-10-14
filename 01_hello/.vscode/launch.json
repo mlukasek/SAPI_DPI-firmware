@@ -9,6 +9,8 @@
             "type": "cortex-debug",
             "servertype": "openocd",
             "serverpath": "${userHome}/.pico-sdk/openocd/0.12.0+dev/openocd.exe",
+            // GDB from toolchain 14_2_Rel1: GDB from 15_2_Rel1 sometimes needs 3-10 s before its first answer
+            // and Cortex-Debug gives up after 5 s ("Could not start gdb, no response from gdb")
             "gdbPath": "${userHome}/.pico-sdk/toolchain/14_2_Rel1/bin/arm-none-eabi-gdb.exe",
             "debuggerArgs": ["-ex", "set debug-file-directory /debug"],
             "device": "${command:raspberry-pi-pico.getChipUppercase}",
