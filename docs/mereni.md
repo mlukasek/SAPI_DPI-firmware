@@ -1,7 +1,7 @@
 # Měření na skutečném SAPI-1 (DPI-1L)
 
-Sestava: JPR-1V (ECMON v PicoROM), DSM-1V, ZRD-1V, RAM-1V, AND-1V, MPH-1V, DKS-1. DPI-1L s Pico 2 W
-(RP2350 **A2**), JP1/JP2 v poloze BM.
+Sestava (2026-10-14): JPR-1V (ECMON v PicoROM), AND-1V (konzole), DSM-1V, ZRD-1V, RAM-1V, DPI-1L s Pico 2 W
+(RP2350 **A2**), JP1/JP2 v poloze BM. Bez DKS-1, takže reset dělá DPI-1L (`rtl`) nebo tlačítko.
 
 ## 2026-10-14: první zasunutí do SAPI, pasivní poslech (02_pins)
 
