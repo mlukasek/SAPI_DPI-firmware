@@ -1,0 +1,92 @@
+# Fáze 2: bus master, ZRD-1V a Repository API (návrh 2026-10-15)
+
+## Cíl
+
+1. Pico jako **bus master** (režim BM) čte a zapisuje porty jiných karet.
+2. **Záloha obsahu ZRD-1V** (4 MB) na microSD a přes USB do PC, teprve potom **nahrávání HEX** do ZRD-1V.
+3. **Repository API** z Unicardu (přes MZPico-firmware) na portech **B0h/B1h**, klient pro Z80.
+4. Později emulace portových karet (DSM-1V, ZRD-1V/ZRMD-1) v okně **B0–BFh** nebo na jejich původních adresách.
+
+Rozhodnutí autora (2026-10-15):
+- data ZRD-1V na microSD i přes USB;
+- přenos s PC přes konzoli (COM14) a skript v Pythonu, data v textových řádcích s kontrolním součtem;
+- okno DPI B0–BFh, API na B0h/B1h (`docs/porty.md`).
+
+Podmínky: JP1/JP2 na DPI-1L v BM, JP3 na ARB-1C v AEN. Pravidla BM 1–8 z `SAPI_DPI-1L/docs/navrh.md`.
+
+## Společný kód
+
+Od fáze 2 se moduly přestanou kopírovat do každého kroku. Vznikne `common/` jako knihovna CMake (INTERFACE),
+kterou kroky připojí přes `add_subdirectory(../common …)`:
+- `dpi_bus`, `sniffer` (io_cycle.pio), `console` (řádková konzole);
+- později `bm` (bus master), `hw_config` pro microSD.
+
+Kroky 01–08 zůstanou, jak jsou (výuka, ověřené).
+
+## Kroky
+
+### 09_bm_io: první cykly bus masteru
+
+- Funkce `bm_out(port, data)` a `bm_in(port)` uvnitř `bm_hold` (z RAM, přerušení vypnutá):
+  1. /HOLD, čekat na /HLDA;
+  2. /IOR a /IOW jako výstupy v H, pak A0–A7 (a D0–D7 při zápisu);
+  3. strobe v L asi 500 ns (jako /IOR Z80 při 4 MHz s rezervou), při čtení vzorek dat těsně před koncem;
+  4. všechno zpět na vstupy, teprve pak pustit /HOLD.
+- Nejdřív z ARM (bit-bang, srozumitelné), PIO až když bude potřeba rychlost.
+- Ověření:
+  - `bmout b1 5a`: zápis na volný port. Vlastní sniffer i Saleae musí vidět `W B1 5A` se správným časováním;
+  - `bmin 11`: čtení stavu DSM-1V (bit 6 TBRE = 1, bity 5–0 = 1, tedy 7Fh nebo FFh). Porovnat se čtením ze Z80;
+  - Saleae: šířka strobe, adresa a data platné před strobe a po něm, žádná kolize s budiči 8282 (AEN);
+  - CP/M běží dál (`stats` před a po), test tisíckrát po sobě.
+
+### 10_zrd_read: záloha ZRD-1V
+
+- Čtení po stránkách 256 B. Nízký bajt adresy se na ZRD-1V inkrementuje jen uvnitř stránky (61h), bez přenosu do 62h.
+  - Jedna dávka: /HOLD, zápis 61h = 00, 62h = stránka, 63h = blok, pak 256× `IN 60h`, /HOLD pustit.
+  - Asi 256 × 1 µs = 0,3 ms, v mezích pravidla 5. Celkem 16 384 stránek, tedy asi 5–10 s (s přenosem víc).
+- **Obnovení stavu (pravidlo BM 6), pozor na 63h:**
+  - port 63h je zároveň **MAP registr RAM-1V** (bit 6 MAP1, bit 7 MAP2). Zápis do 63h kvůli adrese změní
+    i paměťovou mapu, a pod CP/M by to bylo fatální;
+  - sniffer od resetu sleduje poslední zápisy Z80 do 61h, 62h, 63h a počet přístupů na 60h;
+  - při zápisu 63h Pico vždy zachová bity 6 a 7 z posledního zápisu Z80 (MAP1/MAP2);
+  - po dávce vrátí 61h a 62h tak, aby čítač ukazoval tam, kde ho Z80 nechal (poslední zápis + počet přístupů na 60h,
+    jen v rámci stránky), a 63h na poslední hodnotu;
+  - když od resetu Z80 do 63h nezapsal, stav MAP neznáme. Pak se záloha spustí jen po potvrzení, nebo se 63h zjistí
+    jinak (otevřená otázka);
+  - zálohu dělat, když systém stojí (prompt CP/M nebo menu ECMON), ne během přenosu z RAM disku.
+- Výstup:
+  - soubor na microSD (`ZRMD/ZRD-1V_zaloha_<datum>.bin`, 4 MB);
+  - příkaz pro přenos do PC: řádky s adresou, daty v hex a kontrolním součtem;
+  - skript `tools/zrd.py` uloží `.bin` a porovná ho s obrazy na SD (`ZRMD/*.bin`) a v SAPIemu
+    (`media/zrmd-1/SAPI_CPM_Martin_2019-10-07.bin`).
+- Kontrola správnosti: přečíst stejnou oblast dvakrát a porovnat; porovnat s tím, co čte Z80 při bootu
+  (sniffer vidí `INIR` z 60h od 006000h).
+
+### 11_zrd_write: nahrávání do ZRD-1V
+
+- Zápis po stránkách stejně jako čtení (`OUT 60h`), ověření zpětným čtením.
+- Formáty: Intel HEX z PC (`tools/zrd.py`) a obraz `.bin` ze SD.
+- Nejdřív do volné oblasti RAM disku (ověřit, že CP/M ji nepoužívá, podle adresáře na 0x8000), teprve pak oblast systému.
+- Před prvním zápisem musí být hotová záloha z kroku 10.
+
+### 12_repo: Repository API (Unicard) na B0h/B1h
+
+- Převzít `MZPico-firmware/src/mz_devices/unicard.cpp` a `.hpp`: stavový automat příkazů (OPEN, READ, READDIR …) nad FatFs.
+- Sběrnice: B0h/B1h přes PIO s WAIT jako krok 05. Podle `docs/casovani.md` stačí odpověď z přerušení,
+  pro rychlost případně vyhrazené jádro 1 (`listen_loop` z MZPico).
+- Klient pro Z80: `external/manager/mz-comm.c` z MZPico (z88dk), porty změnit na B0h/B1h. Testovací program
+  pod CP/M: výpis adresáře SD karty, kopírování souboru.
+- Test shody: `tests/unicard_sim` z MZPico.
+
+### Později
+
+- Konfigurace `dpi.ini` na SD (porty, emulované karty).
+- Emulace karet: DSM-1V (model z `SAPIemu/src/cards/dsm1.cpp`), ZRD-1V/ZRMD-1 (`zrmd1.cpp`), ROM-1.
+- Wi-Fi, webové rozhraní, NTP.
+
+## Otevřené otázky
+
+- Stav MAP1/MAP2 (RAM-1V), když Z80 od resetu nezapsal do 63h: dá se zjistit čtením (RAM-1V MAP jen zapisuje)?
+- Používá CP/M ZRD-1V i mimo boot (disk A:), a tedy může zálohu narušit souběžný přístup? (pravděpodobně ano,
+  záloha jen v klidu)
+- Formát záznamu ZRMD na SD: shodný s obrazy autora (lineární 4 MB, jako SAPIemu).

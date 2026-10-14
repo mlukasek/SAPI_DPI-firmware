@@ -9,7 +9,7 @@ Firmware vzniká od nuly po malých krocích, zároveň jako výuka vývoje pro 
 v podsložce `NN_nazev/` a má vlastní README s výkladem.
 
 Kde co je:
-- **Stav, plán fáze 1 a výhled fáze 2:** `docs/plan.md` (tabulka stavu je nahoře).
+- **Stav, plán fáze 1 a výhled fáze 2:** `docs/plan.md` (tabulka stavu je nahoře). **Plán fáze 2:** `docs/plan_faze2.md`.
 - **Mapa I/O portů všech karet SAPI-1 a volba portů DPI:** `docs/porty.md`.
 - **Výsledky měření na SAPI:** `docs/mereni.md`. **Časování sběrnice a odezvy DPI-1L** (referenční tabulka):
   `docs/casovani.md`.
