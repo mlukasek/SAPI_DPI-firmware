@@ -12,10 +12,10 @@ Stav 2026-10-14. Karty v rámu se mění, před měřením ověřit.
   je volba 3 (HDD). **Volby 0–2 zamrznou**, protože v sestavě není řadič disket (FDC8, RPD8, MFC8).
   ECMON si volbu pamatuje v RAM na 003Bh a po resetu ji rovnou spustí (`SAPIemu/docs/software/ECMON.md`).
   **Když `stats` po resetu ukazuje desítky tisíc čtení portu 0Ch (nebo 3Ch), ECMON visí na řadiči disket:**
-  resetovat a hned stisknout na klávesnici SAPI „3“. Stalo se 2026-10-15 po testech přerušení, příčina neznámá
-  (testovací ROM do 003Bh nezapisují, zásobník mají na 0BF00h).
+  resetovat a hned stisknout na klávesnici SAPI „3“, nebo SAPI vypnout a zapnout (RAM se smaže, ECMON ukáže menu).
+  Stalo se 2026-10-15 po testech přerušení (`inttest.asm` s IM 1 a zásobníkem na 0BF00h).
 - **DKS-1** je karta pro analyzátor: vede na ni reset z PicoROM na /RTL a je na ní připojený Saleae Logic Pro 16.
-- **DPI-1L:** Pico 2 W s RP2350 **A2** (sériové číslo USB = ID desky `A2B45BF3FCC5DE2A`), JP1/JP2 od 2026-10-15 v poloze **INT**,
+- **DPI-1L:** Pico 2 W s RP2350 **A2** (sériové číslo USB = ID desky `A2B45BF3FCC5DE2A`), JP1/JP2 v poloze **BM** (2026-10-15 krátce INT kvůli 08_int),
   osazené RN1 100 Ω, slot microSD (SanDisk 32 GB, FAT32, složka `ZRMD` s obrazy autora), J3/J4. JP3 na ARB-1C v AEN.
 
 ## USB a COM porty (PC autora)
@@ -50,6 +50,8 @@ Reset jde i z DPI-1L příkazem `rtl` (kroky 02 a 03). Vypnutí SAPI vrátí ECM
 - Volné porty v této sestavě: 80h–FFh a další. Karty v rámu používají 00h–02h (JPR-1V), 10h–17h (DSM-1V)
   a 60h–63h (ZRD-1V). ECMON zapisuje také na 2Bh a 2Fh (DPP-1, ta v rámu není).
 - DSM-1V: po nastavení UART jednou přečíst RAM, jinak UART zůstane v resetu (zjištěno v SAPIemu).
+- **ROM, která používá RAM** (zásobník, proměnné), zapíše na **003Bh hodnotu 3** (volba ECMON = CP/M ze ZRD-1V).
+  Po návratu ECMON pak SAPI po resetu nabootuje CP/M a nezamrzne na řadiči disket (doporučení autora).
 
 ## Saleae Logic Pro 16
 
@@ -64,8 +66,8 @@ Kanály (od autora 2026-10-15, sondy na DKS-1, kromě 13 a 14 na liště J4 DPI-
 | 2 | /IOR | 10 | D3 |
 | 3 | /IOW | 11 | D4 |
 | 4 | D1 | 12 | CLK |
-| 5 | D2 | 13 | /INT0 (J4 na DPI-1L) |
-| 6 | /MR | 14 | /INTA (J4 na DPI-1L; s JP2 v BM je na tomto pinu /HLDA) |
+| 5 | D2 | 13 | /INT0 (J4 na DPI-1L), s JP1 v BM /HOLD |
+| 6 | /MR | 14 | /INTA (J4 na DPI-1L), s JP2 v BM /HLDA |
 | 7 | /MW | 15 | volný |
 Postupy a skripty z dřívějších měření jsou v `E:\SAPI_GIT\SAPIemu\tools\hwbench\` (`bench.py`). Před měřením
 ověřit, jestli se zapojení nezměnilo. Sondy jdou připojit i přímo na lišty J3/J4 na DPI-1L.

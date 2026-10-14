@@ -23,7 +23,7 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3.
   na IN za 120–128 ns), RDY (`waittest`, RDY 88–96 ns po /IOR, ARM odpoví z přerušení asi za 464 ns),
   /HOLD+/HLDA (`holdtest`, sběrnice za 0,4–1,6 µs, bez buzení), microSD s CS na GND (`sdtest`, 2 MB/s),
   /INT0+/INTA (`inttest`, IM 1, /INTA za 1–4 µs). Časy souhrnně v `docs/casovani.md`.
-- **Poloha JP1/JP2 na DPI-1L se mění, před testem ověřit u Martina.** V poloze INT nespouštět `06_hold` (`hold` by
+- **JP1/JP2 jsou od 2026-10-15 zase v BM. Poloha se mění, před testem ověřit u Martina.** V poloze INT nespouštět `06_hold` (`hold` by
   stáhl /INT0), v poloze BM nespouštět `08_int` (`int` by stáhl /HOLD). **JP3 na ARB-1C je v AEN** (JPR-1V je před
   budiči 8282), buzení adres v BM je tedy možné. Na microSD jsou obrazy ZRMD autora (`ZRMD/`), nemazat.
 - **Další: fáze 2** (JP1/JP2 v BM): cykly bus masteru (první čtení statusu DSM-1V 11h a zápis na volný port ověřený snifferem), čtení
@@ -73,7 +73,8 @@ Nový krok: zkopírovat `.vscode/` a `pico_sdk_import.cmake` z posledního kroku
 - Dokud krok výslovně netestuje výstup, firmware na GP0–22 nesahá nebo je nastaví jako vstupy bez pull rezistorů.
 - RDY, /INT0 nebo /HOLD a /RTL jsou open-drain: OUT=0, mění se jen směr. Nikdy je nebudit do H.
 - D0–D7 budit jen během vlastního /IOR (nebo /INTA) a jen při /RES=H.
-- Testovací ROM pro Z80: viz `docs/pracoviste.md` (`OUT (C),A` s B=0, kód pod 0400h, nepsat na 00h, 60h–63h).
+- Testovací ROM pro Z80: viz `docs/pracoviste.md` (`OUT (C),A` s B=0, kód pod 0400h, nepsat na 00h, 60h–63h;
+  ROM používající RAM zapíše na 003Bh hodnotu 3, aby ECMON po návratu bootoval CP/M).
 
 ## Git
 

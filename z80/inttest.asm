@@ -7,12 +7,15 @@
 ;
 ; Bench rules (docs/pracoviste.md): I/O with B = 0 (A10 = 0 for PicoROM), code below 0400h, never OUT (00h).
 ; RAM is needed for the stack (the interrupt pushes PC): SP = 0BF00h like the SAPIemu bench ROMs.
+; Using RAM, it also writes 3 to 003Bh (ECMON boot choice), see docs/pracoviste.md.
 ;
 ; Build: E:\SAPI_GIT\Tools\pasmo-0.5.3\pasmo.exe z80\inttest.asm z80\inttest.bin
 
         org 0000h
 
 start:  di
+        ld a,3                  ; ECMON keeps its boot choice in RAM at 003Bh and uses it after RESET;
+        ld (003Bh),a            ; a ROM that uses RAM leaves 3 (CP/M from ZRD-1V) there, 0-2 hang without FDC
         ld sp,0BF00h
         ld b,0                  ; A8-A15 = 0 for OUT (C),A
         ld c,0B1h               ; report port
