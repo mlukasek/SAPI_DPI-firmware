@@ -13,7 +13,7 @@
 | 5 první PIO, test vstupů | `03_sniffer` | hotovo, `iotest` PASSED (A0–A7, D0–D7) |
 | 6 první emulovaný port | `04_port_in` | hotovo 2026-10-15, `porttest` PASSED, data platná 120–128 ns po /IOR |
 | 7 RDY | `05_wait` | hotovo 2026-10-15, `waittest` PASSED, RDY 88–96 ns po /IOR |
-| **9 /HOLD+/HLDA** | `06_hold` | **další na řadě** (JP3 na ARB-1C ověřit před buzením sběrnice) |
+| 9 /HOLD+/HLDA | `06_hold` | hotovo 2026-10-15, /HLDA za 0,4–1,6 µs, JP3 na ARB-1C v AEN |
 | 10 /INT0+/INTA, 11 microSD | | čeká |
 
 Výsledky měření jsou v `docs/mereni.md`. Číslování projektů (`NN_`) neodpovídá číslům kroků plánu.

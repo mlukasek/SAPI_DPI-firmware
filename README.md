@@ -67,7 +67,7 @@ Licence: GPLv3 (`LICENSE`), stejně jako hardware. Kód převzatý z Unicardu (G
 | 03_sniffer | první PIO: odposlech I/O cyklů, test všech vstupů s testovací ROM | ověřeno v SAPI, iotest PASSED |
 | 04_port_in | první emulovaný port (čtení), Pico budí D0–D7, měření Saleae | ověřeno v SAPI, porttest PASSED |
 | 05_wait | RDY: čekací stav, odpověď z ARM v přerušení | ověřeno v SAPI, waittest PASSED |
-| 06_hold | /HOLD a /HLDA (režim BM), zatím bez buzení sběrnice | **další na řadě** |
+| 06_hold | /HOLD a /HLDA (režim BM), zatím bez buzení sběrnice | ověřeno v SAPI |
 | 07_sd | microSD přes SPI1 + FatFS | |
 
 ## Poznámky

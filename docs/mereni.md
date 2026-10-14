@@ -62,3 +62,17 @@ Sestava (2026-10-14): JPR-1V (ECMON v PicoROM), AND-1V (konzole), DSM-1V, ZRD-1V
   - data jsou na sběrnici už před uvolněním RDY, Z80 si je bere až na konci cyklu.
 - Pro Repository API to stačí. Rychlejší odpověď (bez čekacího taktu) by dalo vyhrazené jádro 1 v těsné smyčce,
   jako to dělá MZPico-firmware (`listen_loop`).
+
+## 2026-10-15: /HOLD a /HLDA, režim BM bez buzení sběrnice (06_hold)
+
+- JP1/JP2 na DPI-1L v poloze BM, JP3 na ARB-1C v poloze AEN (JPR-1V je před budiči 8282). ECMON běží.
+- Měřeno čítačem taktů Cortex-M33 (DWT CYCCNT, 6,67 ns), s vypnutými přerušeními:
+  - **/HOLD L → /HLDA L: 373–1 633 ns, medián asi 800 ns.** Z80 pustí sběrnici až na konci rozpracovaného
+    strojového cyklu, proto rozptyl;
+  - **/HOLD H → /HLDA H: 326–386 ns;**
+  - 1 000 žádostí po 10 µs a 200 po 500 µs bez chyby, ECMON běží dál beze změny (12 895 čtení portu 01h za
+    sekundu před i po);
+  - během držení sběrnice /IOR i /IOW vždy H (pull-up), A0–A7 a D0–D7 plavou (náhodné hodnoty), tedy ani
+    Z80, ani budiče 8282 adresy nebudí. Pro buzení sběrnice v režimu BM dobré znamení.
+- Poučení: první spuštění funkce z flash (XIP cache) trvalo déle (držení 12,5 µs místo 10 µs, uvolnění 2,1 µs).
+  Časově kritický kód patří do RAM (`__not_in_flash_func`) a nesmí volat funkce z flash.

@@ -35,6 +35,8 @@ v `docs/mereni.md`. Údaje doplňovat s datem.
 | odpověď ARM přes přerušení PIO | RDY v L asi **464 ns**, občas až 1,7 µs (souběh s jiným přerušením, např. USB) | 05_wait |
 | /IOR s jedním čekacím taktem | 864 ns (bez WAIT 616 ns) | 05_wait |
 | po uvolnění RDY Z80 dokončí cyklus | za 280–540 ns | 05_wait |
+| **/HOLD L → /HLDA L** (Z80 pustí sběrnici) | **373–1 633 ns**, medián asi 800 ns (konec strojového cyklu) | 06_hold |
+| **/HOLD H → /HLDA H** (Z80 zase běží) | **326–386 ns** | 06_hold |
 
 ## Co z toho plyne pro firmware
 
@@ -44,3 +46,6 @@ v `docs/mereni.md`. Údaje doplňovat s datem.
   Kratší odezva by šla s vyhrazeným jádrem v těsné smyčce (MZPico-firmware, `listen_loop`).
 - RDY se musí stáhnout do zhruba 300 ns po začátku /IOR. PIO to dělá za 90 ns.
 - Dlouhý WAIT nevadí paměti RAM-1V (SRAM), ale zdrží přerušení a příjem na DSM-1V. Při WAIT nejde resetovat.
+- Režim BM: na sběrnici je potřeba počítat až 1,6 µs na její získání a 0,4 µs na vrácení. Vlastní I/O cyklus
+  (strobe 300–500 ns) je proti tomu krátký, dávky proto dělat delší než jeden bajt, ale do stovek µs.
+- Časově kritický kód na ARM spouštět z RAM (`__not_in_flash_func`), první běh z flash přes XIP cache je pomalejší.
