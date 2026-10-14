@@ -70,7 +70,7 @@ Licence: GPLv3 (`LICENSE`), stejně jako hardware. Kód převzatý z Unicardu (G
 | 05_wait | RDY: čekací stav, odpověď z ARM v přerušení | ověřeno v SAPI, waittest PASSED |
 | 06_hold | /HOLD a /HLDA (režim BM), zatím bez buzení sběrnice | ověřeno v SAPI |
 | 07_sd | microSD přes SPI1 + FatFs (CS na GND) | ověřeno, sdtest PASSED |
-| 08_int | /INT0 a /INTA (JP1/JP2 v INT) | **další na řadě** |
+| 08_int | /INT0 a /INTA (JP1/JP2 v INT), IM 1 | ověřeno v SAPI, inttest PASSED |
 
 ## Poznámky
 

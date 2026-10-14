@@ -92,3 +92,16 @@ Sestava (2026-10-14): JPR-1V (ECMON v PicoROM), AND-1V (konzole), DSM-1V, ZRD-1V
   Diagnóza přes Debug Probe (OpenOCD + GDB z příkazové řádky: `pc 0xeffffffe`, „ARM M in lockup state“).
   Pico zamrzlo s otevřeným COM14 a Windows pak port odmítal (chyba 31) i po resetu přes SWD.
   Pomohlo až odpojit a zapojit USB.
+
+## 2026-10-15: přerušení /INT0 a /INTA (08_int)
+
+- JP1/JP2 na DPI-1L v poloze INT. Testovací ROM `z80/inttest.asm`: IM 1, zásobník 0BF00h, smyčka `JR $`, obsluha
+  na 0038h počítá přerušení a počet zapíše na B1h (čte ho sniffer).
+- Pico stáhne /INT0 a pustí ho hned, jak uvidí sestupnou hranu /INTA (úrovňové přerušení Z80 se nesmí přijmout
+  dvakrát).
+- **`inttest` PASSED:** 1 000 přerušení, každé s hlášením obsluhy ve správném pořadí, žádné navíc.
+- **/INT0 L → /INTA L: 1,0–4,0 µs, medián 1,3 µs** (Z80 dokončí rozpracovanou instrukci, `JR $` má 12 T = 3 µs,
+  pak cyklus INTA). Měřeno čítačem DWT z Pico.
+- Saleae (0,54 s, 400 přerušení): na každé přerušení přesně 1× /IOW (hlášení), 4× /MW (PC a AF do zásobníku),
+  4× /MR (AF a RET ze zásobníku). /INT0 ani /INTA na kanálech DKS-1 nejsou (kanál 9 je tichý), lze je připojit
+  volnou sondou na lištu J4 DPI-1L.

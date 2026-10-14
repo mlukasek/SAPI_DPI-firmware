@@ -37,6 +37,7 @@ v `docs/mereni.md`. Údaje doplňovat s datem.
 | po uvolnění RDY Z80 dokončí cyklus | za 280–540 ns | 05_wait |
 | **/HOLD L → /HLDA L** (Z80 pustí sběrnici) | **373–1 633 ns**, medián asi 800 ns (konec strojového cyklu) | 06_hold |
 | **/HOLD H → /HLDA H** (Z80 zase běží) | **326–386 ns** | 06_hold |
+| **/INT0 L → /INTA L** (Z80 přijme přerušení) | **1,0–4,0 µs**, medián 1,3 µs (dokončení instrukce, smyčka `JR $`) | 08_int |
 | microSD (SPI1 25 MHz, FatFs, bloky 4 KB) | zápis asi 2,1 MB/s, čtení asi 1,9 MB/s i s porovnáním; init karty 243 ms | 07_sd |
 
 ## Co z toho plyne pro firmware
