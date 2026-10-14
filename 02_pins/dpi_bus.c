@@ -18,7 +18,10 @@ void dpi_bus_init_passive(void) {
         gpio_disable_pulls(pin);
         gpio_set_input_hysteresis_enabled(pin, true);   // Schmitt trigger, cleaner edges from TTL
         gpio_set_slew_rate(pin, GPIO_SLEW_RATE_SLOW);    // only matters once we drive the pin
-        gpio_set_drive_strength(pin, GPIO_DRIVE_STRENGTH_2MA);
+        // open-drain lines pull against pull-ups (1k RDY and /INT0|/HOLD, 10k + 20 uF behind /RTL):
+        // strongest drive for a low VOL (navrh.md rule 5); data pins get 8 mA in later steps
+        bool open_drain = (pin == DPI_PIN_RDY || pin == DPI_PIN_INT_HOLD || pin == DPI_PIN_RTL);
+        gpio_set_drive_strength(pin, open_drain ? GPIO_DRIVE_STRENGTH_12MA : GPIO_DRIVE_STRENGTH_2MA);
 
         // gpio_init(): direction = input, output value = 0, function = SIO (software controlled).
         // gpio_set_function() inside it also enables the input buffer and removes the pad isolation.
@@ -50,7 +53,7 @@ void dpi_bus_print(uint32_t pins) {
 //
 // 1. Every bus pin gets the internal pull-up (~50k to 3.3 V). Nothing else is connected outside SAPI,
 //    so every pin must read 1. A pin reading 0 is shorted to GND.
-// 2. One pin at a time is actively pulled low (output 0, weakest drive strength 2 mA).
+// 2. One pin at a time is actively pulled low (output 0, 2 mA drive, 12 mA on the open-drain pins).
 //    - the pin itself must read 0, otherwise it is shorted to 3.3 V (or 5 V)
 //    - every other pin must stay 1, a pin reading 0 is shorted to the driven pin
 //

@@ -7,7 +7,8 @@ Konzole na USB (COM port Pico, u Martina COM14). Příkazy se potvrzují Enterem
 | `help` | seznam příkazů |
 | `pins` | jednou vypíše všechny signály sběrnice |
 | `watch` | vypisuje signály při každé změně, zastaví se libovolnou klávesou |
-| `count` | každou sekundu vypíše počet /IOR a /IOW a změny /RES (přerušení GPIO) |
+| `count` | každou sekundu vypíše počet /IOR a /IOW a změny /RES a /RTL (přerušení GPIO) |
+| `rtl` | reset SAPI: stáhne /RTL na 100 ms (jako tlačítko RESET), změří pulz /RES |
 | `padtest` | test zkratů, **jen s kartou mimo SAPI** (při /RES = 1 odmítne) |
 
 ## Co je tu nového
