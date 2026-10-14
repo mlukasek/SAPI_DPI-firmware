@@ -34,7 +34,8 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3.
 
 - `NN_nazev/`: výukové kroky, každý samostatný CMake projekt (Pico SDK 2.3.1, `PICO_BOARD pico2_w`) s README.
   Společné soubory (`dpi_bus.c/h`) se zatím kopírují do každého kroku.
-- `z80/`: testovací ROM (pasmo). `docs/plan.md` plán, `docs/mereni.md` výsledky, `docs/pracoviste.md` pracoviště.
+- `z80/`: testovací ROM (pasmo). `docs/plan.md` plán, `docs/mereni.md` výsledky, `docs/casovani.md` **časování
+  sběrnice a odezvy DPI-1L (při měření doplňovat)**, `docs/pracoviste.md` pracoviště.
 - Hardware a pravidla pro firmware (mapa GPIO, open-drain, /RES, BM): `..\SAPI_DPI-1L\docs\navrh.md`.
 - Pracoviště (sestava, COM porty, PicoROM, Saleae, emulátor): `docs/pracoviste.md`. Starší měřicí skripty:
   `..\SAPIemu\tools\hwbench\`. Ověřování v emulátoru jen s release `..\SAPIemu-release\` (alpha 0.5.0).

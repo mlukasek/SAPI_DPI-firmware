@@ -1,0 +1,46 @@
+# Časování sběrnice SAPI-1 a odezvy DPI-1L (referenční údaje pro vývoj)
+
+Naměřeno na skutečné sestavě (JPR-1V, ECMON, TURBO 4 MHz, Saleae Logic Pro 16 na DKS-1, 125 MS/s, rozlišení 8 ns)
+a z dřívějších měření v SAPIemu (`..\SAPIemu\docs\zmeny-podle-hw.md`). Postup a surové výsledky jsou
+v `docs/mereni.md`. Údaje doplňovat s datem.
+
+## Sběrnice (JPR-1V)
+
+| Údaj | Hodnota | Zdroj |
+|---|---|---|
+| hodiny CPU | 4,000 MHz (TURBO), jinak 2 MHz; takt T = 250 / 500 ns | SAPIemu |
+| hodiny sběrnice Φ2 | vždy 2 MHz | SAPIemu |
+| /IOR (IN bez WAIT) v L | **608–624 ns** při 4 MHz (2,5 T) | 2026-10-15 |
+| /IOW (OUT) v L | 0,62 µs při 4 MHz | SAPIemu |
+| kdy Z80 vzorkuje /WAIT v I/O cyklu | na sestupné hraně automatického TW, asi 300 ns po začátku /IOR při 4 MHz | výpočet, Z80 |
+| kdy Z80 bere data při IN | na sestupné hraně T3, těsně před koncem /IOR | Z80 |
+| STSTB | kladný pulz 88–96 ns u paměťových a I/O cyklů a INTA | SAPIemu |
+| RDY: náběžná hrana | asi 140 ns (10–90 %), open-collector s pull-up 1k na JPR-1V | SAPIemu |
+| pulz /RES (tlačítko i /RTL) | 6,2 µs (analyzátor), z přerušení Pico asi 5 µs | SAPIemu, 2026-10-14 |
+| /RES po stažení /RTL z DPI-1L (přes R1 330 Ω) | **20,7 ms** (vybíjení 20 µF + synchronizace s /M1) | 2026-10-14 |
+| návrat /RTL po uvolnění | pomalý, 20 µF a 10k, τ ≈ 200 ms (10 ms po uvolnění ještě L) | 2026-10-14 |
+| /RES po zapnutí | asi 350 ms (MCP100) | navrh.md |
+| ECMON v klidu | asi 12 900 čtení portu 01h za sekundu | 2026-10-14 |
+| smyčka IN + OUT (porttest) | 80 000 čtení za sekundu, jedno čtení asi každých 12,5 µs | 2026-10-15 |
+
+## Odezva DPI-1L (Pico 2 W, 150 MHz, PIO bez synchronizátoru vstupů)
+
+| Údaj | Hodnota | Krok |
+|---|---|---|
+| jedna instrukce PIO | 6,67 ns | – |
+| odposlech: vzorek dat před koncem strobe | nejvýš 27 ns (4 instrukce) | 03_sniffer |
+| **IN čistě z PIO: data platná na sběrnici** | **120–128 ns** po sestupné hraně /IOR (14 instrukcí = 93 ns + pad, RN1, sběrnice); rezerva do konce /IOR asi 480 ns | 04_port_in |
+| uvolnění D0–D7 po konci /IOR | 3 instrukce (20 ns); další změna dat na sběrnici nejdřív za 280 ns | 04_port_in |
+| **RDY v L po začátku /IOR** | **88–96 ns** (8 instrukcí = 53 ns + výstup) | 05_wait |
+| odpověď ARM přes přerušení PIO | RDY v L asi **464 ns**, občas až 1,7 µs (souběh s jiným přerušením, např. USB) | 05_wait |
+| /IOR s jedním čekacím taktem | 864 ns (bez WAIT 616 ns) | 05_wait |
+| po uvolnění RDY Z80 dokončí cyklus | za 280–540 ns | 05_wait |
+
+## Co z toho plyne pro firmware
+
+- **Odpověď na IN z PIO stíhá bez WAIT s velkou rezervou** (data za 128 ns, Z80 je bere za 600 ns).
+  Registry, které zná PIO předem (stav, data z FIFO), WAIT nepotřebují.
+- **Když odpověď počítá ARM, je WAIT nutný.** Latence přerušení (asi 0,5 µs) je delší než zbytek cyklu.
+  Kratší odezva by šla s vyhrazeným jádrem v těsné smyčce (MZPico-firmware, `listen_loop`).
+- RDY se musí stáhnout do zhruba 300 ns po začátku /IOR. PIO to dělá za 90 ns.
+- Dlouhý WAIT nevadí paměti RAM-1V (SRAM), ale zdrží přerušení a příjem na DSM-1V. Při WAIT nejde resetovat.
