@@ -40,6 +40,7 @@ pico_enable_stdio_uart(hello 0)
 
 target_link_libraries(hello
     pico_stdlib
+    pico_unique_id         # pico_get_unique_board_id_string()
     pico_cyw43_arch_none   # the Pico W LED is wired to the CYW43 Wi-Fi chip; Wi-Fi itself is not needed
 )
 
