@@ -99,9 +99,12 @@ Každý krok má: cíl → co se naučíme → co postavíme → ověření.
   - `pins`: stav všech signálů pojmenovaně (A, D, /IOR, /IOW, /RES, RDY, /HOLD, /HLDA, /RTL);
   - `watch`: výpis při změně.
 - **Test zkratů (jen mimo SAPI, příkaz `padtest`):**
-  - Postupně na jednom pinu zapne pull-up a na ostatních pull-down, pak přečte všechny piny.
+  - Na všech pinech zapne pull-up, pak postupně jeden pin aktivně stáhne do L (výstup, slabý proud 2 mA)
+    a přečte všechny ostatní. Na vlastním pinu ověří, že opravdu čte L.
   - Odhalí zkrat mezi piny, na GND a na 3V3 i za RN1, až na straně konektoru FRB.
   - Pull rezistory (~50k) jsou proti 100 Ω zanedbatelné.
+  - **Pull-down nepoužívat:** Pico na DPI-1L má RP2350 **A2** (zjištěno v kroku 1, CHIP_ID 0x20004927)
+    a erratum E9 dělá interní pull-down nespolehlivým (pin zůstane kolem 2,2 V a čte se jako 1).
 - Výklad: pady RP2350, izolace po resetu, 5V tolerance jen při napájeném IOVDD, proč na sběrnici nedávat
   pull rezistory.
 - Ověření:
