@@ -10,6 +10,7 @@ v podsložce `NN_nazev/` a má vlastní README s výkladem.
 
 Kde co je:
 - **Stav, plán fáze 1 a výhled fáze 2:** `docs/plan.md` (tabulka stavu je nahoře).
+- **Mapa I/O portů všech karet SAPI-1 a volba portů DPI:** `docs/porty.md`.
 - **Výsledky měření na SAPI:** `docs/mereni.md`. **Časování sběrnice a odezvy DPI-1L** (referenční tabulka):
   `docs/casovani.md`.
 - **Laboratorní pracoviště** (sestava, COM porty, PicoROM, pravidla pro testovací ROM, Saleae, emulátor):
