@@ -16,7 +16,7 @@ komunikace **česky**, kód a identifikátory anglicky, komentáře česky.
 
 ## Kde co je
 
-- `NN_nazev/`: výukové kroky, každý samostatný CMake projekt (Pico SDK 2.2.0, `PICO_BOARD pico2_w`).
+- `NN_nazev/`: výukové kroky, každý samostatný CMake projekt (Pico SDK 2.3.1, `PICO_BOARD pico2_w`).
 - Hardware a pravidla pro firmware (mapa GPIO, open-drain, /RES, BM): `..\SAPI_DPI-1L\docs\navrh.md`.
 - Laboratorní sestava (PicoROM v JPR-1V, COM13 DSM-1V 9600 Bd, Saleae): `..\SAPIemu\tools\hwbench\`.
 - Vzor architektury (Pico bez logiky na sběrnici Z80, Repository API z Unicardu): `..\MZPico-firmware`.
@@ -27,11 +27,11 @@ Nástroje jsou v `~/.pico-sdk` (nejsou v PATH). Git Bash, ve složce kroku:
 
 ```sh
 P=~/.pico-sdk
-export PATH="$P/cmake/v3.31.5/bin:$P/ninja/v1.12.1:$P/toolchain/14_2_Rel1/bin:$PATH"
+export PATH="$P/cmake/v4.3.4/bin:$P/ninja/v1.13.2:$P/toolchain/15_2_Rel1/bin:$PATH"
 cmake -S . -B build -G Ninja && cmake --build build
 ```
 
-Nahrání: `~/.pico-sdk/picotool/2.2.0-a4/picotool/picotool.exe load -f -x build/<x>.uf2`.
+Nahrání: `~/.pico-sdk/picotool/2.3.1/picotool/picotool.exe load -f -x build/<x>.uf2`.
 
 ## Bezpečnost sběrnice (dodržovat v každém kroku)
 

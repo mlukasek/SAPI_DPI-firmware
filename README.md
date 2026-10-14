@@ -11,14 +11,14 @@ v podsložce `NN_nazev/` a má vlastní README s výkladem.
 ## Nástroje
 
 - VS Code a rozšíření **Raspberry Pi Pico** (`raspberry-pi.raspberry-pi-pico`). Rozšíření samo nainstaluje
-  do `~/.pico-sdk` Pico SDK 2.2.0, ARM GCC 14_2_Rel1, CMake, Ninja, picotool a OpenOCD.
+  do `~/.pico-sdk` Pico SDK, ARM GCC, CMake, Ninja, picotool a OpenOCD.
 - Projekt se ve VS Code otevírá jako složka kroku, např. `01_hello`. Rozšíření pozná CMakeLists s blokem
   „DO NOT EDIT … Pico VS Code Extension“ a nabídne Compile a Run.
 - Překlad z příkazové řádky (Git Bash, ve složce kroku):
 
   ```sh
   P=~/.pico-sdk
-  export PATH="$P/cmake/v3.31.5/bin:$P/ninja/v1.12.1:$P/toolchain/14_2_Rel1/bin:$PATH"
+  export PATH="$P/cmake/v4.3.4/bin:$P/ninja/v1.13.2:$P/toolchain/15_2_Rel1/bin:$PATH"
   cmake -S . -B build -G Ninja
   cmake --build build
   ```
@@ -42,6 +42,13 @@ v podsložce `NN_nazev/` a má vlastní README s výkladem.
 | 05_sd | microSD přes SPI1 + FatFS | |
 
 ## Poznámky
+
+- **Import projektu do rozšíření Pico padá na češtině v `CMakeLists.txt`** („Could not import new project“).
+  Generátor `pico_project.py` z rozšíření 0.23.0 čte soubor v kódování Windows cp1252, ne v UTF-8. Možnosti:
+  - nastavit proměnnou prostředí uživatele `PYTHONUTF8=1` a restartovat VS Code;
+  - nebo `.vscode/` zkopírovat z hotového kroku a v bloku „DO NOT EDIT“ v `CMakeLists.txt` nastavit stejné verze.
+    Takhle vznikl krok `01_hello` (SDK 2.3.1, toolchain 15_2_Rel1, picotool 2.3.1).
+- `.vscode/` je v gitu: cesty v něm jsou přes `${userHome}`, takže funguje na každém počítači s `~/.pico-sdk`.
 
 - LED na Pico 2 W není na GPIO RP2350, ale na pinu WL_GPIO0 Wi-Fi čipu CYW43. Proto `pico_cyw43_arch_none`
   a `cyw43_arch_gpio_put(CYW43_WL_GPIO_LED_PIN, …)`. GP23–25 a GP29 jsou na Pico W obsazené rozhraním CYW43.
