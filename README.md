@@ -21,7 +21,8 @@ Licence: GPLv3 (`LICENSE`), stejně jako hardware. Kód převzatý z Unicardu (G
 
 ## Na jiném počítači
 
-1. Naklonovat vedle `SAPI_DPI-1L` (odkazy v dokumentaci počítají se sousedními složkami v `E:\SAPI_GIT\`).
+1. Naklonovat vedle `SAPI_DPI-1L` (odkazy v dokumentaci počítají se sousedními složkami v `E:\SAPI_GIT\`)
+   a stáhnout knihovnu FatFs: `git clone --recurse-submodules …`, nebo dodatečně `git submodule update --init`.
 2. Nainstalovat VS Code a rozšíření **Raspberry Pi Pico**, **Cortex-Debug** a **C/C++**.
 3. Otevřít složku kroku, např. `03_sniffer`. Rozšíření podle bloku „DO NOT EDIT“ v `CMakeLists.txt` nabídne
    stažení SDK 2.3.1, toolchainu 15_2_Rel1 a picotoolu 2.3.1 do `~/.pico-sdk`.
