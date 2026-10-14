@@ -51,8 +51,7 @@ Kroky 01–08 zůstanou, jak jsou (výuka, ověřené).
   - při zápisu 63h Pico vždy zachová bity 6 a 7 z posledního zápisu Z80 (MAP1/MAP2);
   - po dávce vrátí 61h a 62h tak, aby čítač ukazoval tam, kde ho Z80 nechal (poslední zápis + počet přístupů na 60h,
     jen v rámci stránky), a 63h na poslední hodnotu;
-  - když od resetu Z80 do 63h nezapsal, stav MAP neznáme. Pak se záloha spustí jen po potvrzení, nebo se 63h zjistí
-    jinak (otevřená otázka);
+  - když od resetu Z80 do 63h nezapsal, platí **MAP1 = MAP2 = 0** (podle autora „MAP 0 0 bývá obvykle vždy RAM“);
   - zálohu dělat, když systém stojí (prompt CP/M nebo menu ECMON), ne během přenosu z RAM disku.
 - Výstup:
   - soubor na microSD (`ZRMD/ZRD-1V_zaloha_<datum>.bin`, 4 MB);
@@ -86,7 +85,6 @@ Kroky 01–08 zůstanou, jak jsou (výuka, ověřené).
 
 ## Otevřené otázky
 
-- Stav MAP1/MAP2 (RAM-1V), když Z80 od resetu nezapsal do 63h: dá se zjistit čtením (RAM-1V MAP jen zapisuje)?
 - Používá CP/M ZRD-1V i mimo boot (disk A:), a tedy může zálohu narušit souběžný přístup? (pravděpodobně ano,
   záloha jen v klidu)
 - Formát záznamu ZRMD na SD: shodný s obrazy autora (lineární 4 MB, jako SAPIemu).
