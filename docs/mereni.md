@@ -38,8 +38,7 @@ Sestava (2026-10-14): JPR-1V (ECMON v PicoROM), AND-1V (konzole), DSM-1V, ZRD-1V
   (druhý bajt instrukce `IN A,(C)` = ED 78 zůstane na sběrnici), shodně se SAPIemu.
 - **`porttest` PASSED:** Pico vystavuje 00, 01, 02…, 1 022 ozvěn bez chyby, všechny výstupy D0–D7 v 0 i v 1.
 - **Saleae (DKS-1, 125 MS/s, TURBO 4 MHz):**
-  - kanály: 2 = /IOR, 3 = /IOW, 4/5/10/11 = data (podle dřívějších poznámek DB1–DB4; vzory 55h a AAh potvrdily
-    jen střídání lichý/sudý bit), 6 = /MR, 7 = /MW, 8 = STSTB, 12 = CLK;
+  - kanály: 2 = /IOR, 3 = /IOW, 4/5/10/11 = D1/D2/D3/D4 (potvrdil autor), 6 = /MR, 7 = /MW, 8 = STSTB, 12 = CLK;
   - /IOR v L 608–624 ns;
   - **data od Pico na sběrnici platná 120–128 ns po sestupné hraně /IOR** (PIO 14 instrukcí = 93 ns + pad,
     RN1 a sběrnice), rezerva do konce /IOR asi 480 ns. Odpověď čistě v PIO tedy RDY nepotřebuje;
@@ -105,3 +104,12 @@ Sestava (2026-10-14): JPR-1V (ECMON v PicoROM), AND-1V (konzole), DSM-1V, ZRD-1V
 - Saleae (0,54 s, 400 přerušení): na každé přerušení přesně 1× /IOW (hlášení), 4× /MW (PC a AF do zásobníku),
   4× /MR (AF a RET ze zásobníku). /INT0 ani /INTA na kanálech DKS-1 nejsou (kanál 9 je tichý), lze je připojit
   volnou sondou na lištu J4 DPI-1L.
+- **Saleae s /INT0 a /INTA (2026-10-15, kanály 13 a 14 na J4 DPI-1L, 400 přerušení, `tools/int_timing.py`):**
+  - /INT0 L → /INTA L: 1,00–2,32 µs (analyzátor), z Pico 1,17–2,50 µs (včetně latence smyčky);
+  - **/INTA v L vždy 368 ns** (1,5 taktu), během něj jedna sestupná hrana CLK;
+  - STSTB stoupne 16 ns po začátku /INTA;
+  - **Pico pustí /INT0 88–160 ns po začátku /INTA**, tedy 208–280 ns před koncem /INTA, dávno před `EI; RET`
+    v obsluze;
+  - data D1–D4 na konci /INTA = 1111: v IM 1 nikdo vektor nebudí, sběrnice je v H (při IM 2 by to byl vektor FFh);
+  - 11 jednovzorkových zákmitů (8 ns) na /INT0 bez /INTA až po testu: přeslech do sondy (práh analyzátoru
+    3,3 V, linka s pull-up 1k na 5 V), ne přerušení.

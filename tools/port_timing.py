@@ -2,7 +2,7 @@
 
     python tools/port_timing.py work/cap_55 [work/cap_aa ...]
 
-Channels on DKS-1 (2026-10-15): 2 = /IOR, 3 = /IOW, 4, 5, 10, 11 = four data bits.
+Channels (docs/pracoviste.md): 2 = /IOR, 3 = /IOW, 4, 5, 10, 11 = D1, D2, D3, D4.
 For every /IOR pulse: width, when the data bits stop changing after the falling edge (our data valid on the
 bus), the levels of the data bits just before the rising edge (what the Z80 takes) and the first data edge
 after the rising edge (bus released, next cycle).

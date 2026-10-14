@@ -37,7 +37,9 @@ v `docs/mereni.md`. Údaje doplňovat s datem.
 | po uvolnění RDY Z80 dokončí cyklus | za 280–540 ns | 05_wait |
 | **/HOLD L → /HLDA L** (Z80 pustí sběrnici) | **373–1 633 ns**, medián asi 800 ns (konec strojového cyklu) | 06_hold |
 | **/HOLD H → /HLDA H** (Z80 zase běží) | **326–386 ns** | 06_hold |
-| **/INT0 L → /INTA L** (Z80 přijme přerušení) | **1,0–4,0 µs**, medián 1,3 µs (dokončení instrukce, smyčka `JR $`) | 08_int |
+| **/INT0 L → /INTA L** (Z80 přijme přerušení) | **1,0–2,3 µs** analyzátorem (z Pico 1,0–4,0 µs), dokončení instrukce, smyčka `JR $` | 08_int |
+| **/INTA v L** | **368 ns** (1,5 taktu při 4 MHz), STSTB 16 ns po začátku | 08_int |
+| Pico pustí /INT0 po začátku /INTA | 88–160 ns (smyčka na ARM s vypnutými přerušeními) | 08_int |
 | microSD (SPI1 25 MHz, FatFs, bloky 4 KB) | zápis asi 2,1 MB/s, čtení asi 1,9 MB/s i s porovnáním; init karty 243 ms | 07_sd |
 
 ## Co z toho plyne pro firmware
@@ -50,4 +52,6 @@ v `docs/mereni.md`. Údaje doplňovat s datem.
 - Dlouhý WAIT nevadí paměti RAM-1V (SRAM), ale zdrží přerušení a příjem na DSM-1V. Při WAIT nejde resetovat.
 - Režim BM: na sběrnici je potřeba počítat až 1,6 µs na její získání a 0,4 µs na vrácení. Vlastní I/O cyklus
   (strobe 300–500 ns) je proti tomu krátký, dávky proto dělat delší než jeden bajt, ale do stovek µs.
+- **Vektor IM 2** by Pico muselo vystavit během /INTA (368 ns). PIO s reakcí kolem 100 ns to stihne, ARM přes
+  přerušení ne. Bez vektoru čte Z80 během INTA FFh (pull-upy).
 - Časově kritický kód na ARM spouštět z RAM (`__not_in_flash_func`), první běh z flash přes XIP cache je pomalejší.

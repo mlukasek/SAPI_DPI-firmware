@@ -2,7 +2,7 @@
 
     python tools/wait_timing.py work/cap_wait0 [work/cap_wait20 ...]
 
-Channels on DKS-1: 1 = RDY, 2 = /IOR, 4, 5, 10, 11 = data bits (DB1-DB4).
+Channels (docs/pracoviste.md): 1 = RDY, 2 = /IOR, 4, 5, 10, 11 = D1, D2, D3, D4.
 For every /IOR pulse that has a RDY pulse inside: /IOR fall -> RDY fall (how fast the PIO stops the Z80),
 RDY low time (ARM answer), RDY rise -> /IOR rise (the Z80 finishing the cycle), last data edge before
 the RDY rise (data on the bus before the Z80 is released).

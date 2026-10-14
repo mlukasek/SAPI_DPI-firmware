@@ -50,8 +50,21 @@ Reset jde i z DPI-1L příkazem `rtl` (kroky 02 a 03). Vypnutí SAPI vrátí ECM
 ## Saleae Logic Pro 16
 
 Logic 2 (2.4.48) se spouští jen na měření. Automation API je na portu 10430, MCP na `http://127.0.0.1:10530/mcp`.
-Postupy a skripty z dřívějších měření jsou v `E:\SAPI_GIT\SAPIemu\tools\hwbench\` (`bench.py`). Mapování kanálů
-na DKS-1 před každým měřením ověřit u autora. Sondy jdou připojit i přímo na lišty J3/J4 na DPI-1L.
+
+Kanály (od autora 2026-10-15, sondy na DKS-1, kromě 13 a 14 na liště J4 DPI-1L):
+
+| Kanál | Signál | Kanál | Signál |
+|---|---|---|---|
+| 0 | /RES | 8 | STSTB |
+| 1 | RDY | 9 | /INT1 |
+| 2 | /IOR | 10 | D3 |
+| 3 | /IOW | 11 | D4 |
+| 4 | D1 | 12 | CLK |
+| 5 | D2 | 13 | /INT0 (J4 na DPI-1L) |
+| 6 | /MR | 14 | /INTA (J4 na DPI-1L; s JP2 v BM je na tomto pinu /HLDA) |
+| 7 | /MW | 15 | volný |
+Postupy a skripty z dřívějších měření jsou v `E:\SAPI_GIT\SAPIemu\tools\hwbench\` (`bench.py`). Před měřením
+ověřit, jestli se zapojení nezměnilo. Sondy jdou připojit i přímo na lišty J3/J4 na DPI-1L.
 
 ## Emulátor
 
