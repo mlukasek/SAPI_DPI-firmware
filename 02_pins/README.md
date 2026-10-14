@@ -7,7 +7,8 @@ Konzole na USB (COM port Pico, u Martina COM14). Příkazy se potvrzují Enterem
 | `help` | seznam příkazů |
 | `pins` | jednou vypíše všechny signály sběrnice |
 | `watch` | vypisuje signály při každé změně, zastaví se libovolnou klávesou |
-| `padtest` | test zkratů, **jen s kartou mimo SAPI** |
+| `count` | každou sekundu vypíše počet /IOR a /IOW a změny /RES (přerušení GPIO) |
+| `padtest` | test zkratů, **jen s kartou mimo SAPI** (při /RES = 1 odmítne) |
 
 ## Co je tu nového
 
@@ -21,6 +22,11 @@ Konzole na USB (COM port Pico, u Martina COM14). Příkazy se potvrzují Enterem
 - **`gpio_get_all()`** přečte registr SIO GPIO_IN, tedy všechny piny ve stejném okamžiku.
 - **Neblokující konzole:** `getchar_timeout_us(0)` se vrátí hned, takže smyčka mezitím bliká LED a hlídá piny.
   LED nepoužívá `sleep_ms()`, ale porovnává čas (`time_reached()`).
+
+- **Přerušení GPIO** (`count`): hardware si hranu na pinu zapamatuje, takže se neztratí ani pulz /RES 6 µs
+  nebo strobe /IOW 0,6 µs. `watch` je naopak jen dotazování ve smyčce a krátké pulzy nevidí.
+  - SDK má pro všechny GPIO jednu obsluhu (callback) na jádro, dostane číslo pinu a druh události.
+  - Obsluha musí být krátká, běží při každé hraně.
 
 ## Test zkratů (`padtest`)
 
