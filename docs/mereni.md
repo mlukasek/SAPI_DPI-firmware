@@ -113,3 +113,24 @@ Sestava (2026-10-14): JPR-1V (ECMON v PicoROM), AND-1V (konzole), DSM-1V, ZRD-1V
   - data D1–D4 na konci /INTA = 1111: v IM 1 nikdo vektor nebudí, sběrnice je v H (při IM 2 by to byl vektor FFh);
   - 11 jednovzorkových zákmitů (8 ns) na /INT0 bez /INTA až po testu: přeslech do sondy (práh analyzátoru
     3,3 V, linka s pull-up 1k na 5 V), ne přerušení.
+
+## 2026-10-15: první cykly bus masteru (09_bm_io)
+
+- JP1/JP2 v BM, JP3 na ARB-1C v AEN, CP/M běží. Pico bere sběrnici (`common/bm.c`), A0–A7, /IOR, /IOW a D0–D7
+  budí ze SIO (bit-bang z RAM, prodlevy čítačem DWT), 8 mA, pomalé hrany.
+- `bmout b1 5a`: sniffer vidí na sběrnici přesně `W B1 5A`. `bmin 11`: stav DSM-1V **7Fh** (TBRE = 1, DR = 0,
+  bity 5–0 = 1), odpovídá skutečná karta. `bmin b5` (neobsazený port): náhodné hodnoty, během /HLDA sběrnici nikdo
+  nedrží (Z80 i 74LS245 na JPR-1V jsou odpojené), na rozdíl od běžného provozu, kde Z80 čte poslední bajt.
+- **`bmtest 300` PASSED** (každá relace: zápis čítače na B1h a čtení 11h), CP/M běží dál beze změny.
+- **Saleae (kanály 13 /HOLD a 14 /HLDA na DKS-1):**
+  - /HOLD L → /HLDA L: 272–1 488 ns, medián 768 ns;
+  - /HLDA L → první strobe Pico: 480–520 ns (jednou 2,7 µs);
+  - **/IOW z Pico 680–688 ns, /IOR 688–696 ns** (nastaveno 600 ns, zbytek je režie GPIO a pomalá hrana);
+  - konec posledního strobe → uvolnění /HOLD: 352–368 ns; /HOLD H → /HLDA H: 152–408 ns;
+  - D1–D4 na sběrnici při zápisech 300 z 300 správně, při čtení 1111 (7Fh) 300 z 300;
+  - **žádný /MR ani /MW Z80 během /HLDA.**
+- **Zjištění: při vypnutém SAPI čte /RES 1.** 74LS125 na JPR-1V není napájený, vstup plave a na RP2350 A2
+  (erratum E9) se čte jako 1. Samotné /RES tedy na rozpoznání vypnutého SAPI nestačí. Při vypnutí čtou /IOR, /IOW,
+  RDY, /HOLD a /RTL 0 (pull-upy bez napájení). Nová funkce `dpi_bus_sapi_running()`: /RES = 1 a zároveň ne obě
+  /IOR a /IOW v 0 (běžící Z80 je nikdy nestáhne obě). Používá ji `bm_begin()`. Pojistky v krocích 04 a 05
+  (přerušení na sestupnou hranu /RES) spoléhají na to, že /RES při vypínání spadne (MCP100), než začne plavat.

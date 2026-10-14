@@ -1,5 +1,14 @@
 # Fáze 2: bus master, ZRD-1V a Repository API (návrh 2026-10-15)
 
+## Stav
+
+| Krok | Stav |
+|---|---|
+| `common/` (dpi_bus, sniffer, console, bm) | hotovo 2026-10-15 |
+| 09_bm_io | hotovo 2026-10-15, `bmtest` PASSED, strobe 680–696 ns, žádný cyklus Z80 během /HLDA |
+| **10_zrd_read** | **další na řadě** |
+| 11_zrd_write, 12_repo | čeká |
+
 ## Cíl
 
 1. Pico jako **bus master** (režim BM) čte a zapisuje porty jiných karet.

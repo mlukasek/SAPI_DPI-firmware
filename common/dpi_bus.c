@@ -1,0 +1,118 @@
+// DPI-1L bus pins: passive configuration, decoded print, short circuit test
+
+#include <stdio.h>
+#include "pico/stdlib.h"
+#include "hardware/gpio.h"
+#include "dpi_bus.h"
+
+static const char *const pin_names[DPI_PIN_COUNT] = {
+    "D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7",
+    "A0", "A1", "A2", "A3", "A4", "A5", "A6", "A7",
+    "/IOR", "/IOW", "RDY", "/INT0|/HOLD", "/INTA|/HLDA", "/RES", "/RTL",
+};
+
+void dpi_bus_init_passive(void) {
+    for (uint pin = 0; pin < DPI_PIN_COUNT; pin++) {
+        // Pad settings first, while the pad is still isolated after reset:
+        // after reset every pad has its pull-down enabled; we want no pulls at all on the bus.
+        gpio_disable_pulls(pin);
+        gpio_set_input_hysteresis_enabled(pin, true);   // Schmitt trigger, cleaner edges from TTL
+        gpio_set_slew_rate(pin, GPIO_SLEW_RATE_SLOW);    // only matters once we drive the pin
+        // open-drain lines pull against pull-ups (1k RDY and /INT0|/HOLD, 10k + 20 uF behind /RTL):
+        // strongest drive for a low VOL (navrh.md rule 5); data pins get 8 mA in later steps
+        bool open_drain = (pin == DPI_PIN_RDY || pin == DPI_PIN_INT_HOLD || pin == DPI_PIN_RTL);
+        gpio_set_drive_strength(pin, open_drain ? GPIO_DRIVE_STRENGTH_12MA : GPIO_DRIVE_STRENGTH_2MA);
+
+        // gpio_init(): direction = input, output value = 0, function = SIO (software controlled).
+        // gpio_set_function() inside it also enables the input buffer and removes the pad isolation.
+        gpio_init(pin);
+    }
+}
+
+uint32_t dpi_bus_read(void) {
+    // One read of the SIO GPIO_IN register gives all pins at the same moment.
+    return gpio_get_all() & DPI_BUS_MASK;
+}
+
+bool __not_in_flash_func(dpi_bus_sapi_running)(void) {
+    uint32_t pins = gpio_get_all();
+    bool res_high = (pins >> DPI_PIN_RES) & 1u;
+    bool strobes_both_low = !((pins >> DPI_PIN_IOR) & 1u) && !((pins >> DPI_PIN_IOW) & 1u);
+    return res_high && !strobes_both_low;
+}
+
+static inline unsigned bit(uint32_t pins, uint pin) {
+    return (pins >> pin) & 1u;
+}
+
+void dpi_bus_print(uint32_t pins) {
+    unsigned d = (pins >> DPI_PIN_D0) & 0xFFu;
+    unsigned a = (pins >> DPI_PIN_A0) & 0xFFu;
+    printf("D=%02X A=%02X /IOR=%u /IOW=%u RDY=%u /INT0|/HOLD=%u /INTA|/HLDA=%u /RES=%u /RTL=%u  (raw %06lX)\n",
+           d, a,
+           bit(pins, DPI_PIN_IOR), bit(pins, DPI_PIN_IOW), bit(pins, DPI_PIN_RDY),
+           bit(pins, DPI_PIN_INT_HOLD), bit(pins, DPI_PIN_INTA_HLDA),
+           bit(pins, DPI_PIN_RES), bit(pins, DPI_PIN_RTL),
+           (unsigned long)pins);
+}
+
+// Short circuit test. ONLY with the card OUTSIDE SAPI!
+//
+// 1. Every bus pin gets the internal pull-up (~50k to 3.3 V). Nothing else is connected outside SAPI,
+//    so every pin must read 1. A pin reading 0 is shorted to GND.
+// 2. One pin at a time is actively pulled low (output 0, 2 mA drive, 12 mA on the open-drain pins).
+//    - the pin itself must read 0, otherwise it is shorted to 3.3 V (or 5 V)
+//    - every other pin must stay 1, a pin reading 0 is shorted to the driven pin
+//
+// The test also sees through RN1 (100 R is nothing compared to 50k) up to the FRB connector.
+// Pull-downs are deliberately not used: our Pico has RP2350 A2 and erratum E9 makes the internal
+// pull-down unreliable (the pin can stay at ~2.2 V and read as 1). The pull-up works fine on A2.
+int dpi_bus_padtest(void) {
+    int problems = 0;
+
+    dpi_bus_init_passive();
+    for (uint pin = 0; pin < DPI_PIN_COUNT; pin++) {
+        gpio_pull_up(pin);
+    }
+    sleep_us(200);  // ~50k * ~20 pF = 1 us time constant, 200 us is plenty
+
+    // step 1: all pins must be high
+    uint32_t idle = dpi_bus_read();
+    uint32_t stuck_low = ~idle & DPI_BUS_MASK;
+    for (uint pin = 0; pin < DPI_PIN_COUNT; pin++) {
+        if (bit(stuck_low, pin)) {
+            printf("  %-12s reads 0 with pull-up: short to GND?\n", pin_names[pin]);
+            problems++;
+        }
+    }
+
+    // step 2: pull one pin low, look at all the others
+    for (uint pin = 0; pin < DPI_PIN_COUNT; pin++) {
+        if (bit(stuck_low, pin)) {
+            continue;   // already reported, would only repeat the same finding
+        }
+
+        gpio_set_dir(pin, GPIO_OUT);    // output value is 0 since gpio_init()
+        sleep_us(100);
+        uint32_t now = dpi_bus_read();
+        gpio_set_dir(pin, GPIO_IN);     // release, the pull-up brings it back to 1
+        sleep_us(100);
+
+        if (bit(now, pin)) {
+            printf("  %-12s cannot be pulled low: short to 3.3 V / 5 V?\n", pin_names[pin]);
+            problems++;
+        }
+
+        // pins that went low together with 'pin' (ignore the ones low all the time)
+        uint32_t followers = ~now & ~stuck_low & DPI_BUS_MASK & ~(1u << pin);
+        for (uint other = pin + 1; other < DPI_PIN_COUNT; other++) {   // report each pair only once
+            if (bit(followers, other)) {
+                printf("  %-12s is shorted to %s\n", pin_names[pin], pin_names[other]);
+                problems++;
+            }
+        }
+    }
+
+    dpi_bus_init_passive();     // back to inputs without pulls
+    return problems;
+}

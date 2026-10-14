@@ -2,7 +2,7 @@
 
     python tools/int_timing.py work/cap_int
 
-Channels (docs/pracoviste.md): 13 = /INT0, 14 = /INTA (both on J4 of DPI-1L), 8 = STSTB, 12 = CLK,
+Channels (docs/pracoviste.md): 13 = /INT0, 14 = /INTA (on DKS-1 while measuring 08_int), 8 = STSTB, 12 = CLK,
 4/5/10/11 = D1-D4, 6 = /MR, 7 = /MW, 3 = /IOW.
 For every /INT0 pulse: /INT0 fall -> /INTA fall (Z80 accepts), /INTA width, /INTA fall -> /INT0 rise (the Pico
 releases the request), /INT0 rise relative to the /INTA rise (must be before the handler can re-enable),

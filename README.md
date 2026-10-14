@@ -72,6 +72,9 @@ Licence: GPLv3 (`LICENSE`), stejně jako hardware. Kód převzatý z Unicardu (G
 | 06_hold | /HOLD a /HLDA (režim BM), zatím bez buzení sběrnice | ověřeno v SAPI |
 | 07_sd | microSD přes SPI1 + FatFs (CS na GND) | ověřeno, sdtest PASSED |
 | 08_int | /INT0 a /INTA (JP1/JP2 v INT), IM 1 | ověřeno v SAPI, inttest PASSED |
+| **fáze 2** | (`docs/plan_faze2.md`, společný kód v `common/`) | |
+| 09_bm_io | první cykly bus masteru (zápis, čtení cizích karet) | ověřeno v SAPI, bmtest PASSED |
+| 10_zrd_read | záloha ZRD-1V na microSD a do PC | **další na řadě** |
 
 ## Poznámky
 

@@ -1,0 +1,31 @@
+// Bus master: the Pico takes the bus from the Z80 (/HOLD, /HLDA) and runs its own I/O cycles
+// (JP1/JP2 on DPI-1L in BM, JP3 on ARB-1C in AEN). Rules BM 1-8 from SAPI_DPI-1L/docs/navrh.md.
+//
+// Usage, everything between begin and end runs with interrupts off and must stay short (rule 5):
+//   const char *err = bm_begin();
+//   if (!err) { bm_out(0xB1, 0x5A); uint8_t s = bm_in(0x11); err = bm_end(); }
+
+#pragma once
+
+#include <stdint.h>
+#include <stdbool.h>
+
+// Once after dpi_bus_init_passive(): drive strength of A0-A7, /IOR, /IOW, cycle counter.
+void bm_init(void);
+
+// Take the bus: checks /RES and /HLDA, pulls /HOLD, waits for /HLDA (timeout 2 ms), then drives
+// /IOR and /IOW high and A0-A7. Returns NULL or an error text (then the bus is already given back).
+const char *bm_begin(void);
+
+// One I/O cycle as bus master (only between bm_begin and bm_end).
+void bm_out(uint8_t port, uint8_t data);
+uint8_t bm_in(uint8_t port);
+
+// Release A0-A7, /IOR, /IOW (and D0-D7), then /HOLD, wait for /HLDA high. Returns NULL or an error text.
+const char *bm_end(void);
+
+// Times of the last session in ns: /HOLD -> /HLDA, bus held, /HOLD released -> /HLDA high
+typedef struct {
+    uint32_t grant_ns, held_ns, release_ns;
+} bm_times_t;
+bm_times_t bm_last_times(void);

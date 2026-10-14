@@ -40,6 +40,10 @@ v `docs/mereni.md`. Údaje doplňovat s datem.
 | **/INT0 L → /INTA L** (Z80 přijme přerušení) | **1,0–2,3 µs** analyzátorem (z Pico 1,0–4,0 µs), dokončení instrukce, smyčka `JR $` | 08_int |
 | **/INTA v L** | **368 ns** (1,5 taktu při 4 MHz), STSTB 16 ns po začátku | 08_int |
 | Pico pustí /INT0 po začátku /INTA | 88–160 ns (smyčka na ARM s vypnutými přerušeními) | 08_int |
+| **bus master: /IOW a /IOR z Pico** | **680–696 ns** (nastaveno 600 ns), adresa a data 100 ns předem | 09_bm_io |
+| bus master: /HLDA L → první strobe | 480–520 ns | 09_bm_io |
+| bus master: konec strobe → /HOLD H → /HLDA H | 352–368 ns, pak 152–408 ns | 09_bm_io |
+| bus master: relace s 1 zápisem a 1 čtením | /HOLD v L asi 3–5 µs celkem | 09_bm_io |
 | microSD (SPI1 25 MHz, FatFs, bloky 4 KB) | zápis asi 2,1 MB/s, čtení asi 1,9 MB/s i s porovnáním; init karty 243 ms | 07_sd |
 
 ## Co z toho plyne pro firmware

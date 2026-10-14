@@ -1,0 +1,23 @@
+# Shared modules of the DPI firmware (from phase 2 on), used by the steps with
+#   add_subdirectory(${CMAKE_CURRENT_LIST_DIR}/../common common)
+#   target_link_libraries(<step> dpi_common)
+# An INTERFACE library: its sources are compiled as part of every program that links it.
+
+add_library(dpi_common INTERFACE)
+
+target_sources(dpi_common INTERFACE
+    ${CMAKE_CURRENT_LIST_DIR}/dpi_bus.c       # bus pins: map, passive init, print, short circuit test
+    ${CMAKE_CURRENT_LIST_DIR}/sniffer.c       # PIO capture of every /IOR and /IOW cycle
+    ${CMAKE_CURRENT_LIST_DIR}/console.c       # line console on USB
+    ${CMAKE_CURRENT_LIST_DIR}/bm.c            # bus master I/O cycles
+)
+target_include_directories(dpi_common INTERFACE ${CMAKE_CURRENT_LIST_DIR})
+
+# pioasm: io_cycle.pio -> io_cycle.pio.h
+pico_generate_pio_header(dpi_common ${CMAKE_CURRENT_LIST_DIR}/io_cycle.pio)
+
+target_link_libraries(dpi_common INTERFACE
+    pico_stdlib
+    hardware_gpio
+    hardware_pio
+)
