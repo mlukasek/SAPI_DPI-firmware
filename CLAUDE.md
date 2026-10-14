@@ -31,7 +31,8 @@ export PATH="$P/cmake/v4.3.4/bin:$P/ninja/v1.13.2:$P/toolchain/15_2_Rel1/bin:$PA
 cmake -S . -B build -G Ninja && cmake --build build
 ```
 
-Nahrání: `~/.pico-sdk/picotool/2.3.1/picotool/picotool.exe load -f -x build/<x>.uf2`.
+Nahrání: `~/.pico-sdk/picotool/2.3.1/picotool/picotool.exe load -x build/<x>.elf --ser A2B45BF3FCC5DE2A -f`
+(na USB je i PicoROM, bez `--ser` picotool odmítne; sériové číslo = ID desky Pico na DPI-1L).
 
 ## Bezpečnost sběrnice (dodržovat v každém kroku)
 

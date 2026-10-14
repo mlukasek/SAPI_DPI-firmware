@@ -21,10 +21,15 @@
             "label": "Run Project",
             "type": "process",
             "command": "${env:HOME}/.pico-sdk/picotool/2.3.1/picotool/picotool",
+            // picotool also sees PicoROM (RP2040), so the Pico on DPI-1L is selected by its USB serial number
+            // (= unique board ID printed by 01_hello); change it after swapping the Pico
             "args": [
                 "load",
+                "-x",
                 "${command:raspberry-pi-pico.launchTargetPath}",
-                "-fx"
+                "--ser",
+                "A2B45BF3FCC5DE2A",
+                "-f"
             ],
             "presentation": {
                 "reveal": "always",

@@ -26,6 +26,10 @@ v podsložce `NN_nazev/` a má vlastní README s výkladem.
 ## Nahrání do Pico
 
 - **UF2:** podržet BOOTSEL a připojit USB. Objeví se disk `RP2350`, na který se přetáhne `build/*.uf2`.
+- **Více zařízení Raspberry Pi na USB** (PicoROM, Debug Probe): picotool pak hlásí „Command requires a single
+  RP-series device to be targeted“. Úloha Run proto vybírá Pico podle sériového čísla (`--ser A2B45BF3FCC5DE2A`,
+  jedinečné ID desky, které vypíše `01_hello`). Po výměně Pico je potřeba ho v `.vscode/tasks.json` změnit.
+  Volby výběru zařízení musí být až za jménem souboru: `picotool load -x x.elf --ser … -f`.
 - **picotool:** `picotool load -f -x build/hello.uf2`. Volba `-f` restartuje běžící Pico do BOOTSEL (funguje, když
   firmware má USB stdio), `-x` po nahrání program spustí.
 - **Debug Probe (SWD):** ve VS Code „Run“ nebo F5, přes OpenOCD a Cortex-Debug. UART z Debug Probe na DPI-1L použít
