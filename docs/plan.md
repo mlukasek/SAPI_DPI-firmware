@@ -1,6 +1,6 @@
 # DPI-1L, fáze 1: vývojové prostředí, první program, oživení na SAPI-1
 
-## Stav (2026-10-14)
+## Stav (2026-10-15)
 
 | Krok plánu | Projekt | Stav |
 |---|---|---|
@@ -11,8 +11,9 @@
 | 4 zasunutí do SAPI | `02_pins` | hotovo, `count` (přerušení GPIO) |
 | 8 /RTL | `02_pins` | hotovo předem (příkaz `rtl`), /RES 20,7 ms po /RTL |
 | 5 první PIO, test vstupů | `03_sniffer` | hotovo, `iotest` PASSED (A0–A7, D0–D7) |
-| **6 první emulovaný port** | `04_port_in` | **další na řadě**, s analyzátorem Saleae (Logic 2) |
-| 7 RDY, 9 /HOLD+/HLDA, 10 /INT0+/INTA, 11 microSD | | čeká |
+| 6 první emulovaný port | `04_port_in` | hotovo 2026-10-15, `porttest` PASSED, data platná 120–128 ns po /IOR |
+| **7 RDY** | `05_wait` | **další na řadě** |
+| 9 /HOLD+/HLDA, 10 /INT0+/INTA, 11 microSD | | čeká |
 
 Výsledky měření jsou v `docs/mereni.md`. Číslování projektů (`NN_`) neodpovídá číslům kroků plánu.
 

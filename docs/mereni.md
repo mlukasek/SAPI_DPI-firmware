@@ -30,3 +30,19 @@ Sestava (2026-10-14): JPR-1V (ECMON v PicoROM), AND-1V (konzole), DSM-1V, ZRD-1V
 - **`iotest` PASSED (2026-10-14):** testovací ROM `z80/iotest.asm` přes PicoROM, 320 zápisů na 16 portů s 20 vzory,
   0 chyb. Všechny vstupy A0–A7 a D0–D7 čtou správně v 0 i v 1, /IOW funguje. Spolu s `count` a `rtl` z kroku 2
   jsou ověřené všechny vstupy DPI-1L kromě /INTA|/HLDA (zatím jen klidová úroveň H).
+
+## 2026-10-15: první emulovaný port, Pico budí D0–D7 (04_port_in)
+
+- Testovací ROM `z80/porttest.asm`: `IN A,(C)` z B0h a ozvěna `OUT (C),A` na B1h, asi 80 000 čtení za sekundu.
+- Konstanty `port b0 5a`, `a5`, `00`, `ff`, `c3`: Z80 čte správně. Bez emulace vrací B0h „open bus“ **78h**
+  (druhý bajt instrukce `IN A,(C)` = ED 78 zůstane na sběrnici), shodně se SAPIemu.
+- **`porttest` PASSED:** Pico vystavuje 00, 01, 02…, 1 022 ozvěn bez chyby, všechny výstupy D0–D7 v 0 i v 1.
+- **Saleae (DKS-1, 125 MS/s, TURBO 4 MHz):**
+  - kanály: 2 = /IOR, 3 = /IOW, 4/5/10/11 = data (podle dřívějších poznámek DB1–DB4; vzory 55h a AAh potvrdily
+    jen střídání lichý/sudý bit), 6 = /MR, 7 = /MW, 8 = STSTB, 12 = CLK;
+  - /IOR v L 608–624 ns;
+  - **data od Pico na sběrnici platná 120–128 ns po sestupné hraně /IOR** (PIO 14 instrukcí = 93 ns + pad,
+    RN1 a sběrnice), rezerva do konce /IOR asi 480 ns. Odpověď čistě v PIO tedy RDY nepotřebuje;
+  - po náběžné hraně /IOR se data mění nejdřív za 280 ns (další cyklus), žádná kolize.
+- Poučení: port jako FIFO, kterou musí ARM průběžně plnit, nestačí. Během výpisu přes USB se FIFO vyprázdnila
+  a Z80 četl náhradní hodnotu. PIO proto při prázdné FIFO opakuje poslední bajt (port se chová jako registr).

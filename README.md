@@ -64,8 +64,9 @@ Licence: GPLv3 (`LICENSE`), stejně jako hardware. Kód převzatý z Unicardu (G
 | 01_hello | LED (přes CYW43), `printf` přes USB (COM14), informace o čipu | běží na DPI-1L |
 | 02_pins | piny sběrnice jako vstupy, konzole, test zkratů, přerušení GPIO, reset přes /RTL | ověřeno v SAPI |
 | 03_sniffer | první PIO: odposlech I/O cyklů, test všech vstupů s testovací ROM | ověřeno v SAPI, iotest PASSED |
-| 04_port_in | první emulovaný port (čtení), RDY, /HOLD+/HLDA, /INT0+/INTA | **další na řadě** |
-| 05_sd | microSD přes SPI1 + FatFS | |
+| 04_port_in | první emulovaný port (čtení), Pico budí D0–D7, měření Saleae | ověřeno v SAPI, porttest PASSED |
+| 05_wait | RDY: čekací stav, odpověď z ARM | **další na řadě** |
+| 06_sd | microSD přes SPI1 + FatFS | |
 
 ## Poznámky
 

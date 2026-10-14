@@ -4,3 +4,5 @@ build/
 *.bin
 *.sym
 __pycache__/
+# captures and other local results
+work/

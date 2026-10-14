@@ -18,12 +18,14 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3.
 
 ## Stav a další krok
 
-- **Stav fáze 1 je v tabulce nahoře v `docs/plan.md`.** 2026-10-14: hotové kroky 01_hello, 02_pins a 03_sniffer.
-  Ověřeno v SAPI: všechny vstupy (`iotest` PASSED), reset SAPI z Pico přes /RTL.
-- **Další na řadě je `04_port_in`:** první aktivní výstup. PIO dekóduje vlastní port (okno 80h–BFh) a během
-  vlastního /IOR vystaví D0–D7. Časování ověřit Saleae (Logic 2 spustí Martin), testovací ROM výsledky zapíše na
-  jiný volný port, kde je přečte sniffer.
-- Potom RDY, /HOLD+/HLDA (JP1/JP2 jsou v BM), /INT0+/INTA (přepnout jumpery), microSD.
+- **Stav fáze 1 je v tabulce nahoře v `docs/plan.md`.** 2026-10-15: hotové kroky 01_hello až 04_port_in.
+  Ověřeno v SAPI: všechny vstupy (`iotest` PASSED), reset SAPI z Pico přes /RTL, výstupy D0–D7 (`porttest`
+  PASSED, PIO odpovídá na IN za 120–128 ns).
+- **Další na řadě je `05_wait`:** RDY (WAIT). PIO při čtení vlastního portu stáhne RDY, ARM připraví odpověď
+  a RDY pustí (model pro Repository API, kde odpověď počítá ARM). Měřit Saleae (kanál 1 = RDY).
+- Potom /HOLD+/HLDA (JP1/JP2 jsou v BM), /INT0+/INTA (přepnout jumpery), microSD.
+- Testy si Claude spouští sám: `tools/dpi_console.py` (konzole COM14, Tera Term na ní nesmí být připojený),
+  PicoROM CLI, `tools/logic_capture.py` (Logic 2 musí běžet). Po testech vrátit do PicoROM ECMON.
 - Fáze 2 (výhled v `docs/plan.md`): architektura podle `..\MZPico-firmware`, Repository API z Unicardu na portech
   mimo 50h (na SAPI je tam MPH-1V), práce se ZRD-1V v BM: **nejdřív jen číst (záloha), teprve pak nahrávat HEX.**
 
