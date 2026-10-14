@@ -51,6 +51,9 @@ v podsložce `NN_nazev/` a má vlastní README s výkladem.
     Takhle vznikl krok `01_hello` (SDK 2.3.1, toolchain 15_2_Rel1, picotool 2.3.1).
   - Pozor: generátoru se cesty k `ninja` a `cmake` předávají **bez** `.exe`, na Windows si ho přidá sám
     (jinak vznikne `ninja.exe.exe` a Compile selže).
+- **Ladění (F5) s GDB z toolchainu 15_2_Rel1 padá** na „Could not start gdb, no response from gdb“. Tento GDB
+  občas odpoví na první příkaz až po 3–10 s (změřeno 2026-10-14), Cortex-Debug čeká jen 5 s. GDB z 14_2_Rel1
+  odpovídá do 20 ms, proto má `launch.json` natvrdo `gdbPath` na 14_2_Rel1 (s programem přeloženým GCC 15 funguje).
 - `.vscode/` je v gitu: cesty v něm jsou přes `${userHome}`, takže funguje na každém počítači s `~/.pico-sdk`.
 
 - LED na Pico 2 W není na GPIO RP2350, ale na pinu WL_GPIO0 Wi-Fi čipu CYW43. Proto `pico_cyw43_arch_none`
