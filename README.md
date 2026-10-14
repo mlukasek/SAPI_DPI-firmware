@@ -36,7 +36,7 @@ v podsložce `NN_nazev/` a má vlastní README s výkladem.
 | Krok | Obsah | Stav |
 |---|---|---|
 | 01_hello | LED (přes CYW43), `printf` přes USB (COM14), informace o čipu | běží na DPI-1L |
-| 02_pins | piny sběrnice jako vstupy, konzole, test zkratů mimo SAPI | |
+| 02_pins | piny sběrnice jako vstupy, konzole, test zkratů mimo SAPI | přeloženo |
 | 03_sniffer | první PIO: odposlech I/O cyklů, test všech vstupů s testovací ROM | |
 | 04_port_in | první emulovaný port (čtení), RDY, /RTL, /HOLD+/HLDA, /INT0+/INTA | |
 | 05_sd | microSD přes SPI1 + FatFS | |
