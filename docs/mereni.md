@@ -76,3 +76,19 @@ Sestava (2026-10-14): JPR-1V (ECMON v PicoROM), AND-1V (konzole), DSM-1V, ZRD-1V
     Z80, ani budiče 8282 adresy nebudí. Pro buzení sběrnice v režimu BM dobré znamení.
 - Poučení: první spuštění funkce z flash (XIP cache) trvalo déle (držení 12,5 µs místo 10 µs, uvolnění 2,1 µs).
   Časově kritický kód patří do RAM (`__not_in_flash_func`) a nesmí volat funkce z flash.
+
+## 2026-10-15: microSD přes SPI1 a FatFs (07_sd)
+
+- Knihovna carlk3 no-OS-FatFS-SD-SDIO-SPI-RPi-Pico (git submodul `lib/no-OS-FatFS`, commit d5e4534 jako
+  MZPico-firmware), `hw_config.c` podle MZPico: SPI1, GP26 SCK, GP27 MOSI, GP28 MISO, `ss_gpio = -1`, 25 MHz.
+- **Karta funguje i s CS natrvalo na GND** (hlavní otazník návrhu DPI-1L). SanDisk 32 GB (MID 03, „SP32G“,
+  rev 8.0, 05/2024), SDHC, FAT32 s clusterem 32 KB, init 243 ms.
+- `sdtest`: 256 KB a 2 MB zapsáno a přečteno bez chyby. Zápis asi **2,1 MB/s**, čtení asi **1,9 MB/s**
+  (v čase čtení je i porovnání každého bajtu, skutečné čtení je rychlejší). Teoretické maximum SPI 25 MHz
+  je 3,1 MB/s.
+- Na kartě je složka `ZRMD` s obrazy RAM disku autora (4 MB): `SAPI_CPM_Martin_2019-10-07.bin`,
+  `ZRMD_Martin_seSURVEY_2024-04-04.bin`, `ZRMD_Martin_seSURVEY_2025-07-19_modified.bin`.
+- Chyba při vývoji: `card->init()` bez předchozího `sd_init_driver()` skočil na adresu 0 → HardFault → lockup.
+  Diagnóza přes Debug Probe (OpenOCD + GDB z příkazové řádky: `pc 0xeffffffe`, „ARM M in lockup state“).
+  Pico zamrzlo s otevřeným COM14 a Windows pak port odmítal (chyba 31) i po resetu přes SWD.
+  Pomohlo až odpojit a zapojit USB.

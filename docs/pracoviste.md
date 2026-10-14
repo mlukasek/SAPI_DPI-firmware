@@ -9,10 +9,10 @@ Stav 2026-10-14. Karty v rámu se mění, před měřením ověřit.
 - **Konzole SAPI** je AND-1V s klávesnicí. Když je na COM17 (DSM-1V, 9600 Bd) otevřený terminál a SAPI se resetuje,
   ECMON spustí konzoli CP/M na COM17 místo AND-1V (ECMON se řídí signálem DCD z DSM-1V).
 - **ECMON** (`E:\SAPI_GIT\PicoROM\ECMON_2k_Martin.bin`) běží z PicoROM v patici ROM na JPR-1V. Boot CP/M ze ZRD-1V
-  je varianta 3 (HDD).
+  je volba 3 (HDD). **Volby 0–2 zamrznou**, protože v sestavě není řadič disket (FDC8, RPD8, MFC8).
 - **DKS-1** je karta pro analyzátor: vede na ni reset z PicoROM na /RTL a je na ní připojený Saleae Logic Pro 16.
-- **DPI-1L:** Pico 2 W s RP2350 **A2** (sériové číslo USB = ID desky `A2B45BF3FCC5DE2A`), JP1/JP2 v poloze **BM**,
-  osazené RN1 100 Ω, slot microSD (karta zatím není vložená), J3/J4.
+- **DPI-1L:** Pico 2 W s RP2350 **A2** (sériové číslo USB = ID desky `A2B45BF3FCC5DE2A`), JP1/JP2 od 2026-10-15 v poloze **INT**,
+  osazené RN1 100 Ω, slot microSD (SanDisk 32 GB, FAT32, složka `ZRMD` s obrazy autora), J3/J4. JP3 na ARB-1C v AEN.
 
 ## USB a COM porty (PC autora)
 

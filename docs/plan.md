@@ -14,7 +14,8 @@
 | 6 první emulovaný port | `04_port_in` | hotovo 2026-10-15, `porttest` PASSED, data platná 120–128 ns po /IOR |
 | 7 RDY | `05_wait` | hotovo 2026-10-15, `waittest` PASSED, RDY 88–96 ns po /IOR |
 | 9 /HOLD+/HLDA | `06_hold` | hotovo 2026-10-15, /HLDA za 0,4–1,6 µs, JP3 na ARB-1C v AEN |
-| 10 /INT0+/INTA, 11 microSD | | čeká |
+| 11 microSD | `07_sd` | hotovo 2026-10-15, karta funguje s CS na GND, `sdtest` PASSED |
+| **10 /INT0+/INTA** | `08_int` | **další na řadě**, JP1/JP2 jsou od 2026-10-15 v poloze INT |
 
 Výsledky měření jsou v `docs/mereni.md`. Číslování projektů (`NN_`) neodpovídá číslům kroků plánu.
 
