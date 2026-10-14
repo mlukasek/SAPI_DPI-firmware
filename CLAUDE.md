@@ -18,12 +18,13 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3.
 
 ## Stav a další krok
 
-- **Stav fáze 1 je v tabulce nahoře v `docs/plan.md`.** 2026-10-15: hotové kroky 01_hello až 04_port_in.
-  Ověřeno v SAPI: všechny vstupy (`iotest` PASSED), reset SAPI z Pico přes /RTL, výstupy D0–D7 (`porttest`
-  PASSED, PIO odpovídá na IN za 120–128 ns).
-- **Další na řadě je `05_wait`:** RDY (WAIT). PIO při čtení vlastního portu stáhne RDY, ARM připraví odpověď
-  a RDY pustí (model pro Repository API, kde odpověď počítá ARM). Měřit Saleae (kanál 1 = RDY).
-- Potom /HOLD+/HLDA (JP1/JP2 jsou v BM), /INT0+/INTA (přepnout jumpery), microSD.
+- **Stav fáze 1 je v tabulce nahoře v `docs/plan.md`.** 2026-10-15: hotové kroky 01_hello až 05_wait.
+  Ověřeno v SAPI: všechny vstupy (`iotest`), reset SAPI z Pico přes /RTL, výstupy D0–D7 (`porttest`, PIO odpovídá
+  na IN za 120–128 ns), RDY (`waittest`, RDY 88–96 ns po /IOR, ARM odpoví z přerušení asi za 464 ns).
+- **Další na řadě je `06_hold`:** /HOLD a /HLDA (JP1/JP2 jsou v BM). Nejdřív jen žádost o sběrnici a změření
+  latence /HLDA, bez buzení sběrnice. Před prvním buzením adres a strobe ověřit u Martina JP3 na ARB-1C v poloze 2–3.
+- Potom /INT0+/INTA (přepnout jumpery), microSD. Kanály Saleae na DKS-1: 0 /RES, 1 RDY, 2 /IOR, 3 /IOW,
+  4/5/10/11 data (DB1–DB4), 6 /MR, 7 /MW, 8 STSTB, 12 CLK.
 - Testy si Claude spouští sám: `tools/dpi_console.py` (konzole COM14, Tera Term na ní nesmí být připojený),
   PicoROM CLI, `tools/logic_capture.py` (Logic 2 musí běžet). Po testech vrátit do PicoROM ECMON.
 - Fáze 2 (výhled v `docs/plan.md`): architektura podle `..\MZPico-firmware`, Repository API z Unicardu na portech

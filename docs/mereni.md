@@ -46,3 +46,19 @@ Sestava (2026-10-14): JPR-1V (ECMON v PicoROM), AND-1V (konzole), DSM-1V, ZRD-1V
   - po náběžné hraně /IOR se data mění nejdřív za 280 ns (další cyklus), žádná kolize.
 - Poučení: port jako FIFO, kterou musí ARM průběžně plnit, nestačí. Během výpisu přes USB se FIFO vyprázdnila
   a Z80 četl náhradní hodnotu. PIO proto při prázdné FIFO opakuje poslední bajt (port se chová jako registr).
+
+## 2026-10-15: RDY (WAIT), odpověď počítá ARM (05_wait)
+
+- PIO při čtení vlastního portu stáhne RDY, přes RX FIFO a přerušení PIO požádá ARM o bajt, vystaví ho a pak
+  RDY pustí. Zpoždění odpovědi jde nastavit hardwarovým alarmem (`wport b0 5a 20`).
+- **`waittest` PASSED** bez zpoždění i s 20 µs: 1 020 ozvěn bez chyby, D0–D7 PASS.
+- **Saleae (4 MHz, kanál 1 = RDY):**
+  - **RDY spadne 88–96 ns po sestupné hraně /IOR** (8 instrukcí PIO = 53 ns + výstup). Z80 vzorkuje /WAIT
+    asi 300 ns po začátku /IOR, rezerva je velká;
+  - bez zpoždění drží RDY v L **asi 464 ns** (latence přerušení a obsluhy na ARM, občas až 1,7 µs, když běží
+    jiné přerušení, např. USB). /IOR se tím prodlouží z 616 na 864 ns, tedy o jeden čekací takt;
+  - se zpožděním 20 µs je RDY v L 20,5–25,5 µs a /IOR trvá 21,1 µs. Z80 čte 30 000× místo 80 000× za sekundu;
+  - po uvolnění RDY Z80 dokončí cyklus za 280–540 ns (RDY stoupá pomalu přes pull-up 1k);
+  - data jsou na sběrnici už před uvolněním RDY, Z80 si je bere až na konci cyklu.
+- Pro Repository API to stačí. Rychlejší odpověď (bez čekacího taktu) by dalo vyhrazené jádro 1 v těsné smyčce,
+  jako to dělá MZPico-firmware (`listen_loop`).

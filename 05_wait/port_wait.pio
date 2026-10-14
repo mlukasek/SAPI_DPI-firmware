@@ -1,0 +1,75 @@
+; DPI firmware, step 5: answer Z80 reads (IN) of one port with a WAIT, the ARM supplies the byte
+;
+; Unlike step 4, the data is not ready in advance. The PIO stops the Z80 with RDY (WAIT), tells the ARM
+; through the RX FIFO, waits for the byte in the TX FIFO, puts it on the bus and only then lets the Z80 go.
+; This is how the Repository API will work: the ARM computes every answer (reading the SD card, ...).
+;
+; Pin mapping of this state machine:
+;   IN  base = GP8 (A0)  -> 'mov osr, pins': bits 0-7 A0-A7, 8 /IOR, 9 /IOW, 10 RDY, 11 /INT0|/HOLD,
+;                           12 /INTA|/HLDA, 13 /RES
+;   OUT base = GP0 (D0), 8 pins (data), SET base = GP18 (RDY), 1 pin
+;   JMP pin  = GP16 (/IOR), Y = our port number
+;
+; RDY is open-drain like /RTL: its output value is 0, 'set pindirs, 1' pulls it low (WAIT),
+; 'set pindirs, 0' releases it and the 1k pull-up on JPR-1V brings it back high.
+;
+; The Z80 samples /WAIT on the falling clock edge of the automatic wait state TW of the I/O cycle,
+; about 300 ns after /IOR falls at 4 MHz. RDY must be low before that: here it is 8 instructions (53 ns).
+; The data must be on the bus BEFORE RDY is released, the Z80 takes it at the end of the cycle.
+;
+; Bus safety: D0-D7 only during our /IOR and only with /RES high (as in step 4). If the ARM never answered,
+; the Z80 would wait for ever and even RESET would not work (JPR-1V samples it only during /M1):
+; the ARM answers every request from an interrupt, and the /RES guard releases RDY and D0-D7.
+
+.pio_version 1
+.program port_wait
+
+.wrap_target
+    wait 0 jmppin          ; /IOR falls
+    mov osr, pins
+    out x, 8               ; x = A0-A7
+    jmp x!=y, skip         ; not our port
+    out null, 5
+    out x, 1               ; x = /RES
+    jmp !x, skip           ; SAPI in reset or off: never drive
+    set pindirs, 1         ; RDY low: the Z80 waits (8 instructions = 53 ns after /IOR falls)
+    push noblock           ; request to the ARM (the value does not matter, the RX FIFO interrupt does)
+    pull block             ; wait for the byte from the ARM, the Z80 waits meanwhile
+    out pins, 8            ; D0-D7 values
+    mov osr, ~null
+    out pindirs, 8         ; drive D0-D7
+    set pindirs, 0         ; release RDY: the data is already on the bus
+    wait 1 jmppin          ; until /IOR rises
+    mov osr, null
+    out pindirs, 8         ; release D0-D7
+skip:
+    wait 1 jmppin
+.wrap
+
+
+% c-sdk {
+static inline void port_wait_program_init(PIO pio, uint sm, uint offset, uint8_t port) {
+    pio_sm_config c = port_wait_program_get_default_config(offset);
+    sm_config_set_in_pins(&c, 8);                    // A0 = GP8
+    sm_config_set_out_pins(&c, 0, 8);                // D0-D7 = GP0-GP7
+    sm_config_set_set_pins(&c, 18, 1);               // RDY = GP18
+    sm_config_set_jmp_pin(&c, 16);                   // /IOR
+    sm_config_set_out_shift(&c, true, false, 32);    // OSR shifts right, A0 first
+    sm_config_set_clkdiv(&c, 1.0f);                  // FIFOs not joined: RX for requests, TX for data
+
+    // D0-D7 and RDY start as inputs (released); RDY output value 0 so that 'set pindirs, 1' pulls it low
+    pio_sm_set_consecutive_pindirs(pio, sm, 0, 8, false);
+    pio_sm_set_consecutive_pindirs(pio, sm, 18, 1, false);
+    pio_sm_set_pins_with_mask(pio, sm, 0, 1u << 18);
+    for (uint pin = 0; pin < 8; pin++) {
+        pio_gpio_init(pio, pin);
+    }
+    pio_gpio_init(pio, 18);
+    pio_sm_init(pio, sm, offset, &c);
+
+    // Y = our port number
+    pio_sm_put(pio, sm, port);
+    pio_sm_exec(pio, sm, pio_encode_pull(false, true));
+    pio_sm_exec(pio, sm, pio_encode_mov(pio_y, pio_osr));
+}
+%}
