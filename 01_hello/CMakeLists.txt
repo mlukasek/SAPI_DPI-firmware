@@ -1,4 +1,4 @@
-# DPI firmware, krok 1: blikání LED a printf přes USB (Pico 2 W)
+# DPI firmware, step 1: blink the LED and printf over USB (Pico 2 W)
 cmake_minimum_required(VERSION 3.13)
 
 set(CMAKE_C_STANDARD 11)
@@ -20,7 +20,7 @@ endif()
 # ====================================================================================
 set(PICO_BOARD pico2_w CACHE STRING "Board type")
 
-# SDK se musí načíst před project()
+# the SDK must be included before project()
 include(pico_sdk_import.cmake)
 
 project(hello C CXX ASM)
@@ -32,14 +32,14 @@ add_executable(hello main.c)
 pico_set_program_name(hello "DPI hello")
 pico_set_program_version(hello "0.1")
 
-# printf jde přes USB (virtuální sériový port), UART nepoužíváme
+# printf goes over USB (virtual serial port), UART is not used
 pico_enable_stdio_usb(hello 1)
 pico_enable_stdio_uart(hello 0)
 
 target_link_libraries(hello
     pico_stdlib
-    pico_cyw43_arch_none   # LED na Pico W je připojená k Wi-Fi čipu CYW43, Wi-Fi samotné nepotřebujeme
+    pico_cyw43_arch_none   # the Pico W LED is wired to the CYW43 Wi-Fi chip; Wi-Fi itself is not needed
 )
 
-# vedle .elf vytvoří i .uf2 (pro nahrání přetažením) a .bin/.hex
+# besides .elf also produce .uf2 (drag-and-drop flashing) and .bin/.hex
 pico_add_extra_outputs(hello)

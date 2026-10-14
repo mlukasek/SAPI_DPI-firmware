@@ -5,7 +5,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 # SAPI_DPI-firmware – kontext
 
 Firmware pro karty DPI-1 a DPI-1L (Raspberry Pi Pico 2 W na sběrnici SAPI-1, Z80). Autor Martin Lukášek,
-komunikace **česky**, kód a identifikátory anglicky, komentáře česky.
+komunikace **česky**. **Všechno v kódu anglicky**: identifikátory, komentáře, výpisy, CMakeLists, skripty. Česky jen dokumentace (README, docs/).
 
 ## Způsob práce (důležité)
 

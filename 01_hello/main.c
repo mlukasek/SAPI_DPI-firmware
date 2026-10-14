@@ -1,10 +1,10 @@
-// DPI firmware, krok 1: blikání LED a printf přes USB
+// DPI firmware, step 1: blink the LED and printf over USB
 //
-// Co si tu vyzkoušet:
-//  - stdio_init_all() nastaví stdio podle CMakeLists (u nás USB CDC = virtuální COM port)
-//  - LED na Pico 2 W NENÍ na GPIO RP2350, ale na pinu Wi-Fi čipu CYW43 (WL_GPIO0),
-//    proto je potřeba cyw43_arch_init() a cyw43_arch_gpio_put()
-//  - sleep_ms() a get_absolute_time() z pico_time
+// What to try here:
+//  - stdio_init_all() sets up stdio as configured in CMakeLists (for us USB CDC = virtual COM port)
+//  - the LED on the Pico 2 W is NOT on an RP2350 GPIO, it is on a pin of the CYW43 Wi-Fi chip (WL_GPIO0),
+//    so cyw43_arch_init() and cyw43_arch_gpio_put() are needed
+//  - sleep_ms() and get_absolute_time() come from pico_time
 
 #include <stdio.h>
 #include "pico/stdlib.h"
@@ -14,9 +14,9 @@ int main(void) {
     stdio_init_all();
 
     if (cyw43_arch_init() != 0) {
-        // bez CYW43 LED neovládneme; aspoň vypisujeme do terminálu
+        // without CYW43 we cannot drive the LED; at least keep printing to the terminal
         while (true) {
-            printf("cyw43_arch_init selhal\n");
+            printf("cyw43_arch_init failed\n");
             sleep_ms(1000);
         }
     }
@@ -27,7 +27,7 @@ int main(void) {
         led = !led;
         cyw43_arch_gpio_put(CYW43_WL_GPIO_LED_PIN, led);
 
-        // čas od startu v ms; po připojení terminálu uvidíte, že běží od resetu
+        // time since boot in ms; after connecting the terminal you can see it has been running since reset
         uint32_t ms = to_ms_since_boot(get_absolute_time());
         printf("DPI hello #%lu, LED %s, t = %lu ms\n",
                (unsigned long)n++, led ? "ON " : "OFF", (unsigned long)ms);

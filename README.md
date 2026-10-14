@@ -44,10 +44,13 @@ v podsložce `NN_nazev/` a má vlastní README s výkladem.
 ## Poznámky
 
 - **Import projektu do rozšíření Pico padá na češtině v `CMakeLists.txt`** („Could not import new project“).
-  Generátor `pico_project.py` z rozšíření 0.23.0 čte soubor v kódování Windows cp1252, ne v UTF-8. Možnosti:
+  Generátor `pico_project.py` z rozšíření 0.23.0 čte soubor v kódování Windows cp1252, ne v UTF-8. Kód včetně
+  komentářů píšeme anglicky, takže se to už nemá stát. Kdyby přece, možnosti:
   - nastavit proměnnou prostředí uživatele `PYTHONUTF8=1` a restartovat VS Code;
   - nebo `.vscode/` zkopírovat z hotového kroku a v bloku „DO NOT EDIT“ v `CMakeLists.txt` nastavit stejné verze.
     Takhle vznikl krok `01_hello` (SDK 2.3.1, toolchain 15_2_Rel1, picotool 2.3.1).
+  - Pozor: generátoru se cesty k `ninja` a `cmake` předávají **bez** `.exe`, na Windows si ho přidá sám
+    (jinak vznikne `ninja.exe.exe` a Compile selže).
 - `.vscode/` je v gitu: cesty v něm jsou přes `${userHome}`, takže funguje na každém počítači s `~/.pico-sdk`.
 
 - LED na Pico 2 W není na GPIO RP2350, ale na pinu WL_GPIO0 Wi-Fi čipu CYW43. Proto `pico_cyw43_arch_none`
