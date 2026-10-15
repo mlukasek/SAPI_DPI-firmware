@@ -1,11 +1,11 @@
 // DPI firmware, step 16: the SD card as a USB disk for the PC (common/usb)
 //
-// The USB device has the console (CDC), the reset interface (picotool) and a disk (MSC). 'disk on' or DISK B0h 01
-// from the Z80 (DPI DISK) lends the SD card to the PC; Eject in Windows, unplugging USB, 'disk off' or DISK B0h 00
-// gives it back. Meanwhile the Repository API answers file commands with errors.
+// The USB device has the console (CDC), the reset interface (picotool) and a disk (MSC). 'sdcard pc' or SDCARD B0h 01
+// from the Z80 (DPI SDCARD PC) lends the SD card to the PC; Eject in Windows, unplugging USB, 'sdcard sapi' or
+// SDCARD B0h 00 gives it back. Meanwhile the Repository API answers file commands with errors.
 //
 // USB disk:
-//   disk [on|off]        state; lend the SD card to the PC / take it back (through the repository command B0h)
+//   sdcard [pc|sapi]     where the SD card is; to the PC as a USB disk / back for SAPI (repository command B0h)
 //
 // Step 15: configuration on the SD card (common/config, docs/konfigurace.md)
 //
@@ -93,8 +93,9 @@ static bool sd_mount(void) {
 // ---- console (core 0) ----
 
 static void print_help(void) {
-    printf("\nDPI step 14: Repository API on %02Xh/%02Xh with Wi-Fi\n", REPO_PORT_DEFAULT, REPO_PORT_DEFAULT + 1);
-    printf("  disk [on|off]       SD card as a USB disk on the PC: state, lend, take back\n");
+    printf("\nDPI step 16: SD card as a USB disk, Repository API on %02Xh/%02Xh, Wi-Fi\n",
+           dpi_config.repo_port, dpi_config.repo_port + 1);
+    printf("  sdcard [pc|sapi]    SD card: where it is; to the PC as a USB disk; back for SAPI\n");
     printf("  config [file|log]   configuration in use, /DPI/DPI.INI as it is, /DPI/LOG.TXT\n");
     printf("  wifi, scan, auto    Wi-Fi state, access points, connect again\n");
     printf("  repo <cmd> [p ...]  command, parameters (hex bytes or \"text\"), status, output\n");
@@ -555,15 +556,15 @@ static void execute(char *line) {
         cmd_stats();
     } else if (strcmp(cmd, "tget") == 0) {
         cmd_tget(a1, a2);
-    } else if (strcmp(cmd, "disk") == 0) {
-        if (a1 && (strcmp(a1, "on") == 0 || strcmp(a1, "off") == 0)) {
+    } else if (strcmp(cmd, "sdcard") == 0) {
+        if (a1 && (strcmp(a1, "pc") == 0 || strcmp(a1, "sapi") == 0)) {
             // through the repository, as DPI.COM does: its file and directory are closed first
             uint8_t s[4];
             repo_out(0, 0xB0);
-            repo_out(1, a1[1] == 'n' ? 1 : 0);
+            repo_out(1, a1[0] == 'p' ? 1 : 0);
             read_status(s);
             if (s[0] & REPO_ST_ERROR) {
-                printf("DISK: error %u%s\n", s[2], s[2] == REPO_ERR_BUSY ? " (no PC on the USB)" : "");
+                printf("SDCARD: error %u%s\n", s[2], s[2] == REPO_ERR_BUSY ? " (no PC on the USB)" : "");
             } else if (s[0] & REPO_ST_DOUTRQ) {
                 repo_in(1);
             }

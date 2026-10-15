@@ -83,7 +83,8 @@ static bool sd_mount(void) {
 // ---- console (core 0) ----
 
 static void print_help(void) {
-    printf("\nDPI step 14: Repository API on %02Xh/%02Xh with Wi-Fi\n", REPO_PORT_DEFAULT, REPO_PORT_DEFAULT + 1);
+    printf("\nDPI step 15: configuration on the SD card, Repository API on %02Xh/%02Xh, Wi-Fi\n",
+           dpi_config.repo_port, dpi_config.repo_port + 1);
     printf("  config [file|log]   configuration in use, /DPI/DPI.INI as it is, /DPI/LOG.TXT\n");
     printf("  wifi, scan, auto    Wi-Fi state, access points, connect again\n");
     printf("  repo <cmd> [p ...]  command, parameters (hex bytes or \"text\"), status, output\n");

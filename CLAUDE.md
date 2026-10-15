@@ -54,7 +54,7 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
   - `15_config`: **`common/config`**: `/DPI/DPI.INI` (výchozí se vytvoří, `[bus] [repo] [net]`), `/DPI/LOG.TXT`,
     heslo k Wi-Fi je teď v `/DPI/SECRET.INI` (přejmenováno firmwarem), GETCONFIG 92h / SETCONFIG 99h. Konzole
     `config [file|log]`. Popis `15_config/README.md`.
-  - `16_usb`: **`common/usb`**: SD karta jako USB disk pro PC (`disk on/off`, `DPI DISK [OFF]`, DISK B0h).
+  - `16_usb`: **`common/usb`**: SD karta jako USB disk pro PC (`sdcard pc/sapi`, `DPI SDCARD [PC|SAPI]`, SDCARD B0h).
     „Vysunout“ ve Windows odpojí celé DPI z USB i s konzolí (nutné přepojit kabel), DPI si kartu vezme po 5 s ticha.
     Popis `16_usb/README.md`.
 - **Další:** 17+ emulace karet (pořadí v `docs/plan_faze2.md`), s ní `[bench]`, `[card.*]` a `[bus] dram`. z88dk: `E:\SAPI_GIT\Tools\z88dk`, v2.4.

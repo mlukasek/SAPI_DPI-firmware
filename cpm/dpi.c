@@ -6,7 +6,7 @@
  *   DPI GET sdfile [cpmfile]       SD card -> CP/M (the CP/M name: ASCII 8.3 made from the SD name)
  *   DPI PUT cpmfile [sdfile]       CP/M -> SD card (whole 128-byte records, as CP/M keeps the file)
  *   DPI DEL sdfile   DPI REN old new   DPI MD dir
- *   DPI DISK [OFF]                 the SD card as a USB disk on the PC / back to the DPI (step 16, DISK B0h)
+ *   DPI SDCARD [PC|SAPI]           where the SD card is; to the PC as a USB disk; back for SAPI (SDCARD B0h)
  *
  * Names on the SD card come and go in KOI-8cs2 (the SAPI character set); CP/M names must be 7-bit, so GET turns
  * Czech letters into plain ones. The CCP makes the command line upper case; the SD card does not care.
@@ -56,7 +56,7 @@ static int failed(const char *what)
     status();
     if (st[0] & ST_ERROR) {
         printf("%s: error %u", what, st[2]);
-        if (st[2] == 6 && st[3] == 12) printf(" (the SD card is a USB disk on the PC: DPI DISK OFF)");
+        if (st[2] == 6 && st[3] == 12) printf(" (the SD card is on the PC: DPI SDCARD SAPI)");
         else if (st[2] == 6) printf(" (FatFs %u)", st[3]);
         printf("\n");
         return 1;
@@ -234,21 +234,30 @@ static void do_put(const char *cpm, const char *sd)
     if (!failed("PUT")) printf("%s -> %s, %lu bytes\n", cpm, sd ? sd : cpm, n);
 }
 
-/* DISK B0h (DPI extension): 1 = lend the SD card to the PC as a USB disk, 0 = take it back */
-static void do_disk(int off)
+/* SDCARD B0h (DPI extension): 1 = the SD card to the PC as a USB disk, 0 = back for SAPI, FFh = only ask */
+static void do_sdcard(const char *where)
 {
+    unsigned char p = 0xFF;
+    if (where && !strcmp(where, "PC")) p = 1;
+    else if (where && !strcmp(where, "SAPI")) p = 0;
+    else if (where) {
+        printf("DPI SDCARD [PC|SAPI]\n");
+        return;
+    }
     cmd(0xB0);
-    put(off ? 0 : 1);
-    if (failed("DISK")) {
+    put(p);
+    if (failed("SDCARD")) {
         if (st[2] == 5) printf("No PC on the USB of the DPI.\n");
         return;
     }
     if (output() == 1 && buf[0] == 1) {
-        printf("The SD card is a USB disk on the PC now. DPI files give errors meanwhile.\n"
-               "Done on the PC: DPI DISK OFF (Eject in Windows works too, but it also unplugs\n"
-               "the DPI console from the PC until the USB cable is plugged in again).\n");
+        printf("The SD card is on the PC (USB disk). DPI files give errors meanwhile.\n");
+        if (p == 1) {
+            printf("Done on the PC: DPI SDCARD SAPI (Eject in Windows works too, but it also\n"
+                   "unplugs the DPI console from the PC until the USB cable is plugged in again).\n");
+        }
     } else {
-        printf("The SD card is back with the DPI.\n");
+        printf("The SD card is with SAPI.\n");
     }
 }
 
@@ -260,7 +269,7 @@ static void usage(void)
            "  DPI GET sdfile [cpmfile]\n"
            "  DPI PUT cpmfile [sdfile]\n"
            "  DPI DEL sdfile         DPI REN old new        DPI MD dir\n"
-           "  DPI DISK [OFF]         SD card as a USB disk on the PC / back\n");
+           "  DPI SDCARD [PC|SAPI]   SD card: where it is, to the PC (USB disk), back\n");
 }
 
 int main(int argc, char **argv)
@@ -281,7 +290,7 @@ int main(int argc, char **argv)
     else if (!strcmp(c, "DEL") && argc > 2) do_path_cmd(0x31, "DEL", argv[2], NULL);
     else if (!strcmp(c, "REN") && argc > 3) do_path_cmd(0x34, "REN", argv[2], argv[3]);
     else if (!strcmp(c, "MD") && argc > 2) do_path_cmd(0x40, "MD", argv[2], NULL);
-    else if (!strcmp(c, "DISK")) do_disk(argc > 2 && !strcmp(argv[2], "OFF"));
+    else if (!strcmp(c, "SDCARD")) do_sdcard(argc > 2 ? argv[2] : NULL);
     else usage();
     return 0;
 }

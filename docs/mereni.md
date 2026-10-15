@@ -529,7 +529,8 @@ z konzole příkazy `repo a1 …` (stejné bajty jako program na Z80), druhý hr
 ## 2026-10-15: SD karta jako USB disk (16_usb)
 
 `common/usb.c`: vlastní popis USB (CDC + reset + MSC), sektory přímo v callbacku TinyUSB. Karta je půjčená, jen když
-je FatFs odpojený.
+je FatFs odpojený. Testováno ještě s názvy `disk on/off` a `DPI DISK [OFF]`; Martin je pak přejmenoval na
+`sdcard pc/sapi` a `DPI SDCARD [PC|SAPI]` (ověřeno ze Z80 i z konzole, `DPI SDCARD` vypíše stav).
 - **Windows:** po nahrání „USB Composite Device“, COM14 beze změny, „Reset“ (MI_02), „USB Mass Storage Device“
   (MI_03). Nahrání přes `load.py` (reset přes vlastní popis USB) funguje.
 - **`disk on`:** F: „SAPI_DPI-1L“, FAT32, 31,9 GB (62 333 952 sektorů). Windows při připojení přečtou 15 443 sektorů.

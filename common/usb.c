@@ -141,10 +141,10 @@ static void disk_return(const char *why) {
 }
 
 void usb_disk_return(void) {
-    disk_return("DISK off");
+    disk_return("SDCARD SAPI");
 }
 
-bool repo_disk_lent(void) {
+bool repo_sdcard_lent(void) {
     return lent;
 }
 
@@ -168,7 +168,7 @@ void usb_poll(void) {
 void usb_print(void) {
     printf("up %lu s, USB: %s, SD card: %s", (unsigned long)(to_ms_since_boot(get_absolute_time()) / 1000),
            tud_mounted() ? "connected to a PC" : "no PC",
-           lent ? "lent to the PC" : "with the DPI");
+           lent ? "on the PC (USB disk)" : "with SAPI");
     if (lent) {
         printf(", %lu sectors (%lu MB), read %lu, written %lu, errors %lu", (unsigned long)sectors,
                (unsigned long)(sectors / 2048), (unsigned long)sectors_read, (unsigned long)sectors_written,
@@ -266,14 +266,14 @@ int32_t tud_msc_scsi_cb(uint8_t lun, uint8_t const scsi_cmd[16], void *buffer, u
     return -1;
 }
 
-// ---- Repository API: DISK B0h (DPI extension) ----
+// ---- Repository API: SDCARD B0h (DPI extension) ----
 
 #include "repo.h"
 #include "repo_fs.h"
 
 // parameter 1 = lend, 0 = take back, FFh = only ask; output 1 byte: 0 = the DPI has the card, 1 = the PC has it.
 // Errors: 5 BUSY = no PC on the USB, 6 = no SD card, 2 = another parameter.
-void repo_disk_execute(const repo_req_t *r, repo_res_t *res) {
+void repo_sdcard_execute(const repo_req_t *r, repo_res_t *res) {
     uint8_t p = r->param[0];
     if (p == 1) {
         int e = usb_disk_lend();

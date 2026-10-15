@@ -26,10 +26,10 @@ porýpat se v ní a vrátit ji DPI. Modul `common/usb`.
 - Během půjčení vrací Repository API na souborové příkazy **chybu 6, FatFs 12** (NOT_ENABLED). RESET projde.
   Wi-Fi, NET a nastavení z `DPI.INI` (načtené při startu) běží dál.
 - Kartu PC půjčí:
-  - **`DPI DISK`** pod CP/M (příkaz Repository API **B0h DISK**, parametr 1);
-  - **`disk on`** v konzoli.
+  - **`DPI SDCARD PC`** pod CP/M (příkaz Repository API **SDCARD B0h**, parametr 1);
+  - **`sdcard pc`** v konzoli.
 - Kartu DPI dostane zpět:
-  - **`DPI DISK OFF`** (B0h, parametr 0) nebo `disk off`. **Doporučená cesta:** Windows ukážou prázdnou čtečku a
+  - **`DPI SDCARD SAPI`** (B0h, parametr 0) nebo `sdcard sapi`. **Doporučená cesta:** Windows ukážou prázdnou čtečku a
     konzole zůstane;
   - **„Vysunout“ ve Windows:** Windows „bezpečně odeberou“ **celé** zařízení DPI-1L včetně konzole COM14 (i se dvěma
     LUNy jako čtečka karet, vyzkoušeno). Disku nic nepošlou, jen se ho přestanou ptát. DPI to pozná, když 5 s
@@ -39,12 +39,15 @@ porýpat se v ní a vrátit ji DPI. Modul `common/usb`.
 - Zápůjčky a vrácení (i s důvodem) se zapisují do `/DPI/LOG.TXT`.
 - Pico je napájené ze sběrnice SAPI, takže ho přepojení USB nerestartuje.
 
-## DISK B0h (rozšíření DPI)
+## SDCARD B0h (rozšíření DPI)
+
+Názvy `SDCARD PC` / `SDCARD SAPI` vybral Martin (původně DISK / DISK OFF): říkají, s čím se manipuluje a kam
+karta jde. `DPI SDCARD` bez parametru jen vypíše, kde karta je.
 
 | Parametr | Akce | Výstup (1 B) | Chyby |
 |---|---|---|---|
 | 01 | půjčit kartu PC | 01 = karta u PC | 5 = na USB není PC, 6 = není karta |
-| 00 | vrátit kartu DPI | 00 = karta u DPI | |
+| 00 | vrátit kartu pro SAPI | 00 = karta u SAPI (DPI) | |
 | FF | jen zjistit stav | 00/01 | |
 
 Kód je z rozsahu B0–BFh, který navrhujeme NOBOMIMU pro rozšíření DPI (`docs/unicard_mzpico.md`). Zatím je to
@@ -52,9 +55,9 @@ předběžné.
 
 ## Konzole
 
-- `disk`: doba od startu, stav USB a karty, při zápůjčce sektory, chyby, počet TEST UNIT READY a doba od posledního
+- `sdcard`: doba od startu, stav USB a karty, při zápůjčce sektory, chyby, počet TEST UNIT READY a doba od posledního
   příkazu PC.
-- `disk on`, `disk off`: přes Repository API (B0h), stejně jako `DPI.COM`.
+- `sdcard pc`, `sdcard sapi`: přes Repository API (B0h), stejně jako `DPI.COM`.
 
 ## Zajímavá místa v kódu
 
@@ -68,8 +71,8 @@ předběžné.
 | Zkouška | Výsledek |
 |---|---|
 | Windows po nahrání | COM14 zůstal, přibyl „USB Mass Storage Device“, `load.py` dál funguje |
-| `disk on` | F: „SAPI_DPI-1L“, FAT32, 30 GB |
+| `sdcard pc` | F: „SAPI_DPI-1L“, FAT32, 30 GB |
 | čtení / zápis 4 MB z Windows | 676 / 742 KB/s |
-| soubor zapsaný Windows, čtený přes DPI | stejný součet bajtů (4 MB i 1 MB zapsaný těsně před `disk off`) |
-| `DPI DISK`, `DPI DIR`, `DPI DISK OFF` ze Z80 | půjčeno, chyba 6 s vysvětlením, vráceno |
+| soubor zapsaný Windows, čtený přes DPI | stejný součet bajtů (4 MB i 1 MB zapsaný těsně před `sdcard sapi`) |
+| `DPI SDCARD PC`, `DPI DIR`, `DPI SDCARD SAPI`, `DPI SDCARD` ze Z80 | půjčeno, chyba 6 s vysvětlením, vráceno, stav |
 | „Vysunout“ ve Windows | zařízení odebráno celé; DPI si kartu vzalo samo po 5 s („the PC stopped asking“) |

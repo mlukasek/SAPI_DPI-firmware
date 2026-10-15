@@ -1,7 +1,7 @@
 // USB of the DPI (step 16): console (CDC) + the SD card lent to the PC as a USB disk (MSC) + reset interface.
 //
 // The SD card has one owner at a time. Lent: FatFs is unmounted, the PC reads and writes sectors, the Repository
-// API gets errors for file commands. Back (Eject in Windows, USB unplugged, 'disk off', DISK B0h 00): FatFs is
+// API gets errors for file commands. Back (Eject in Windows, USB unplugged, 'sdcard sapi', SDCARD B0h 00): FatFs is
 // mounted again, the current directory restored.
 // Core 0. The sector callbacks run in the low-priority USB interrupt of pico_stdio_usb (also core 0).
 
