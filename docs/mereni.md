@@ -695,3 +695,19 @@ nedotčený). Test `work/zrdtest/zrdt.c` (z88dk, stránky jako Bad Apple: 62h, 6
 - **Odklad zrušen** (Martin: s DSM-1 jako konzolí CP/M čte stav pořád, sběrnice by nebyla nikdy v klidu). Odklad
   byl navíc zbytečný: watchdog `devio` měří 50 ms od chvíle, kdy čekající cyklus uvidí jádro 0, takže blokace jádra 0
   ho nespustí; Z80 čekající na jádro 0 jen jednou za minutu počká o ~45 ms déle.
+
+## 2026-10-15: řadič disket RPD-1 (common/rpd1)
+
+Emulace RPD-1A + RPD-1B na 20–25h a 3C–3Fh, obrazy `.8SD` z `/PMD32`: A = `uzivat_prog.8sd` (wp), B =
+`b_rtc_zdp_zrmd.8sd` (wp), později A = `RPDTEST.8SD` (kopie `b_sluzebniCPM.8sd` přes USB disk, originál ověřen `cmp`).
+SAPI zaveden volbou 1 ECMONu (`tools/load.py --reset serial --boot 1`).
+- **Boot:** „B,C: RPD1; 8" SS,SD“, „PMD32-SD OK“, `A>`.
+- **`DIR C:`** 32 souborů obrazu `b_rtc_zdp_zrmd.8sd` (stejné jako `cpm8sd.py` na PC), `DIR B:` 21 souborů.
+- **`TYPE C:RTC421.MAC`:** 780 řádků shodných se souborem z obrazu (porovnání skriptem, konzole ECMONu stránkuje po
+  23 řádcích a čeká na klávesu: první pokus vypadal jako zamrznutí, Z80 jen četl 11h).
+- **Zápis:** `PIP B:=C:RTC421.MAC` na `RPDTEST.8SD`, `TYPE B:` shodné; po zapůjčení SD karty PC je `RTC421.MAC` v obrazu
+  bajtově shodný s originálem (14 080 B), obraz chráněný proti zápisu nezměněn.
+- **Rychlost:** `PIP` 14 KB z C: na B: 14,5 s, z B: na B: 13,7 s.
+- **Časování:** po 1137 přečtených a 341 zapsaných sektorech 0 přeskočených bajtů, 0 pozdních zápisů (WF), Z80 nečekal
+  na načtení stopy ani jednou (726 načtených stop, 26 zapsaných).
+- Při stavbě: GCC přepsal smyčku kopírování 128 B na `memcpy` (ve flash, `__memcpy_veneer`); kopie přes `volatile`.

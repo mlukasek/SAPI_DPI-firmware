@@ -32,6 +32,7 @@
 | 21_rtc | hotovo 2026-10-15: hodiny RTC 72421 ze ZRMD-1 na 70h (`common/rtc72421`), systémový čas DPI (`common/systime`: AON timer, pásmo `[time] tz`) z NTP (`common/ntp`); stejný čas pro Unicard GETTIME a časy souborů. `RTC421.COM` J. Bíby ukazuje čas. |
 | 21, opravy | hotovo 2026-10-15: Wi-Fi se po výpadku připojuje znovu samo (3× po 2 s, pak po minutě), NTP se zeptá hned po návratu sítě; test `wifi drop <s>` |
 | `firmware/` | 2026-10-15: kroky sloučené do jednoho firmwaru `firmware/` (verze 0.2, z `21_rtc`), kroky jen pod tagem `kroky-01-21` (lokálně `archiv/kroky/`), popisy funkcí a karet v `docs/funkce/` a `docs/karty/`, testy pro Z80 v `tests/z80/` |
+| RPD-1 | hotovo 2026-10-15: řadič 8" disket (`common/rpd1`, ze SAPIemu), disketa se točí podle času Pico, ECMON volba 1 s disky B: a C:; čtení i zápis ověřené (TYPE, PIP, obraz na SD shodný), 0 přeskočených bajtů; `load.py --boot N` |
 | **další** | `[bench]` (kontrola kolizí portů), `[bus] dram`, emulace na skutečných adresách (DSM-1 10h, RAM disk 60h), bus master (záloha ZRD-1V) v hlavním firmwaru, další karty podle `emulace_karet.md` |
 
 Rozhodnutí Martina 2026-10-15:

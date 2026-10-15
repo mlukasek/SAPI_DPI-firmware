@@ -6,7 +6,7 @@ do sběrnice ARB-1C, bez dalších logických obvodů. Firmware z něj dělá:
 
 - **úložiště souborů na microSD** pro programy na SAPI, kompatibilní s Repository API karty Unicard;
 - **síťovou kartu**: TCP/DNS a síťová hra (NET) přes Wi-Fi;
-- **emulátor karet SAPI-1**: diskové jednotky, IDE disk, sériovou kartu s kazetou, RAM disk a hodiny, všechno
+- **emulátor karet SAPI-1**: řadič disket, diskové jednotky, IDE disk, sériovou kartu s kazetou, RAM disk a hodiny, všechno
   z obrazů na microSD a bez změny softwaru SAPI.
 
 Hardware karty je v repu [SAPI_DPI-1L](https://github.com/mlukasek/SAPI_DPI-1L) (KiCad, výrobní data).
@@ -42,6 +42,7 @@ beze změny. Propojky JP1/JP2 na DPI-1L zůstávají v poloze BM (software SAPI 
 
 | Karta | Porty | Co dělá | Popis |
 |---|---|---|---|
+| RPD-1 | 20h–25h, 3Ch–3Fh | řadič 8" disket bez DMA: disketa se točí podle času Pico, obrazy `.8SD`, v CP/M disky B: a C: (ECMON volba 1) | [docs/karty/rpd1.md](docs/karty/rpd1.md) |
 | DPP-1 + PMD32-SD | 28h–2Fh | emulátor disket PMD32-SD, v CP/M disky D: a E: z obrazů `.2MB` a `.8SD` | [docs/karty/dpp1.md](docs/karty/dpp1.md) |
 | IDE-1 | 58h–5Fh | disk IDE z obrazu (B: a C: v BIOSu ECBIHD), PMD32-SD i na IDE-1 | [docs/karty/ide1.md](docs/karty/ide1.md) |
 | DSM-1 / DSM-1V | 10h–17h | sériová linka na druhém COM portu USB nebo přes telnet, kazeta jako soubor `.DTP` | [docs/karty/dsm1.md](docs/karty/dsm1.md) |
@@ -173,6 +174,7 @@ DSM-1. Terminál (Tera Term, PuTTY) nebo `python tools/dpi_console.py "příkaz"
 | `wifi`, `scan`, `auto` | stav Wi-Fi, sítě v dosahu, nové připojení |
 | `sdcard [pc\|sapi]` | půjčit SD kartu do PC jako USB disk, vrátit |
 | `pmd [list\|mount\|eject]` | disky PMD32-SD |
+| `rpd [mount\|eject\|flush]` | diskety RPD-1 |
 | `tape [load\|new\|eject\|rewind]` | kazeta DSM-1 |
 | `zrd [flush]` | RAM disk: cache, čekání Z80, zápis změn na SD |
 | `ngame` | síťová hra NET: relay, spojení, místnost |
@@ -184,7 +186,7 @@ DSM-1. Terminál (Tera Term, PuTTY) nebo `python tools/dpi_console.py "příkaz"
 | Složka | Obsah |
 |---|---|
 | `firmware/` | hlavní program (`main.c`, konzole), sestavení (CMake), nastavení VS Code |
-| `common/` | moduly: sběrnice (`dpi_bus`, `devio`, PIO), Repository API (`repo`, `repo_fs`), síť (`wifi`, `net`, `netgame`, `ntp`), karty (`cards`, `dpp1`, `pmd32`, `ide1`, `dsm1`, `tape`, `ramdisk`, `rtc72421`), `config`, `usb`, `systime` |
+| `common/` | moduly: sběrnice (`dpi_bus`, `devio`, PIO), Repository API (`repo`, `repo_fs`), síť (`wifi`, `net`, `netgame`, `ntp`), karty (`cards`, `dpp1`, `pmd32`, `ide1`, `dsm1`, `tape`, `ramdisk`, `rtc72421`, `rpd1`), `config`, `usb`, `systime` |
 | `lib/no-OS-FatFS/` | knihovna FatFs pro SD kartu (git submodul) |
 | `cpm/` | `DPI.COM` pro CP/M (z88dk) |
 | `tests/z80/` | testy emulace pro CP/M (z88dk) |
@@ -196,7 +198,7 @@ DSM-1. Terminál (Tera Term, PuTTY) nebo `python tools/dpi_console.py "příkaz"
 
 | Skript | Co dělá |
 |---|---|
-| `load.py` | nahraje firmware (picotool) a resetuje SAPI s konzolí CP/M na AND-1V nebo na sériové lince |
+| `load.py` | nahraje firmware (picotool) a resetuje SAPI s konzolí CP/M na AND-1V nebo na sériové lince, `--boot N` zvolí systém v ECMONu |
 | `dpi_console.py` | pošle příkazy do konzole DPI a vypíše odpověď |
 | `cpm_run.py`, `xmodem_send.py` | příkazy CP/M a přenos souborů XMODEMem přes sériovou linku SAPI |
 | `tape.py` | kazety DSM-1: nahrávka WAV ↔ `.DTP` |
@@ -210,7 +212,7 @@ DSM-1. Terminál (Tera Term, PuTTY) nebo `python tools/dpi_console.py "příkaz"
 - Kontrola kolizí portů s fyzickými kartami v rámu (`[bench]` v `DPI.INI`).
 - Nastavení pro sestavy s DRAM, kde procesor nesmí čekat dlouho (`[bus] dram`).
 - Bus master v hlavním firmwaru: záloha a nahrání skutečné ZRD-1V na SD a do PC (zatím jen ve vývojových krocích).
-- Další karty podle [docs/emulace_karet.md](docs/emulace_karet.md): RTC-1, DSP-1, RMD-1 …
+- Další karty podle [docs/emulace_karet.md](docs/emulace_karet.md): RTC-1, DSP-1, RMD-1 … (FDC-1 a MFC-1A ne: potřebují DMA)
 - Webové rozhraní pro stav, obrazy a konfiguraci.
 - Podrobný plán a otevřené otázky: [docs/plan_faze2.md](docs/plan_faze2.md).
 

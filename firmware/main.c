@@ -11,6 +11,7 @@
 //   time [set|sync|rtc]  system time, NTP, RTC card
 //   zrd [flush], loop    RAM disk cache; the longest parts of the main loop
 //   tape ..., pmd ...    DSM-1 cassette; PMD32-SD drives
+//   rpd ...              RPD-1 floppy controller: drives, images, counters
 //   sdcard [pc|sapi]     the SD card to the PC as a USB disk / back for SAPI
 //   config [file|log]    configuration in use, /DPI/DPI.INI, /DPI/LOG.TXT
 //   wifi, scan, auto     Wi-Fi state, access points, connect again; wifi drop <s>: test of a lost access point
@@ -45,6 +46,7 @@
 #include "systime.h"
 #include "ntp.h"
 #include "rtc72421.h"
+#include "rpd1.h"
 
 #define LOG_PORT 0xBF
 #define LOG_SIZE 4096u
@@ -89,13 +91,14 @@ static bool sd_mount(void) {
 static void print_help(void) {
     printf("\nDPI firmware v%d.%d: Repository API on %02Xh/%02Xh, Wi-Fi, emulated cards (DPI.INI)\n",
            DPI_VERSION_MAJOR, DPI_VERSION_MINOR, dpi_config.repo_port, dpi_config.repo_port + 1);
-    printf("  cards               emulated cards: DPP-1, IDE-1 (disk), PMD32-SD, DSM-1, RAM disk, RTC\n");
+    printf("  cards               emulated cards: DPP-1, IDE-1 (disk), PMD32-SD, DSM-1, RAM disk, RTC, RPD-1\n");
     printf("  time [sync]         system time (NTP), RTC card; time set YYYY-MM-DD HH:MM[:SS]\n");
     printf("  zrd [flush]        RAM disk: cache, misses, Z80 wait; flush changes to the SD card\n");
     printf("  loop                the longest time of each part of the main loop since the last 'loop'\n");
     printf("  tape [load <f> [wp] | new <f> | eject | rewind | wp on|off]  DSM-1 cassette (.DTP)\n");
     printf("  pmd [list]          PMD32-SD: state, drives; images in the PMD32 folder\n");
     printf("  pmd mount <A-D> <image> [wp], pmd eject <A-D>\n");
+    printf("  rpd [mount <A|B> <image> [wp] | eject <A|B> | flush]  RPD-1 floppy drives (8\" images)\n");
     printf("  sdcard [pc|sapi]    SD card: where it is; to the PC as a USB disk; back for SAPI\n");
     printf("  config [file|log]   configuration in use, /DPI/DPI.INI as it is, /DPI/LOG.TXT\n");
     printf("  wifi, scan, auto    Wi-Fi state, access points, connect again\n");
@@ -601,6 +604,11 @@ static void execute(char *line) {
         cmd_tget(a1, a2);
     } else if (strcmp(cmd, "loop") == 0) {
         cmd_loop();
+    } else if (strcmp(cmd, "rpd") == 0) {
+        static char rargs[96];
+        snprintf(rargs, sizeof(rargs), "%s%s%s%s%s", a1 ? a1 : "", a2 ? " " : "", a2 ? a2 : "",
+                 rest && *rest ? " " : "", rest && *rest ? rest : "");
+        rpd1_command(rargs[0] ? rargs : NULL);
     } else if (strcmp(cmd, "time") == 0) {
         cmd_time(a1, a2, rest);
     } else if (strcmp(cmd, "zrd") == 0) {

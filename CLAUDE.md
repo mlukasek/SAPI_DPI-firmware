@@ -76,6 +76,9 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
   `kroky-01-21` a lokálně v `archiv/kroky/` (v `.gitignore`, na GitHub ne). README kroků přesunuté do
   `docs/funkce/` (devio, repository, sit, konfigurace, usb) a `docs/karty/` (dpp1, ide1, dsm1, ramdisk, rtc), testy
   pro Z80 do `tests/z80/` (dřív `work/*test`). README.md je klasické GitHub README (Martin: o učení tam nic).
+- **2026-10-15 RPD-1** (`common/rpd1`, `docs/karty/rpd1.md`): řadič 8" disket bez DMA, obrazy `.8SD` v `/PMD32`,
+  ECMON volba 1 (`tools/load.py --reset serial --boot 1`, zpět `--boot 3`). Ověřeno čtení i zápis. Na SD pracovní
+  obraz `/PMD32/RPDTEST.8SD` (kopie `b_sluzebniCPM.8sd`).
 - **Další** (pořadí v `docs/plan_faze2.md`): `[bench]`, `[bus] dram`, karty na skutečných adresách, bus master
   v hlavním firmwaru. z88dk: `E:\SAPI_GIT\Tools\z88dk`, v2.4.
 - **Vyřešeno:** „zatuhnutí“ nad portem 11h po resetu = konzole CP/M na DSM-1V, když je COM17 otevřený (DCD).

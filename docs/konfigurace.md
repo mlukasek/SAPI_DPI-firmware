@@ -93,6 +93,12 @@ type=ZRD-1V
 base=60h
 image=/RAMDISK/RD.BIN   ; 4 MB, vytvoří se (E5h), když chybí
 
+[card.rpd]              ; RPD-1, řadič 8" disket (karty/rpd1.md)
+type=RPD-1
+folder=/PMD32
+drive_a=uzivat_prog.8sd
+wp_a=1
+
 [time]                  ; systémový čas DPI (karty/rtc.md)
 ntp=pool.ntp.org        ; off = bez NTP
 tz=CET-1CEST,M3.5.0,M10.5.0/3
@@ -102,8 +108,7 @@ type=ZRMD-1             ; nebo RTC-72421
 base=70h
 ```
 
-Skutečně hotové jsou `[card.dpp]`, `[card.ide]`, `[pmd32]`, `[card.dsm]`, `[card.zrd]`, `[time]` a `[card.rtc]`
-(kroky 17–21). Každá karta má pevné
+Skutečně hotové jsou `[card.dpp]`, `[card.ide]`, `[pmd32]`, `[card.dsm]`, `[card.zrd]`, `[time]`, `[card.rtc]` a `[card.rpd]`. Každá karta má pevné
 jméno sekce. `[bench]` (kontrola kolizí s fyzickými kartami) zatím není.
 
 ### Pravidla

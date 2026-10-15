@@ -6,6 +6,7 @@
     python tools/load.py archiv/kroky/11_zrd_write    # another project directory with build/*.elf, or an .elf
     python tools/load.py --reset and                  # no load, only the reset
     python tools/load.py --reset serial --show        # ... and print what SAPI wrote on COM17 while booting
+    python tools/load.py --reset serial --boot 1      # ... choosing the system in ECMON (0-3, kept in RAM at 003Bh)
 
 Why the wait: when the Pico reappears on USB, Windows' serenum filter on the MOXA port (COM17) probes for a
 PnP serial device for about 4 s: DTR on, RTS toggling. DSM-1V channel A then sees DCD active and ECMON, if SAPI
@@ -108,6 +109,7 @@ def main():
     ap.add_argument('step', nargs='?', help='project directory (firmware) or .elf; omit to only reset')
     ap.add_argument('--reset', choices=['none', 'and', 'serial'], default='none')
     ap.add_argument('--show', action='store_true', help="with '--reset serial': print the boot text of COM17")
+    ap.add_argument('--boot', choices='0123', help="with '--reset serial': ECMON system 0-3 (1 = RPD-1, 3 = HDD)")
     ap.add_argument('--port', default='COM14')
     ap.add_argument('--com', default='COM17', help='DSM-1V channel A')
     a = ap.parse_args()
@@ -140,8 +142,17 @@ def main():
         with serial.Serial(a.com, 9600, timeout=0.5) as c:     # open = DTR on = DCD active on DSM-1V
             time.sleep(0.2)
             reset(s, has_rtl)
+            boot = b''
+            if a.boot:
+                # ECMON looks for a key for 1.3-3 s after its header and takes it as the choice: send the digit
+                # until it boots (a digit too many only makes CP/M answer '1?')
+                end = time.time() + 4.0
+                while time.time() < end and b'CP/M' not in boot:
+                    c.write(a.boot.encode())
+                    time.sleep(0.3)
+                    boot += c.read(c.in_waiting)
             time.sleep(8.0 if a.show else 3.5)
-            boot = c.read(c.in_waiting)
+            boot += c.read(c.in_waiting)
             if a.show:
                 print(boot.decode('latin-1').replace('\r', ''))
             c.write(b'\r')

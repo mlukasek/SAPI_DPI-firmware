@@ -107,6 +107,7 @@ target_sources(dpi_cards INTERFACE
     ${CMAKE_CURRENT_LIST_DIR}/ramdisk.c    # ZRD-1V / ZRMD-1 RAM disk: image + 4 KB block cache, read-ahead
     ${CMAKE_CURRENT_LIST_DIR}/systime.c    # system time: AON timer (UTC), time zone, published for core 1
     ${CMAKE_CURRENT_LIST_DIR}/rtc72421.c   # RTC 72421 of the ZRMD-1, DPI.INI [card.rtc]
+    ${CMAKE_CURRENT_LIST_DIR}/rpd1.c       # RPD-1 floppy controller (8" disks from images), DPI.INI [card.rpd]
 )
 target_link_libraries(dpi_cards INTERFACE
     dpi_net
