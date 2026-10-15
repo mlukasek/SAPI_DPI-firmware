@@ -10,7 +10,8 @@
 | 11_zrd_write | hotovo 2026-10-15, 4 MB zapsáno a ověřeno za 16,2 s, z PC 50 KB/s |
 | 12_wifi (vedlejší krok) | hotovo 2026-10-15: scan, připojení k DomaciSit s heslem zadaným za běhu, DHCP, DNS |
 | Rozbor Unicard a karet | hotovo 2026-10-15: [unicard.md](unicard.md), [unicard_mzpico.md](unicard_mzpico.md), [emulace_karet.md](emulace_karet.md), návrh [konfigurace.md](konfigurace.md) |
-| **13_repo** | **další na řadě**: rámec portových zařízení (`common/devio`, jádro 1, RDY) + Repository API podle `unicard.md` |
+| 13a_rdy_timing | hotovo 2026-10-15: RDY musí být v L do 320 ns po sestupu /IOR (v čase PIO 270 ns) |
+| **13b–13e** | **další**: 13b rámec portů (PIO + DMA tabulka 256 portů, RDY jen na našich, jádro 1), 13c jádro Repository API bez SD, 13d soubory přes jádro 0, 13e `UC.COM` pod CP/M |
 | 14_net | TCP/DNS 80–89 a NET A0–A9 (relay `tcp` nebo `ws`) |
 | 15_config | `DPI.INI` podle domluveného `konfigurace.md` |
 | 16+ | emulace karet, propojky v BM: PMD32-SD/DPP-1 (28–2Fh), IDE-1 (58–5Fh), DSM-1 telnet, RTC ZRMD-1 (70–7Fh), RAM disk 60h |
@@ -22,6 +23,7 @@ Rozhodnutí Martina 2026-10-15:
 - síť: NET A0–A9 přes `api.mzpico.com` (WebSocket, hraní napříč platformami), volitelně TCP relay, + TCP/DNS 80–89;
 - klient: program pod CP/M (z88dk) z AND-1V i COM17 + příkazy v konzoli DPI pro test bez SAPI;
 - konfigurace v `/DPI` (`DPI.INI`, skrytý `SECRET.INI`, `LOG.TXT`); DSM-1 i přes druhý virtuální COM port;
+- REVD `major, minor, 'D', deska`; jména souborů v UTF-8; jádro 1 = porty, jádro 0 = FatFs, síť, USB (`unicard.md` §8a);
 - pořadí: rámec a Repository, konfigurace, karty;
 - propojky JP1/JP2 trvale v BM (software SAPI přerušení karet nepoužívá).
 

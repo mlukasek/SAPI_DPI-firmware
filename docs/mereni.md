@@ -291,3 +291,32 @@ po resetu +41 858 přístupů na ZRD-1V (boot CP/M). Doplněné srovnání, Pico
 - 5× PicoROM (300 ms), COM17 zavřený: 5× AND-1V (01h 12 895 čtení/s);
 - 3× PicoROM, COM17 otevřený: 3× konzole CP/M na COM17 (11h 160 014 čtení/s).
 Stejně jako u `rtl` (100 ms): **délka pulzu /RTL na volbu konzole vliv nemá**, rozhoduje jen DCD.
+
+## 2026-10-15: termín RDY (13a_rdy_timing)
+
+Otázka pro rámec portů (13b): jak pozdě smí přijít RDY, aby Z80 ještě čekal. Z80 vykonává `porttest.bin` z PicoROM
+(čte B0h, zapisuje B1h, smyčka), 4 MHz. PIO `rdy_delay` stáhne RDY 8 instrukcí + 4·(k+1) taktů po sestupu /IOR,
+drží ho 1,73 µs a samo ho pustí. PIO `ior_len` měří délku /IOR. Data DPI nebudí.
+
+`len 500` bez RDY: /IOR 620 ns (min = max). `sweep 0 20 500`, čas v PIO (bez padů a sběrnice):
+
+| Krok k | RDY v L (PIO) | /IOR min / průměr / max | Čekal |
+|---|---|---|---|
+| 0–7 | 80–267 ns | 2367 / 2368 / 2380 ns | 100 % |
+| 8 | 293 ns | 620 / 641 / 2380 ns | 1 % |
+| 9–20 | 320–613 ns | 620 / 620 / 620 ns | 0 % |
+
+Saleae (`tools/wait_timing.py work/cap_rdy6..9`), čas na sběrnici:
+
+| k | /IOR ↓ → RDY ↓ | /IOR v L (medián) | RDY ↑ → /IOR ↑ |
+|---|---|---|---|
+| 6 | 280–288 ns | 2368 ns | 352–368 ns |
+| 7 | 312–320 ns | 2368 ns | 320–336 ns |
+| 8 | 336–344 ns | 616 ns (výjimečně 2368) | — |
+| 9 | 360–368 ns | 616 ns | — |
+
+- **Termín: RDY musí být na sběrnici v L do asi 320–330 ns po sestupu /IOR** (4 MHz). V čase PIO je to asi 270 ns,
+  pady a sběrnice přidají asi 45 ns. Hrana je ostrá: k = 7 vždy, k = 8 jen výjimečně.
+- Výpočet z Z80 (sestupná hrana automatického TW, asi 300 ns) sedí.
+- **Pro rámec 13b:** rozhodnutí „náš port“ a stažení RDY nejpozději asi 230 ns v čase PIO (rezerva 40 ns a víc).
+  Při 2 MHz je času dvakrát víc.

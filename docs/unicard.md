@@ -215,9 +215,20 @@ Chybové kódy v bajtu 2: 6 jiná verze hry, 7 místnost neexistuje nebo je pln�
 - **REVD:** `OUT (B0h),06h`, stav musí být bajt 0 = 02h, bajt 1 = 06h, bajt 2 = 4, pátý bajt 00h. Pak 4 B dat.
   Na SAPI nestačí test na FFh: JPR-1V u neobsazeného portu vrací poslední bajt sběrnice ([porty.md](porty.md)).
 - **INFO (95h):** rozšíření a příznak NET. Na Unicardu bez `net-bombernet` dá ERROR (neznámý příkaz).
-- **Návrh pro DPI (k potvrzení):** REVD = `major, minor, 44h ('D'), deska` (bit 0 DPI-1L / DPI-1), obdobně jako
-  MZPico (`major, minor, 4Dh 'M', deska`). Podle bajtu 2 klient pozná DPI. REV = text `DPI-1L vX.Y` + 0Dh. INFO 95h
-  podle MZPico (bajt 1 deska, bajt 3 příznaky: 01 Wi-Fi, 08 NET). Typ počítače SAPI-1 v Unicardu domluvit s NOBOMIM.
+- **DPI (rozhodnuto 2026-10-15):** REVD = `major, minor, 44h ('D'), deska` (bit 0: 1 = DPI-1L, 0 = DPI-1), obdobně
+  jako MZPico (`major, minor, 4Dh 'M', deska`). Podle bajtu 2 klient pozná DPI. REV = text `DPI-1L vX.Y` + 0Dh.
+  INFO 95h podle MZPico (bajt 1 deska, bajt 3 příznaky: 01 Wi-Fi, 08 NET). Typ počítače SAPI-1 v Unicardu domluvit
+  s NOBOMIM.
+
+## 8a. Další rozhodnutí pro DPI (2026-10-15)
+
+- **Jména souborů v UTF-8** (jako MZPico, FatFs `FF_LFN_UNICODE 2`). ASCII jména jsou všude stejná. Česká písmena
+  přijdou do Z80 jako dva bajty, ale jméno zůstane jednoznačné a lze ho poslat zpět. Záznam FILINFO: hlavní jméno
+  max. 31 bajtů. Delší jméno: v záznamu bude krátké jméno 8.3 (jako Unicard u LFN nad 32 znaků).
+- **Architektura:**
+  - **jádro 1** jen obsluhuje porty: rychlá smyčka, RDY, odpovědi z připravených dat a z cache;
+  - **jádro 0** je jediný vlastník FatFs (SD), sítě, USB a konzole. Jádro 1 mu pošle požadavek a drží WAIT,
+    dokud nepřijde odpověď. Příkazy konzole (`ls`, zálohy ZRD) a Repository API se tak o SD nepřetahují.
 
 ## 9. Chyby a zvláštnosti originálu a rozhodnutí pro DPI
 

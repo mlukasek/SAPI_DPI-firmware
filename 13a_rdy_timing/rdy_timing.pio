@@ -1,0 +1,92 @@
+; DPI firmware, step 13a: how late may RDY (WAIT) come and still stop the Z80?
+;
+; Two state machines watch IN cycles of one port (Y = the port, as in step 05):
+;
+; rdy_delay  waits a programmable time after /IOR falls, pulls RDY low, holds it about 1.7 us and releases it
+;            ON ITS OWN. The ARM only sets the delay, so the Z80 can never be left waiting, whatever the
+;            firmware does. No data is driven: the Z80 reads whatever the bus floats to.
+; ior_len    measures how long /IOR stays low and pushes the count to the ARM. Without WAIT /IOR is about
+;            616 ns at 4 MHz; when the Z80 saw WAIT it is about 1.7 us longer.
+;
+; Pins (both programs): IN base = GP8 (A0): bits 0-7 A0-A7, 8 /IOR, 9 /IOW, 10 RDY, 11 GP19, 12 GP20,
+; 13 /RES. JMP pin = GP16 (/IOR). rdy_delay: SET base = GP18 (RDY), open-drain like in step 05.
+
+.pio_version 1
+.program rdy_delay
+
+; ISR = delay count n, set by the ARM; the delay loop takes 4 * (n + 1) cycles (26.7 ns per step at 150 MHz)
+.wrap_target
+    wait 0 jmppin          ; /IOR falls
+    mov osr, pins
+    out x, 8               ; x = A0-A7
+    jmp x!=y, skip         ; not our port
+    out null, 5
+    out x, 1               ; x = /RES
+    jmp !x, skip           ; SAPI in reset or off: never touch RDY
+    mov x, isr             ; delay count
+delay:
+    jmp x--, delay [3]
+    set pindirs, 1         ; RDY low (open-drain: output value 0, direction out)
+    set x, 31
+hold:
+    jmp x--, hold [7]      ; 32 * 8 cycles = 1.7 us
+    set pindirs, 0         ; release RDY, the 1k pull-up on JPR-1V brings it high
+skip:
+    wait 1 jmppin          ; until /IOR rises
+.wrap
+
+
+.program ior_len
+
+; pushes ~count of 2-cycle loop passes while /IOR was low (x counts down from 0xFFFFFFFF)
+.wrap_target
+    wait 0 jmppin          ; /IOR falls
+    mov osr, pins
+    out x, 8
+    jmp x!=y, skip         ; not our port
+    mov x, ~null
+count:
+    jmp pin, done          ; /IOR high again
+    jmp x--, count
+done:
+    mov isr, x
+    push noblock
+skip:
+    wait 1 jmppin
+.wrap
+
+
+% c-sdk {
+static inline void rdy_timing_set_port(PIO pio, uint sm, uint8_t port) {
+    pio_sm_put(pio, sm, port);
+    pio_sm_exec(pio, sm, pio_encode_pull(false, true));
+    pio_sm_exec(pio, sm, pio_encode_mov(pio_y, pio_osr));
+}
+
+static inline void rdy_delay_program_init(PIO pio, uint sm, uint offset, uint8_t port) {
+    pio_sm_config c = rdy_delay_program_get_default_config(offset);
+    sm_config_set_in_pins(&c, 8);                    // A0 = GP8
+    sm_config_set_set_pins(&c, 18, 1);               // RDY = GP18
+    sm_config_set_jmp_pin(&c, 16);                   // /IOR
+    sm_config_set_out_shift(&c, true, false, 32);    // OSR shifts right, A0 first
+    sm_config_set_clkdiv(&c, 1.0f);
+    // RDY starts released (input) with output value 0, so 'set pindirs, 1' pulls it low
+    pio_sm_set_consecutive_pindirs(pio, sm, 18, 1, false);
+    pio_sm_set_pins_with_mask(pio, sm, 0, 1u << 18);
+    pio_gpio_init(pio, 18);
+    pio_sm_init(pio, sm, offset, &c);
+    rdy_timing_set_port(pio, sm, port);
+}
+
+static inline void ior_len_program_init(PIO pio, uint sm, uint offset, uint8_t port) {
+    pio_sm_config c = ior_len_program_get_default_config(offset);
+    sm_config_set_in_pins(&c, 8);
+    sm_config_set_jmp_pin(&c, 16);
+    sm_config_set_out_shift(&c, true, false, 32);
+    // FIFOs NOT joined: the TX FIFO is needed once, to give the port number to Y (with JOIN_RX it has
+    // no depth and the 'pull' would wait for ever). RX: 4 results, the ARM reads them fast enough.
+    sm_config_set_clkdiv(&c, 1.0f);
+    pio_sm_init(pio, sm, offset, &c);
+    rdy_timing_set_port(pio, sm, port);
+}
+%}

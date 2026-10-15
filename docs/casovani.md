@@ -12,7 +12,7 @@ v `docs/mereni.md`. Údaje doplňovat s datem.
 | hodiny sběrnice Φ2 | vždy 2 MHz | SAPIemu |
 | /IOR (IN bez WAIT) v L | **608–624 ns** při 4 MHz (2,5 T) | 2026-10-15 |
 | /IOW (OUT) v L | 0,62 µs při 4 MHz | SAPIemu |
-| kdy Z80 vzorkuje /WAIT v I/O cyklu | na sestupné hraně automatického TW, asi 300 ns po začátku /IOR při 4 MHz | výpočet, Z80 |
+| **kdy Z80 vzorkuje /WAIT v I/O cyklu** | **RDY musí být v L do 320–330 ns po sestupu /IOR** (4 MHz; 312–320 ns vždy, 336–344 ns jen výjimečně) | 2026-10-15, 13a |
 | kdy Z80 bere data při IN | na sestupné hraně T3, těsně před koncem /IOR | Z80 |
 | STSTB | kladný pulz 88–96 ns u paměťových a I/O cyklů a INTA | SAPIemu |
 | RDY: náběžná hrana | asi 140 ns (10–90 %), open-collector s pull-up 1k na JPR-1V | SAPIemu |
@@ -58,7 +58,8 @@ v `docs/mereni.md`. Údaje doplňovat s datem.
   Registry, které zná PIO předem (stav, data z FIFO), WAIT nepotřebují.
 - **Když odpověď počítá ARM, je WAIT nutný.** Latence přerušení (asi 0,5 µs) je delší než zbytek cyklu.
   Kratší odezva by šla s vyhrazeným jádrem v těsné smyčce (MZPico-firmware, `listen_loop`).
-- RDY se musí stáhnout do zhruba 300 ns po začátku /IOR. PIO to dělá za 90 ns.
+- RDY se musí stáhnout do 320 ns po začátku /IOR (změřeno v 13a), v čase PIO do asi 270 ns, s rezervou do 230 ns.
+  PIO s jedním portem to dělá za 90 ns. Na rozhodnutí „náš port“ (tabulka přes DMA) zbývá asi 140 ns.
 - Dlouhý WAIT nevadí paměti RAM-1V (SRAM), ale zdrží přerušení a příjem na DSM-1V. Při WAIT nejde resetovat.
 - Režim BM: na sběrnici je potřeba počítat až 1,6 µs na její získání a 0,4 µs na vrácení. Vlastní I/O cyklus
   (strobe 300–500 ns) je proti tomu krátký, dávky proto dělat delší než jeden bajt, ale do stovek µs.
