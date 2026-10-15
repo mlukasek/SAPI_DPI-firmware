@@ -151,7 +151,7 @@ Propojky zůstanou v BM.
 4. **RTC ZRMD-1 (70–7Fh)** z NTP. **Hotové 2026-10-15 (krok `21_rtc`).**
 5. **RAM disk na 60h** po přepojení fyzické ZRD-1V. **Emulace hotová 2026-10-15 (krok `20_ramdisk`), na pracovišti
    zatím na 68h.**
-6. Dále podle zájmu: RMD-1, DSP-1, RTC-1, Z-136. **RPD-1 hotové 2026-10-15** (`karty/rpd1.md`): ECMON volba 1,
+6. Dále podle zájmu: RMD-1, Z-136. **RTC-1 a DSP-1 hotové 2026-10-15** (`karty/rtc1.md`, `karty/dsp1.md`). **RPD-1 hotové 2026-10-15** (`karty/rpd1.md`): ECMON volba 1,
    disky B: a C: z obrazů `.8SD`, Z80 bajty z otáčející se diskety stíhá i s WAIT DPI.
 
 ## Otevřené otázky

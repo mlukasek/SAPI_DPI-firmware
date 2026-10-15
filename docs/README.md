@@ -20,6 +20,8 @@
 | [karty/dsm1.md](karty/dsm1.md) | DSM-1 / DSM-1V: sériová linka (USB nebo telnet), kazeta `.DTP` | 10h–17h |
 | [karty/ramdisk.md](karty/ramdisk.md) | RAM disk ZRD-1V / ZRMD-1, obraz 4 MB s cache | 60h–63h |
 | [karty/rtc.md](karty/rtc.md) | hodiny RTC 72421 (ZRMD-1), systémový čas z NTP | 70h–7Fh |
+| [karty/rtc1.md](karty/rtc1.md) | RTC-1: týdenní hodiny, 2× 8253, watchdog | A0h–AFh |
+| [karty/dsp1.md](karty/dsp1.md) | DSP-1: dva sériové kanály 8251 | 48h–4Ch |
 
 ## Návrh a rozbory
 

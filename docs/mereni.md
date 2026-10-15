@@ -711,3 +711,23 @@ SAPI zaveden volbou 1 ECMONu (`tools/load.py --reset serial --boot 1`).
 - **Časování:** po 1137 přečtených a 341 zapsaných sektorech 0 přeskočených bajtů, 0 pozdních zápisů (WF), Z80 nečekal
   na načtení stopy ani jednou (726 načtených stop, 26 zapsaných).
 - Při stavbě: GCC přepsal smyčku kopírování 128 B na `memcpy` (ve flash, `__memcpy_veneer`); kopie přes `volatile`.
+
+## 2026-10-15: RTC-1 a DSP-1 (common/rtc1, common/dsp1)
+
+SAPI zaveden volbou 1 ECMONu (disky B: a C: na RPD-1, `RTCZ.COM` na C:). RTC-1 na A0h, DSP-1 na 48h, 4Ah, 4Ch,
+kanály na raw TCP 2325 a 2326.
+- **RTC-1 po startu:** čítač 28EB8h = čtvrtek 21:06:56, shodně s PC (dvousekundy od pondělní půlnoci podle NTP).
+- **`RTCZ.COM`:** den 4, 21:07:10…21:07:18 po dvou sekundách, shodně s PC.
+- **Nastavení v `RTCZ`** (BS, 2, 10, 30, 00): úterý 10:30:00 a dál běží, čítač 0F299h. První pokus nezabral: znaky
+  posílané po 0,4 s se přepsaly v jednoznakovém UARTu fyzické DSM-1V, `RTCZ` se na klávesnici dívá jen po změně
+  sekund (2 s). S BS samotným a pauzou funguje.
+- **Systémový 8253 po `RTCZ`:** čítač 2 mód 3 ÷10000, čítače 0 a 1 mód 3 ÷5000 (BCD), PC7 = 0, watchdog nic.
+- **DSP-1 `DOPCP C:RTC421.MAC`** (X2): 110 paketů za 27,0 s (asi 0,5 KB/s: XMODEM při 9600 Bd s čekáním na ACK),
+  data shodná (14 009 B, originál má navíc výplň ^Z do 14 080 B). Na začátku program hlásí „15H prijmuto, neni ACK“
+  (NAK přijímače během synchronizace), pak normálně.
+- **`DOCPMP B:T.MAC`** z PC (`tools/xmodem_tcp.py send`) 32,9 s, pak `DOPCP B:T.MAC` zpět 26,6 s: beze změny.
+- **`DOPCPX3 C:RTC421.COM`** (X3, port 2326): 1408 B za 6,1 s, shodné.
+- **Chyba při testu:** `DOPCP.COM`, `DOCPMP.COM` a `DOPCPX3.COM` (a dříve `RTC421.COM`) už na Martinově disku A:
+  byly. XMODEM je přepsal stejnými soubory a po testu jsem je smazal. Obnoveno: kopie ze SAPIemu a z diskety jsou
+  bajt po bajtu shodné s originály v obrazu `SAPI_CPM_Martin_2019-10-07.bin` (adresář na 8000h). Příště nejdřív
+  `DIR` a testy na disku B: (RPD-1, `RPDTEST.8SD`).

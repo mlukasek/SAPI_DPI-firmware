@@ -250,8 +250,12 @@ static bool config_channel(chan_t *c, const char *base_key, const char *baud_key
     c->backend = BK_NONE;
     bool has = config_get(SECTION, backend_key, v, sizeof(v)) && v[0];
     if (has && !strcasecmp(v, "usb")) {
-        if (usb_taken) config_log("DPI.INI [" SECTION "] %s=usb: the USB port has channel A already", backend_key);
-        else c->backend = BK_USB;
+        if (usb_taken || !usb_serial_claim("DSM-1")) {
+            config_log("DPI.INI [" SECTION "] %s=usb: the USB serial port is taken (%s)", backend_key,
+                       usb_taken ? "channel A" : usb_serial_owner());
+        } else {
+            c->backend = BK_USB;
+        }
     } else if (has && (!strncasecmp(v, "telnet:", 7) || !strncasecmp(v, "raw:", 4))) {
         c->telnet = (v[0] | 0x20) == 't';
         if (config_num(strchr(v, ':') + 1, 65535, &n) && n) {

@@ -47,7 +47,8 @@ static const char default_ini[] =
     "ntp=pool.ntp.org        ; off = no NTP\r\n"
     "tz=CET-1CEST,M3.5.0,M10.5.0/3   ; POSIX time zone (Czech time with summer time)\r\n"
     "\r\n"
-    "; Emulated cards: [card.dpp], [card.ide], [pmd32], [card.dsm], [card.zrd], [card.rtc], [card.rpd] (docs/karty/)\r\n";
+    "; Emulated cards: [card.dpp], [card.ide], [pmd32], [card.dsm], [card.zrd], [card.rtc], [card.rpd],\r\n"
+    ";                 [card.rtc1], [card.dsp] (docs/karty/)\r\n";
 
 // ---- the log ----
 

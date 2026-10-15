@@ -338,6 +338,18 @@ void tud_sof_cb(uint32_t frame_count) {
     if (wrote) tud_cdc_n_write_flush(1);
 }
 
+static const char *serial_owner;
+
+bool usb_serial_claim(const char *who) {
+    if (serial_owner && strcmp(serial_owner, who)) return false;
+    serial_owner = who;
+    return true;
+}
+
+const char *usb_serial_owner(void) {
+    return serial_owner;
+}
+
 void usb_serial_start(void) {
     if (!serial_on) {
         serial_on = true;

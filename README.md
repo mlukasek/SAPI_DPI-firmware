@@ -6,7 +6,7 @@ do sběrnice ARB-1C, bez dalších logických obvodů. Firmware z něj dělá:
 
 - **úložiště souborů na microSD** pro programy na SAPI, kompatibilní s Repository API karty Unicard;
 - **síťovou kartu**: TCP/DNS a síťová hra (NET) přes Wi-Fi;
-- **emulátor karet SAPI-1**: řadič disket, diskové jednotky, IDE disk, sériovou kartu s kazetou, RAM disk a hodiny, všechno
+- **emulátor karet SAPI-1**: řadič disket, diskové jednotky, IDE disk, sériové karty, kazetu, RAM disk a hodiny, všechno
   z obrazů na microSD a bez změny softwaru SAPI.
 
 Hardware karty je v repu [SAPI_DPI-1L](https://github.com/mlukasek/SAPI_DPI-1L) (KiCad, výrobní data).
@@ -48,6 +48,8 @@ beze změny. Propojky JP1/JP2 na DPI-1L zůstávají v poloze BM (software SAPI 
 | DSM-1 / DSM-1V | 10h–17h | sériová linka na druhém COM portu USB nebo přes telnet, kazeta jako soubor `.DTP` | [docs/karty/dsm1.md](docs/karty/dsm1.md) |
 | ZRD-1V / ZRMD-1 | 60h–63h | RAM disk 4 MB z obrazu na SD, cache 192 KB s předčítáním (sekvenční čtení bez čekání) | [docs/karty/ramdisk.md](docs/karty/ramdisk.md) |
 | RTC ze ZRMD-1 | 70h–7Fh | hodiny Epson RTC-72421 s časem z NTP | [docs/karty/rtc.md](docs/karty/rtc.md) |
+| RTC-1 | A0h–AFh | týdenní hodiny (8255 nad čítačem dvousekund), 2× 8253, watchdog na /RTL; čas z NTP | [docs/karty/rtc1.md](docs/karty/rtc1.md) |
+| DSP-1 | 48h–4Ch | dva sériové kanály 8251 (USB nebo telnet / TCP), XMODEM programy J. Bíby | [docs/karty/dsp1.md](docs/karty/dsp1.md) |
 
 Porty jdou v `DPI.INI` přesunout, když v rámu sedí skutečná karta stejného typu.
 
@@ -186,7 +188,7 @@ DSM-1. Terminál (Tera Term, PuTTY) nebo `python tools/dpi_console.py "příkaz"
 | Složka | Obsah |
 |---|---|
 | `firmware/` | hlavní program (`main.c`, konzole), sestavení (CMake), nastavení VS Code |
-| `common/` | moduly: sběrnice (`dpi_bus`, `devio`, PIO), Repository API (`repo`, `repo_fs`), síť (`wifi`, `net`, `netgame`, `ntp`), karty (`cards`, `dpp1`, `pmd32`, `ide1`, `dsm1`, `tape`, `ramdisk`, `rtc72421`, `rpd1`), `config`, `usb`, `systime` |
+| `common/` | moduly: sběrnice (`dpi_bus`, `devio`, PIO), Repository API (`repo`, `repo_fs`), síť (`wifi`, `net`, `netgame`, `ntp`), karty (`cards`, `dpp1`, `pmd32`, `ide1`, `dsm1`, `dsp1`, `tape`, `ramdisk`, `rtc72421`, `rtc1`, `rpd1`), `config`, `usb`, `systime` |
 | `lib/no-OS-FatFS/` | knihovna FatFs pro SD kartu (git submodul) |
 | `cpm/` | `DPI.COM` pro CP/M (z88dk) |
 | `tests/z80/` | testy emulace pro CP/M (z88dk) |
@@ -201,6 +203,7 @@ DSM-1. Terminál (Tera Term, PuTTY) nebo `python tools/dpi_console.py "příkaz"
 | `load.py` | nahraje firmware (picotool) a resetuje SAPI s konzolí CP/M na AND-1V nebo na sériové lince, `--boot N` zvolí systém v ECMONu |
 | `dpi_console.py` | pošle příkazy do konzole DPI a vypíše odpověď |
 | `cpm_run.py`, `xmodem_send.py` | příkazy CP/M a přenos souborů XMODEMem přes sériovou linku SAPI |
+| `xmodem_tcp.py` | XMODEM přes TCP s emulovanou sériovou kartou (DSP-1, DSM-1): protistrana `DOPCP`/`DOCPMP` |
 | `tape.py` | kazety DSM-1: nahrávka WAV ↔ `.DTP` |
 | `net_peer.py` | druhý hráč NET na PC (test síťové hry) |
 | `rom.py` | PicoROM: ECMON nebo testovací ROM do patice ROM na JPR-1V |
@@ -212,7 +215,7 @@ DSM-1. Terminál (Tera Term, PuTTY) nebo `python tools/dpi_console.py "příkaz"
 - Kontrola kolizí portů s fyzickými kartami v rámu (`[bench]` v `DPI.INI`).
 - Nastavení pro sestavy s DRAM, kde procesor nesmí čekat dlouho (`[bus] dram`).
 - Bus master v hlavním firmwaru: záloha a nahrání skutečné ZRD-1V na SD a do PC (zatím jen ve vývojových krocích).
-- Další karty podle [docs/emulace_karet.md](docs/emulace_karet.md): RTC-1, DSP-1, RMD-1 … (FDC-1 a MFC-1A ne: potřebují DMA)
+- Další karty podle [docs/emulace_karet.md](docs/emulace_karet.md): RMD-1, RKD-1, tiskárna LST: … (FDC-1 a MFC-1A ne: potřebují DMA)
 - Webové rozhraní pro stav, obrazy a konfiguraci.
 - Podrobný plán a otevřené otázky: [docs/plan_faze2.md](docs/plan_faze2.md).
 

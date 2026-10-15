@@ -99,6 +99,15 @@ folder=/PMD32
 drive_a=uzivat_prog.8sd
 wp_a=1
 
+[card.rtc1]             ; RTC-1 (karty/rtc1.md)
+type=RTC-1
+base=A0h
+
+[card.dsp]              ; DSP-1 (karty/dsp1.md)
+type=DSP-1
+backend_x2=raw:2325
+backend_x3=raw:2326
+
 [time]                  ; systémový čas DPI (karty/rtc.md)
 ntp=pool.ntp.org        ; off = bez NTP
 tz=CET-1CEST,M3.5.0,M10.5.0/3
@@ -108,7 +117,7 @@ type=ZRMD-1             ; nebo RTC-72421
 base=70h
 ```
 
-Skutečně hotové jsou `[card.dpp]`, `[card.ide]`, `[pmd32]`, `[card.dsm]`, `[card.zrd]`, `[time]`, `[card.rtc]` a `[card.rpd]`. Každá karta má pevné
+Skutečně hotové jsou `[card.dpp]`, `[card.ide]`, `[pmd32]`, `[card.dsm]`, `[card.zrd]`, `[time]`, `[card.rtc]`, `[card.rpd]`, `[card.rtc1]` a `[card.dsp]`. Každá karta má pevné
 jméno sekce. `[bench]` (kontrola kolizí s fyzickými kartami) zatím není.
 
 ### Pravidla

@@ -33,6 +33,7 @@
 | 21, opravy | hotovo 2026-10-15: Wi-Fi se po výpadku připojuje znovu samo (3× po 2 s, pak po minutě), NTP se zeptá hned po návratu sítě; test `wifi drop <s>` |
 | `firmware/` | 2026-10-15: kroky sloučené do jednoho firmwaru `firmware/` (verze 0.2, z `21_rtc`), kroky jen pod tagem `kroky-01-21` (lokálně `archiv/kroky/`), popisy funkcí a karet v `docs/funkce/` a `docs/karty/`, testy pro Z80 v `tests/z80/` |
 | RPD-1 | hotovo 2026-10-15: řadič 8" disket (`common/rpd1`, ze SAPIemu), disketa se točí podle času Pico, ECMON volba 1 s disky B: a C:; čtení i zápis ověřené (TYPE, PIP, obraz na SD shodný), 0 přeskočených bajtů; `load.py --boot N` |
+| RTC-1, DSP-1 | hotovo 2026-10-15: `common/rtc1` (čítač dvousekund podle NTP, 8253 dopočítávaný z času, watchdog na /RTL), `common/dsp1` (2× 8251, backendy jako DSM-1, `usb_serial_claim`), `tools/xmodem_tcp.py` |
 | **další** | `[bench]` (kontrola kolizí portů), `[bus] dram`, emulace na skutečných adresách (DSM-1 10h, RAM disk 60h), bus master (záloha ZRD-1V) v hlavním firmwaru, další karty podle `emulace_karet.md` |
 
 Rozhodnutí Martina 2026-10-15:
@@ -45,6 +46,27 @@ Rozhodnutí Martina 2026-10-15:
 - REVD `major, minor, 'D', deska`; jména souborů v KOI-8čs2 (sada SAPI); jádro 1 = porty, jádro 0 = FatFs, síť, USB (`unicard.md` §8a);
 - pořadí: rámec a Repository, konfigurace, karty;
 - propojky JP1/JP2 trvale v BM (software SAPI přerušení karet nepoužívá).
+
+## Další plán (Martin 2026-10-15)
+
+Karty (pořadí):
+1. ~~**RTC-1**~~ **hotovo 2026-10-15** (`karty/rtc1.md`): `RTCZ.COM` ukazuje čas z NTP, nastavení funguje.
+2. ~~**DSP-1**~~ **hotovo 2026-10-15** (`karty/dsp1.md`): `DOPCP`/`DOCPMP` oba směry po raw TCP, oba kanály.
+3. **RMD-1 / RMD-1Z** (40h–45h): RAM disk pro CP/M Peřiny, ELIS a J. Bíby (potřeba obraz takového systému).
+4. **RKD-1** (40h–4Ch): kazetový disk Tesla CP/M, malý užitek, koliduje s RMD-1 a DSP-1.
+5. **Tiskárna LST:** („CENTRONIX“ v ECMONu): tisk do souboru nebo na síť, nejdřív zjistit port.
+
+Nejdou: FDC-1, MFC-1A (DMA). ROM-1 jde, ale nemá software.
+
+Dotáhnout:
+- **emulace na skutečných adresách** po přestavbě rámu (Martin u SAPI): DSM-1 na 10h (konzole ECMONu, kazeta MIKOS),
+  RAM disk na 60h (boot CP/M; Bad Apple chce CGA-1V);
+- **RPD-1 s MIKOS/D** (ROM `SAPIemu/roms/mikos` přes PicoROM);
+- **kontrola kolizí portů** `[bench]` v `DPI.INI` (doporučeno hned po RTC-1);
+- **bus master v hlavním firmwaru** (záloha a nahrání ZRD-1V);
+- **web / telnet konzole** (stav, výměna obrazů, konfigurace).
+
+Čeká na Martina: test češtiny z klávesnice AND-1V (viz Otevřené otázky), vyndání DSM-1V.
 
 ## Cíl
 

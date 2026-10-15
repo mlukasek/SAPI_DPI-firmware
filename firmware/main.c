@@ -91,7 +91,7 @@ static bool sd_mount(void) {
 static void print_help(void) {
     printf("\nDPI firmware v%d.%d: Repository API on %02Xh/%02Xh, Wi-Fi, emulated cards (DPI.INI)\n",
            DPI_VERSION_MAJOR, DPI_VERSION_MINOR, dpi_config.repo_port, dpi_config.repo_port + 1);
-    printf("  cards               emulated cards: DPP-1, IDE-1 (disk), PMD32-SD, DSM-1, RAM disk, RTC, RPD-1\n");
+    printf("  cards               emulated cards: DPP-1, IDE-1, PMD32-SD, DSM-1, DSP-1, RAM disk, RTC, RTC-1, RPD-1\n");
     printf("  time [sync]         system time (NTP), RTC card; time set YYYY-MM-DD HH:MM[:SS]\n");
     printf("  zrd [flush]        RAM disk: cache, misses, Z80 wait; flush changes to the SD card\n");
     printf("  loop                the longest time of each part of the main loop since the last 'loop'\n");

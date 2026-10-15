@@ -108,6 +108,8 @@ target_sources(dpi_cards INTERFACE
     ${CMAKE_CURRENT_LIST_DIR}/systime.c    # system time: AON timer (UTC), time zone, published for core 1
     ${CMAKE_CURRENT_LIST_DIR}/rtc72421.c   # RTC 72421 of the ZRMD-1, DPI.INI [card.rtc]
     ${CMAKE_CURRENT_LIST_DIR}/rpd1.c       # RPD-1 floppy controller (8" disks from images), DPI.INI [card.rpd]
+    ${CMAKE_CURRENT_LIST_DIR}/rtc1.c       # RTC-1 clock board (8255 + 2x 8253, watchdog), DPI.INI [card.rtc1]
+    ${CMAKE_CURRENT_LIST_DIR}/dsp1.c       # DSP-1 two channel serial board (2x 8251), DPI.INI [card.dsp]
 )
 target_link_libraries(dpi_cards INTERFACE
     dpi_net
