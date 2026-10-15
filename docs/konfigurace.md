@@ -1,6 +1,8 @@
 # Konfigurace DPI (návrh k domluvě, 2026-10-15)
 
-**Stav: návrh schválený Martinem 2026-10-15**, podrobnosti se doladí v kroku 15. Navazuje na [unicard.md](unicard.md)
+**Stav: návrh schválený Martinem 2026-10-15. Krok 15 (`15_config`, `common/config`) z něj udělal `[bus]`, `[repo]`,
+`[net]`, `SECRET.INI`, `LOG.TXT` a GETCONFIG/SETCONFIG; podrobnosti a zápis hodnot v
+[15_config/README.md](../15_config/README.md).** `[bench]` a `[card.*]` přijdou s emulací karet. Navazuje na [unicard.md](unicard.md)
 a [emulace_karet.md](emulace_karet.md).
 
 ## Rozhodnutí (Martin 2026-10-15)

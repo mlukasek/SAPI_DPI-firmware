@@ -721,6 +721,10 @@ void repo_netgame_reset(void) {
 }
 
 void netgame_reset(void) {
+    if (!pend_cmd && !pend_done && link == L_CLOSED && gstate == S_NOLINK) {
+        last_error = 0;                         // nothing open: no lwIP lock (none before wifi_init, or no Wi-Fi)
+        return;
+    }
     cyw43_arch_lwip_begin();
     pend_cmd = 0;
     pend_done = false;

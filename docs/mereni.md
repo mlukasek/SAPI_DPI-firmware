@@ -505,3 +505,23 @@ z konzole příkazy `repo a1 …` (stejné bajty jako program na Z80), druhý hr
     „ws ok“ od slotu 0, LEAVE → `dropped`.
   - SEND před příchodem `start` vrátí chybu 8 (NOROOM), stejně jako Unicard. Program má poslat první snímek až po
     READY se seedem. `start` přijde asi 60 ms po READY, proto konzole (rychlejší) dostane z druhého READY ještě FFFF.
+
+## 2026-10-15: konfigurace na SD (15_config)
+
+`common/config.c`, `common/ini.c` (ini_nth, ini_set). Testy z konzole (`repo 92/99`, `config`) a ze Z80.
+- **Výchozí stav SD:** `/DPI/DPI.INI` (31 B) a `/DPI/SECRET.INI` byly zástupné soubory z příkazu `fixture` (13d),
+  vedle nich skutečné heslo v `/DPI.INI`. První verze proto `/DPI.INI` nepřesunula a zapsala to do logu. Druhá pozná
+  zástupný `SECRET.INI` podle obsahu (čte jen soubor přesné délky zástupného textu), smaže ho, přejmenuje
+  `/DPI.INI` → `/DPI/SECRET.INI` a vytvoří výchozí `DPI.INI` (720 B). **Wi-Fi se pak připojila s heslem z nového
+  místa.** `config`: „SECRET.INI present, old /DPI.INI gone“.
+- **GETCONFIG `repo`:** stav `04 92 50` (proud, 80 B), záznamy `enable`/`1` a `port`/`B0h`, neexistující sekce →
+  stav `00`, bez chyby.
+- **SETCONFIG:** `[net] relay`, `transport=tcp`, `tcp_default`, `[repo] port=C0h`, nová sekce `[test]`. Chyba 2 pro
+  sekci `a]` a klíč `a=b`. První verze zahodila komentář za přepsanou hodnotou (jako MZPico). Opraveno, komentář teď
+  zůstane ve stejném sloupci a nová sekce dostane prázdný řádek před sebou.
+- **Po restartu Pico:** `dram=maybe` → v logu „not 0/1, default kept“. `transport=tcp` a relay bez portu → 8766.
+- **Ze Z80** (CP/M na COM17, `work/cfgtest/rport.c` přes XMODEM, INFO na B0h a C0h):
+  - před restartem: B0h `status 02 INFO 01 01 04 09 …`, C0h `68` (volná sběrnice);
+  - po restartu s `port=C0h`: B0h `68`, **C0h `status 02 INFO …`**.
+- Úklid: `RPORT.COM` smazán z RAM disku, testovací `DPI.INI` smazán (firmware vytvořil výchozí), CP/M zpět na AND-1V.
+- Kroky 13d a 14 se se změněným `common/` dál přeloží (slabé výchozí `repo_config_*`).

@@ -1,0 +1,291 @@
+// Configuration of the DPI on the SD card, see config.h (step 15, docs/konfigurace.md).
+
+#include <stdarg.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <strings.h>
+
+#include "pico/stdlib.h"
+#include "ff.h"
+#include "ini.h"
+#include "config.h"
+
+#define OLD_SECRET  "0:/DPI.INI"            // step 12 kept the Wi-Fi password here
+#define LOG_OLD     "0:/DPI/LOG.OLD"
+#define LOG_MAX     65536u                  // then LOG.TXT becomes LOG.OLD and a new one starts
+
+dpi_config_t dpi_config = {
+    .dram = false,
+    .repo_enable = true,
+    .repo_port = 0xB0,
+    .relay_host = "api.mzpico.com",
+    .relay_port = 80,
+    .relay_ws = true,
+};
+
+static bool have_sd;
+
+// Written when /DPI/DPI.INI is missing. Every key with its default, so the file shows what can be set.
+static const char default_ini[] =
+    "; DPI-1L configuration (SAPI_DPI-firmware docs/konfigurace.md). A missing key takes its default.\r\n"
+    "; Wi-Fi belongs to /DPI/SECRET.INI (hidden from the Repository API):  [wifi]  ssid=...  password=\"...\"\r\n"
+    "\r\n"
+    "[bus]\r\n"
+    "dram=0                  ; 1 = DRAM refreshed by the Z80 in the rack (RAM-1, RAM-1Z): short WAIT only\r\n"
+    "\r\n"
+    "[repo]                  ; Repository API (Unicard)\r\n"
+    "enable=1\r\n"
+    "port=B0h                ; command/status port, data on port+1\r\n"
+    "\r\n"
+    "[net]\r\n"
+    "relay=api.mzpico.com:80 ; NET A0h-A9h, game relay (BomberNet, MZPico)\r\n"
+    "transport=ws            ; ws = WebSocket (MZPico) | tcp = JSON lines (BomberNet relay.py, port 8766)\r\n"
+    "tcp_default=            ; a.b.c.d:port, TCPOPEN target until the Z80 sets one (empty: 0.0.0.0:0)\r\n";
+
+// ---- the log ----
+
+void config_log(const char *fmt, ...) {
+    static char line[192];                  // static: the core 0 stack is small
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(line, sizeof(line), fmt, ap);
+    va_end(ap);
+    printf("[config] %s\n", line);
+    if (!have_sd) return;
+    static FIL f;
+    FILINFO fi;
+    if (f_stat(LOG_PATH, &fi) == FR_OK && fi.fsize > LOG_MAX) {
+        f_unlink(LOG_OLD);
+        f_rename(LOG_PATH, LOG_OLD);
+    }
+    if (f_open(&f, LOG_PATH, FA_WRITE | FA_OPEN_APPEND) != FR_OK) return;
+    static char out[224];
+    uint32_t s = to_ms_since_boot(get_absolute_time()) / 1000;  // no wall clock yet (NTP comes later)
+    int n = snprintf(out, sizeof(out), "%5lu s  %s\r\n", (unsigned long)s, line);
+    UINT bw;
+    f_write(&f, out, (UINT)n, &bw);
+    f_close(&f);
+}
+
+// ---- values ----
+
+// the value of [section] key without an inline comment (" ; ..." or " # ..."); false if the key is missing
+static bool get(const char *section, const char *key, char *out, size_t size) {
+    if (!ini_get(CONFIG_PATH, section, key, out, size)) return false;
+    ini_strip_comment(out);
+    return true;
+}
+
+static bool parse_bool(const char *v, bool *out) {
+    static const char *const yes[] = {"1", "yes", "on", "true"}, *const no[] = {"0", "no", "off", "false"};
+    for (int i = 0; i < 4; i++) {
+        if (strcasecmp(v, yes[i]) == 0) { *out = true; return true; }
+        if (strcasecmp(v, no[i]) == 0) { *out = false; return true; }
+    }
+    return false;
+}
+
+// a number: B0h, 0xB0 or $B0 is hex, digits alone are decimal
+static bool parse_num(const char *v, uint32_t max, uint32_t *out) {
+    char *end;
+    unsigned long x;
+    size_t n = strlen(v);
+    if (n == 0) return false;
+    if (v[0] == '$') {
+        x = strtoul(v + 1, &end, 16);
+    } else if (n > 1 && (v[n - 1] == 'h' || v[n - 1] == 'H')) {
+        x = strtoul(v, &end, 16);
+        if (end == v + n - 1) end++;
+    } else {
+        x = strtoul(v, &end, 0);            // 0x.. hex, else decimal
+    }
+    if (*end || end == v || x > max) return false;
+    *out = (uint32_t)x;
+    return true;
+}
+
+static bool parse_ip(const char *v, uint8_t ip[4]) {
+    unsigned a, b, c, d;
+    char rest;
+    if (sscanf(v, "%u.%u.%u.%u%c", &a, &b, &c, &d, &rest) != 4 || a > 255 || b > 255 || c > 255 || d > 255) {
+        return false;
+    }
+    ip[0] = (uint8_t)a; ip[1] = (uint8_t)b; ip[2] = (uint8_t)c; ip[3] = (uint8_t)d;
+    return true;
+}
+
+static void bad(const char *section, const char *key, const char *value, const char *why) {
+    config_log("DPI.INI [%s] %s=%s: %s, default kept", section, key, value, why);
+}
+
+static void read_values(void) {
+    static char v[80];
+    bool b;
+    uint32_t n;
+    dpi_config_t *c = &dpi_config;
+
+    if (get("bus", "dram", v, sizeof(v))) {
+        if (parse_bool(v, &b)) c->dram = b; else bad("bus", "dram", v, "not 0/1");
+    }
+    if (get("repo", "enable", v, sizeof(v))) {
+        if (parse_bool(v, &b)) c->repo_enable = b; else bad("repo", "enable", v, "not 0/1");
+    }
+    if (get("repo", "port", v, sizeof(v))) {
+        if (parse_num(v, 0xFE, &n)) c->repo_port = (uint8_t)n; else bad("repo", "port", v, "not a port 00h-FEh");
+    }
+    bool ws = c->relay_ws;
+    if (get("net", "transport", v, sizeof(v))) {
+        if (strcasecmp(v, "ws") == 0) ws = true;
+        else if (strcasecmp(v, "tcp") == 0) ws = false;
+        else bad("net", "transport", v, "not ws or tcp");
+    }
+    if (ws != c->relay_ws) {
+        c->relay_ws = ws;
+        c->relay_port = ws ? 80 : 8766;     // the usual port of the transport, unless relay= gives one
+    }
+    if (get("net", "relay", v, sizeof(v)) && v[0]) {
+        char *colon = strrchr(v, ':');
+        n = c->relay_port;
+        if (colon) *colon = 0;
+        if ((colon && (!parse_num(colon + 1, 65535, &n) || n == 0)) || !v[0] || strlen(v) >= sizeof(c->relay_host)) {
+            if (colon) *colon = ':';
+            bad("net", "relay", v, "not host[:port]");
+        } else {
+            strcpy(c->relay_host, v);
+            c->relay_port = (uint16_t)n;
+        }
+    }
+    if (get("net", "tcp_default", v, sizeof(v)) && v[0]) {
+        char *colon = strrchr(v, ':');
+        uint8_t ip[4];
+        if (colon) *colon = 0;
+        if (!colon || !parse_ip(v, ip) || !parse_num(colon + 1, 65535, &n)) {
+            if (colon) *colon = ':';
+            bad("net", "tcp_default", v, "not a.b.c.d:port");
+        } else {
+            memcpy(c->tcp_ip, ip, 4);
+            c->tcp_port = (uint16_t)n;
+        }
+    }
+}
+
+// ---- start ----
+
+// Placeholders written by the 'fixture' command of step 13d (to test the hiding): no settings, no secret in them
+static const char placeholder_secret[] = "; placeholder - put the real one here with tools/sdput.py\r\n";
+static const char placeholder_ini[] = "; DPI configuration (step 15)\r\n";
+
+// Is the file exactly this text? Only a file of the same size is read (a real SECRET.INI is never read here).
+static bool file_is(const char *path, const char *text) {
+    FILINFO fi;
+    size_t n = strlen(text);
+    if (f_stat(path, &fi) != FR_OK || fi.fsize != n) return false;
+    static FIL f;
+    static char buf[64];
+    UINT br = 0;
+    if (n > sizeof(buf) || f_open(&f, path, FA_READ) != FR_OK) return false;
+    f_read(&f, buf, (UINT)n, &br);
+    f_close(&f);
+    bool same = br == n && memcmp(buf, text, n) == 0;
+    memset(buf, 0, sizeof(buf));
+    return same;
+}
+
+// step 12 kept the Wi-Fi password in /DPI.INI: rename it to /DPI/SECRET.INI (the content is not read)
+static void move_old_secret(void) {
+    FILINFO fi;
+    if (f_stat(OLD_SECRET, &fi) != FR_OK) return;
+    if (file_is(SECRET_INI, placeholder_secret)) {
+        f_unlink(SECRET_INI);
+        config_log("removed the placeholder /DPI/SECRET.INI of step 13d");
+    }
+    if (f_stat(SECRET_INI, &fi) == FR_OK) {
+        config_log("/DPI.INI left in place: /DPI/SECRET.INI exists already (delete /DPI.INI on the PC)");
+        return;
+    }
+    FRESULT fr = f_rename(OLD_SECRET, SECRET_INI);
+    if (fr == FR_OK) config_log("moved /DPI.INI to /DPI/SECRET.INI");
+    else config_log("moving /DPI.INI to /DPI/SECRET.INI failed (FatFs %d)", fr);
+}
+
+static void create_default(void) {
+    static FIL f;
+    if (file_is(CONFIG_PATH, placeholder_ini)) {
+        f_unlink(CONFIG_PATH);              // the placeholder of step 13d: replaced by the defaults
+    }
+    if (f_open(&f, CONFIG_PATH, FA_WRITE | FA_CREATE_NEW) != FR_OK) return;    // exists (or no card)
+    UINT bw;
+    FRESULT fr = f_write(&f, default_ini, sizeof(default_ini) - 1, &bw);
+    f_close(&f);
+    config_log(fr == FR_OK ? "created /DPI/DPI.INI with the defaults" : "writing /DPI/DPI.INI failed");
+}
+
+bool config_load(bool sd) {
+    have_sd = sd;
+    if (!sd) return false;
+    FRESULT fr = f_mkdir("0:/DPI");
+    if (fr != FR_OK && fr != FR_EXIST) {
+        have_sd = false;                    // the log could not be written either
+        printf("[config] /DPI: FatFs %d\n", fr);
+        return false;
+    }
+    config_log("start");
+    move_old_secret();
+    create_default();
+    read_values();
+    return true;
+}
+
+void config_print(void) {
+    const dpi_config_t *c = &dpi_config;
+    FILINFO fi;
+    printf("%s\n", have_sd ? CONFIG_PATH : "no SD card: defaults");
+    printf("  [bus]  dram=%u\n", c->dram);
+    printf("  [repo] enable=%u port=%02Xh\n", c->repo_enable, c->repo_port);
+    printf("  [net]  relay=%s:%u transport=%s tcp_default=%u.%u.%u.%u:%u\n", c->relay_host, c->relay_port,
+           c->relay_ws ? "ws" : "tcp", c->tcp_ip[0], c->tcp_ip[1], c->tcp_ip[2], c->tcp_ip[3], c->tcp_port);
+    printf("  /DPI/SECRET.INI: %s", have_sd && f_stat(SECRET_INI, &fi) == FR_OK ? "present" : "missing");
+    printf(", old /DPI.INI: %s\n", have_sd && f_stat(OLD_SECRET, &fi) == FR_OK ? "still there" : "gone");
+}
+
+// ---- Repository API: GETCONFIG 92h, SETCONFIG 99h (MZPico extensions), called by repo_fs on core 0 ----
+
+// record n of [section] in /DPI/DPI.INI: key (15 chars + 0) and value (63 chars + 0), 80 bytes as MZPico.
+// /DPI/SECRET.INI is never read here.
+bool repo_config_record(const char *section, unsigned n, uint8_t rec[80]) {
+    static char key[16], val[64];
+    memset(rec, 0, 80);
+    if (!have_sd || !ini_nth(CONFIG_PATH, section, n, key, sizeof(key), val, sizeof(val))) return false;
+    memcpy(rec, key, strlen(key));
+    memcpy(rec + 16, val, strlen(val));
+    return true;
+}
+
+// SETCONFIG: an empty value deletes the key. The new value applies at the next start (as MZPico).
+// Returns the FatFs result; FR_INVALID_NAME for a section or key that would break the file.
+int repo_config_set(const char *section, const char *key, const char *value) {
+    if (!have_sd) return FR_NOT_READY;
+    if (!*section || !*key || strpbrk(section, "[]\r\n") || strpbrk(key, "=;#[\r\n") || strpbrk(value, "\r\n") ||
+        key[0] == ' ' || strlen(section) > 32 || strlen(key) > 15 || strlen(value) > 63) {
+        return FR_INVALID_NAME;
+    }
+    FRESULT fr = ini_set(CONFIG_PATH, section, key, value);
+    config_log("SETCONFIG [%s] %s=%s: %s", section, key, value, fr == FR_OK ? "saved, applies at the next start" : "failed");
+    return fr;
+}
+
+void config_print_file(bool log) {
+    static FIL f;
+    static char line[160];
+    const char *path = log ? LOG_PATH : CONFIG_PATH;     // never SECRET.INI
+    if (!have_sd || f_open(&f, path, FA_READ) != FR_OK) {
+        printf("no %s\n", path);
+        return;
+    }
+    while (f_gets(line, sizeof(line), &f)) {
+        line[strcspn(line, "\r\n")] = 0;
+        printf("%s\n", line);
+    }
+    f_close(&f);
+}

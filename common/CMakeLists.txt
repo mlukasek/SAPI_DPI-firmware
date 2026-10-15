@@ -66,6 +66,7 @@ target_sources(dpi_net INTERFACE
     ${CMAKE_CURRENT_LIST_DIR}/wifi.c
     ${CMAKE_CURRENT_LIST_DIR}/net.c        # repository TCP/DNS 80h-89h (step 14b)
     ${CMAKE_CURRENT_LIST_DIR}/netgame.c    # repository NET A0h-A9h, game relay (step 14c)
+    ${CMAKE_CURRENT_LIST_DIR}/config.c     # /DPI/DPI.INI, /DPI/SECRET.INI, /DPI/LOG.TXT (step 15)
 )
 target_link_libraries(dpi_net INTERFACE
     dpi_repo_fs

@@ -51,8 +51,10 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
   - `14_net`: Wi-Fi s Repository API při 250 MHz (`common/wifi`, `common/ini`), **TCP/DNS 80–89h** (`common/net.c`)
     a **NET A0–A9h** (`common/netgame.c`, WebSocket na `api.mzpico.com`, druhý hráč na PC `tools/net_peer.py`).
     Specifikace a implementace `docs/net.md`. Ověřeno i proti lokální `relay.py` (TCP řádky i WebSocket).
-- **Další:** 15_config (`/DPI/DPI.INI` včetně `[net]`, heslo do `SECRET.INI`), 16+ emulace karet (pořadí
-  v `docs/plan_faze2.md`). z88dk: `E:\SAPI_GIT\Tools\z88dk`, v2.4.
+  - `15_config`: **`common/config`**: `/DPI/DPI.INI` (výchozí se vytvoří, `[bus] [repo] [net]`), `/DPI/LOG.TXT`,
+    heslo k Wi-Fi je teď v `/DPI/SECRET.INI` (přejmenováno firmwarem), GETCONFIG 92h / SETCONFIG 99h. Konzole
+    `config [file|log]`. Popis `15_config/README.md`.
+- **Další:** 16+ emulace karet (pořadí v `docs/plan_faze2.md`), s ní `[bench]`, `[card.*]` a `[bus] dram`. z88dk: `E:\SAPI_GIT\Tools\z88dk`, v2.4.
 - **Vyřešeno:** „zatuhnutí“ nad portem 11h po resetu = konzole CP/M na DSM-1V, když je COM17 otevřený (DCD).
   Skripty musí COM17 zavřít před resetem SAPI. COM17 na asi 4 s otevře i neznámý program na PC, když se Pico
   znovu připojí k USB (ovladač serenum, po nahrání firmwaru). Nahrávat proto přes `tools/load.py`

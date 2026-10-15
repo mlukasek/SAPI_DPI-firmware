@@ -58,6 +58,11 @@ void repo_net_execute(const repo_req_t *req, repo_res_t *res);
 void repo_netgame_execute(const repo_req_t *req, repo_res_t *res);
 void repo_netgame_reset(void);          // RESET 00h: leave the room (core 0)
 
+// Core 0: GETCONFIG 92h / SETCONFIG 99h on /DPI/DPI.INI (common/config.c, step 15); the defaults answer
+// "no section" / NOT_IMPLEMENTED. repo_config_set returns a FatFs result (FRESULT).
+bool repo_config_record(const char *section, unsigned n, uint8_t rec[80]);
+int repo_config_set(const char *section, const char *key, const char *value);
+
 // Core 0, main loop only (never from an lwIP callback): the end of a pending command. err = 0: 'len' bytes of
 // output, else an error code for status byte 2. Ignored if the Z80 has started another command meanwhile.
 void repo_complete(uint8_t err, const uint8_t *data, uint16_t len);

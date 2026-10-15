@@ -28,6 +28,9 @@
 
 static DIR dir;
 static bool dir_open;
+static bool cfg_stream;                 // GETCONFIG: records of cfg_section follow (status bit 2, as a directory)
+static unsigned cfg_index;
+static char cfg_section[33];
 static bool dir_is_dpi;                 // the open directory is /DPI: hide SECRET.INI
 static bool dir_is_root;                // the open directory is the root: hide DPI.INI (step 12)
 static FILINFO fno;                     // big (LFN buffer), keep it off the stack
@@ -210,6 +213,13 @@ static void close_dir(void) {
         f_closedir(&dir);
         dir_open = false;
     }
+    cfg_stream = false;
+}
+
+// next GETCONFIG record into res, or the end of the stream
+static void cfg_next(repo_res_t *res) {
+    cfg_stream = repo_config_record(cfg_section, cfg_index++, res->data);
+    res->rec_len = cfg_stream ? 80 : 0;
 }
 
 // next directory record into res, or close the directory at the end
@@ -241,6 +251,21 @@ void __attribute__((weak)) repo_net_execute(const repo_req_t *r, repo_res_t *res
 
 // RESET: NET leaves its room (common/netgame.c); without it: nothing
 void __attribute__((weak)) repo_netgame_reset(void) {
+}
+
+// GETCONFIG / SETCONFIG, step 15 (common/config.c); without it: no records, not implemented
+bool __attribute__((weak)) repo_config_record(const char *section, unsigned n, uint8_t rec[80]) {
+    (void)section;
+    (void)n;
+    (void)rec;
+    return false;
+}
+
+int __attribute__((weak)) repo_config_set(const char *section, const char *key, const char *value) {
+    (void)section;
+    (void)key;
+    (void)value;
+    return -1;
 }
 
 // NET commands, step 14c (common/netgame.c); without it: not implemented
@@ -348,12 +373,34 @@ void repo_fs_execute(const repo_req_t *r, repo_res_t *res) {
 
     case 0x43:                                          // NEXT: skip the rest of the record
     case REPO_REQ_DIRNEXT:                              // the record was read to its end
+        if (cfg_stream) {
+            cfg_next(res);
+            break;
+        }
         if (!dir_open) {
             if (r->cmd == 0x43) res->err_code = REPO_ERR_BAD_PARAM;
             break;
         }
         dir_next(r->dir_cmd, res);
         break;
+
+    case 0x92:                                          // GETCONFIG: section -> records of 80 B (MZPico)
+        close_dir();
+        strncpy(cfg_section, (const char *)s1, sizeof(cfg_section) - 1);
+        cfg_section[sizeof(cfg_section) - 1] = 0;
+        cfg_index = 0;
+        cfg_next(res);                                  // a missing section: no record, no error
+        break;
+
+    case 0x99: {                                        // SETCONFIG: section, key, value (MZPico)
+        const char *key = (const char *)s1 + strlen((const char *)s1) + 1;
+        const char *value = key + strlen(key) + 1;
+        int rc = repo_config_set((const char *)s1, key, value);
+        if (rc < 0) res->err_code = REPO_ERR_NOT_IMPLEMENTED;
+        else if (rc == FR_INVALID_NAME) res->err_code = REPO_ERR_BAD_PARAM;
+        else fatfs(res, (FRESULT)rc);
+        break;
+    }
 
     case 0x50: {                                        // OPEN: mode, path
         close_dir();
@@ -416,5 +463,5 @@ void repo_fs_execute(const repo_req_t *r, repo_res_t *res) {
             res->err_code = REPO_ERR_NOT_IMPLEMENTED;
         }
     }
-    res->flags = dir_open ? REPO_ST_DIR : 0;
+    res->flags = (dir_open || cfg_stream) ? REPO_ST_DIR : 0;
 }

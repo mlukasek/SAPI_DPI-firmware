@@ -17,6 +17,7 @@
 #include "repo.h"
 #include "repo_fs.h"
 #include "wifi.h"
+#include "net.h"
 
 enum { T_IDLE, T_CONNECTING, T_CONNECTED, T_FAILED, T_CLOSED };
 enum { D_IDLE, D_RESOLVING, D_RESOLVED, D_UNKNOWN, D_BADARGS };
@@ -97,6 +98,11 @@ static void on_dns(const char *name, const ip_addr_t *addr, void *arg) {
 }
 
 // ---- the commands ----
+
+void net_set_default(const uint8_t a[4], uint16_t p) {
+    memcpy(ip, a, 4);
+    port = p;
+}
 
 static void tcp_drop(void) {
     if (pcb) {

@@ -42,6 +42,7 @@ enum { PH_DONE, PH_PARAMRQ, PH_DOUTRQ, PH_PROGRESS };   // PROGRESS: NET CREATE/
 #define CMD_RTCGETD   0x62
 #define CMD_RTCGETT   0x63
 #define CMD_WIFISTATUS 0x93
+#define CMD_GETCONFIG 0x92
 #define CMD_INFO      0x95
 
 // commands that core 0 runs (SD card), with their parameter formats
@@ -72,6 +73,8 @@ static const struct { uint8_t cmd; const char *fmt; } fs_cmds[] = {
     {0x86, "BB"},       // TCPRECV: WORD max
     {0x88, "S"},        // DNSREQ
     {0x89, ""},         // DNSRES
+    {0x92, "S"},        // GETCONFIG: section (records of 80 B, common/config.c, step 15)
+    {0x99, "SSS"},      // SETCONFIG: section, key, value
     {0xA0, ""},         // NET STATUS    (game relay: common/netgame.c, step 14c, docs/net.md)
     {0xA1, "BBBBBBBBBBBBBBBBBBBBBBB"},  // CREATE: game W, build W, slots, bytes, settings length, 16 settings
     {0xA2, "BBBBS"},    // JOIN: game W, build W, code
@@ -260,10 +263,10 @@ static void command(uint8_t c) {
             fail(REPO_ERR_NO_FILE);
             return;
         }
-        if (c == CMD_RESET || c == CMD_READDIR || c == CMD_FILELIST || c == CMD_OPEN) {
+        if (c == CMD_RESET || c == CMD_READDIR || c == CMD_FILELIST || c == CMD_OPEN || c == CMD_GETCONFIG) {
             st.rec_len = st.rec_pos = 0;            // the old directory stream ends here
         }
-        if (c == CMD_READDIR || c == CMD_FILELIST) {
+        if (c == CMD_READDIR || c == CMD_FILELIST || c == CMD_GETCONFIG) {
             st.dir_cmd = c;
         }
         if (c == CMD_NEXT && st.dir_cmd) {
@@ -549,7 +552,8 @@ void repo_service(void) {
         st.dir_cmd = 0;
     }
     bool dir_request = req.cmd == CMD_READDIR || req.cmd == CMD_FILELIST || req.cmd == CMD_NEXT ||
-                       req.cmd == REPO_REQ_DIRNEXT || req.cmd == CMD_RESET || req.cmd == CMD_OPEN;
+                       req.cmd == REPO_REQ_DIRNEXT || req.cmd == CMD_RESET || req.cmd == CMD_OPEN ||
+                       req.cmd == CMD_GETCONFIG;
     if (dir_request) {                  // the directory stream is whatever core 0 says now (empty at the end)
         st.rec_len = res.err_code ? 0 : res.rec_len;
         st.rec_pos = 0;
