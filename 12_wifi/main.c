@@ -206,6 +206,9 @@ static bool ini_get(const char *path, const char *section, const char *key, char
 }
 
 static char auto_ssid[64];
+static int auto_tries;                  // automatic retries after a failed connection (main loop)
+static bool auto_retry;
+static absolute_time_t auto_retry_at;
 
 // start connecting in the background (cyw43_arch_wifi_connect_async), the main loop reports the result
 static void cmd_auto(void) {
@@ -450,7 +453,18 @@ int main(void) {
                 printf("\n[wifi] ");
                 print_status();
             }
+            if (link < 0 && auto_ssid[0] && auto_tries < 3) {
+                // a failed automatic connection is tried again in 2 s: after a hard restart of the Pico the first
+                // attempt always ends with "wrong password" (the AP still knows the old session), the second works
+                auto_retry_at = make_timeout_time_ms(2000);
+                auto_retry = true;
+            }
             last_link = link;
+        }
+        if (auto_retry && time_reached(auto_retry_at)) {
+            auto_retry = false;
+            auto_tries++;
+            cmd_auto();
         }
         console_poll(print_help, execute);
     }

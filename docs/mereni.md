@@ -212,7 +212,11 @@ Pico napájené z USB, SAPI vypnuto a po 20 s zapnuto (bez RESET), dvakrát. Pic
 - **Automatické připojení z `DPI.INI` (2026-10-15):** `tools/sdput.py E:\SAPI_GIT\secret.ini DPI.INI` zkopíroval soubor
   na SD (41 B, obsah nikde nezobrazen: echo konzole vypnuté, Pico odpovídá jen OK/ERR). Pico při startu přečte
   `[wifi] ssid, password` a připojí se na pozadí (`cyw43_arch_wifi_connect_async`).
-  - První pokus „wrong password“: hodnota nejspíš byla v uvozovkách, parser je nově odstraňuje. `inicheck` ukáže
-    jen délku a druhy znaků hesla, ne obsah.
+  - **Po tvrdém restartu Pico první pokus vždy po 4–5 s skončí „wrong password“** (CYW43_LINK_BADAUTH), přestože
+    heslo je správně. Opakování o 2 s později projde (ověřeno pěti restarty). Nejspíš přístupový bod ještě drží staré
+    spojení stejného klienta. Firmware proto při neúspěchu zkusí připojení znovu (až 3×). Moje první vysvětlení
+    (uvozovky kolem hesla) bylo špatně: autor potvrdil, že v souboru uvozovky nejsou. `inicheck` ukáže jen délku
+    a druhy znaků hesla, ne obsah.
+  - Od startu do připojení s IP asi 17 s.
   - Pak **připojeno: IP 192.168.1.184, maska 255.255.255.0, brána 192.168.1.1, RSSI −51 dBm**.
   - DNS: www.sapi.cz = 95.129.97.74, github.com = 140.82.121.4.

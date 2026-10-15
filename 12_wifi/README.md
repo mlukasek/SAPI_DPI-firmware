@@ -29,6 +29,8 @@ Konzole na USB (COM14):
   Autor ho má v `E:\SAPI_GIT\secret.ini` mimo repa a na SD ho kopíruje
   `python tools/sdput.py E:\SAPI_GIT\secret.ini DPI.INI` (obsah se nikde nezobrazí).
 - Po použití se heslo v RAM přepíše nulami. Ovladač CYW43 si ho při `cyw43_wifi_join` hned zkopíruje.
+- **Opakování připojení:** po tvrdém restartu Pico první pokus vždy skončí „wrong password“ (přístupový bod nejspíš
+  drží staré spojení), proto se při neúspěchu zkusí znovu za 2 s, nejvýš 3×. Připojení trvá asi 17 s od startu.
 
 ## Výsledky (2026-10-15)
 
