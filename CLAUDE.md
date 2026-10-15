@@ -33,9 +33,9 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
   **B0–B3h** podle `docs/unicard.md`. Klient pod CP/M v z88dk (`E:\SAPI_GIT\Tools\z88dk`, v2.4, `zcc +cpm`).
   Pak 14_net, 15_config (`DPI.INI`), 16+ emulace karet (pořadí v `docs/plan_faze2.md`).
 - **Vyřešeno:** „zatuhnutí“ nad portem 11h po resetu = konzole CP/M na DSM-1V, když je COM17 otevřený (DCD).
-  Skripty musí COM17 zavřít před resetem SAPI.
-- **Chyba snifferu** v `common/io_cycle.pio` (část čtení počítá jako zápisy, `docs/mereni.md`), oprava navržená
-  v `docs/plan_faze2.md`, zatím neprovedená.
+  Skripty musí COM17 zavřít před resetem SAPI. COM17 na asi 4 s otevře i neznámý program na PC, když se Pico
+  znovu připojí k USB (po nahrání firmwaru), proto po nahrání čekat 10 s.
+- Chyba snifferu v `common/io_cycle.pio` (část čtení se počítala jako zápisy) **opravena** 2026-10-15, `bmtest` prošel.
 - DRAM (RAM-1, RAM-1Z) potřebuje omezený WAIT: nastavení `dram` (návrh v `docs/unicard.md` §1).
 - **Bezpečnost:** Repository API zpřístupní SAPI celou SD, tedy i `DPI.INI` s heslem. Před nasazením vyřešit
   (návrh v `docs/konfigurace.md`: tajné údaje zvlášť a skryté).
@@ -74,7 +74,9 @@ cmake -S . -B build -G Ninja && cmake --build build
   port odmítá (chyba 31) až do odpojení USB.
 - PicoROM, ECMON, kanály Saleae, COM porty: `docs/pracoviste.md`. **Po testech vrátit do PicoROM ECMON.**
   Saleae: `tools/logic_capture.py` (Logic 2 musí běžet, automation port 10430), rozbory `tools/*_timing.py`.
-- Po nahrání firmwaru s `zrd` dát `rtl`, aby Pico vidělo nastavení 61h–63h při bootu CP/M.
+- Po nahrání firmwaru s `zrd` dát `rtl`, aby Pico vidělo nastavení 61h–63h při bootu CP/M. **Ale až asi 10 s po
+  nahrání:** po připojení Pico k USB nějaký program na PC na asi 4 s otevře COM17. DCD je pak aktivní a ECMON po
+  resetu spustí konzoli CP/M na COM17 místo AND-1V (`docs/mereni.md`).
 - Nový krok: zkopírovat `.vscode/` a `pico_sdk_import.cmake` z posledního kroku a upravit `CMakeLists.txt`
   (blok „DO NOT EDIT“ beze změny). Import přes rozšíření Pico padá na ne-ASCII znacích v `CMakeLists.txt`.
 

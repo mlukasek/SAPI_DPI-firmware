@@ -246,3 +246,27 @@ COM17 = DSM-1V kanál A (port 10h), adaptér MOXA USB, 9600 Bd. Tera Term nebyl 
   (`still: mov isr, pins`). Když strobe mezi tím vystoupí, odešle se snímek s oběma strobe v H a ARM ho podle
   /IOR = 1 počítá jako zápis (`sniffer.c:36`). Data takového snímku jsou z doby po konci cyklu. Opravit: snímek
   testovat a uložit ze stejného čtení pinů (návrh v `plan_faze2.md`).
+
+## 2026-10-15: oprava snifferu a příčina sériové konzole po nahrání firmwaru
+
+**Oprava `common/io_cycle.pio`:** každý snímek pinů se čte jednou do Y. Test strobe se dělá na jeho invertované kopii
+v OSR (x = 0 znamená oba strobe v H) a do ISR jde jen ten snímek, ve kterém je strobe v L. Přeloženy kroky 09–12.
+- `stats` (11_zrd_write): port 01h **12 896 čtení/s, 0 zápisů** (dříve 10 870 + 2 030). Smyčka `DSMIN` na 11h:
+  **160 012 čtení/s, 0 zápisů** (dříve 57 000 + 103 000).
+- `bmtest 1000` (09_bm_io): PASSED, 1000 zápisů viděno, 0 chybných dat, DSM-1V 11h = 7Fh, max /HOLD → /HLDA
+  1666 ns, max sběrnice držena 5446 ns, Z80 před i po 12 894/12 895 cyklů I/O za sekundu.
+
+**Sériová konzole po nahrání firmwaru (COM17 zavřený):**
+- Po `picotool load` + `rtl` do 3 s skončilo SAPI 4× ze 4 na konzoli CP/M na COM17. `rtl` 10 s po nahrání: AND-1V.
+  Bez nahrání (12 resetů) vždy AND-1V.
+- Přímé měření: `09_bm_io`, `bmin 10` (stav modemu DSM-1V kanál A) každých 0,35 s od začátku nahrávání:
+  - nahrávání skončilo v 4,9 s, COM14 otevřený v 5,7 s;
+  - **6,4–9,6 s: 10h / 90h**, tedy DCD = 0, DSR = 0 (aktivní), CTS střídavě. Port COM17 měl někdo otevřený
+    (DTR, RTS);
+  - od 10,0 s: F0h (vše neaktivní).
+- **Závěr:** když se Pico znovu objeví na USB, nějaký program na PC na asi 4 s otevře COM17 (asi při procházení sériových
+  portů). Reset SAPI v tu chvíli dá konzoli CP/M na COM17. Program jsem neurčil. Kandidáti z běžících procesů:
+  VS Code, Roland Cloud Manager, Image Transfer Utility 2, ASUS DriverHub, vmware-usbarbitrator. Určit by šlo přes
+  Process Monitor. To vysvětluje i původní případy (nahrání firmwaru, pak `rtl`). Pravděpodobně i zapnutí SAPI,
+  pokud se při něm Pico znovu připojí k USB (nevyzkoušeno).
+- **Pravidlo:** po nahrání firmwaru počkat asi 10 s, než se SAPI resetuje.

@@ -115,7 +115,7 @@ Kroky 01–08 zůstanou, jak jsou (výuka, ověřené).
   **Vyřešeno 2026-10-15 (`mereni.md`):** nejde o zatuhnutí, ale o konzoli CP/M na DSM-1V. ECMON ji zvolí, když
   je DCD aktivní, tedy když má nějaký program COM17 otevřený (DTR). 26 resetů se zavřeným COM17 skončilo na AND-1V,
   5 s otevřeným na COM17, kde CP/M odpovídá. Délka /RTL nehraje roli. Nevyzkoušeno jen zapnutí SAPI.
-- **Chyba snifferu (`common/io_cycle.pio`), opravit:** část čtení se počítá jako zápis a nese data z doby po konci
+- **Chyba snifferu (`common/io_cycle.pio`), opraveno 2026-10-15 (`mereni.md`):** část čtení se počítá jako zápis a nese data z doby po konci
   cyklu (`mereni.md`). Oprava: jedno čtení pinů do Y, test strobe na jeho invertované kopii, do ISR jen snímek
   se strobe v L:
   `mov y, pins` / `mov osr, ~y` / `out null, 16` / `out x, 2` / `jmp !x, done` / `mov isr, y` / `jmp check`.

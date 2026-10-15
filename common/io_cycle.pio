@@ -3,33 +3,38 @@
 ; and a write was lost there. The ZRD-1V tracker needs it: "60h reads since the last write to 61h".)
 ;
 ; IN pins base = GP0: a snapshot has bits 0-7 D0-D7, 8-15 A0-A7, 16 /IOR, 17 /IOW.
-; Y = 3 (both strobes high = no cycle), loaded by the ARM before start.
 ;
-; While a strobe is low the program keeps taking snapshots into ISR; when both strobes are high again
-; it pushes the last snapshot taken while the strobe was low (the data a reading Z80 takes).
-; The pushed value says which strobe it was: bit 16 = 0 for a read, bit 17 = 0 for a write.
+; While a strobe is low the program keeps taking snapshots; when both strobes are high again it pushes the
+; last snapshot taken while the strobe was low (the data a reading Z80 takes). The pushed value says which
+; strobe it was: bit 16 = 0 for a read, bit 17 = 0 for a write.
+;
+; Every snapshot is read ONCE into Y, and the strobe test and the copy into ISR use that same Y.
+; (Fixed 2026-10-15: the first version tested one snapshot and then stored a NEWER one into ISR. When the
+; strobe rose in between, a snapshot with both strobes high was pushed: a read counted as a write, with
+; data from after the cycle. Seen as "writes" on port 11h while ECMON only reads it, docs/mereni.md.)
+; The test works on the inverted copy: x = inverted /IOW:/IOR, so x = 0 means both strobes are high.
 
 .pio_version 1
 .program io_cycle
 
 idle:
-    mov osr, pins          ; snapshot
+    mov y, pins            ; one snapshot
+    mov osr, ~y            ; inverted copy for the test
     out null, 16           ; drop D0-D7, A0-A7
-    out x, 2               ; x = /IOW:/IOR
-    jmp x!=y, active       ; a strobe is low: an I/O cycle
-    jmp idle
-active:
-    mov isr, pins          ; first snapshot inside the cycle
+    out x, 2               ; x = inverted /IOW:/IOR
+    jmp !x, idle           ; both high: no cycle
+    mov isr, y             ; first snapshot inside the cycle
 check:
-    mov osr, pins
+    mov y, pins
+    mov osr, ~y
     out null, 16
     out x, 2
-    jmp x!=y, still        ; strobe still low
-    push noblock           ; both high again: push the last snapshot from inside the cycle
-    jmp idle
-still:
-    mov isr, pins          ; newer snapshot, the strobe was low one instruction ago
+    jmp !x, done           ; both high again: the cycle is over
+    mov isr, y             ; a strobe is still low in THIS snapshot: keep it
     jmp check
+done:
+    push noblock           ; the last snapshot from inside the cycle
+    jmp idle
 
 
 % c-sdk {
@@ -40,8 +45,6 @@ static inline void io_cycle_program_init(PIO pio, uint sm, uint offset) {
     sm_config_set_fifo_join(&c, PIO_FIFO_JOIN_RX);   // RX FIFO 8 entries deep
     sm_config_set_clkdiv(&c, 1.0f);
     pio_sm_init(pio, sm, offset, &c);
-    // Y = 3: both strobes high
-    pio_sm_exec(pio, sm, pio_encode_set(pio_y, 3));
     pio_sm_set_enabled(pio, sm, true);
 }
 %}
