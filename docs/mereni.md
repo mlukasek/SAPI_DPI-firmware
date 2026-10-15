@@ -229,15 +229,15 @@ COM17 = DSM-1V kanál A (port 10h), adaptér MOXA USB, 9600 Bd. Tera Term nebyl 
 | Série | COM17 | Výsledek |
 |---|---|---|
 | 10× `rtl` (/RTL z Pico, 100 ms) | zavřený | 10× konzole AND-1V (port 01h asi 12 900 přístupů/s) |
-| 10× reset z PicoROM (300 ms) | zavřený | 10× konzole AND-1V |
+| ~~10× reset z PicoROM (300 ms)~~ | zavřený | **neplatné:** reset z PicoROM se na /RTL nedostal (zjištěno později, viz níže), SAPI jen běželo dál |
 | 5× `rtl` | **otevřený** (pyserial: DTR = RTS = 1) | 5× **konzole CP/M na COM17**: přístupy jen na 11h, asi 160 000/s, AND-1V se nečte |
-| 3× `rtl` + 3× PicoROM, po zavření COM17 | zavřený | 6× konzole AND-1V |
+| 3× `rtl` (+ 3× PicoROM, neplatné) po zavření COM17 | zavřený | 3× konzole AND-1V |
 
 - Reset přes `rtl` opravdu proběhl: počítadlo přístupů na 60h–63h stouplo o 83 716 (boot CP/M ze ZRD-1V).
 - Se sériovou konzolí CP/M na COM17 normálně odpovídá: CR → `A>`, `DIR` → `BADAPPLE.DAT  |  BADAPPLE.COM`.
 - **Závěr:** nejde o zatuhnutí. ECMON v `CINIT` čte DCD (`IN MSR; ANI 20H; JZ TTY`, `SAPI-karty/ZRMD-1/SRC/ECMONM.MAC`
   kolem ř. 1440) a při aktivním DCD dá konzoli CP/M na DSM-1V. Smyčka nad 11h je `DSMIN` (čekání na znak,
-  ř. 713-716). DCD je aktivní, dokud má nějaký program COM17 otevřený (DTR). Délka pulzu /RTL nehraje roli.
+  ř. 713-716). DCD je aktivní, dokud má nějaký program COM17 otevřený (DTR). (Původně tu stálo „délka pulzu /RTL nehraje roli“, ale srovnání s PicoROM neproběhlo, reset z PicoROM nefungoval.)
   Pravděpodobně byl COM17 při obou dřívějších případech otevřený některým skriptem. Nevyzkoušeno: zapnutí SAPI
   se zavřeným COM17.
 - **Nalezená chyba snifferu** (`common/io_cycle.pio`): smyčka `DSMIN` jen čte, ale `stats` ukazuje na 11h asi
@@ -269,4 +269,19 @@ v OSR (x = 0 znamená oba strobe v H) a do ISR jde jen ten snímek, ve kterém j
   VS Code, Roland Cloud Manager, Image Transfer Utility 2, ASUS DriverHub, vmware-usbarbitrator. Určit by šlo přes
   Process Monitor. To vysvětluje i původní případy (nahrání firmwaru, pak `rtl`). Pravděpodobně i zapnutí SAPI,
   pokud se při něm Pico znovu připojí k USB (nevyzkoušeno).
-- **Pravidlo:** po nahrání firmwaru počkat asi 10 s, než se SAPI resetuje.
+- **Pravidlo:** po nahrání firmwaru nejdřív počkat, až DCD zase zhasne, teprve pak resetovat SAPI (`tools/load.py`).
+- **Původce (zjištěno později):** COM17 přitom nemá otevřený žádný proces (pokus o otevření během okna vždy prošel).
+  Port MOXA (`MXUPORT\COM\7&4AA294E&0&0000`, ovladač `mxuwdrv2`) má horní filtr **`serenum`**. Ten při změně
+  stromu zařízení hledá zařízení PnP na sériové lince: zapne DTR a střídá RTS. To odpovídá měření (DCD, DSR aktivní,
+  CTS se mění). Vypnout jde hodnotou `SkipEnumerations = 0xFFFFFFFF` v `Device Parameters` portu. Autor to nechce,
+  řešením je `tools/load.py`. Zavření VS Code ani PuTTY nepomohlo.
+
+**Reset z PicoROM nefunguje (2026-10-15 odpoledne):** `picorom reset SAPI_P28-01 low` hlásí změnu (`get`:
+`reset=z`, `default_reset=z`), ale DPI čte během `low` na /RTL stále 1 a počet přístupů na ZRD-1V se po resetu
+nezmění (1,5 s low). Signál z PicoROM se na /RTL přes DKS-1 nedostane, asi je odpojený vodič (fyzicky neověřeno).
+Série resetů přes PicoROM z tohoto dne jsou proto neplatné. Reset přes `rtl` z DPI funguje.
+
+**`tools/load.py`:** nahraje firmware a volitelně resetuje SAPI s danou konzolí:
+- `--reset and`: počká, až DSM-1V hlásí DCD neaktivní (`bmin 10`, třikrát po sobě bit 5 = 1), u firmwaru bez `bmin`
+  nejvýš 6 s od nahrání, pak `rtl`. Změřeno: DCD neaktivní 5,0 s po nahrání, konzole AND-1V.
+- `--reset serial`: během resetu drží COM17 otevřený (DTR), ECMON spustí CP/M na COM17, skript ověří výzvu `A>`.

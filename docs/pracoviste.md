@@ -8,7 +8,10 @@ Stav 2026-10-14. Karty v rámu se mění, před měřením ověřit.
   MPH-1V teď v rámu není.
 - **Konzole SAPI** je AND-1V s klávesnicí. Když je na COM17 (DSM-1V, 9600 Bd) otevřený terminál a SAPI se resetuje,
   ECMON spustí konzoli CP/M na COM17 místo AND-1V (ECMON se řídí signálem DCD z DSM-1V). Stačí, že port drží
-  otevřený **jakýkoli program nebo skript** (DTR). Ověřeno 2026-10-15 sérií 36 resetů (`mereni.md`).
+  otevřený **jakýkoli program nebo skript** (DTR). Totéž udělá na asi 4 s ovladač **serenum** (horní filtr portu MOXA),
+  když se Pico znovu připojí k USB. Nahrávat a resetovat proto přes `tools/load.py` (`mereni.md`, 2026-10-15).
+  Autor nechce `SkipEnumerations` v registru nastavovat.
+- **Reset z PicoROM (DKS-1) 2026-10-15 odpoledne nefungoval:** /RTL zůstal v 1. Ověřit vodič. Resetovat přes `rtl` z DPI.
 - **ECMON** (`E:\SAPI_GIT\PicoROM\ECMON_2k_Martin.bin`) běží z PicoROM v patici ROM na JPR-1V. Boot CP/M ze ZRD-1V
   je volba 3 (HDD). **Volby 0–2 zamrznou**, protože v sestavě není řadič disket (FDC8, RPD8, MFC8).
   ECMON si volbu pamatuje v RAM na 003Bh a po resetu ji rovnou spustí (`SAPIemu/docs/software/ECMON.md`).
