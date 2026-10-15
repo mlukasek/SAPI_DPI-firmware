@@ -8,6 +8,24 @@
 #include <stdbool.h>
 
 #define REPO_REQ_DIRNEXT 0xF2           // internal: load the next directory record
+#define REPO_REQ_PAGE    0xF3           // internal: write back the page if dirty, load the page with 'pos'
+
+// The open file, shared by both cores. Core 1 reads and writes bytes in 'page' without waiting; when 'pos' leaves
+// the page it asks core 0 (REPO_REQ_PAGE). Core 0 changes this only while a request is pending (core 1 waits).
+#define REPO_PAGE 4096u
+typedef struct {
+    volatile bool open;
+    uint8_t mode;                       // FA_READ 01h, FA_WRITE 02h, ... as the Z80 gave it (20h ignored)
+    uint32_t pos;                       // logical position
+    uint32_t size;                      // logical size, including bytes not written back yet
+    bool valid;                         // page holds the file from page_pos on
+    bool dirty;                         // page has bytes not written to the card yet
+    uint32_t page_pos;                  // file offset of page[0], a multiple of REPO_PAGE
+    uint32_t page_len;                  // bytes of the page that belong to the file
+    uint8_t page[REPO_PAGE];
+} repo_file_t;
+
+extern repo_file_t repo_file;
 
 typedef struct {
     uint8_t cmd;                        // command, or REPO_REQ_DIRNEXT

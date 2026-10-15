@@ -134,7 +134,30 @@ void devio_start(void) {
     multicore_launch_core1(devio_core1_loop);
 }
 
+static volatile bool held;
+static volatile uint32_t held_since;
+
+void __not_in_flash_func(devio_hold)(bool on) {
+    if (on) {
+        if (!held) {
+            held = true;
+            held_since = time_us_32();
+            pio_sm_exec(pio, sm, pio_encode_set(pio_pindirs, 1));     // RDY low, injected into the state machine
+        }
+    } else if (held) {
+        held = false;
+        if (!(pio->irq & 1u)) {         // a read of ours in progress releases RDY itself after its answer
+            pio_sm_exec(pio, sm, pio_encode_set(pio_pindirs, 0));
+        }
+    }
+}
+
 bool devio_watchdog(void) {
+    if (held && time_us_32() - held_since > 1000000u) {
+        devio_hold(false);              // never keep SAPI stopped for ever
+        n_recoveries++;
+        return true;
+    }
     static bool waiting;        // a read was pending at 'since' and core 1 had answered 'reads_then' reads
     static uint32_t since, reads_then;
     if (!(pio->irq & 1u)) {

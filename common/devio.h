@@ -32,6 +32,11 @@ void devio_set_cycle_hook(devio_cycle_fn hook);
 // Start core 1 (devio_core1_loop). After this, map and unmap still work.
 void devio_start(void);
 
+// Hold the Z80: RDY low now, the Z80 stops at its next machine cycle (memory or I/O). For a device whose posted
+// writes must wait (e.g. the repository writing a file while core 0 loads a page). Release with false; if a read of
+// ours is just being answered, the PIO releases RDY itself after the answer. The watchdog releases a hold after 1 s.
+void devio_hold(bool on);
+
 // Call from the core 0 main loop: if the same read of our port has waited 50 ms for core 1, the watchdog answers
 // FFh itself and the Z80 goes on (a late answer from core 1 is then dropped). Returns true when it had to do that.
 bool devio_watchdog(void);

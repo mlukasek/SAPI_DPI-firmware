@@ -57,7 +57,21 @@ static const struct { uint8_t cmd; const char *fmt; } fs_cmds[] = {
     {0x41, "S"},        // READDIR
     {0x42, "S"},        // FILELIST
     {0x43, ""},         // NEXT
+    {0x50, "BS"},       // OPEN: mode, path
+    {0x52, ""},         // TRUNC
+    {0x53, ""},         // SYNC
+    {0x54, ""},         // CLOSE
 };
+
+#define CMD_OPEN  0x50
+#define CMD_SEEK  0x51
+#define CMD_TRUNC 0x52
+#define CMD_SYNC  0x53
+#define CMD_CLOSE 0x54
+#define CMD_TELL  0x55
+#define CMD_SIZE  0x56
+
+repo_file_t repo_file;          // the open file and its page (repo_fs.h)
 
 static struct {
     uint8_t phase;
@@ -161,6 +175,18 @@ static void run_params(void) {
     }
     struct tm t;
     switch (st.cmd) {
+    case CMD_SEEK: {                    // mode (0 from the start, 1 from the end, 2 forward, 3 back), DWORD
+        if (!repo_file.open) { fail(REPO_ERR_NO_FILE); return; }
+        uint32_t n = st.buf[1] | st.buf[2] << 8 | st.buf[3] << 16 | (uint32_t)st.buf[4] << 24;
+        uint64_t from = st.buf[0] == 1 ? repo_file.size : st.buf[0] >= 2 ? repo_file.pos : 0;
+        if (st.buf[0] > 3) { fail(REPO_ERR_BAD_PARAM); return; }
+        if (st.buf[0] == 1 || st.buf[0] == 3) {
+            repo_file.pos = n > from ? 0 : (uint32_t)(from - n);       // before the start: 0 (as MZPico)
+        } else {
+            repo_file.pos = (uint32_t)(from + n);
+        }
+        break;
+    }
     case CMD_RTCSETD:                   // D, M, Y-1980
         if (!valid_date(st.buf[0], st.buf[1], 1980 + st.buf[2]) || !rtc_get(&t)) {
             fail(REPO_ERR_BAD_PARAM);
@@ -199,7 +225,11 @@ static void command(uint8_t c) {
 
     const char *fmt = fs_format(c);
     if (fmt) {
-        if (c == CMD_RESET || c == CMD_READDIR || c == CMD_FILELIST) {
+        if ((c == CMD_TRUNC || c == CMD_SYNC) && !repo_file.open) {
+            fail(REPO_ERR_NO_FILE);
+            return;
+        }
+        if (c == CMD_RESET || c == CMD_READDIR || c == CMD_FILELIST || c == CMD_OPEN) {
             st.rec_len = st.rec_pos = 0;            // the old directory stream ends here
         }
         if (c == CMD_READDIR || c == CMD_FILELIST) {
@@ -249,6 +279,20 @@ static void command(uint8_t c) {
     case CMD_RTCSETT:
         want_params("BBB");
         break;
+    case CMD_SEEK:
+        want_params("BBBBB");
+        break;
+    case CMD_TELL:
+    case CMD_SIZE: {
+        if (!repo_file.open) { fail(REPO_ERR_NO_FILE); break; }
+        uint32_t v = c == CMD_TELL ? repo_file.pos : repo_file.size;
+        st.buf[0] = (uint8_t)v;
+        st.buf[1] = (uint8_t)(v >> 8);
+        st.buf[2] = (uint8_t)(v >> 16);
+        st.buf[3] = (uint8_t)(v >> 24);
+        output(4);
+        break;
+    }
     case CMD_RTCGETD:
         if (!rtc_get(&t)) { fail(REPO_ERR_BAD_PARAM); break; }
         st.buf[0] = (uint8_t)t.tm_mday;
@@ -276,11 +320,50 @@ static void command(uint8_t c) {
     }
 }
 
-static void __not_in_flash_func(data_out)(uint8_t v) {
-    st.sts_pos = 0;
-    if (st.phase != PH_PARAMRQ) {       // no open file yet (step 13d, part 2)
+// ---- the data port ----
+
+static bool page_failed;        // the last page request failed: the waiting byte gets an error instead of a retry
+
+static inline bool __not_in_flash_func(in_page)(uint32_t pos) {
+    return repo_file.valid && pos >= repo_file.page_pos && pos < repo_file.page_pos + REPO_PAGE;
+}
+
+// One byte to the open file. false = the page is not here: core 0 must load it first, write the byte again later.
+static bool __not_in_flash_func(file_putc)(uint8_t v) {
+    if (!(repo_file.mode & 0x02)) {     // opened for reading only
         fail(REPO_ERR_NO_FILE);
-        return;
+        return true;
+    }
+    uint32_t pos = repo_file.pos;
+    if (!in_page(pos)) {
+        if (page_failed) {
+            page_failed = false;
+            fail(REPO_ERR_FATFS);
+            return true;
+        }
+        post(REPO_REQ_PAGE);
+        return false;
+    }
+    uint32_t off = pos - repo_file.page_pos;
+    repo_file.page[off] = v;
+    if (off + 1 > repo_file.page_len) repo_file.page_len = off + 1;
+    repo_file.dirty = true;
+    repo_file.pos = pos + 1;
+    if (repo_file.pos > repo_file.size) repo_file.size = repo_file.pos;
+    st.cmd = 0xF1;                      // INTPUTC, as the Unicard shows it in status byte 1
+    st.err = false;
+    return true;
+}
+
+// false = deferred (the byte waits for a page)
+static bool __not_in_flash_func(data_out)(uint8_t v) {
+    st.sts_pos = 0;
+    if (st.phase != PH_PARAMRQ) {
+        if (repo_file.open) {
+            return file_putc(v);
+        }
+        fail(REPO_ERR_NO_FILE);
+        return true;
     }
     char f = st.fmt[st.fmt_pos];
     if (f == 'B') {
@@ -299,15 +382,18 @@ static void __not_in_flash_func(data_out)(uint8_t v) {
     st.err = false;
     if (st.count == 0) {                // parameters do not fit
         fail(REPO_ERR_OVERFLOW);
-        return;
+        return true;
     }
     if (st.fmt[st.fmt_pos] == 0) {      // all parameters are in: run the command
         st.phase = PH_DONE;
         run_params();
     }
+    return true;
 }
 
-static uint8_t __not_in_flash_func(data_in)(void) {
+// *retry = true: a request went to core 0 and the same read must be done again when it is back
+static uint8_t __not_in_flash_func(data_in)(bool *retry) {
+    *retry = false;
     st.sts_pos = 0;
     if (st.phase == PH_DOUTRQ) {
         uint8_t v = st.buf[st.out_pos++];
@@ -326,7 +412,31 @@ static uint8_t __not_in_flash_func(data_in)(void) {
         st.err = false;
         return v;
     }
-    fail(REPO_ERR_NO_FILE);             // nothing to read (files: step 13d, part 2)
+    if (repo_file.open) {               // file
+        if (!(repo_file.mode & 0x01)) {
+            fail(REPO_ERR_NO_FILE);     // opened for writing only
+            return 0x00;
+        }
+        uint32_t pos = repo_file.pos;
+        st.cmd = 0xF0;                  // INTGETC
+        st.err = false;
+        if (pos >= repo_file.size) {    // at the end: 00, no error, the EOF bit tells it
+            return 0x00;
+        }
+        if (!in_page(pos) || pos >= repo_file.page_pos + repo_file.page_len) {
+            if (page_failed) {
+                page_failed = false;
+                fail(REPO_ERR_FATFS);
+                return 0x00;
+            }
+            post(REPO_REQ_PAGE);
+            *retry = true;
+            return 0x00;
+        }
+        repo_file.pos = pos + 1;
+        return repo_file.page[pos - repo_file.page_pos];
+    }
+    fail(REPO_ERR_NO_FILE);             // nothing to read
     return 0x00;
 }
 
@@ -335,6 +445,11 @@ static uint8_t __not_in_flash_func(status)(void) {
     switch (st.sts_pos) {
     case 0:
         v = st.flags;
+        if (repo_file.open) {
+            if (repo_file.mode & 0x01) v |= REPO_ST_FILE_READ;
+            if (repo_file.mode & 0x02) v |= REPO_ST_FILE_WRITE;
+            if (repo_file.pos >= repo_file.size) v |= REPO_ST_EOF;
+        }
         if (st.phase == PH_PARAMRQ) v |= REPO_ST_PARAMRQ;
         if (st.phase == PH_DOUTRQ) v |= REPO_ST_DOUTRQ;
         if (st.err) v |= REPO_ST_ERROR;
@@ -358,14 +473,19 @@ static uint8_t __not_in_flash_func(status)(void) {
     return v;
 }
 
-static void __not_in_flash_func(do_write)(uint8_t offset, uint8_t value) {
-    if (offset) data_out(value); else command(value);
+// false = deferred: the write must stay at the head of the queue until core 0 has answered
+static bool __not_in_flash_func(do_write)(uint8_t offset, uint8_t value) {
+    if (offset) return data_out(value);
+    command(value);
+    return true;
 }
 
 // writes that came while busy, in order, until one of them is a request again (called under the lock)
 static void run_queue(void) {
     while (!busy && q_head != q_tail) {
-        do_write(queue[q_tail].offset, queue[q_tail].value);
+        if (!do_write(queue[q_tail].offset, queue[q_tail].value)) {
+            break;                      // the byte waits for its page, it stays at the head
+        }
         q_tail = (uint8_t)((q_tail + 1) % QUEUE);
     }
 }
@@ -392,13 +512,15 @@ void repo_service(void) {
         st.dir_cmd = 0;
     }
     bool dir_request = req.cmd == CMD_READDIR || req.cmd == CMD_FILELIST || req.cmd == CMD_NEXT ||
-                       req.cmd == REPO_REQ_DIRNEXT || req.cmd == CMD_RESET;
+                       req.cmd == REPO_REQ_DIRNEXT || req.cmd == CMD_RESET || req.cmd == CMD_OPEN;
     if (dir_request) {                  // the directory stream is whatever core 0 says now (empty at the end)
         st.rec_len = res.err_code ? 0 : res.rec_len;
         st.rec_pos = 0;
         if (st.rec_len) memcpy(st.rec, res.data, st.rec_len);
     }
-    if (res.err_code) {
+    if (req.cmd == REPO_REQ_PAGE) {     // the waiting byte: retried, or failed if the page could not be loaded
+        page_failed = res.err_code != 0;
+    } else if (res.err_code) {
         fail(res.err_code);
     } else if (res.out_len) {
         memcpy(st.buf, res.data, res.out_len);
@@ -406,6 +528,9 @@ void repo_service(void) {
     }
     busy = false;
     run_queue();
+    if (!busy && q_head == q_tail) {
+        devio_hold(false);              // everything written: the Z80 may go on
+    }
     spin_unlock(lock, save);
 }
 
@@ -415,9 +540,13 @@ uint8_t __not_in_flash_func(repo_in)(uint8_t offset) {
     while (true) {
         uint32_t save = spin_lock_blocking(lock);
         if (!busy) {
-            uint8_t v = offset ? data_in() : status();
+            bool retry = false;
+            uint8_t v = offset ? data_in(&retry) : status();
             spin_unlock(lock, save);
-            return v;
+            if (!retry) {
+                return v;
+            }
+            continue;                   // a page is being loaded: wait for it, then read again
         }
         spin_unlock(lock, save);
         if (get_core_num() == 0) {
@@ -430,17 +559,27 @@ uint8_t __not_in_flash_func(repo_in)(uint8_t offset) {
 
 void __not_in_flash_func(repo_out)(uint8_t offset, uint8_t value) {
     uint32_t save = spin_lock_blocking(lock);
-    if (busy || q_head != q_tail) {
+    bool queued = busy || q_head != q_tail;
+    if (!queued && !do_write(offset, value)) {
+        queued = true;                  // the byte waits for its page
+    }
+    if (queued) {
         uint8_t next = (uint8_t)((q_head + 1) % QUEUE);
-        if (next != q_tail) {           // full: the write is lost (a Z80 program must read status meanwhile)
+        if (next != q_tail) {           // full: lost (cannot happen while the Z80 is held)
             queue[q_head].offset = offset;
             queue[q_head].value = value;
             q_head = next;
         }
-    } else {
-        do_write(offset, value);
+        // Writes are posted (no WAIT): stop the Z80 until core 0 has caught up, or an OTIR would fill the queue
+        // while a page is loaded (2-5 ms). Released in repo_service().
+        devio_hold(true);
     }
     spin_unlock(lock, save);
+    if (queued && get_core_num() == 0) {
+        while (busy) {                  // the console: do the work itself, like the Z80 waiting
+            repo_service();
+        }
+    }
 }
 
 static uint8_t __not_in_flash_func(port_read)(uint8_t port) {

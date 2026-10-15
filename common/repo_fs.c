@@ -3,8 +3,9 @@
 // Buffers are static, not on the stack: the core 0 stack is only 2 KB and core 1's stack lies right below it.
 // (Path buffers of 3.5 KB on the stack overflowed it and crashed core 1, step 13d.) Only core 0 runs this code.
 //
-// Step 13d, part 1: paths and directories. RESET, GETFREE, CHDIR, GETCWD, STAT, UNLINK, RENAME, MKDIR, READDIR,
-// FILELIST, NEXT (CHMOD and UTIME: not implemented, FF_USE_CHMOD 0). Files (OPEN ...) come in part 2.
+// Step 13d: RESET, GETFREE, CHDIR, GETCWD, STAT, UNLINK, RENAME, MKDIR, READDIR, FILELIST, NEXT, OPEN, TRUNC, SYNC,
+// CLOSE and the pages of the open file (CHMOD and UTIME: not implemented, FF_USE_CHMOD 0). SEEK, TELL, SIZE and the
+// bytes themselves are on core 1 (repo.c).
 //
 // Names: the Z80 sends and gets KOI-8cs2 (common/koi8), FatFs keeps UTF-8. A name the Z80 got in a converted form
 // (letters KOI-8cs2 does not have, cut to 31 bytes in a FILINFO record) is found again by comparing the converted
@@ -164,6 +165,46 @@ static uint16_t text_record(const FILINFO *f, uint8_t *b) {
     return (uint16_t)n;
 }
 
+// ---- the open file (repo_file in repo_fs.h, its page is filled and emptied here) ----
+
+static FIL fil;
+
+static FRESULT flush_page(void) {
+    if (!repo_file.open || !repo_file.dirty) return FR_OK;
+    UINT bw;
+    FRESULT fr = f_lseek(&fil, repo_file.page_pos);
+    if (fr == FR_OK) fr = f_write(&fil, repo_file.page, repo_file.page_len, &bw);
+    if (fr == FR_OK && bw != repo_file.page_len) fr = FR_DENIED;    // card full
+    repo_file.dirty = false;
+    return fr;
+}
+
+// the page with 'pos': bytes of the file, zeros after its end (a write there extends the file)
+static FRESULT load_page(uint32_t pos) {
+    FRESULT fr = flush_page();
+    if (fr != FR_OK) return fr;
+    repo_file.valid = false;
+    repo_file.page_pos = pos & ~(REPO_PAGE - 1u);
+    UINT br = 0;
+    fr = f_lseek(&fil, repo_file.page_pos);
+    if (fr == FR_OK && repo_file.page_pos < f_size(&fil)) fr = f_read(&fil, repo_file.page, REPO_PAGE, &br);
+    if (fr != FR_OK) return fr;
+    memset(repo_file.page + br, 0, REPO_PAGE - br);
+    repo_file.page_len = br;
+    repo_file.valid = true;
+    return FR_OK;
+}
+
+static FRESULT close_file(void) {
+    if (!repo_file.open) return FR_OK;
+    FRESULT fr = flush_page();
+    FRESULT fr2 = f_close(&fil);
+    repo_file.open = false;
+    repo_file.valid = false;
+    repo_file.dirty = false;
+    return fr != FR_OK ? fr : fr2;
+}
+
 static void close_dir(void) {
     if (dir_open) {
         f_closedir(&dir);
@@ -203,7 +244,8 @@ void repo_fs_execute(const repo_req_t *r, repo_res_t *res) {
     switch (r->cmd) {
     case 0x00:                                          // RESET
         close_dir();
-        fatfs(res, f_chdir("0:/"));
+        fr = close_file();
+        fatfs(res, fr != FR_OK ? fr : f_chdir("0:/"));
         break;
 
     case 0x20: {                                        // GETFREE: total and free sectors
@@ -272,6 +314,7 @@ void repo_fs_execute(const repo_req_t *r, repo_res_t *res) {
     case 0x41:                                          // READDIR
     case 0x42:                                          // FILELIST
         close_dir();
+        close_file();                                   // as the Unicard: a directory closes the file
         if (!resolve(s1[0] ? s1 : (const uint8_t *)".", path, sizeof(path))) {
             res->err_code = REPO_ERR_BAD_PARAM;
             break;
@@ -293,6 +336,58 @@ void repo_fs_execute(const repo_req_t *r, repo_res_t *res) {
             break;
         }
         dir_next(r->dir_cmd, res);
+        break;
+
+    case 0x50: {                                        // OPEN: mode, path
+        close_dir();
+        fr = close_file();                              // the previous file is written back first (Unicard Q5)
+        if (fr != FR_OK) { fatfs(res, fr); break; }
+        if (!resolve(r->param + 1, path, sizeof(path))) { res->err_code = REPO_ERR_BAD_PARAM; break; }
+        uint8_t mode = r->param[0] & (uint8_t)~0x20;    // 20h = Sharp ASCII conversion, not on the DPI
+        if (is_secret(path)) {                          // never: reading "does not exist", writing denied
+            fatfs(res, (mode & (FA_WRITE | FA_CREATE_NEW | FA_CREATE_ALWAYS | FA_OPEN_ALWAYS)) ? FR_DENIED : FR_NO_FILE);
+            break;
+        }
+        BYTE fa = mode & 0x1F;
+        if (fa & FA_WRITE) fa |= FA_READ;               // pages are read before they are written (Unicard Q7)
+        fr = f_open(&fil, path, fa);
+        fatfs(res, fr);
+        if (fr == FR_OK) {
+            repo_file.open = true;
+            repo_file.mode = mode;
+            repo_file.size = (uint32_t)f_size(&fil);
+            repo_file.pos = 0;
+            repo_file.valid = false;
+            repo_file.dirty = false;
+            repo_file.page_len = 0;
+        }
+        break;
+    }
+
+    case 0x52:                                          // TRUNC: at the position
+        fr = flush_page();
+        if (fr == FR_OK) fr = f_lseek(&fil, repo_file.pos);
+        if (fr == FR_OK) fr = f_truncate(&fil);
+        fatfs(res, fr);
+        if (fr == FR_OK) {
+            repo_file.size = repo_file.pos;
+            if (repo_file.pos <= repo_file.page_pos) repo_file.valid = false;
+            else if (repo_file.page_len > repo_file.pos - repo_file.page_pos)
+                repo_file.page_len = repo_file.pos - repo_file.page_pos;
+        }
+        break;
+
+    case 0x53:                                          // SYNC
+        fr = flush_page();
+        fatfs(res, fr != FR_OK ? fr : f_sync(&fil));
+        break;
+
+    case 0x54:                                          // CLOSE (no file: OK)
+        fatfs(res, close_file());
+        break;
+
+    case REPO_REQ_PAGE:                                 // core 1 needs the page with pos
+        fatfs(res, load_page(repo_file.pos));
         break;
 
     default:

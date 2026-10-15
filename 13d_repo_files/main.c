@@ -75,6 +75,9 @@ static void print_help(void) {
     printf("  rlist [path]        FILELIST, text records\n");
     printf("  rin 0|1 [n]         raw reads: 0 = status port, 1 = data port\n");
     printf("  rout 0|1 <hex>      raw write: 0 = command port, 1 = data port\n");
+    printf("  rget <path>         read a file through the protocol\n");
+    printf("  rput <path> <text>  write a file (create always)\n");
+    printf("  rbig <path> [kb]    write kb KB, read back, SEEK/TELL/SIZE/TRUNC test (default 64)\n");
     printf("  fixture             create /DPITEST with test names\n");
     printf("  log [clear]         what the Z80 wrote to %02Xh\n", LOG_PORT);
     printf("  status, stats       framework counters, reads and writes per port during one second\n");
@@ -193,6 +196,121 @@ static void cmd_dir(uint8_t cmd, const char *path) {
     printf("%lu entries\n", (unsigned long)entries);
 }
 
+// ---- files through the protocol (as a Z80 program would do it) ----
+
+static bool status_ok(const char *what) {
+    uint8_t s[4];
+    read_status(s);
+    if (s[0] & REPO_ST_ERROR) {
+        printf("%s: ", what);
+        print_status(s);
+        return false;
+    }
+    return true;
+}
+
+static bool repo_open(const char *path, uint8_t mode) {
+    repo_out(0, 0x50);
+    repo_out(1, mode);
+    send_text(path);
+    return status_ok("OPEN");
+}
+
+static uint32_t repo_dword(uint8_t cmd) {           // TELL, SIZE
+    repo_out(0, cmd);
+    uint32_t v = 0;
+    for (int i = 0; i < 4; i++) v |= (uint32_t)repo_in(1) << (8 * i);
+    return v;
+}
+
+static void repo_seek(uint8_t mode, uint32_t n) {
+    repo_out(0, 0x51);
+    repo_out(1, mode);
+    for (int i = 0; i < 4; i++) repo_out(1, (uint8_t)(n >> (8 * i)));
+}
+
+static void cmd_rget(const char *path) {
+    if (!path || !repo_open(path, 0x01)) return;
+    uint32_t size = repo_dword(0x56);
+    uint32_t sum = 0;
+    printf("size %lu: ", (unsigned long)size);
+    for (uint32_t i = 0; i < size; i++) {
+        uint8_t v = repo_in(1);
+        sum += v;
+        if (i < 200) putchar(v >= 0x20 || v == '\n' ? v : '.');
+    }
+    uint8_t s[4];
+    read_status(s);
+    printf("\nsum %08lX, ", (unsigned long)sum);
+    print_status(s);
+    repo_out(0, 0x54);
+}
+
+static void cmd_rput(const char *path, const char *text) {
+    if (!path || !text || !repo_open(path, 0x0A)) return;     // write, create always
+    for (const char *p = text; *p; p++) repo_out(1, (uint8_t)*p);
+    repo_out(0, 0x54);
+    if (status_ok("CLOSE")) printf("%u bytes written\n", (unsigned)strlen(text));
+}
+
+static uint8_t pattern(uint32_t i) {
+    return (uint8_t)(i * 7u + (i >> 8) + (i >> 16));
+}
+
+// write kb KB through the protocol, read it back, SEEK/TELL/SIZE/TRUNC
+static void cmd_rbig(const char *path, uint32_t kb) {
+    uint32_t n = kb * 1024u;
+    if (!path || !repo_open(path, 0x0B)) return;               // read, write, create always
+    absolute_time_t t0 = get_absolute_time();
+    for (uint32_t i = 0; i < n; i++) repo_out(1, pattern(i));
+    int64_t us_w = absolute_time_diff_us(t0, get_absolute_time());
+    if (!status_ok("write")) return;
+    printf("written %lu B in %lld ms, TELL %lu, SIZE %lu\n", (unsigned long)n, (long long)(us_w / 1000),
+           (unsigned long)repo_dword(0x55), (unsigned long)repo_dword(0x56));
+
+    repo_seek(0, 0);
+    t0 = get_absolute_time();
+    uint32_t bad = 0;
+    for (uint32_t i = 0; i < n; i++) {
+        if (repo_in(1) != pattern(i)) bad++;
+    }
+    int64_t us_r = absolute_time_diff_us(t0, get_absolute_time());
+    uint8_t s[4];
+    read_status(s);
+    printf("read back in %lld ms: %lu bad, EOF %s\n", (long long)(us_r / 1000), (unsigned long)bad,
+           (s[0] & REPO_ST_EOF) ? "yes" : "NO");
+
+    struct { uint8_t mode; uint32_t n; uint32_t want; } seeks[] = {
+        {0, 5000, 5000}, {2, 100, 5101}, {3, 1, 5101}, {1, 10, n - 10}, {3, 0xFFFFFFu, 0},
+    };
+    for (size_t k = 0; k < sizeof(seeks) / sizeof(seeks[0]); k++) {
+        repo_seek(seeks[k].mode, seeks[k].n);
+        uint32_t tell = repo_dword(0x55);
+        uint8_t v = repo_in(1);                 // reading moves on by one
+        printf("SEEK %u,%lu: TELL %lu (want %lu), byte %02X (want %02X)%s\n", seeks[k].mode,
+               (unsigned long)seeks[k].n, (unsigned long)tell, (unsigned long)seeks[k].want, v, pattern(tell),
+               tell == seeks[k].want && v == pattern(tell) ? "" : "  <-- WRONG");
+    }
+    repo_seek(0, 3000);
+    repo_out(0, 0x52);                          // TRUNC at 3000
+    status_ok("TRUNC");
+    printf("after TRUNC at 3000: SIZE %lu\n", (unsigned long)repo_dword(0x56));
+    repo_seek(1, 0);                            // append at the end
+    for (uint32_t i = 3000; i < 3100; i++) repo_out(1, pattern(i));
+    repo_out(0, 0x54);
+    status_ok("CLOSE");
+
+    if (!repo_open(path, 0x01)) return;
+    uint32_t size = repo_dword(0x56);
+    bad = 0;
+    for (uint32_t i = 0; i < size; i++) {
+        if (repo_in(1) != pattern(i)) bad++;
+    }
+    printf("reopened: SIZE %lu (want 3100), %lu bad\n", (unsigned long)size, (unsigned long)bad);
+    repo_out(0, 0x54);
+    printf("rbig %s\n", size == 3100 && bad == 0 ? "PASSED" : "FAILED");
+}
+
 static FRESULT write_file(const char *path, const char *text) {
     FIL f;
     FRESULT fr = f_open(&f, path, FA_CREATE_ALWAYS | FA_WRITE);
@@ -276,6 +394,10 @@ static void execute(char *line) {
     } else if (strcmp(cmd, "repo") == 0) {
         cmd_repo(rest);
         return;
+    } else if (strcmp(cmd, "rput") == 0) {         // rput <path-without-spaces> <text...>
+        char *path = strtok_r(NULL, " ", &rest);
+        cmd_rput(path, rest);
+        return;
     } else if (strcmp(cmd, "rdir") == 0 || strcmp(cmd, "rlist") == 0) {
         while (rest && *rest == ' ') rest++;
         cmd_dir(strcmp(cmd, "rdir") == 0 ? 0x41 : 0x42, rest && *rest ? rest : NULL);
@@ -298,6 +420,10 @@ static void execute(char *line) {
             return;
         }
         repo_out(strtoul(a1, NULL, 10) ? 1 : 0, (uint8_t)strtoul(a2, NULL, 16));
+    } else if (strcmp(cmd, "rget") == 0) {
+        cmd_rget(a1);
+    } else if (strcmp(cmd, "rbig") == 0) {
+        cmd_rbig(a1, a2 ? (uint32_t)strtoul(a2, NULL, 10) : 64);
     } else if (strcmp(cmd, "fixture") == 0) {
         cmd_fixture();
     } else if (strcmp(cmd, "log") == 0) {

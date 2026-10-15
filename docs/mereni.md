@@ -374,3 +374,20 @@ podadresář).
   až přepojení USB.
 - **Z80, `repotest.bin`** (13c + CHDIR, GETCWD, STAT KOI jmen, FILELIST, READDIR, STAT tajného souboru, CHDIR /):
   765 bajtů na BFh, vše správně, 821 čtení obslouženo jádrem 1, watchdog 0×.
+
+## 2026-10-15: Repository API se SD, 2. část: soubory (13d_repo_files)
+
+Stránka 4 KB sdílená jádry (`repo_file`): jádro 1 čte a zapisuje bajty bez čekání, mimo stránku požádá jádro 0
+(zapsat změny, načíst stránku). SEEK, TELL, SIZE na jádru 1; OPEN, TRUNC, SYNC, CLOSE na jádru 0.
+- **Zápisy nemají WAIT** (sniffer): při `OTIR` přes hranici stránky by fronta 64 zápisů přetekla (jádro 0 potřebuje
+  2–8 ms). Řešení: když se zápis musí zařadit do fronty, jádro 1 stáhne RDY přes `pio_sm_exec(set pindirs, 1)`
+  (`devio_hold`). Z80 se zastaví v dalším strojovém cyklu, po doběhnutí jádra 0 se RDY uvolní.
+- **Konzole:** `rget` žába.txt (21 B), `rput`/`rget` novy.txt (36 B), `SECRET.INI` i `/DPI.INI` OPEN → FatFs 4.
+  `rbig 64`: 64 KB zapsáno 89 ms, přečteno 86 ms, 0 chyb, EOF; SEEK 0/5000, 2/+100, 3/−1, 1/−10, 3/před začátek → 0
+  vše správně; TRUNC na 3000, připsání 100 B na konec, po znovuotevření 3100 B, 0 chyb.
+- **Z80 (`repotest.bin`):** OPEN novy.txt `08 50`, 36 B obsahu (obsah se nepřevádí: „á“ z konzole zůstalo UTF-8
+  `C3 A1`), CLOSE; OPEN z80.bin (0Bh) `38 50`, zápis 8 KB smyčkou OUT (2 hranice stránek), SIZE 2000h, SEEK 0,
+  čtení 8 KB s kontrolou **0 chyb**, TELL 2000h, CLOSE, UNLINK. Celkem 9 240 čtení, 8 323 zápisů, watchdog 0×,
+  přetečení snifferu 0.
+- **Saleae (1,5 s celého testu, 50 MS/s):** 9 259 pulzů RDY, medián 1,34 µs; 35 delších než 20 µs, nejdelší
+  1,3–8,1 ms (OPEN, zápis stránky, CLOSE, UNLINK na kartě). Pro DRAM (refresh 2 ms) je proto potřeba volba `dram`.
