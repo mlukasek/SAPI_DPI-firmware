@@ -140,7 +140,8 @@ Propojky zůstanou v BM.
 1. **PMD32-SD na DPP-1 (28–2Fh).** ECMON v PicoROM je varianta DPP, disky D:/E: ze SD. **Hotovo 2026-10-15,
    krok `17_dpp1`.**
 2. **IDE-1 (58–5Fh)**, disky B:/C:. **Hotovo 2026-10-15, krok `18_ide1`** (i s PMD32-SD na 5Ch).
-3. **DSM-1 přes telnet nebo druhý virtuální COM port Pico** (USB 2× CDC vedle konfigurační konzole, Martin
+3. **DSM-1 přes telnet nebo druhý virtuální COM port Pico** (**sériový kanál hotový 2026-10-15, krok `19_dsm1`**,
+   kazeta v 19b) (USB 2× CDC vedle konfigurační konzole, Martin
    2026-10-15) na uvolněném kanálu DSM-1V. DCD podle klienta, takže ECMON po resetu zvolí tu konzoli. Fyzický
    DSM-1V zůstane v rámu, dokud emulace nefunguje (Claude přes něj ovládá CP/M, `tools/load.py --reset serial`),
    pak ho Martin může vyndat.

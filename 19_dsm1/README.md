@@ -1,0 +1,67 @@
+# Krok 19: DSM-1 / DSM-1V (sériová karta, kazeta)
+
+Všechno z kroku 18. K tomu DPI emuluje sériovou kartu **DSM-1** (jeden kanál a kazeta) nebo **DSM-1V** (dva kanály,
+bez kazety). Linka vede do PC přes **druhý COM port USB** DPI nebo přes **telnet / TCP** po Wi-Fi.
+Část 19a je sériový kanál, 19b kazeta (formát „bajty s mezerami“, rozhodl Martin 2026-10-15).
+
+## Registry (jako SAPIemu `src/cards/dsm1.*`, DMR-1)
+
+| Port | Zápis | Čtení |
+|---|---|---|
+| +0 | modem: b7 IER, b6 IET, b5 relé motoru (DSM-1), b4 KAZ (DSM-1: UART na kazetě), b3 RD, b2 BRK, b1 DTR, b0 RTS | b7 /CTS, b6 /DSR, b5 /DCD (0 = PC připojené), b4 RXD, b3 PE, b2 FE, b1 OE, b0 INTR |
+| +1 | UART: b0 bez parity, b1 2 stop bity, b3–2 délka slova, b4 sudá parita | b7 DR, b6 TBRE, b5–0 = 1 |
+| +2 | data k odeslání | přijatá data |
+| +3 | reset UART | FFh |
+
+- **Časování jako skutečná linka** (podle SAPIemu `mhb1012.cpp`): znak z datového registru jde do posuvného registru,
+  až je předchozí venku (TBRE je pak hned zase 1), a odchází jeden čas znaku. Přijatý znak je čas znaku „na lince“,
+  než se nastaví DR. Další znak se z PC bere až po přečtení předchozího, takže rychlé PC nezpůsobí přetečení.
+- Registry obsluhuje jádro 1 (devio), čas znaků a PC stranu jádro 0 (`dsm1_poll`).
+- **Neemulováno:** přerušení INT0 (software se dotazuje, propojky zůstávají v BM; bit INTR ve stavu ano)
+  a zámek resetu UARTu DSM-1V, který čeká na čtení paměti (DPI nevidí paměťové cykly).
+
+## PC strana
+
+- **`usb`:** druhý virtuální COM port DPI („DPI serial (DSM-1)“, u autora **COM18**). DCD je aktivní, dokud má
+  terminál port otevřený (DTR). Bajty mezi TinyUSB a kartou přesouvá callback SOF každou 1 ms (`common/usb.c`),
+  protože TinyUSB běží v přerušení `pico_stdio_usb` a jeho zámek je soukromý. Rychlost portu v terminálu nehraje roli.
+  Reset do BOOTSEL přes 1200 Bd zůstal jen na konzoli (rozhraní 0).
+- **`telnet:port`, `raw:port`:** TCP server na adrese DPI v Wi-Fi, jeden klient. DCD je aktivní, dokud je připojený.
+  Telnet pošle `IAC WILL ECHO` a `IAC WILL SGA` (znakový režim, bez místní ozvěny), z příchozích dat vyřadí příkazy
+  IAC, `IAC IAC` je FFh a `CR NUL` je CR (`common/tcpser.c`). Raw posílá bajty, jak jsou.
+
+## `DPI.INI`
+
+```ini
+[card.dsm]
+type=DSM-1V             ; DSM-1 (kanál a kazeta) nebo DSM-1V (dva kanály)
+base=18h                ; kanál A: 10h, 14h, 18h, 1Ch
+baud=9600               ; DSM-1 výchozí 600, DSM-1V 115200
+backend=usb             ; usb | telnet:2323 | raw:2324 | none
+base_b=1Ch              ; DSM-1V kanál B (bez něj vypnutý)
+baud_b=115200
+backend_b=telnet:2323   ; USB má jen jeden kanál
+```
+
+Na pracovišti je fyzická DSM-1V na 10h a 14h, emulace proto zatím na 18h a 1Ch. Až Martin kartu vyndá, stačí
+`base=10h` (konzole ECMON, DCD podle terminálu) a `base_b=14h`.
+
+## Konzole
+
+- `cards`: u DSM-1 rychlost, formát, modem, DR, TBRE, DCD, PC strana, počet odeslaných a přijatých znaků.
+
+## Zajímavá místa v kódu
+
+- `tud_sof_cb` v `common/usb.c`: jediné místo, kde se volá TinyUSB pro druhý CDC. Hlavní smyčka zapisuje a čte
+  jen kruhové buffery, oba konce jsou na jádru 0, stačí bariéra překladače.
+- `run` v `common/dsm1.c`: vysílač a přijímač s časem znaku z `time_us_32`. Porovnání času jen rozdílem se znaménkem.
+- `telnet_byte` v `common/tcpser.c`: malý stavový automat na IAC a CR NUL.
+
+## Výsledky (2026-10-15, `docs/mereni.md`)
+
+| Zkouška | Výsledek |
+|---|---|
+| Windows | nový port **COM18** (MI_04), konzole dál COM14 |
+| DSM-1 na 18h, 9600 Bd, USB, program `DSMT` pod CP/M | modem 10h (DCD aktivní), UART 7Fh, pozdrav došel, 224 znaků ozvěnou beze změny (asi 540 znaků/s tam i zpět) |
+| DSM-1V B na 1Ch, 115200 Bd, telnet 2323 | vyjednání `FF FB 01 FF FB 03`, 416 znaků ozvěnou beze změny (asi 3900 znaků/s) |
+| DSM-1V A (USB) a B (telnet) zároveň | oba kanály v pořádku |

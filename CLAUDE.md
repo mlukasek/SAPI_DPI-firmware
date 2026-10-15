@@ -61,7 +61,9 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
     obrazy v `/PMD32`. **Po nahrání firmwaru vždy resetovat i SAPI** (8255 ztratí mód).
   - `18_ide1`: IDE-1 (`common/ide_disk`, `ide1`, `cards`): B: a C: z `/IDE/SAPI_HDD.IMG`, PMD32-SD na DPP-1 nebo
     IDE-1. `DPI.INI`: `[card.dpp]`, `[card.ide]`, `[pmd32]`. Popis `18_ide1/README.md`.
-- **Další:** 19+ emulace dalších karet (pořadí v `docs/plan_faze2.md`), s ní `[bench]` a `[bus] dram`. z88dk: `E:\SAPI_GIT\Tools\z88dk`, v2.4.
+  - `19_dsm1` (19a): DSM-1 / DSM-1V (`common/dsm1`, `tcpser`), PC strana na **COM18** (druhý CDC) nebo telnet
+    `192.168.1.184:2323`. Na pracovišti 18h/1Ch (fyzická DSM-1V je na 10h/14h). Test `work/dsmtest/dsmt.c`.
+- **Další:** 19b kazeta DSM-1 (bajty s mezerami), pak 20+ (pořadí v `docs/plan_faze2.md`), `[bench]`, `[bus] dram`. z88dk: `E:\SAPI_GIT\Tools\z88dk`, v2.4.
 - **Vyřešeno:** „zatuhnutí“ nad portem 11h po resetu = konzole CP/M na DSM-1V, když je COM17 otevřený (DCD).
   Skripty musí COM17 zavřít před resetem SAPI. COM17 na asi 4 s otevře i neznámý program na PC, když se Pico
   znovu připojí k USB (ovladač serenum, po nahrání firmwaru). Nahrávat proto přes `tools/load.py`
@@ -81,8 +83,8 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
   - `dpi_repo`: Repository API `repo` (jádro 1); `dpi_repo_fs`: `repo_fs` (FatFs na jádru 0), `koi8`;
   - `dpi_net`: `ini`, `wifi`, `net` (TCP/DNS 80–89h), `netgame` (NET A0–A9h), `config` (`/DPI/DPI.INI`);
   - `dpi_usb`: `usb` (konzole + SD karta jako USB disk + reset, vlastní `usb/tusb_config.h`);
-  - `dpi_cards`: emulované karty, `i8255`, `pmd32`, `dpp1`, `ide_disk`, `ide1`, `cards` (společné místo).
-  Nejnovější krok se vším je `18_ide1`. Nový krok = kopie posledního.
+  - `dpi_cards`: emulované karty, `i8255`, `pmd32`, `dpp1`, `ide_disk`, `ide1`, `dsm1`, `tcpser`, `cards`.
+  Nejnovější krok se vším je `19_dsm1`. Nový krok = kopie posledního.
 - `lib/no-OS-FatFS`: git submodul (microSD, FatFs). Po klonování `git submodule update --init`.
 - `z80/`: testovací ROM (pasmo). `tools/`: skripty na PC.
 - `docs/`: `plan.md` (fáze 1), `plan_faze2.md`, `mereni.md`, `casovani.md`, `pracoviste.md`, `porty.md` (mapa portů

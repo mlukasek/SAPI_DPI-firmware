@@ -81,7 +81,10 @@ target_compile_definitions(dpi_net INTERFACE CYW43_PIO_CLOCK_DIV_INT=3)
 add_library(dpi_usb INTERFACE)
 target_sources(dpi_usb INTERFACE ${CMAKE_CURRENT_LIST_DIR}/usb.c)
 target_include_directories(dpi_usb INTERFACE ${CMAKE_CURRENT_LIST_DIR}/usb)
-target_compile_definitions(dpi_usb INTERFACE PICO_STDIO_USB_USE_DEFAULT_DESCRIPTORS=0)
+target_compile_definitions(dpi_usb INTERFACE
+    PICO_STDIO_USB_USE_DEFAULT_DESCRIPTORS=0
+    PICO_ENABLE_USB_RESET_VIA_BAUD_RATE=0  # common/usb.c: the 1200 Bd reset only on the console, not on the DSM-1 port
+)
 target_link_libraries(dpi_usb INTERFACE
     dpi_net                # config_log: lending and returning the card go to /DPI/LOG.TXT
     pico_stdio_usb
@@ -98,7 +101,10 @@ target_sources(dpi_cards INTERFACE
     ${CMAKE_CURRENT_LIST_DIR}/ide_disk.c   # IDE disk (from SAPIemu): registers on core 1, sectors on core 0
     ${CMAKE_CURRENT_LIST_DIR}/ide1.c       # IDE-1 card: IDE 8255 + PMD32-SD 8255, DPI.INI [card.ide]
     ${CMAKE_CURRENT_LIST_DIR}/cards.c      # all cards: init, poll, reset, console; the PMD32-SD unit [pmd32]
+    ${CMAKE_CURRENT_LIST_DIR}/dsm1.c       # DSM-1 / DSM-1V serial card, DPI.INI [card.dsm]
+    ${CMAKE_CURRENT_LIST_DIR}/tcpser.c     # a serial line over TCP (telnet, raw) for the cards
 )
 target_link_libraries(dpi_cards INTERFACE
     dpi_net
+    dpi_usb                # dsm1.c: the second USB serial port
 )

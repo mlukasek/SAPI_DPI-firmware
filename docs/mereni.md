@@ -605,3 +605,16 @@ pmd_channel=2, pmd_card=/PMD32, drive_a=1614.2MB, drive_b=1618_1.8SD` (jako sest
   zůstal v CW 9Bh. Pak vráceno (ECMON pro DPP-1, PMD32-SD na DPP-1) a ověřeno.
 - **`tools/rom.py`:** PicoROM odmítla dlouhé jméno obrazu („ParameterSet rom_name … payload too large“), data se ale
   nahrála. `rom.py` teď nahrává z kopie s krátkým jménem.
+
+## 2026-10-15: DSM-1 / DSM-1V, sériový kanál (19_dsm1, část 19a)
+
+`common/dsm1.c`, `common/tcpser.c`, druhý CDC v `common/usb.c`. Test pod CP/M programem `work/dsmtest/dsmt.c`
+(z88dk, `DSMT [port]`: reset UART, 8N1, DTR/RTS, stav modemu, pozdrav, ozvěna do ESC). Fyzická DSM-1V je na 10h/14h,
+emulace proto na 18h/1Ch.
+- **Windows:** „USB Serial Device (COM18)“ jako MI_04, konzole dál COM14, disk a reset beze změny.
+- **DSM-1, 18h, 9600 Bd, USB:** `DSMT` → „modem 10 (DCD active), UART 7F“ (stejně jako skutečná DSM-1V
+  s otevřeným terminálem), pozdrav na COM18, 224 znaků ozvěnou beze změny za 0,42 s (asi 540 znaků/s tam i zpět).
+- **DSM-1V B, 1Ch, 115200 Bd, telnet 2323:** po připojení DPI pošle `FF FB 01 FF FB 03` (WILL ECHO, WILL SGA),
+  `DSMT 1C` → DCD aktivní, 416 znaků ozvěnou beze změny za 0,11 s (asi 3900 znaků/s).
+- **Oba kanály DSM-1V zároveň** (A USB, B telnet): ozvěna na A v pořádku, počítadla obou kanálů odpovídají.
+- Kroky 16–18 se se změněným `common/usb.c` a kartami dál přeloží (druhý COM port mají také).

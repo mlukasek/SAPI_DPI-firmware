@@ -3,6 +3,7 @@
 //   [card.dpp]  DPP-1, 2x 8255 (common/dpp1.c), PMD32-SD on channel 1 or 2
 //   [card.ide]  IDE-1, IDE disk + 8255 for a PMD32-SD (common/ide1.c)
 //   [pmd32]     the PMD32-SD unit: its "SD card" folder and drives A-D; connected to the DPP-1 or the IDE-1
+//   [card.dsm]  DSM-1 or DSM-1V serial card (common/dsm1.c), the PC side on the second USB serial port
 // The Z80 side of every card runs on core 1 (devio), files and protocols on core 0 (cards_poll).
 
 #pragma once

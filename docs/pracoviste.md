@@ -30,6 +30,7 @@ Stav 2026-10-14. Karty v rámu se mění, před měřením ověřit.
 | Zařízení | VID:PID | COM | Poznámka |
 |---|---|---|---|
 | Pico na DPI-1L | 2E8A:0009 | COM14 | konzole firmwaru, autor používá Tera Term. Od kroku 16 i disk (SD karta, když je půjčená, např. F:) a reset rozhraní. „Vysunout“ ve Windows odpojí i COM14 až do přepojení kabelu. Pico je napájené ze sběrnice, přepojení ho nerestartuje. |
+| Pico na DPI-1L, druhý port | 2E8A:0009 MI_04 | COM18 | od kroku 19: linka emulované DSM-1 (`[card.dsm] backend=usb`) |
 | Debug Probe | 2E8A:000C | COM15 | firmware 2.3.1, UART Probe na DPI-1L nevyužijeme (GP0/GP1 = D0/D1) |
 | PicoROM `SAPI_P28-01` | 2E8A:000A | – | |
 | MOXA na DSM-1V kanál A (10h) | – | COM17 | 9600 Bd (do 2026-10-14 COM13); konzole SAPI je ale na AND-1V |

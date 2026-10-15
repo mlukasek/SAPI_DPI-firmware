@@ -12,6 +12,7 @@
 #include "ide_disk.h"
 #include "dpp1.h"
 #include "ide1.h"
+#include "dsm1.h"
 #include "cards.h"
 
 #define PMD_SECTION "pmd32"
@@ -107,21 +108,25 @@ void cards_pmd_command(char *args) {
 void cards_init(void) {
     dpp1_init();
     ide1_init();
+    dsm1_init();
 }
 
 void cards_poll(void) {
     if (pmd_on) pmd32_poll();
     ide_disk_poll();
+    dsm1_poll();
 }
 
 void cards_reset(void) {
     dpp1_reset();
     ide1_reset();
+    dsm1_reset();
 }
 
 void cards_print(void) {
     dpp1_print();
     ide1_print();
+    dsm1_print();
     if (pmd_on) {
         printf("PMD32-SD on %s\n", pmd_where);
         pmd32_print();

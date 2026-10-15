@@ -8,6 +8,7 @@
 #include "pico/stdlib.h"
 #include "pico/unique_id.h"
 #include "pico/usb_reset.h"
+#include "pico/bootrom.h"
 #include "tusb.h"
 #include "ff.h"
 #include "hw_config.h"
@@ -20,15 +21,19 @@
 #define ITF_CDC     0           // two interfaces (control + data)
 #define ITF_RESET   2           // = PICO_USB_RESET_MS_OS_20_DESCRIPTOR_ITF (default 2): Windows needs no driver
 #define ITF_MSC     3
-#define ITF_COUNT   4
+#define ITF_CDC2    4           // two interfaces: the serial line of an emulated card (DSM-1)
+#define ITF_COUNT   6
 
 #define EP_CDC_CMD  0x81
 #define EP_CDC_OUT  0x02
 #define EP_CDC_IN   0x82
 #define EP_MSC_OUT  0x03
 #define EP_MSC_IN   0x83
+#define EP_CDC2_CMD 0x84
+#define EP_CDC2_OUT 0x05
+#define EP_CDC2_IN  0x85
 
-enum { STR_LANG, STR_MANUF, STR_PRODUCT, STR_SERIAL, STR_CDC, STR_RESET, STR_MSC, STR_COUNT };
+enum { STR_LANG, STR_MANUF, STR_PRODUCT, STR_SERIAL, STR_CDC, STR_RESET, STR_MSC, STR_CDC2, STR_COUNT };
 
 static const tusb_desc_device_t desc_device = {
     .bLength = sizeof(tusb_desc_device_t),
@@ -47,13 +52,14 @@ static const tusb_desc_device_t desc_device = {
     .bNumConfigurations = 1,
 };
 
-#define DESC_LEN (TUD_CONFIG_DESC_LEN + TUD_CDC_DESC_LEN + TUD_RPI_RESET_DESC_LEN + TUD_MSC_DESC_LEN)
+#define DESC_LEN (TUD_CONFIG_DESC_LEN + TUD_CDC_DESC_LEN + TUD_RPI_RESET_DESC_LEN + TUD_MSC_DESC_LEN + TUD_CDC_DESC_LEN)
 
 static const uint8_t desc_config[DESC_LEN] = {
     TUD_CONFIG_DESCRIPTOR(1, ITF_COUNT, 0, DESC_LEN, 0, 250),
     TUD_CDC_DESCRIPTOR(ITF_CDC, STR_CDC, EP_CDC_CMD, 8, EP_CDC_OUT, EP_CDC_IN, 64),
     TUD_RPI_RESET_DESCRIPTOR(ITF_RESET, STR_RESET),
     TUD_MSC_DESCRIPTOR(ITF_MSC, STR_MSC, EP_MSC_OUT, EP_MSC_IN, 64),
+    TUD_CDC_DESCRIPTOR(ITF_CDC2, STR_CDC2, EP_CDC2_CMD, 8, EP_CDC2_OUT, EP_CDC2_IN, 64),
 };
 
 static char serial[PICO_UNIQUE_BOARD_ID_SIZE_BYTES * 2 + 1];
@@ -65,6 +71,7 @@ static const char *const strings[STR_COUNT] = {
     [STR_CDC] = "DPI console",
     [STR_RESET] = "Reset",
     [STR_MSC] = "DPI SD card",
+    [STR_CDC2] = "DPI serial (DSM-1)",
 };
 
 const uint8_t *tud_descriptor_device_cb(void) {
@@ -299,4 +306,67 @@ void repo_sdcard_execute(const repo_req_t *r, repo_res_t *res) {
     }
     res->data[0] = usb_disk_state();
     res->out_len = 1;
+}
+
+// ---- second CDC: the serial line of an emulated card (DSM-1, step 19) ----
+//
+// TinyUSB runs in the low-priority interrupt of pico_stdio_usb (tud_task); its CDC calls are not safe from the main
+// loop meanwhile, and the stdio mutex is private. So the bytes move only inside the USB task: tud_sof_cb (every
+// 1 ms, up to 64 bytes each way) fills and empties two rings; the main loop (core 0, same core) uses the rings.
+
+#define RING 1024
+static uint8_t rx_ring[RING], tx_ring[RING];
+static volatile uint16_t rx_head, rx_tail, tx_head, tx_tail;   // head: written by the producer
+static volatile bool serial_on;
+
+void tud_sof_cb(uint32_t frame_count) {
+    (void)frame_count;
+    while (tud_cdc_n_available(1) && (uint16_t)(rx_head - rx_tail) < RING) {
+        uint8_t b;
+        if (tud_cdc_n_read(1, &b, 1) != 1) break;
+        rx_ring[rx_head % RING] = b;
+        __compiler_memory_barrier();
+        rx_head++;
+    }
+    bool wrote = false;
+    while (tx_tail != tx_head && tud_cdc_n_write_available(1)) {
+        uint8_t b = tx_ring[tx_tail % RING];
+        if (tud_cdc_n_write(1, &b, 1) != 1) break;
+        tx_tail++;
+        wrote = true;
+    }
+    if (wrote) tud_cdc_n_write_flush(1);
+}
+
+void usb_serial_start(void) {
+    if (!serial_on) {
+        serial_on = true;
+        tud_sof_cb_enable(true);
+    }
+}
+
+int usb_serial_read(void) {
+    if (rx_tail == rx_head) return -1;
+    uint8_t b = rx_ring[rx_tail % RING];
+    __compiler_memory_barrier();
+    rx_tail++;
+    return b;
+}
+
+bool usb_serial_write(uint8_t b) {
+    if ((uint16_t)(tx_head - tx_tail) >= RING) return false;
+    tx_ring[tx_head % RING] = b;
+    __compiler_memory_barrier();
+    tx_head++;
+    return true;
+}
+
+bool usb_serial_connected(void) {
+    return tud_cdc_n_connected(1);      // DTR from the terminal on the PC
+}
+
+// The magic 1200 Bd reset into BOOTSEL only on the console (interface 0): a terminal on the DSM-1 port may well
+// use 1200 Bd (PICO_ENABLE_USB_RESET_VIA_BAUD_RATE=0 takes the SDK one out).
+void tud_cdc_line_coding_cb(uint8_t itf, cdc_line_coding_t const *coding) {
+    if (itf == 0 && coding->bit_rate == 1200) rom_reset_usb_boot_extra(-1, 0, false);
 }

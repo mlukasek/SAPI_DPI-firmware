@@ -22,3 +22,9 @@ void usb_print(void);                   // console: USB and disk state, sectors 
 // Hooks of emulated cards that keep files open on the SD card: before FatFs lets go, after it is back.
 void dpi_sd_leaving(void);
 void dpi_sd_back(void);
+
+// Second CDC (a COM port of its own on the PC): the serial line of an emulated card (DSM-1, step 19). Core 0.
+void usb_serial_start(void);            // start moving bytes (SOF callback every 1 ms)
+int usb_serial_read(void);              // a byte from the PC, -1 = none
+bool usb_serial_write(uint8_t b);       // a byte to the PC, false = the ring is full
+bool usb_serial_connected(void);        // a terminal has the port open (DTR)
