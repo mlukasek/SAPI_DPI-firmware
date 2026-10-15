@@ -36,14 +36,19 @@ void ntp_poll(void) {
         off = !server[0] || !strcasecmp(server, "off");     // SETCONFIG cannot write an empty value
     }
     if (off) return;
-    if (!started && wifi_state() == WIFI_CONNECTED) {
+    static uint8_t last_wifi;
+    uint8_t w = wifi_state();
+    if (!started && w == WIFI_CONNECTED) {
         cyw43_arch_lwip_begin();
         sntp_setoperatingmode(SNTP_OPMODE_POLL);
         sntp_setservername(0, server);  // the name stays in this buffer: lwIP keeps only the pointer
         sntp_init();                    // the first request within 5 s (random), then every hour
         cyw43_arch_lwip_end();
         started = true;
+    } else if (started && !answers && w == WIFI_CONNECTED && last_wifi != WIFI_CONNECTED) {
+        ntp_sync();                     // Wi-Fi is back and there is no time yet: ask now, not after SNTP's backoff
     }
+    last_wifi = w;
     if (got) {
         uint32_t irq = save_and_disable_interrupts();
         uint32_t sec = got_sec, us = got_us, at = got_at;

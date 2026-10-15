@@ -70,6 +70,8 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
   - `21_rtc`: RTC 72421 ze ZRMD-1 na 70h (`common/rtc72421`), systémový čas (`common/systime`, AON timer v UTC,
     `[time] tz`) z NTP (`common/ntp`, knihovna `dpi_ntp`, SNTP v `lwipopts.h` kroku). Konzole `time [set|sync|rtc]`.
     Test `work/rtctest/rtct.c`, `RTC421.COM` z `SAPIemu/media/pmd32sd/b_rtc_zdp_zrmd.8sd`.
+    Wi-Fi se připojuje znovu samo (po minutě, až SAPI 1 s nesáhne na naše porty: připojení blokuje jádro 0
+    až 41 ms); test `wifi drop <s>`.
 - **Další:** 22+ (pořadí v `docs/plan_faze2.md`), `[bench]`, `[bus] dram`. z88dk: `E:\SAPI_GIT\Tools\z88dk`, v2.4.
 - **Vyřešeno:** „zatuhnutí“ nad portem 11h po resetu = konzole CP/M na DSM-1V, když je COM17 otevřený (DCD).
   Skripty musí COM17 zavřít před resetem SAPI. COM17 na asi 4 s otevře i neznámý program na PC, když se Pico

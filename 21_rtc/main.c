@@ -56,7 +56,8 @@
 //   config [file|log]    the values in use and whether SECRET.INI is there; the DPI.INI file; /DPI/LOG.TXT
 //
 // Network commands:
-//   wifi                 state, SSID, IP address, RSSI
+//   wifi                 state, SSID, IP address, RSSI, the next attempt to connect
+//   wifi drop <s>        test: leave the access point, it "is gone" for s seconds (the DPI connects again by itself)
 //   ngame                NET (A0h-A9h, step 14c): relay, link, room; 'repo a1 ...' waits for CREATE/JOIN
 //   ngame relay <host> [port] [ws|tcp]   another relay (default api.mzpico.com 80 ws; tcp: relay.py, 8766)
 //   scan                 access points in range (core 0 is busy up to 10 s: the Z80 may wait meanwhile)
@@ -150,6 +151,7 @@ static void print_help(void) {
     printf("  sdcard [pc|sapi]    SD card: where it is; to the PC as a USB disk; back for SAPI\n");
     printf("  config [file|log]   configuration in use, /DPI/DPI.INI as it is, /DPI/LOG.TXT\n");
     printf("  wifi, scan, auto    Wi-Fi state, access points, connect again\n");
+    printf("  wifi drop <s>       test: access point gone for s seconds (reconnects by itself)\n");
     printf("  repo <cmd> [p ...]  command, parameters (hex bytes or \"text\"), status, output\n");
     printf("  rdir [path]         READDIR, records decoded\n");
     printf("  rlist [path]        FILELIST, text records\n");
@@ -693,6 +695,7 @@ static void execute(char *line) {
         }
         netgame_print();
     } else if (strcmp(cmd, "wifi") == 0) {
+        if (a1 && strcmp(a1, "drop") == 0) wifi_drop(a2 ? (uint32_t)strtoul(a2, NULL, 10) : 0);
         wifi_print_status();
     } else if (strcmp(cmd, "scan") == 0) {
         wifi_scan();

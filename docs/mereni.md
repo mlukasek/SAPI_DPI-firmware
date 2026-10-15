@@ -678,3 +678,14 @@ nedotčený). Test `work/zrdtest/zrdt.c` (z88dk, stránky jako Bad Apple: 62h, 6
   12:34:00; `time sync` vrátil čas z NTP do 7 s.
 - AON timer přežije nahrání firmwaru (reset Pico přes SWD): po restartu čas běžel dál.
 - Časy souborů na SD (FatFs): `DPI.INI` a `LOG.TXT` zapsané v 18:57 mají v adresáři 18:57.
+
+## 2026-10-15: Wi-Fi se připojuje znovu samo (21_rtc, common/wifi.c)
+
+- **Doba pokusu o připojení na jádru 0** (dočasné měření v `wifi_auto`/`wifi_poll`): `SECRET.INI` ze SD 2,98 ms
+  (4,9 ms při výpadku), `cyw43_arch_wifi_connect_async` 14,3 ms při startu a 40,7 ms po neúspěšném pokusu,
+  `cyw43_wifi_pm` po připojení 7,7–9,7 ms. To jsou i maxima části „wifi“ hlavní smyčky (`loop`: 7,8 ms po startu,
+  43,7 ms po výpadku).
+- **Výpadek** `wifi drop 15/20/30`: link 0 → pokusy na neexistující SSID (link −2) 3× po 2 s, pak po minutě; připojeno
+  73 s po výpadku (dvakrát).
+- **Odklad při provozu:** `RTC421.COM` 90 s nepřetržitě čte porty 70h; pokus se 91× odložil po 1 s, 1 s po ESC
+  proběhl, připojeno o 5 s později. NTP už čas měl (z odpovědi při startu).

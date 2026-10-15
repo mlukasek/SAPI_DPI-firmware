@@ -16,7 +16,9 @@ enum {
 
 bool wifi_init(void);                   // CYW43 on, station mode; false = no Wi-Fi (state NOT_SUPPORTED)
 bool wifi_auto(void);                   // connect in the background with the SSID and password from the SD card
-void wifi_poll(void);                   // main loop: state, retry after a failure (3 times, 2 s apart)
+void wifi_poll(void);                   // main loop: state; after a failure or a lost access point it connects again
+                                        // (3 times 2 s apart, then once a minute)
+void wifi_drop(uint32_t s);             // test: leave the access point and pretend for s seconds it is gone
 uint8_t wifi_state(void);               // safe from core 1 (one volatile byte)
 const char *wifi_ssid(void);            // SSID being used ("" = none)
 void wifi_print_status(void);           // link, IP address, gateway, RSSI

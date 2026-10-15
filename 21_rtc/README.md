@@ -23,6 +23,21 @@ Všechno z kroku 20. K tomu:
 AON timer **přežije reset Pico** (nahrání firmwaru, watchdog), ne vypnutí. Po resetu tedy čas běží dál, jen zdroj
 je „not set“, dokud se neozve NTP.
 
+## Wi-Fi se připojuje samo (`common/wifi.c`)
+
+Aby čas přišel i po výpadku sítě: když se připojení nepovede nebo přístupový bod zmizí (vypnutý či restartovaný
+router), DPI to zkouší znovu, 3× po 2 s a pak jednou za minutu, dokud se nepřipojí. Dřív to po 3 pokusech vzdalo.
+Po návratu Wi-Fi se NTP zeptá hned, pokud ještě čas nemá. Vrátí se tím i NET a telnet DSM-1.
+
+- **Pokus blokuje jádro 0** (naměřeno): čtení `SECRET.INI` 3–5 ms, `cyw43_arch_wifi_connect_async` 14 ms, po
+  neúspěšném pokusu až 41 ms (ovladač čeká na odpovědi čipu), nastavení úspory energie po připojení 8–10 ms.
+  Jádro 1 (odpovědi Z80) se to netýká. Z80, který by zrovna čekal na blok RAM disku nebo sektor IDE, by ale čekal
+  také tak dlouho, a watchdog `devio` končí na 50 ms.
+- Proto **pokus počká, až SAPI 1 s nesáhne na žádný náš port** (počítadla `devio_stats`), nejdéle 5 minut. Síťová
+  hra čte port Repository pořád i ve chvíli, kdy na síť čeká. CP/M v klidu naše porty nečte.
+- Konzole `wifi` ukáže, kdy bude další pokus a kolikrát se odložil. Test `wifi drop <s>`: DPI se odpojí a s sekund
+  se připojuje k neexistujícímu SSID, jako by byl router vypnutý.
+
 ## Registry 72421 (SAPIemu `docs/desky/ZRMD-1.md`)
 
 `0` S1, `1` S10, `2` MI1, `3` MI10, `4` H1, `5` H10 (b2 = PM ve 12 h), `6` D1, `7` D10, `8` MO1, `9` MO10, `A` Y1,
@@ -85,3 +100,6 @@ base=70h                           ; násobek 16, RTC421.COM čeká 70h
   čas z NTP.
 - Bez NTP (`ntp=off`): nastavení karty programem se stalo systémovým časem (1.1.2027, UTC+1).
 - Soubory na SD mají správný čas zápisu (`DPI.INI`, `LOG.TXT`).
+- Wi-Fi: `wifi drop 15` (přístupový bod pryč na 15 s), DPI se samo připojilo za 73 s (pokusy po 2 s, pak po
+  minutě). Během 90 s běhu `RTC421.COM` (čte porty 70h pořád) se pokus 91× odložil, 1 s po ukončení proběhl a
+  za 5 s bylo DPI připojené.
