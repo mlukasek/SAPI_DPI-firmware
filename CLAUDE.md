@@ -35,9 +35,13 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
   - Klient: `DPI.COM` pod CP/M (z88dk) + příkazy konzole DPI pro test bez SAPI. Jména souborů v KOI-8čs2.
   - Konfigurace v `/DPI` (`DPI.INI`, `SECRET.INI` skrytý před Repository API, `LOG.TXT`).
   - DSM-1 i přes druhý virtuální COM port (2× CDC). Propojky trvale v BM.
-- **Další: `13_repo`**: rámec portových zařízení (`common/devio`, jádro 1, RDY jako krok 05) + Repository API na
-  **B0h/B1h** podle `docs/unicard.md`. Klient pod CP/M v z88dk (`E:\SAPI_GIT\Tools\z88dk`, v2.4, `zcc +cpm`).
-  Pak 14_net, 15_config (`DPI.INI`), 16+ emulace karet (pořadí v `docs/plan_faze2.md`).
+- **Hotovo 2026-10-15:**
+  - `13a_rdy_timing`: RDY musí být v L do 320 ns po sestupu /IOR;
+  - `13b_devio`: rámec portů **`common/devio`** (knihovna `dpi_devio`). PIO + řetězené DMA hledá v tabulce 256 portů,
+    RDY je dole 136–160 ns po /IOR, jádro 1 odpoví do 0,66 µs, watchdog na jádru 0 odpoví FFh po 50 ms.
+- **Další:** 13c jádro Repository API na **B0h/B1h** (bez SD) podle `docs/unicard.md`, 13d soubory přes jádro 0,
+  13e `DPI.COM` pod CP/M v z88dk (`E:\SAPI_GIT\Tools\z88dk`, v2.4, `zcc +cpm`). Pak 14_net, 15_config (`DPI.INI`),
+  16+ emulace karet (pořadí v `docs/plan_faze2.md`).
 - **Vyřešeno:** „zatuhnutí“ nad portem 11h po resetu = konzole CP/M na DSM-1V, když je COM17 otevřený (DCD).
   Skripty musí COM17 zavřít před resetem SAPI. COM17 na asi 4 s otevře i neznámý program na PC, když se Pico
   znovu připojí k USB (ovladač serenum, po nahrání firmwaru). Nahrávat proto přes `tools/load.py`
@@ -95,6 +99,11 @@ cmake -S . -B build -G Ninja && cmake --build build
   (/RES, pull-upy 1k na GP19 nebo RDY, strobe, ustálení 200 ms, přerušení na sestupnou hranu /RES).
 - SDK má jednu obsluhu přerušení GPIO na jádro: v `common/` ji vlastní monitor /RES, ostatní přes `dpi_bus_set_res_listener()`.
 - Časově kritický kód (bus master) z RAM (`__not_in_flash_func`), bez volání funkcí z flash, s vypnutými přerušeními.
+- `devio`: obsluhy portů běží na jádru 1. Musí být krátké, z RAM, bez printf, SD a USB. `devio` si bere D0–D7 a RDY
+  do PIO, s bus masterem (`bm`) zatím běžet nemůže. FIFO automatu se nesmí spojit (`JOIN_RX`), když ARM potřebuje TX
+  (nastavení Y): `pull` by čekal navždy (13a).
+- Časy v `uint32_t` (`time_us_32`) porovnávat jen rozdílem od uloženého začátku. Žádné triky jako `since = now | 1`
+  (13b: falešné zásahy watchdogu).
 - Sniffer vidí i vlastní cykly bus mastera: před `bm_end()` `sniffer_flush()`.
 - Port 63h je i MAP registr RAM-1V: zapisovat vždy s MAP bity, které tam nechal Z80 (neznámé = 00).
 - PIO port s FIFO: když je FIFO prázdná, vystavit poslední hodnotu (ARM nestíhá doplňovat při výpisu přes USB).
