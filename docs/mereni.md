@@ -285,3 +285,9 @@ Série resetů přes PicoROM z tohoto dne jsou proto neplatné. Reset přes `rtl
 - `--reset and`: počká, až DSM-1V hlásí DCD neaktivní (`bmin 10`, třikrát po sobě bit 5 = 1), u firmwaru bez `bmin`
   nejvýš 6 s od nahrání, pak `rtl`. Změřeno: DCD neaktivní 5,0 s po nahrání, konzole AND-1V.
 - `--reset serial`: během resetu drží COM17 otevřený (DTR), ECMON spustí CP/M na COM17, skript ověří výzvu `A>`.
+
+**Reset z PicoROM opraven (2026-10-15):** vypadlý vodič /RTL na DKS-1, autor ho vrátil. Během `low` čte DPI /RTL = 0,
+po resetu +41 858 přístupů na ZRD-1V (boot CP/M). Doplněné srovnání, Pico bez nového nahrání:
+- 5× PicoROM (300 ms), COM17 zavřený: 5× AND-1V (01h 12 895 čtení/s);
+- 3× PicoROM, COM17 otevřený: 3× konzole CP/M na COM17 (11h 160 014 čtení/s).
+Stejně jako u `rtl` (100 ms): **délka pulzu /RTL na volbu konzole vliv nemá**, rozhoduje jen DCD.

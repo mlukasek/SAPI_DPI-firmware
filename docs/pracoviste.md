@@ -11,7 +11,8 @@ Stav 2026-10-14. Karty v rámu se mění, před měřením ověřit.
   otevřený **jakýkoli program nebo skript** (DTR). Totéž udělá na asi 4 s ovladač **serenum** (horní filtr portu MOXA),
   když se Pico znovu připojí k USB. Nahrávat a resetovat proto přes `tools/load.py` (`mereni.md`, 2026-10-15).
   Autor nechce `SkipEnumerations` v registru nastavovat.
-- **Reset z PicoROM (DKS-1) 2026-10-15 odpoledne nefungoval:** /RTL zůstal v 1. Ověřit vodič. Resetovat přes `rtl` z DPI.
+- Reset z PicoROM (DKS-1) 2026-10-15 odpoledne nefungoval, vypadl vodič /RTL na DKS-1 (vrácen, ověřeno). Když
+  `picorom reset` nic neudělá, zkontrolovat ho (`pins` během `low` musí ukázat /RTL=0).
 - **ECMON** (`E:\SAPI_GIT\PicoROM\ECMON_2k_Martin.bin`) běží z PicoROM v patici ROM na JPR-1V. Boot CP/M ze ZRD-1V
   je volba 3 (HDD). **Volby 0–2 zamrznou**, protože v sestavě není řadič disket (FDC8, RPD8, MFC8).
   ECMON si volbu pamatuje v RAM na 003Bh a po resetu ji rovnou spustí (`SAPIemu/docs/software/ECMON.md`).

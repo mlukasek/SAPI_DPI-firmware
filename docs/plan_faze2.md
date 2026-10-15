@@ -115,7 +115,7 @@ Kroky 01–08 zůstanou, jak jsou (výuka, ověřené).
   **Vyřešeno 2026-10-15 (`mereni.md`):** nejde o zatuhnutí, ale o konzoli CP/M na DSM-1V. ECMON ji zvolí, když
   je DCD aktivní, tedy když má nějaký program COM17 otevřený (DTR). Resety `rtl` se zavřeným COM17 končí na AND-1V,
   s otevřeným na COM17 (CP/M odpovídá). COM17 „otevře“ i Windows (serenum, asi 4 s po připojení Pico k USB),
-  proto `tools/load.py`. Nevyzkoušeno: zapnutí SAPI. Reset z PicoROM teď nefunguje (`mereni.md`).
+  proto `tools/load.py`. Nevyzkoušeno: zapnutí SAPI. Reset z PicoROM se chová stejně (délka pulzu nerozhoduje).
 - **Chyba snifferu (`common/io_cycle.pio`), opraveno 2026-10-15 (`mereni.md`):** část čtení se počítá jako zápis a nese data z doby po konci
   cyklu (`mereni.md`). Oprava: jedno čtení pinů do Y, test strobe na jeho invertované kopii, do ISR jen snímek
   se strobe v L:
