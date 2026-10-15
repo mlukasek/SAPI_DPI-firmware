@@ -47,6 +47,8 @@ v `docs/mereni.md`. Údaje doplňovat s datem.
 | čtení ZRD-1V jako bus master | asi 1,13 µs na bajt (4 KB za 4,63 ms v jedné relaci) | 10_zrd_read |
 | záloha celého ZRD-1V (4 MB) na SD | 8,6 s (úseky 4 KB, pauza 1 ms) | 10_zrd_read |
 | přenos 4 MB do PC přes USB konzoli (hex řádky) | 87 s, 47 KB/s (k zrychlení) | 10_zrd_read |
+| zápis ZRD-1V jako bus master | asi 1,15 µs na bajt; 4 MB zapsat a ověřit z SD 16,2 s | 11_zrd_write |
+| zápis z PC (`zrdput` 256 B, ověřený) | asi 5 ms na 256 B, 50 KB/s | 11_zrd_write |
 | microSD (SPI1 25 MHz, FatFs, bloky 4 KB) | zápis asi 2,1 MB/s, čtení asi 1,9 MB/s i s porovnáním; init karty 243 ms | 07_sd |
 
 ## Co z toho plyne pro firmware

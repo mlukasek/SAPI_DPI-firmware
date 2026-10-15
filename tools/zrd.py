@@ -1,10 +1,15 @@
-"""ZRD-1V RAM disk <-> PC over the DPI console (step 10_zrd_read, command zrddump).
+"""ZRD-1V RAM disk <-> PC over the DPI console (steps 10_zrd_read and 11_zrd_write).
 
     python tools/zrd.py dump OUT.bin [--addr 0] [--len 400000] [--port COM14]
+    python tools/zrd.py load IN.bin [--addr 0] [--port COM14]
+    python tools/zrd.py hex IN.hex [--offset 0] [--port COM14]
     python tools/zrd.py compare A.bin B.bin [C.bin ...]
 
 dump: reads the RAM disk through the Pico (bus master, the Z80 keeps running) as hex lines
       "<addr> <hex bytes> <sum mod 256>", checks every line and writes a binary file.
+load: writes a binary file into the RAM disk from --addr (hex), 256 bytes per 'zrdput', each verified
+      by the Pico; a failed piece is sent again.
+hex:  the same for an Intel HEX file (records 00, 01, 02, 04); addresses + --offset (hex).
 compare: byte differences between images, per 64 KB bank, and whether the CP/M system area
          (0000-7FFFh, 4 boot variants of 8 KB) and the directory (8000h-) match.
 The console port must not be open in another program (Tera Term).
@@ -23,8 +28,12 @@ def wait_quiet(s, quiet=0.3):
     """Read and drop everything until the console has been silent for 'quiet' seconds."""
     since = time.time()
     while time.time() - since < quiet:
-        if s.read(4096):
+        n = s.in_waiting                     # not s.read(4096): that blocks for the whole port timeout
+        if n:
+            s.read(n)
             since = time.time()
+        else:
+            time.sleep(0.01)
 
 
 def dump_chunk(s, addr, length):
@@ -96,6 +105,93 @@ def compare(files):
         print('  differing bytes per 64 KB bank:', ' '.join('%X:%d' % (i, d) for i, d in enumerate(banks) if d))
 
 
+PIECE = 256
+
+
+def put(s, addr, data):
+    """One 'zrdput'; True if the Pico answered OK (it has written and verified the bytes)."""
+    s.write(('zrdput %06X %s %02X\r' % (addr, data.hex().upper(), sum(data) & 0xFF)).encode())
+    while True:
+        line = s.readline().decode(errors='replace').strip()
+        if not line:
+            return False                     # timeout
+        if line == 'OK %06X' % addr:
+            return True
+        if line.startswith('ERR'):
+            print('  %06X: %s' % (addr, line))
+            return False
+
+
+def write_pieces(port, pieces):
+    """pieces: list of (addr, bytes) with len <= 256 each, not crossing a 256-byte page."""
+    total = sum(len(d) for _, d in pieces)
+    done = retries = 0
+    t0 = time.time()
+    with serial.Serial(port, 115200, timeout=3) as s:
+        s.write(b'\r')
+        wait_quiet(s)
+        s.write(b'echo off\r')               # half of the USB traffic, and no prompts in the answers
+        wait_quiet(s)
+        for addr, data in pieces:
+            for attempt in range(10):
+                if put(s, addr, data):
+                    break
+                retries += 1
+                wait_quiet(s)
+            else:
+                raise SystemExit('piece at %06X failed 10 times' % addr)
+            done += len(data)
+            if done % 0x40000 < len(data):
+                print('  %4d KB' % (done // 1024), flush=True)
+        s.write(b'echo on\r')
+    dt = time.time() - t0
+    print('%d bytes written and verified in %.1f s (%.0f KB/s), %d piece(s) repeated'
+          % (total, dt, total / 1024 / dt, retries))
+
+
+def split_pages(addr, data):
+    """Cut into pieces that do not cross a 256-byte page (the RAM disk counts inside a page only)."""
+    out = []
+    i = 0
+    while i < len(data):
+        n = min(PIECE - ((addr + i) & 0xFF), len(data) - i)
+        out.append((addr + i, data[i:i + n]))
+        i += n
+    return out
+
+
+def read_hex(path, offset):
+    """Intel HEX -> list of (addr, bytes) runs; record types 00 data, 01 end, 02 segment, 04 linear address."""
+    runs = []
+    base = 0
+    for n, line in enumerate(open(path), 1):
+        line = line.strip()
+        if not line:
+            continue
+        if not line.startswith(':'):
+            raise SystemExit('%s:%d: not an Intel HEX line' % (path, n))
+        rec = bytes.fromhex(line[1:])
+        if sum(rec) & 0xFF:
+            raise SystemExit('%s:%d: checksum error' % (path, n))
+        length, a, typ, payload = rec[0], (rec[1] << 8) | rec[2], rec[3], rec[4:4 + rec[0]]
+        if typ == 0:
+            runs.append((base + a + offset, payload))
+        elif typ == 1:
+            break
+        elif typ == 2:
+            base = ((payload[0] << 8) | payload[1]) << 4
+        elif typ == 4:
+            base = ((payload[0] << 8) | payload[1]) << 16
+    # merge neighbouring records into longer runs
+    merged = []
+    for a, d in sorted(runs):
+        if merged and merged[-1][0] + len(merged[-1][1]) == a:
+            merged[-1] = (merged[-1][0], merged[-1][1] + d)
+        else:
+            merged.append((a, bytes(d)))
+    return merged
+
+
 if __name__ == '__main__':
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest='cmd', required=True)
@@ -104,10 +200,30 @@ if __name__ == '__main__':
     d.add_argument('--addr', default='0')
     d.add_argument('--len', default='400000')
     d.add_argument('--port', default='COM14')
+    lo = sub.add_parser('load')
+    lo.add_argument('file')
+    lo.add_argument('--addr', default='0')
+    lo.add_argument('--port', default='COM14')
+    hx = sub.add_parser('hex')
+    hx.add_argument('file')
+    hx.add_argument('--offset', default='0')
+    hx.add_argument('--port', default='COM14')
     c = sub.add_parser('compare')
     c.add_argument('files', nargs='+')
     a = ap.parse_args()
     if a.cmd == 'dump':
         dump(a.port, a.out, int(a.addr, 16), int(a.len, 16))
+    elif a.cmd == 'load':
+        data = open(a.file, 'rb').read()
+        start = int(a.addr, 16)
+        if start + len(data) > 0x400000:
+            raise SystemExit('does not fit into 4 MB')
+        write_pieces(a.port, split_pages(start, data))
+    elif a.cmd == 'hex':
+        pieces = []
+        for start, data in read_hex(a.file, int(a.offset, 16)):
+            pieces += split_pages(start, data)
+        print('%s: %d bytes in %d run(s)' % (a.file, sum(len(d) for _, d in pieces), len(pieces)))
+        write_pieces(a.port, pieces)
     else:
         compare(a.files)

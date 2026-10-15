@@ -183,3 +183,17 @@ Pico napájené z USB, SAPI vypnuto a po 20 s zapnuto (bez RESET), dvakrát. Pic
 - **Obsah ZRD-1V = `SAPIemu/media/zrmd-1/ba-ramdisk.bin` bajt po bajtu** (demo Bad Apple, totožné se
   `SAPI-Bad-Apple/build/ramdisk.bin`). Systémová oblast 0000–7FFFh je stejná jako v obrazu z 2019, adresář a data
   ne (BADAPPLE.COM a BADAPPLE.DAT).
+
+## 2026-10-15: zápis do ZRD-1V (11_zrd_write)
+
+- `common/zrd.c`: `zrd_write()` sdílí relaci s `zrd_read()` (kontroly, stránky, obnovení 61h–63h). Každá stránka
+  začíná zápisem do 62h, takže i rev 2.1 se zámkem zápisu (okno 20 ms po přístupu na 62h) by zápis vzala.
+- `zrdtest` (stránka 3FFF00h): tři vzory zapsané a ověřené, originál vrácený, **celý disk pak 0 rozdílů proti záloze**.
+- **`zrdload ZRMD/ZRD000.BIN` (vlastní záloha zpět, stejný obsah): 4 MB zapsáno a každý úsek ověřen za 16,2 s**,
+  pak `zrdcmp` 0 rozdílů. Z80 během toho RAM disk nepoužil.
+- **Z PC** (`tools/zrd.py hex` a `load`, příkaz `zrdput` po 256 B s kontrolním součtem a odpovědí OK/ERR,
+  echo konzole vypnuté): 4 KB vzoru přes Intel HEX (záznam typu 04 pro 3Fxxxxh) zapsáno a ověřeno, originál
+  vrácen přes `.bin`, disk zase 0 rozdílů. Rychlost asi **50 KB/s** (5 ms na 256 B), stahování 53 KB/s.
+- Chyba ve skriptu: `s.read(4096)` s časovým limitem portu 3 s blokovalo „čekání na ticho“ (4 KB pak trvaly 12 s).
+- Během testů SAPI intenzivně pracovalo s portem 11h (57 000 čtení a 102 000 zápisů za sekundu, nejasné proč),
+  sniffer v přerušení to zvládal bez přeplnění FIFO.

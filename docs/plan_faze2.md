@@ -7,8 +7,8 @@
 | `common/` (dpi_bus, sniffer, console, bm) | hotovo 2026-10-15 |
 | 09_bm_io | hotovo 2026-10-15, `bmtest` PASSED, strobe 680–696 ns, žádný cyklus Z80 během /HLDA |
 | 10_zrd_read | hotovo 2026-10-15, záloha 4 MB za 8,6 s, shoda s `ba-ramdisk.bin` |
-| **11_zrd_write** | **další na řadě** |
-| 12_repo | čeká |
+| 11_zrd_write | hotovo 2026-10-15, 4 MB zapsáno a ověřeno za 16,2 s, z PC 50 KB/s |
+| **12_repo** | **další na řadě** |
 
 ## Cíl
 

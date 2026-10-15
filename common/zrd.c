@@ -59,7 +59,9 @@ zrd_shadow_t zrd_shadow(void) {
     return copy;
 }
 
-const char *__not_in_flash_func(zrd_read)(uint32_t addr, uint8_t *buf, uint32_t len, uint32_t idle_ms) {
+// One bus master session: read (write = false) or write len bytes at RAM disk address addr.
+static const char *__not_in_flash_func(zrd_session)(uint32_t addr, uint8_t *buf, uint32_t len, uint32_t idle_ms,
+                                                     bool write) {
     if (addr >= ZRD_SIZE || len > ZRD_SIZE - addr) {
         return "address out of the 4 MB range";
     }
@@ -88,8 +90,14 @@ const char *__not_in_flash_func(zrd_read)(uint32_t addr, uint8_t *buf, uint32_t 
         }
         bm_out(ZRD_A8, (uint8_t)(addr >> 8));
         bm_out(ZRD_A0, (uint8_t)addr);
-        for (uint32_t i = 0; i < n; i++) {
-            *buf++ = bm_in(ZRD_DATA);
+        if (write) {
+            for (uint32_t i = 0; i < n; i++) {
+                bm_out(ZRD_DATA, *buf++);           // the card writes the SRAM on the rising edge of /IOW
+            }
+        } else {
+            for (uint32_t i = 0; i < n; i++) {
+                *buf++ = bm_in(ZRD_DATA);
+            }
         }
         addr += n;
         len -= n;
@@ -101,4 +109,12 @@ const char *__not_in_flash_func(zrd_read)(uint32_t addr, uint8_t *buf, uint32_t 
     bm_out(ZRD_A0, sh.known61 ? (uint8_t)(sh.r61 + sh.n60) : 0x00);
     sniffer_flush();                    // our own cycles must not reach the tracker
     return bm_end();
+}
+
+const char *zrd_read(uint32_t addr, uint8_t *buf, uint32_t len, uint32_t idle_ms) {
+    return zrd_session(addr, buf, len, idle_ms, false);
+}
+
+const char *zrd_write(uint32_t addr, const uint8_t *buf, uint32_t len, uint32_t idle_ms) {
+    return zrd_session(addr, (uint8_t *)buf, len, idle_ms, true);   // buf is only read when writing
 }

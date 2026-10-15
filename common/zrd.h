@@ -33,3 +33,9 @@ zrd_shadow_t zrd_shadow(void);
 // Afterwards 61h-63h are restored to what the Z80 left there (MAP1/MAP2 in 63h are always preserved).
 // Returns NULL or an error text. Keep len small enough for one session (4 KB = about 4.6 ms).
 const char *zrd_read(uint32_t addr, uint8_t *buf, uint32_t len, uint32_t idle_ms);
+
+// Write len bytes from buf to RAM disk address addr, the same way (one session, same checks and restore).
+// ZRD-1V rev 1.1 (the author's card) has no write lock. Rev 2.1 accepts writes only in a 20 ms window after
+// an access to 62h - each page here starts with a write to 62h, so that window is always open.
+// The caller should read the data back to verify (zrd_read).
+const char *zrd_write(uint32_t addr, const uint8_t *buf, uint32_t len, uint32_t idle_ms);
