@@ -1,4 +1,4 @@
-// Bus sniffer: two PIO state machines capture every /IOR and /IOW cycle (address + data)
+// Bus sniffer: one PIO state machine captures every /IOR and /IOW cycle (address + data) in order
 
 #pragma once
 
@@ -12,12 +12,21 @@ typedef struct {
     char     kind;      // 'R' = /IOR (IN), 'W' = /IOW (OUT)
 } io_cycle_t;
 
-// Load the PIO program and start both state machines. Call once after dpi_bus_init_passive().
+// Load the PIO program and start the state machine. Call once after dpi_bus_init_passive().
 void sniffer_init(void);
 
-// Throw away whatever is waiting in the FIFOs (old cycles).
+// Throw away whatever is waiting in the FIFO (old cycles, or our own bus master cycles).
 void sniffer_flush(void);
 
-// Take one captured cycle if there is any. Reads first, then writes.
+// Polling mode: take one captured cycle if there is any.
 // want_reads / want_writes: cycles of the other kind are taken from the FIFO and dropped.
 bool sniffer_poll(io_cycle_t *out, bool want_reads, bool want_writes);
+
+// Interrupt mode: from now on every captured cycle is passed to 'callback' from a PIO interrupt,
+// so none is lost while the main loop is busy (USB, SD card). Do not call sniffer_poll() any more.
+// The callback runs in interrupt context: keep it short.
+typedef void (*sniffer_callback_t)(const io_cycle_t *cycle);
+void sniffer_start_irq(sniffer_callback_t callback);
+
+// Cycles lost because the FIFO was full (interrupt mode only, counted when the FIFO was found full)
+uint32_t sniffer_overflows(void);

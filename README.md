@@ -74,7 +74,8 @@ Licence: GPLv3 (`LICENSE`), stejně jako hardware. Kód převzatý z Unicardu (G
 | 08_int | /INT0 a /INTA (JP1/JP2 v INT), IM 1 | ověřeno v SAPI, inttest PASSED |
 | **fáze 2** | (`docs/plan_faze2.md`, společný kód v `common/`) | |
 | 09_bm_io | první cykly bus masteru (zápis, čtení cizích karet) | ověřeno v SAPI, bmtest PASSED |
-| 10_zrd_read | záloha ZRD-1V na microSD a do PC | **další na řadě** |
+| 10_zrd_read | záloha ZRD-1V na microSD a do PC | ověřeno, shoda s ba-ramdisk.bin |
+| 11_zrd_write | nahrávání do ZRD-1V (HEX, obraz) | **další na řadě** |
 
 ## Poznámky
 

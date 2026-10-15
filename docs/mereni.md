@@ -165,3 +165,21 @@ Pico napájené z USB, SAPI vypnuto a po 20 s zapnuto (bez RESET), dvakrát. Pic
     (pulz /RES 6 µs): „běží“ = 0 na 200 ms;
   - po vypnutí a zapnutí bez vymazané RAM ECMON čekal na sériové konzoli (port 11h 160 000×/s). Pomohl reset
     (`rtl`), pak CP/M nabootoval.
+
+## 2026-10-15: záloha ZRD-1V (10_zrd_read)
+
+- Sniffer předělaný na **jeden automat PIO pro oba strobe** (pořadí čtení a zápisů zachované) a režim přerušení:
+  `zrd_track()` sleduje zápisy Z80 do 61h–63h, přístupy na 60h a čas posledního přístupu, i když hlavní smyčka
+  zapisuje na SD nebo do USB. FIFO se během testů nikdy nepřeplnila.
+- Před čtením `rtl`, aby Pico vidělo nastavení registrů při bootu CP/M: 61h = 80, 62h = FF, 63h = 00 (MAP 00).
+- `zrdread 6000 80`: zavaděč CP/M varianty 3 (LD B,3Fh, LD HL,0CE00h, OUT na 63h/61h/62h, INIR z 60h, JP 0E400h,
+  text „BOOT“) přesně podle `SAPIemu/docs/software/ECMON.md`.
+- **`zrdbackup` (úseky 4 KB, Z80 stojí 4,6 ms, pauza 1 ms): 4 MB za 8,6 s** (čtení sběrnice 4,75 s, zbytek zápis
+  na SD). Soubor `ZRMD/ZRD000.BIN`, CRC32 `C0FBD2E2`. CP/M běží dál, RAM disk během zálohy nepoužil.
+- `zrdcmp ZRMD/ZRD000.BIN` (druhé čtení proti záloze): **0 rozdílů**.
+- **Přes USB do PC** (`tools/zrd.py dump`, úseky 4 KB s kontrolním součtem řádků): CRC32 stejné. Pomalé, 87 s
+  (47 KB/s, režie stdio přes USB). V souvislém proudu výpisu se ojediněle ztratila část řádku, proto přenos po
+  úsecích s opakováním (tentokrát bez opakování).
+- **Obsah ZRD-1V = `SAPIemu/media/zrmd-1/ba-ramdisk.bin` bajt po bajtu** (demo Bad Apple, totožné se
+  `SAPI-Bad-Apple/build/ramdisk.bin`). Systémová oblast 0000–7FFFh je stejná jako v obrazu z 2019, adresář a data
+  ne (BADAPPLE.COM a BADAPPLE.DAT).

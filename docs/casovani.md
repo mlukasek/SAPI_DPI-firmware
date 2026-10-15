@@ -44,6 +44,9 @@ v `docs/mereni.md`. Údaje doplňovat s datem.
 | bus master: /HLDA L → první strobe | 480–520 ns | 09_bm_io |
 | bus master: konec strobe → /HOLD H → /HLDA H | 352–368 ns, pak 152–408 ns | 09_bm_io |
 | bus master: relace s 1 zápisem a 1 čtením | /HOLD v L asi 3–5 µs celkem | 09_bm_io |
+| čtení ZRD-1V jako bus master | asi 1,13 µs na bajt (4 KB za 4,63 ms v jedné relaci) | 10_zrd_read |
+| záloha celého ZRD-1V (4 MB) na SD | 8,6 s (úseky 4 KB, pauza 1 ms) | 10_zrd_read |
+| přenos 4 MB do PC přes USB konzoli (hex řádky) | 87 s, 47 KB/s (k zrychlení) | 10_zrd_read |
 | microSD (SPI1 25 MHz, FatFs, bloky 4 KB) | zápis asi 2,1 MB/s, čtení asi 1,9 MB/s i s porovnáním; init karty 243 ms | 07_sd |
 
 ## Co z toho plyne pro firmware

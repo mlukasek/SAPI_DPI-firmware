@@ -27,7 +27,7 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3.
   stáhl /INT0), v poloze BM nespouštět `08_int` (`int` by stáhl /HOLD). **JP3 na ARB-1C je v AEN** (JPR-1V je před
   budiči 8282), buzení adres v BM je tedy možné. Na microSD jsou obrazy ZRMD autora (`ZRMD/`), nemazat.
 - **Fáze 2 běží** (`docs/plan_faze2.md`, tabulka stavu nahoře): hotový `common/` a `09_bm_io` (bus master ověřen).
-  Další je `10_zrd_read`. Rozpoznání běžícího SAPI: `dpi_bus_sapi_running()`, ne samotné /RES (při vypnutí plave).
+  Hotové i `10_zrd_read` (záloha ZRD-1V ověřena). Další je `11_zrd_write`. Rozpoznání běžícího SAPI: `dpi_bus_sapi_running()`, ne samotné /RES (při vypnutí plave).
 - **Další: fáze 2, plán v `docs/plan_faze2.md`** (JP1/JP2 v BM): cykly bus masteru (první čtení statusu DSM-1V 11h a zápis na volný port ověřený snifferem), čtení
   ZRD-1V do PC, Repository API. Kanály Saleae na DKS-1: 0 /RES, 1 RDY, 2 /IOR, 3 /IOW,
   4/5/10/11 data (DB1–DB4), 6 /MR, 7 /MW, 8 STSTB, 12 CLK.
