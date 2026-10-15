@@ -1,6 +1,7 @@
 // Emulated SAPI cards, see cards.h.
 
 #include <ctype.h>
+#include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -21,6 +22,7 @@
 #include "rtc1.h"
 #include "dsp1.h"
 #include "zrdhw.h"
+#include "devio.h"
 #include "cards.h"
 
 #define PMD_SECTION "pmd32"
@@ -113,15 +115,80 @@ void cards_pmd_command(char *args) {
 
 // ---- all cards ----
 
+// ---- ports: the physical cards in the rack and the emulated ones ----
+
+// [bench] ports=JPR-1V:00-02,DSM-1V:10-17,ZRD-1V:60-63   cards that answer reads (and take writes)
+//         write=RAM-1V:63                                  cards that only take writes there
+// A range is "a-b" or "a" (hex, an 'h' may follow); "name:" in front names the card in the messages.
+// a port as hex, always (10 = 10h), an 'h' may follow
+static bool port_hex(const char *s, uint32_t *out) {
+    char *e;
+    unsigned long v = strtoul(s, &e, 16);
+    if (e == s || (*e && !((*e == 'h' || *e == 'H') && !e[1])) || v > 0xFF) return false;
+    *out = (uint32_t)v;
+    return true;
+}
+
+static void bench_list(const char *key, bool read) {
+    static char v[160], names[160];
+    static size_t used;
+    if (!config_get("bench", key, v, sizeof(v)) || !v[0]) return;
+    char *rest = NULL;
+    for (char *item = strtok_r(v, ", ", &rest); item; item = strtok_r(NULL, ", ", &rest)) {
+        const char *name = "a card in the rack";
+        char *colon = strchr(item, ':');
+        if (colon) {
+            *colon = 0;
+            size_t n = strlen(item) + 1;
+            if (used + n <= sizeof(names)) {
+                memcpy(names + used, item, n);
+                name = names + used;
+                used += n;
+            }
+            item = colon + 1;
+        }
+        char *dash = strchr(item, '-');
+        if (dash) *dash = 0;
+        uint32_t a, b;
+        if (!port_hex(item, &a) || !port_hex(dash ? dash + 1 : item, &b) || b < a) {
+            config_log("DPI.INI [bench] %s: '%s' is not a port or a range (hex, e.g. 10-17)", key, item);
+            continue;
+        }
+        devio_bench((uint8_t)a, (uint8_t)b, read, name);
+    }
+}
+
+void cards_bench(void) {
+    static bool done;
+    if (done) return;
+    done = true;
+    bench_list("ports", true);
+    bench_list("write", false);
+}
+
+void cards_port_check(const char *name) {
+    int errors = devio_card_done();
+    for (int i = 0; i < devio_messages(); i++) config_log("%s", devio_message(i));
+    if (errors) config_log("%s is OFF the bus: a port collides (DPI.INI [bench] or the card's base), see 'ports'", name);
+}
+
+// one card: its ports are checked as it maps them
+static void card(const char *name, bool (*init)(void)) {
+    devio_card(name);
+    init();
+    cards_port_check(name);
+}
+
 void cards_init(void) {
-    dpp1_init();
-    ide1_init();
-    dsm1_init();
-    ramdisk_init();
-    rtc72421_init();
-    rpd1_init();
-    rtc1_init();
-    dsp1_init();
+    cards_bench();
+    card("DPP-1", dpp1_init);
+    card("IDE-1", ide1_init);
+    card("DSM-1", dsm1_init);
+    card("RAM disk", ramdisk_init);
+    card("RTC 72421", rtc72421_init);
+    card("RPD-1", rpd1_init);
+    card("RTC-1", rtc1_init);
+    card("DSP-1", dsp1_init);
     zrdhw_init();               // the real RAM disk as bus master (not a card of ours)
 }
 

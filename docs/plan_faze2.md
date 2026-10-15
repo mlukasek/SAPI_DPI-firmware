@@ -35,7 +35,8 @@
 | RPD-1 | hotovo 2026-10-15: řadič 8" disket (`common/rpd1`, ze SAPIemu), disketa se točí podle času Pico, ECMON volba 1 s disky B: a C:; čtení i zápis ověřené (TYPE, PIP, obraz na SD shodný), 0 přeskočených bajtů; `load.py --boot N` |
 | RTC-1, DSP-1 | hotovo 2026-10-15: `common/rtc1` (čítač dvousekund podle NTP, 8253 dopočítávaný z času, watchdog na /RTL), `common/dsp1` (2× 8251, backendy jako DSM-1, `usb_serial_claim`), `tools/xmodem_tcp.py` |
 | bus master | hotovo 2026-10-15: v hlavním firmwaru vedle `devio` (jádro 1 stojí, D0–D7 půjčené, vlastní cykly ze snifferu pryč), `common/zrdhw` (úlohy v hlavní smyčce, `.bin` a `.hex` s 04 po 64 KB), 4 MB za 6,7 s / 11,7 s, ověřené zápisem a porovnáním; `tools/zrd.py` dump/load i `.hex` |
-| **další** | `[bench]` (kontrola kolizí portů), `[bus] dram`, emulace na skutečných adresách (DSM-1 10h, RAM disk 60h), bus master (záloha ZRD-1V) v hlavním firmwaru, další karty podle `emulace_karet.md` |
+| kolize portů | hotovo 2026-10-15: `[bench]` (fyzické karty), kontrola v `devio_map`, karta s kolizí při čtení se nepřipojí vůbec, zápisy jen varování, konzole `ports` |
+| **další** | `[bus] dram`, emulace na skutečných adresách (DSM-1 10h, RAM disk 60h), bus master (záloha ZRD-1V) v hlavním firmwaru, další karty podle `emulace_karet.md` |
 
 Rozhodnutí Martina 2026-10-15:
 - Repository API **kompatibilní s Unicardem NOBOMI** (`unicard-mk3b` včetně větve `net-bombernet`), ale **ne klon**:
@@ -63,7 +64,7 @@ Dotáhnout:
 - **emulace na skutečných adresách** po přestavbě rámu (Martin u SAPI): DSM-1 na 10h (konzole ECMONu, kazeta MIKOS),
   RAM disk na 60h (boot CP/M; Bad Apple chce CGA-1V);
 - **RPD-1 s MIKOS/D** (ROM `SAPIemu/roms/mikos` přes PicoROM);
-- **kontrola kolizí portů** `[bench]` v `DPI.INI` (doporučeno hned po RTC-1);
+- ~~**kontrola kolizí portů**~~ **hotovo 2026-10-15** (`[bench]`, `ports`, `funkce/konfigurace.md`);
 - ~~**bus master v hlavním firmwaru**~~ **hotovo 2026-10-15** (`funkce/zrd_bm.md`);
 - **web / telnet konzole** (stav, výměna obrazů, konfigurace).
 

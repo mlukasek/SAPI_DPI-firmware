@@ -31,6 +31,17 @@ void devio_init(void);
 void devio_map(uint8_t first, uint8_t last, devio_read_fn read, devio_write_fn write, unsigned flags);
 void devio_unmap(uint8_t first, uint8_t last);
 
+// Who answers where (DPI.INI [bench] and the emulated cards). Two drivers on the data bus must never happen: a
+// card may not take a read on a port that a physical card in the rack (bench) or another emulated card answers.
+// devio_map refuses such ports and devio_card_done then gives back every port of that card (it stays off the
+// bus). A write to a port that someone else also takes is only reported: both latch the byte.
+void devio_bench(uint8_t first, uint8_t last, bool read, const char *name);   // a physical card (read: it answers)
+void devio_card(const char *name);      // the ports mapped from now on belong to this card
+int devio_card_done(void);              // its errors (> 0: none of its ports is mapped any more)
+int devio_messages(void);               // messages of that card: errors and warnings
+const char *devio_message(int i);
+void devio_print_ports(void);           // console 'ports': the map of all 256 ports
+
 // Every cycle of the bus, ours or not, is also passed here (on core 1), e.g. for statistics. NULL = none.
 void devio_set_cycle_hook(devio_cycle_fn hook);
 

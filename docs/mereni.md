@@ -751,3 +751,14 @@ a půjčí D0–D7 (`bm_bus_taken`, `bm_bus_giving_back`).
 - Výsledek úlohy se vypíše na konzoli, i když tam nikdo není: proto ho `zrdhw` ukáže znovu („last job“).
 - Na SD zůstaly soubory testu: `/ZRMD/DPIBM.BIN`, `DPIBM.HEX` (záloha disku A: z 2026-10-15 21:41), `T64.BIN`,
   `T_A.BIN`, `T_B.BIN`.
+
+## 2026-10-15: kontrola kolizí portů (`[bench]`)
+
+`[bench] ports=JPR-1V:00-02,DSM-1V:10-17,ZRD-1V:60-63`, `write=RAM-1V:63`. Zkouška se dvěma schválnými kolizemi:
+`[card.dsm] base=10h` (na fyzickou DSM-1V) a `[card.rtc1] base=70h` (na emulované hodiny 72421).
+- Log: `ERROR: DSM-1 on 10h: reads collide with the physical DSM-1V` (10h–13h), `DSM-1 is OFF the bus`;
+  `ERROR: RTC-1 on 70h: reads collide with the emulated RTC 72421` (hlášení jen prvních 8), `RTC-1 is OFF the bus`.
+  `ports` pak ani jednu z nich neukazuje, ostatní karty běží, CP/M naběhl.
+- První verze četla `[bench]` přes `config_num`, která bere samotné číslice desítkově: z 10-17 bylo 0Ah–11h, z 60-63
+  3Ch–3Fh a vznikla falešná kolize s RPD-1 na 3Ch. Porty v `[bench]` se teď čtou vždy šestnáctkově.
+- Po vrácení (DSM-1 18h, RTC-1 A0h): bez chyb, na 63h „ZRD-1V + RAM-1V“.

@@ -62,8 +62,9 @@ relay=api.mzpico.com:80 ; relay pro NET A0-A9 (hraní napříč platformami s MZ
 transport=ws            ; ws (WebSocket, MZPico) | tcp (JSON řádky, BomberNet relay.py, Unicard net-bombernet)
 tcp_default=host:port   ; výchozí cíl TCPOPEN (jako TCPADDR/TCPPORT v Unicardu)
 
-[bench]                 ; porty obsazené fyzickými kartami v rámu (kontrola kolizí)
-ports=00-03,10-17,60-63
+[bench]                 ; fyzické karty v rámu (kontrola kolizí, funkce/konfigurace.md)
+ports=JPR-1V:00-02,DSM-1V:10-17,ZRD-1V:60-63
+write=RAM-1V:63
 
 [card.dpp]              ; DPP-1 (klíče v karty/dpp1.md)
 type=DPP-1
@@ -119,7 +120,7 @@ type=ZRMD-1             ; nebo RTC-72421
 base=70h
 ```
 
-Skutečně hotové jsou `[card.dpp]`, `[card.ide]`, `[pmd32]`, `[card.dsm]`, `[card.zrd]`, `[time]`, `[card.rtc]`, `[card.rpd]`, `[card.rtc1]` a `[card.dsp]`. Každá karta má pevné
+Skutečně hotové jsou `[card.dpp]`, `[card.ide]`, `[pmd32]`, `[card.dsm]`, `[card.zrd]`, `[time]`, `[card.rtc]`, `[card.rpd]`, `[card.rtc1]`, `[card.dsp]` a `[bench]`. Každá karta má pevné
 jméno sekce. `[bench]` (kontrola kolizí s fyzickými kartami) zatím není.
 
 ### Pravidla

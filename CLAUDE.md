@@ -86,6 +86,9 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
   `zrdverify` `.bin` i `.hex` (04 po 64 KB), `zrddump`/`zrdput` pro `tools/zrd.py`, `bmin`/`bmout` (load.py je
   zase používá na DCD). `devio` půjčuje D0–D7 přes slabé funkce `bm_bus_taken`/`bm_bus_giving_back`.
   Záloha disku A: na SD `/ZRMD/DPIBM.BIN` a `.HEX` (2026-10-15).
+- **2026-10-15 kolize portů:** `[bench]` v `DPI.INI` (na pracovišti JPR-1V 00-02, DSM-1V 10-17, ZRD-1V 60-63,
+  RAM-1V 63 zápis), kontrola v `devio_map` (`devio_card`/`cards_port_check`), konzole `ports`. Porty v `[bench]`
+  vždy hex. **Nová karta: v `cards_init` přes `card("jméno", init)`, ať se kontroluje.**
 - **Další** (pořadí v `docs/plan_faze2.md`): `[bench]`, `[bus] dram`, karty na skutečných adresách, bus master
   v hlavním firmwaru. z88dk: `E:\SAPI_GIT\Tools\z88dk`, v2.4.
 - **Vyřešeno:** „zatuhnutí“ nad portem 11h po resetu = konzole CP/M na DSM-1V, když je COM17 otevřený (DCD).

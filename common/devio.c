@@ -1,5 +1,8 @@
 // Port framework (steps 13b, 13d), see devio.h and devio.pio
 
+#include <stdio.h>
+#include <string.h>
+
 #include "pico/stdlib.h"
 #include "pico/multicore.h"
 #include "hardware/pio.h"
@@ -24,6 +27,12 @@ static uint32_t table[256] __attribute__((aligned(1024)));
 static devio_read_fn read_fn[256];
 static devio_write_fn write_fn[256];
 static devio_cycle_fn cycle_hook;
+static const char *owner_r[256], *owner_w[256];        // emulated card of a port (reads, writes)
+static const char *bench_name[256];                    // physical card in the rack
+static bool bench_read[256];                           // ... that answers reads there
+static const char *current = "DPI";
+static int card_errors, n_msg;
+static char msg[8][112];
 static volatile bool posted_writes;     // some port has posted writes: drain the sniffer before answering
 
 static PIO pio;
@@ -104,8 +113,28 @@ void devio_init(void) {
     pio_sm_set_enabled(pio, sm_w, true);
 }
 
+static void note(bool error, uint p, const char *what, const char *other) {
+    if (error) card_errors++;
+    if (n_msg < 8) {
+        snprintf(msg[n_msg++], sizeof(msg[0]), "%s %s on %02Xh: %s %s", error ? "ERROR:" : "warning:", current, p, what,
+                 other);
+    }
+}
+
 void devio_map(uint8_t first, uint8_t last, devio_read_fn read, devio_write_fn write, unsigned flags) {
     for (uint p = first; p <= last; p++) {
+        if (read && bench_name[p] && bench_read[p]) {
+            note(true, p, "reads collide with the physical", bench_name[p]);
+            continue;
+        }
+        if (read && owner_r[p] && strcmp(owner_r[p], current)) {
+            note(true, p, "reads collide with the emulated", owner_r[p]);
+            continue;
+        }
+        if (write && bench_name[p]) note(false, p, "writes go to the physical card too:", bench_name[p]);
+        else if (write && owner_w[p] && strcmp(owner_w[p], current)) note(false, p, "writes go to", owner_w[p]);
+        if (read) owner_r[p] = current;
+        if (write) owner_w[p] = current;
         read_fn[p] = read;      // handlers first, then the table word the PIO looks at
         write_fn[p] = write;
         table[p] = (read ? T_READ : 0u) | ((write && (flags & DEVIO_WRITE_WAIT)) ? T_WRITE : 0u);
@@ -115,9 +144,76 @@ void devio_map(uint8_t first, uint8_t last, devio_read_fn read, devio_write_fn w
 
 void devio_unmap(uint8_t first, uint8_t last) {
     for (uint p = first; p <= last; p++) {
+        owner_r[p] = owner_w[p] = NULL;
         table[p] = 0;
         write_fn[p] = NULL;
         read_fn[p] = NULL;      // a read already waiting for core 1 then gets FFh
+    }
+}
+
+void devio_bench(uint8_t first, uint8_t last, bool read, const char *name) {
+    static char pool[256];              // "ZRD-1V + RAM-1V" for a port two physical cards share
+    static size_t used;
+    for (uint p = first; p <= last; p++) {
+        const char *n = name;
+        if (bench_name[p] && strcmp(bench_name[p], name)) {
+            size_t len = strlen(bench_name[p]) + 3 + strlen(name) + 1;
+            if (used + len <= sizeof(pool)) {
+                snprintf(pool + used, len, "%s + %s", bench_name[p], name);
+                n = pool + used;
+                used += len;
+            }
+        }
+        bench_name[p] = n;
+        bench_read[p] = bench_read[p] || read;
+    }
+}
+
+void devio_card(const char *name) {
+    current = name;
+    card_errors = n_msg = 0;
+}
+
+int devio_card_done(void) {
+    if (card_errors) {                  // the card stays off the bus: none of its ports
+        for (uint p = 0; p < 256; p++) {
+            bool r = owner_r[p] && !strcmp(owner_r[p], current), w = owner_w[p] && !strcmp(owner_w[p], current);
+            if (r || w) devio_unmap((uint8_t)p, (uint8_t)p);
+        }
+    }
+    current = "DPI";
+    return card_errors;
+}
+
+int devio_messages(void) {
+    return n_msg;
+}
+
+const char *devio_message(int i) {
+    return i >= 0 && i < n_msg ? msg[i] : "";
+}
+
+static bool same(const char *a, const char *b) {
+    return a == b || (a && b && !strcmp(a, b));
+}
+
+void devio_print_ports(void) {
+    printf("port     emulated (read / write)         physical card in the rack ([bench])\n");
+    for (uint p = 0; p < 256;) {
+        uint q = p;
+        while (q + 1 < 256 && same(owner_r[q + 1], owner_r[p]) && same(owner_w[q + 1], owner_w[p]) &&
+               same(bench_name[q + 1], bench_name[p]) && bench_read[q + 1] == bench_read[p]) {
+            q++;
+        }
+        if (owner_r[p] || owner_w[p] || bench_name[p]) {
+            char range[8], em[40];
+            snprintf(range, sizeof(range), p == q ? "%02X" : "%02X-%02X", p, q);
+            if (same(owner_r[p], owner_w[p])) snprintf(em, sizeof(em), "%s", owner_r[p] ? owner_r[p] : "");
+            else snprintf(em, sizeof(em), "%s / %s", owner_r[p] ? owner_r[p] : "-", owner_w[p] ? owner_w[p] : "-");
+            printf("  %-6s %-32s %s%s\n", range, em, bench_name[p] ? bench_name[p] : "",
+                   bench_name[p] ? (bench_read[p] ? "" : " (writes only)") : "");
+        }
+        p = q + 1;
     }
 }
 

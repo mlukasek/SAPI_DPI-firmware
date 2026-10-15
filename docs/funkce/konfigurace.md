@@ -70,3 +70,23 @@ Komentář za hodnotou (`;` nebo `#` po mezeře) se ignoruje.
 | SETCONFIG, chybné znaky, komentáře | uloženo, komentáře zůstaly, chyba 2 pro `a]` a `a=b` |
 | po restartu `port=C0h` (Z80 program pod CP/M) | INFO odpovídá na C0h, B0h je volný |
 | `transport=tcp`, relay bez portu | 8766 |
+
+## Fyzické karty v rámu a kolize portů (`[bench]`, 2026-10-15)
+
+```ini
+[bench]                 ; karty, které v rámu fyzicky jsou
+ports=JPR-1V:00-02,DSM-1V:10-17,ZRD-1V:60-63   ; odpovídají na čtení (a berou zápisy)
+write=RAM-1V:63                                ; jen berou zápisy (MAP na RAM-1V)
+```
+
+- Rozsah je `a-b` nebo `a`, **vždy šestnáctkově** (10 = 10h), smí následovat `h`. `jméno:` před rozsahem je jen
+  pro hlášení.
+- **Chyba:** emulovaná karta (nebo Repository API) chce odpovídat na čtení portu, na který odpovídá fyzická karta
+  z `[bench]` nebo jiná emulovaná karta. Datovou sběrnici by budily dvě karty najednou. Taková karta se **vůbec
+  nepřipojí** (žádný její port) a do logu jde `ERROR: …` a `… is OFF the bus`.
+- **Varování:** zápis na port, který bere i někdo jiný. Oba bajt přijmou, nic se nepoškodí (příklad: RPD-1 zapisuje
+  3Dh–3Fh, kde nikdo nečte).
+- Kontrola je v `devio_map` (`common/devio.c`), karty se ohlašují v `cards_init` (`common/cards.c`).
+- Konzole `ports`: mapa všech portů, kdo na nich odpovídá (emulovaná karta pro čtení / zápis) a které fyzické karty
+  na nich jsou.
+- Bez `[bench]` DPI o fyzických kartách neví a hlídá jen kolize emulovaných karet mezi sebou.

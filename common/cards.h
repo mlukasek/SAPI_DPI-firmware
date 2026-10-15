@@ -14,6 +14,8 @@
 #include "dpi_lock.h"
 
 void cards_init(void);                  // after config_load and devio_init, before devio_start
+void cards_bench(void);                 // DPI.INI [bench]: ports of the physical cards (before anything maps ports)
+void cards_port_check(const char *name);    // after a devio_card(name) and its devio_map: log, off on a collision
 void cards_poll(void);                  // main loop
 void cards_reset(void);                 // SAPI reset (/RES)
 void cards_print(void);                 // console 'cards'

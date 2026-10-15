@@ -8,6 +8,7 @@
 //
 // Console ('help' lists all):
 //   cards                all emulated cards
+//   ports                the port map: emulated cards and the physical ones of DPI.INI [bench]
 //   time [set|sync|rtc]  system time, NTP, RTC card
 //   zrd [flush], loop    RAM disk cache; the longest parts of the main loop
 //   tape ..., pmd ...    DSM-1 cassette; PMD32-SD drives
@@ -104,6 +105,7 @@ static void print_help(void) {
     printf("  pmd [list]          PMD32-SD: state, drives; images in the PMD32 folder\n");
     printf("  pmd mount <A-D> <image> [wp], pmd eject <A-D>\n");
     printf("  rpd [mount <A|B> <image> [wp] | eject <A|B> | flush]  RPD-1 floppy drives (8\" images)\n");
+    printf("  ports               who answers on which port: emulated cards, physical ones ([bench])\n");
     printf("  zrdhw [stop]        the real ZRD-1V (bus master): state, the job running\n");
     printf("  zrdsave [file] [addr len], zrdload <file> [addr], zrdverify <file> [addr]   .bin or .hex on SD\n");
     printf("  zrddump, zrdput, bmin, bmout, echo   PC protocol (tools/zrd.py), single bus master cycles\n");
@@ -634,6 +636,8 @@ static void execute(char *line) {
         snprintf(targs, sizeof(targs), "%s%s%s%s%s", a1 ? a1 : "", a2 ? " " : "", a2 ? a2 : "",
                  rest && *rest ? " " : "", rest && *rest ? rest : "");
         dsm1_tape_command(targs[0] ? targs : NULL);
+    } else if (strcmp(cmd, "ports") == 0) {
+        devio_print_ports();
     } else if (strcmp(cmd, "cards") == 0) {
         cards_print();
     } else if (strcmp(cmd, "pmd") == 0) {
@@ -702,7 +706,10 @@ int main(void) {
     devio_init();
     devio_set_cycle_hook(on_cycle);
     if (dpi_config.repo_enable) {
+        cards_bench();              // DPI.INI [bench]: the physical cards, before anything takes ports
+        devio_card("Repository");
         repo_init(dpi_config.repo_port);    // Repository API, B0h/B1h by default
+        cards_port_check("Repository API");
     }
     cards_init();                   // emulated cards configured in DPI.INI (DPP-1, IDE-1, PMD32-SD)
     devio_start();                  // core 1
