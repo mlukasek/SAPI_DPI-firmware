@@ -1,6 +1,6 @@
 # SAPI_DPI-firmware
 
-Firmware karty **DPI-1L** pro československý mikropočítač **SAPI-1** (Tesla, Z80). DPI-1L je
+Firmware karty **DPI-1L** pro československý mikropočítačový systém **SAPI-1** (Tesla). DPI-1L je
 [Raspberry Pi Pico 2 W](https://www.raspberrypi.com/products/raspberry-pi-pico-2/) (RP2350, Wi-Fi) zasunutý přímo
 do sběrnice ARB-1C, bez dalších logických obvodů. Firmware z něj dělá:
 
@@ -11,15 +11,16 @@ do sběrnice ARB-1C, bez dalších logických obvodů. Firmware z něj dělá:
 
 Hardware karty je v repu [SAPI_DPI-1L](https://github.com/mlukasek/SAPI_DPI-1L) (KiCad, výrobní data).
 
-**Stav:** verze 0.2, vývoj. Všechny funkce níže jsou ověřené na skutečném SAPI-1 (JPR-1V se Z80, ECMON, CP/M),
-podrobnosti v [docs/mereni.md](docs/mereni.md).
+**Stav:** verze 0.2, vývoj. Všechny funkce níže jsou ověřené na skutečném SAPI-1 s procesorovou deskou JPR-1V (Z80),
+monitorem ECMON a CP/M, podrobnosti v [docs/mereni.md](docs/mereni.md). SAPI-1 měl původně procesor 8080 (deska
+JPR-1), desky se Z80 přišly později. Karta pracuje jen s I/O cykly sběrnice, s 8080 ale zatím vyzkoušená není.
 
 ## Funkce
 
 ### Repository API (Unicard) na B0h/B1h
 
 - Soubory a adresáře na microSD (FAT/exFAT, dlouhá jména). Programy na SAPI je otevírají, čtou, zapisují a procházejí
-  stejnými příkazy jako na kartě Unicard (NOBOMI). Jména jsou pro Z80 v KOI-8čs2, znakové sadě SAPI.
+  stejnými příkazy jako na kartě Unicard (NOBOMI). Jména jsou pro SAPI v KOI-8čs2, jeho znakové sadě.
 - Chyby originálu, které správný program nepozná, jsou opravené (SEEK, OPEN, zápis přes 4 KB …), viz
   [docs/unicard.md](docs/unicard.md).
 - Rozšíření MZPico: INFO, GETCONFIG/SETCONFIG, WIFISTATUS, SDCARD.
@@ -29,7 +30,7 @@ podrobnosti v [docs/mereni.md](docs/mereni.md).
 ### Síť
 
 - Wi-Fi s DHCP a DNS. Po výpadku se DPI připojí znovu samo.
-- **TCP/DNS** (příkazy 80h–89h): spojení ze Z80 kamkoli na internet.
+- **TCP/DNS** (příkazy 80h–89h): spojení ze SAPI kamkoli na internet.
 - **NET** (A0h–A9h): síťová hra přes relay `api.mzpico.com` (WebSocket, hraní napříč platformami s MZPico
   a emulátory), nebo přes vlastní relay BomberNet (TCP).
 - **Systémový čas z NTP** s českým časovým pásmem. Používají ho hodiny RTC, Unicard GETTIME a časy souborů na SD.
@@ -59,7 +60,7 @@ Porty jdou v `DPI.INI` přesunout, když v rámu sedí skutečná karta stejnéh
 ## Jak to funguje
 
 ```
-         SAPI-1 (Z80)                                 Raspberry Pi Pico 2 W (RP2350, 250 MHz)
+         SAPI-1 (procesor)                            Raspberry Pi Pico 2 W (RP2350, 250 MHz)
  ┌──────────────────────┐   /IOR, /IOW, A0-A7    ┌───────────────────────────────────────────────┐
  │ ECMON, CP/M, programy│ ────────────────────► │ PIO + DMA: tabulka 256 portů, RDY (WAIT)      │
  │                      │ ◄──────────────────── │ jádro 1: odpovědi na portech emulovaných      │
@@ -69,9 +70,9 @@ Porty jdou v `DPI.INI` přesunout, když v rámu sedí skutečná karta stejnéh
                                                  └───────────────────────────────────────────────┘
 ```
 
-- Cizí porty PIO ignoruje, Z80 na nich nečeká. Na vlastních portech ho drží ve WAIT, dokud jádro 1 neodpoví.
+- Cizí porty PIO ignoruje, procesor na nich nečeká. Na vlastních portech ho drží ve WAIT, dokud jádro 1 neodpoví.
   RDY jde dolů 136–160 ns po začátku /IOR, termín je 320 ns ([docs/casovani.md](docs/casovani.md)).
-- Co potřebuje SD kartu nebo síť (blok RAM disku mimo cache, otevření souboru), dělá jádro 0. Z80 mezitím čeká
+- Co potřebuje SD kartu nebo síť (blok RAM disku mimo cache, otevření souboru), dělá jádro 0. Procesor SAPI mezitím čeká
   ve WAIT, nebo se ptá na stav, jako u skutečné karty.
 - Podrobně: [docs/funkce/devio.md](docs/funkce/devio.md), návrh desky a pravidla sběrnice v
   [SAPI_DPI-1L/docs/navrh.md](https://github.com/mlukasek/SAPI_DPI-1L/blob/main/docs/navrh.md).
@@ -79,7 +80,7 @@ Porty jdou v `DPI.INI` přesunout, když v rámu sedí skutečná karta stejnéh
 ## Co je potřeba
 
 - Karta **DPI-1L** s Raspberry Pi Pico 2 W a microSD kartou (FAT32 nebo exFAT).
-- **SAPI-1** se sběrnicí ARB-1C a procesorovou deskou JPR-1V (Z80), ARB-1C s propojkou JP3 v poloze AEN.
+- **SAPI-1** se sběrnicí ARB-1C (propojka JP3 v poloze AEN) a procesorovou deskou, ověřeno s JPR-1V (Z80).
 - Pro překlad: [Pico SDK](https://github.com/raspberrypi/pico-sdk) 2.3.1, ARM GCC 15.2 (`15_2_Rel1`), CMake, Ninja,
   picotool 2.3.1. Nejjednodušší je VS Code s rozšířením **Raspberry Pi Pico**, které všechno stáhne do
   `~/.pico-sdk`.
@@ -207,7 +208,7 @@ DSM-1. Terminál (Tera Term, PuTTY) nebo `python tools/dpi_console.py "příkaz"
 ## Plány
 
 - Kontrola kolizí portů s fyzickými kartami v rámu (`[bench]` v `DPI.INI`).
-- Nastavení pro sestavy s DRAM, kde Z80 nesmí čekat dlouho (`[bus] dram`).
+- Nastavení pro sestavy s DRAM, kde procesor nesmí čekat dlouho (`[bus] dram`).
 - Bus master v hlavním firmwaru: záloha a nahrání skutečné ZRD-1V na SD a do PC (zatím jen ve vývojových krocích).
 - Další karty podle [docs/emulace_karet.md](docs/emulace_karet.md): RTC-1, DSP-1, RMD-1 …
 - Webové rozhraní pro stav, obrazy a konfiguraci.
