@@ -8,7 +8,8 @@
 | 09_bm_io | hotovo 2026-10-15, `bmtest` PASSED, strobe 680–696 ns, žádný cyklus Z80 během /HLDA |
 | 10_zrd_read | hotovo 2026-10-15, záloha 4 MB za 8,6 s, shoda s `ba-ramdisk.bin` |
 | 11_zrd_write | hotovo 2026-10-15, 4 MB zapsáno a ověřeno za 16,2 s, z PC 50 KB/s |
-| **12_repo** | **další na řadě** |
+| 12_wifi (vedlejší krok) | hotovo 2026-10-15: scan, připojení k DomaciSit s heslem zadaným za běhu, DHCP, DNS |
+| **13_repo** | **další na řadě** (Repository API) |
 
 ## Cíl
 
@@ -78,7 +79,7 @@ Kroky 01–08 zůstanou, jak jsou (výuka, ověřené).
 - Nejdřív do volné oblasti RAM disku (ověřit, že CP/M ji nepoužívá, podle adresáře na 0x8000), teprve pak oblast systému.
 - Před prvním zápisem musí být hotová záloha z kroku 10.
 
-### 12_repo: Repository API (Unicard) na B0h/B1h
+### 13_repo: Repository API (Unicard) na B0h/B1h
 
 - Převzít `MZPico-firmware/src/mz_devices/unicard.cpp` a `.hpp`: stavový automat příkazů (OPEN, READ, READDIR …) nad FatFs.
 - Sběrnice: B0h/B1h přes PIO s WAIT jako krok 05. Podle `docs/casovani.md` stačí odpověď z přerušení,
@@ -89,7 +90,8 @@ Kroky 01–08 zůstanou, jak jsou (výuka, ověřené).
 
 ### Později
 
-- Konfigurace `dpi.ini` na SD (porty, emulované karty).
+- Konfigurace `DPI.INI` na SD: Wi-Fi (`[wifi] ssid, password`, automatické připojení při startu), porty,
+  emulované karty. Heslo jen na SD a v `E:\SAPI_GIT\secret.ini` autora (mimo repa, Claude ho nečte).
 - Emulace karet: DSM-1V (model z `SAPIemu/src/cards/dsm1.cpp`), ZRD-1V/ZRMD-1 (`zrmd1.cpp`), ROM-1.
 - Wi-Fi, webové rozhraní, NTP.
 

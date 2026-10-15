@@ -199,3 +199,13 @@ Pico napájené z USB, SAPI vypnuto a po 20 s zapnuto (bez RESET), dvakrát. Pic
   za sekundu, stav a řízení UART DSM-1V). Vzniklo hned po resetu přes `rtl` (`stats` 5 s po resetu už smyčku
   ukazoval), před prvním zápisem do ZRD-1V. Podobně dříve po vypnutí a zapnutí (smyčka na 11h, AND-1V „čurbes“).
   Sniffer v přerušení zátěž zvládal bez přeplnění FIFO.
+
+## 2026-10-15: Wi-Fi (12_wifi, vedlejší krok)
+
+- CYW43 + lwIP (`pico_cyw43_arch_lwip_threadsafe_background`), `lwipopts.h` ze šablon rozšíření Pico.
+- `scan`: síť autora **DomaciSit na kanálu 1 s RSSI −51 dBm** (další body sítě na kanálech 7 a 11), dále HostSit
+  a „SousedSit“.
+- `wifi DomaciSit`: heslo zadal autor ve svém Tera Termu (zobrazené jako hvězdičky, jen v RAM, po pokusu vymazané).
+  Připojení funguje (autor 2026-10-15).
+- Heslo pro automatické připojení má autor v `E:\SAPI_GIT\secret.ini` mimo repa. **Claude ten soubor nečte.**
+  Plán: `DPI.INI` na microSD (sekce `[wifi]`, `ssid`, `password`), přečtený při startu.

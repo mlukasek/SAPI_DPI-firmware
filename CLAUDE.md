@@ -23,7 +23,8 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
 - **Fáze 1 (oživení) hotová**, kroky `01_hello` až `08_int`, tabulka v `docs/plan.md`. Všechny signály DPI-1L ověřené.
 - **Fáze 2** (`docs/plan_faze2.md`, tabulka stavu nahoře): hotové `common/`, `09_bm_io` (bus master), `10_zrd_read`
   (záloha ZRD-1V na SD a do PC, obsah = `SAPIemu/media/zrmd-1/ba-ramdisk.bin`), `11_zrd_write` (zápis ze SD i z PC).
-- **Další: `12_repo`**, Repository API z Unicardu (`..\MZPico-firmware\src\mz_devices\unicard.cpp`) na **B0h/B1h**
+- Vedlejší krok `12_wifi` hotový (Wi-Fi se připojí, heslo se zadává za běhu v Tera Termu).
+- **Další: `13_repo`**, Repository API z Unicardu (`..\MZPico-firmware\src\mz_devices\unicard.cpp`) na **B0h/B1h**
   (rozhodnuto, `docs/porty.md`), s WAIT (RDY) jako krok 05, klient pro Z80 z MZPico (`external/manager/mz-comm.c`).
 - **Otevřená otázka:** SAPI po některých resetech zatuhne ve smyčce nad UART DSM-1V (port 11h), viz
   `docs/plan_faze2.md`. Prověřit sérií resetů přes `rtl` a přes PicoROM.
@@ -79,6 +80,12 @@ cmake -S . -B build -G Ninja && cmake --build build
   Souvislý proud výpisu přes USB stdio občas ztratí znaky: přenos po úsecích s kontrolním součtem a opakováním.
 - Pro Clauda: v heredocu Bash se zpětná lomítka v Pythonu kazí (cesty `..\X`), takové úpravy dělat nástrojem Edit.
   Výpisy stavů nefiltrovat grepem podle části řádku (schovalo to náběh /RES a vedlo k mylnému závěru).
+
+## Hesla a tajné údaje
+
+- **`E:\SAPI_GIT\secret.ini` obsahuje hesla autora (Wi-Fi). Nečíst, nevypisovat, nekopírovat do repa ani do chatu.**
+  Do Pico se dostane jen přes microSD (`DPI.INI`) nebo skriptem, který obsah přenese a nevypíše.
+- `.gitignore` vylučuje `*secret*` a `wifi.local`. Heslo nikdy v kódu, v příkazové řádce ani ve výpisu.
 
 ## Bezpečnost sběrnice (dodržovat v každém kroku)
 

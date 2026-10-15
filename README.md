@@ -76,7 +76,8 @@ Licence: GPLv3 (`LICENSE`), stejně jako hardware. Kód převzatý z Unicardu (G
 | 09_bm_io | první cykly bus masteru (zápis, čtení cizích karet) | ověřeno v SAPI, bmtest PASSED |
 | 10_zrd_read | záloha ZRD-1V na microSD a do PC | ověřeno, shoda s ba-ramdisk.bin |
 | 11_zrd_write | nahrávání do ZRD-1V (HEX, obraz) ze SD a z PC | ověřeno |
-| 12_repo | Repository API (Unicard) na B0h/B1h | **další na řadě** |
+| 12_wifi | Wi-Fi: scan, připojení (heslo za běhu), DHCP, DNS | ověřeno |
+| 13_repo | Repository API (Unicard) na B0h/B1h | **další na řadě** |
 
 ## Poznámky
 
