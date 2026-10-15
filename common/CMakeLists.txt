@@ -64,6 +64,7 @@ add_library(dpi_net INTERFACE)
 target_sources(dpi_net INTERFACE
     ${CMAKE_CURRENT_LIST_DIR}/ini.c
     ${CMAKE_CURRENT_LIST_DIR}/wifi.c
+    ${CMAKE_CURRENT_LIST_DIR}/net.c        # repository TCP/DNS 80h-89h (step 14b)
 )
 target_link_libraries(dpi_net INTERFACE
     dpi_repo_fs

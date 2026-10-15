@@ -354,6 +354,92 @@ static void cmd_fixture(void) {
     }
 }
 
+// ---- TCP and DNS through the protocol (as a Z80 program would do it) ----
+
+static uint32_t repo_out_bytes(uint8_t cmd, uint8_t *out, uint32_t max) {   // command without parameters, output
+    repo_out(0, cmd);
+    uint8_t s[4];
+    read_status(s);
+    uint32_t n = (s[0] & REPO_ST_DOUTRQ) ? s[2] : 0;
+    for (uint32_t i = 0; i < n; i++) {
+        uint8_t v = repo_in(1);
+        if (i < max) out[i] = v;
+    }
+    return n;
+}
+
+// tget <host> [path]: DNSREQ/DNSRES, TCPIP, TCPPORT 80, TCPOPEN, TCPSTATUS until connected, TCPSEND a HTTP GET,
+// TCPRECV until the other side closes; prints the beginning of the answer
+static void cmd_tget(const char *host, const char *path) {
+    static uint8_t b[260];
+    if (!host) {
+        printf("usage: tget <host> [path]\n");
+        return;
+    }
+    absolute_time_t t0 = get_absolute_time();
+    repo_out(0, 0x88);                              // DNSREQ
+    send_text(host);
+    do {
+        repo_out_bytes(0x89, b, sizeof(b));         // DNSRES
+    } while (b[0] == 1 && absolute_time_diff_us(t0, get_absolute_time()) < 10000000);
+    printf("DNS %s: state %u, %u.%u.%u.%u (%lld ms)\n", host, b[0], b[1], b[2], b[3], b[4],
+           (long long)(absolute_time_diff_us(t0, get_absolute_time()) / 1000));
+    if (b[0] != 2) return;
+    repo_out(0, 0x81);                              // TCPIP
+    for (int i = 1; i <= 4; i++) repo_out(1, b[i]);
+    repo_out(0, 0x82);                              // TCPPORT 80
+    repo_out(1, 80);
+    repo_out(1, 0);
+    repo_out(0, 0x83);                              // TCPOPEN
+    t0 = get_absolute_time();
+    do {
+        repo_out_bytes(0x80, b, sizeof(b));         // TCPSTATUS
+    } while (b[1] == 1 && absolute_time_diff_us(t0, get_absolute_time()) < 10000000);
+    printf("TCPSTATUS %02X %02X (connected %u, state %u) after %lld ms\n", b[0], b[1], b[0], b[1],
+           (long long)(absolute_time_diff_us(t0, get_absolute_time()) / 1000));
+    if (b[0] != 1) return;
+    char req[200];
+    int n = snprintf(req, sizeof(req), "GET %s HTTP/1.0\r\nHost: %s\r\nUser-Agent: DPI-1L\r\n\r\n",
+                     path ? path : "/", host);
+    repo_out(0, 0x85);                              // TCPSEND: length | 8000h (push), data
+    repo_out(1, (uint8_t)n);
+    repo_out(1, (uint8_t)(0x80 | (n >> 8)));
+    for (int i = 0; i < n; i++) repo_out(1, (uint8_t)req[i]);
+    uint8_t s[4];
+    read_status(s);
+    if (s[0] & REPO_ST_ERROR) {
+        printf("TCPSEND: ");
+        print_status(s);
+        return;
+    }
+    uint32_t total = 0, shown = 0;
+    absolute_time_t last = get_absolute_time();
+    while (absolute_time_diff_us(last, get_absolute_time()) < 10000000) {
+        repo_out(0, 0x86);                          // TCPRECV: max 253
+        repo_out(1, 253);
+        repo_out(1, 0);
+        read_status(s);
+        uint32_t n = (s[0] & REPO_ST_DOUTRQ) ? s[2] : 0;
+        for (uint32_t i = 0; i < n; i++) b[i] = repo_in(1);
+        uint32_t got = n >= 2 ? (uint32_t)(b[0] | b[1] << 8) : 0;
+        for (uint32_t i = 0; i < got && shown < 400; i++, shown++) {
+            uint8_t c = b[2 + i];
+            putchar(c == '\n' || (c >= 0x20 && c < 0x7F) ? c : (c == '\r' ? 0 : '.'));
+        }
+        total += got;
+        if (got) {
+            last = get_absolute_time();
+            continue;
+        }
+        repo_out_bytes(0x80, b, sizeof(b));         // TCPSTATUS: closed by the other side and nothing left?
+        if (b[1] == 4 && (b[2] | b[3] << 8) == 0) break;
+        sleep_ms(5);
+    }
+    printf("\n... %lu bytes received in %lld ms\n", (unsigned long)total,
+           (long long)(absolute_time_diff_us(t0, get_absolute_time()) / 1000));
+    repo_out(0, 0x84);                              // TCPCLOSE
+}
+
 static void cmd_log(const char *a1) {
     if (a1 && strcmp(a1, "clear") == 0) {
         log_n = 0;
@@ -446,6 +532,8 @@ static void execute(char *line) {
                (unsigned long)d[0], (unsigned long)d[1], (unsigned long)d[2], (unsigned long)d[3]);
     } else if (strcmp(cmd, "stats") == 0) {
         cmd_stats();
+    } else if (strcmp(cmd, "tget") == 0) {
+        cmd_tget(a1, a2);
     } else if (strcmp(cmd, "wifi") == 0) {
         wifi_print_status();
     } else if (strcmp(cmd, "scan") == 0) {

@@ -268,7 +268,7 @@ do Unicardu s NOBOMIM. Sloupec „DPI“ je návrh, kde rozhraní rozhodnutí po
 | Q12 | komentář USARTBPS v `USARTshell.c` neodpovídá kódu | nepodstatné (USART na DPI není) |
 | Q13 | UTIME ignoruje binární bajty a parsuje řetězec | zachovat chování kódu (je to jediné funkční) |
 | Q14 | RTCSETD s rokem < 2000 přeteče | DPI: rok 1980–2099 bez přetečení |
-| — | TCP: neúspěšné spojení se neohlásí, přijatá data nad 1 KB se zahodí, `dns_tmr()` se nevolá (DNS bez timeoutu) | opravit: TCPSTATUS bajt 1 = 2 „spojení selhalo“ (návrh), řízení toku, timeout DNS |
+| — | TCP: neúspěšné spojení se neohlásí, přijatá data nad 1 KB se zahodí, `dns_tmr()` se nevolá (DNS bez timeoutu) | **hotovo (14b):** TCPSTATUS bajt 1 = stav (0 nečinné, 1 připojuje, 2 připojeno, 3 selhalo, 4 zavřela protistrana), bajt 0 dál 0/1; příjem 16 KB s řízením toku okna TCP; DNS limit 5 s, spojení 10 s; TCPSEND bez místa v lwIP → chyba 5 |
 | — | reset počítače nezavře TCP | zachovat (shoda), NET místnost se opouští podle větve |
 
 **Co na DPI nebude** (vrací ERROR jako neznámý příkaz): GDGSYNC 0Bh, USART 70–72h, MOUNT 10h pro mechaniky Sharpu

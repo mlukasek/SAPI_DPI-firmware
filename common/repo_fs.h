@@ -48,3 +48,6 @@ void repo_fs_execute(const repo_req_t *req, repo_res_t *res);
 
 // Call from the core 0 main loop as often as possible: runs a pending request.
 void repo_service(void);
+
+// Core 0: TCP and DNS commands 80h-89h (common/net.c); the default in repo_fs.c answers NOT_IMPLEMENTED.
+void repo_net_execute(const repo_req_t *req, repo_res_t *res);

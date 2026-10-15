@@ -233,6 +233,12 @@ static void dir_next(uint8_t dir_cmd, repo_res_t *res) {
     }
 }
 
+// network commands, step 14b (common/net.c); without it: not implemented
+void __attribute__((weak)) repo_net_execute(const repo_req_t *r, repo_res_t *res) {
+    (void)r;
+    res->err_code = REPO_ERR_NOT_IMPLEMENTED;
+}
+
 // ---- the commands ----
 
 void repo_fs_execute(const repo_req_t *r, repo_res_t *res) {
@@ -391,7 +397,11 @@ void repo_fs_execute(const repo_req_t *r, repo_res_t *res) {
         break;
 
     default:
-        res->err_code = REPO_ERR_NOT_IMPLEMENTED;
+        if (r->cmd >= 0x80 && r->cmd <= 0x89) {
+            repo_net_execute(r, res);                   // TCP and DNS: common/net.c (weak default below)
+        } else {
+            res->err_code = REPO_ERR_NOT_IMPLEMENTED;
+        }
     }
     res->flags = dir_open ? REPO_ST_DIR : 0;
 }

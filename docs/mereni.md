@@ -460,3 +460,15 @@ Martin: místo zastavení Z80 v dalším cyklu (`devio_hold`) chce WAIT přímo 
 | **`CYW43_NONE_PM`** (nastavit znovu po připojení) | **1–22 ms, průměr 2 ms**, 0 ztrát |
 
   Nastavení před připojením nestačí, připojení vrátí výchozí úsporný režim.
+
+## 2026-10-15: TCP a DNS pro Repository API (14_net, část 14b)
+
+`common/net.c` (jádro 0, lwIP), příkazy 80h–89h jako Unicard. Test z konzole příkazem `tget` přes protokol, stejnými
+příkazy jako program na Z80:
+- `tget www.sapi.cz /`: DNSREQ/DNSRES 95.129.97.74 za 21 ms (podruhé z cache 0 ms), TCPOPEN → TCPSTATUS `01 02`
+  za 20–22 ms, TCPSEND HTTP GET (délka | 8000h), TCPRECV po 253 B: **5 326 B za 57–77 ms**, HTTP 200.
+- **Řízení toku:** `tget www.sapi.cz /sapi/pdf/zrmd-1.pdf`, Content-Length 51 295 B (curl to potvrzuje), přijato
+  51 569 B (s hlavičkou) za 180 ms, nic ztraceno (buffer 16 KB, okno TCP otevírá až TCPRECV).
+- `neexistuje.invalid` → DNSRES stav 3 (UNKNOWN_HOST) za 34 ms.
+- Odmítnuté spojení (192.168.1.1:1, RST) → TCPSTATUS `00 03` (selhalo), v originálu nerozlišitelné.
+- Neexistující adresa (192.168.1.254) → po 10 s TCPSTATUS `00 03`. Vlastní limit, lwIP by SYN opakovalo déle.

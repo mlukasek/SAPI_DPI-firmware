@@ -17,7 +17,8 @@
 | 13d_repo_files, 2. část | hotovo 2026-10-15: soubory (OPEN, čtení, zápis, SEEK, TRUNC, SYNC, CLOSE, TELL, SIZE), stránka 4 KB, zastavení Z80 při zápisu přes hranici stránky (`devio_hold`); ze Z80 8 KB tam a zpět bez chyby, RDY nejdéle 8,1 ms |
 | 13e_dpi_com | hotovo 2026-10-15: `cpm/dpi.c` → `DPI.COM` (INFO, DIR, CD, PWD, GET, PUT, DEL, REN, MD), přenos do CP/M XMODEMem (`tools/xmodem_send.py`, `DOCPM10.COM`), ovládání z PC `tools/cpm_run.py` |
 | 14_net, část 14a | hotovo 2026-10-15: Wi-Fi (`common/wifi`, `common/ini`) spolu s Repository API při 250 MHz, WIFISTATUS 93h, INFO bit Wi-Fi, úsporný režim vypnutý (ping průměr 2 ms) |
-| **14b, 14c** | **další**: TCP/DNS 80–89 (originál Unicard, opravy), NET A0–A9 (relay přes WebSocket api.mzpico.com, volitelně TCP) |
+| 14_net, část 14b | hotovo 2026-10-15: TCP/DNS 80–89 (`common/net.c`), stav spojení v TCPSTATUS bajtu 1, řízení toku, limity DNS 5 s a spojení 10 s; HTTP GET 51 KB bez ztráty |
+| **14c** | **další**: NET A0–A9 podle `docs/net.md` (relay přes WebSocket api.mzpico.com, volitelně TCP); rozhodnout REVD „M“ kvůli BomberNet |
 | potom | 15_config (`/DPI/DPI.INI`, přesun hesla do `SECRET.INI`), 16+ emulace karet |
 | 14_net | TCP/DNS 80–89 a NET A0–A9 (relay `tcp` nebo `ws`) |
 | 15_config | `DPI.INI` podle domluveného `konfigurace.md` |

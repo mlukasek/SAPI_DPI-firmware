@@ -63,6 +63,15 @@ static const struct { uint8_t cmd; const char *fmt; } fs_cmds[] = {
     {0x52, ""},         // TRUNC
     {0x53, ""},         // SYNC
     {0x54, ""},         // CLOSE
+    {0x80, ""},         // TCPSTATUS     (network commands: common/net.c, step 14b)
+    {0x81, "BBBB"},     // TCPIP
+    {0x82, "BB"},       // TCPPORT
+    {0x83, ""},         // TCPOPEN
+    {0x84, ""},         // TCPCLOSE
+    {0x85, "X"},        // TCPSEND: WORD length (bit 15 = push), then the data
+    {0x86, "BB"},       // TCPRECV: WORD max
+    {0x88, "S"},        // DNSREQ
+    {0x89, ""},         // DNSRES
 };
 
 #define CMD_OPEN  0x50
@@ -377,6 +386,17 @@ static bool __not_in_flash_func(data_out)(uint8_t v) {
         st.buf[st.len++] = v;
         st.count--;
         st.fmt_pos++;
+    } else if (f == 'X') {              // TCPSEND: WORD length (bit 15 = push now), then that many bytes
+        st.buf[st.len++] = v;
+        st.count--;
+        if (st.len >= 2) {
+            uint16_t n = (uint16_t)((st.buf[0] | st.buf[1] << 8) & 0x7FFF);
+            if (n > 252) {              // the Unicard read past its buffer here (unicard.md Q9)
+                fail(REPO_ERR_BAD_PARAM);
+                return true;
+            }
+            if (st.len >= 2u + n) st.fmt_pos++;
+        }
     } else {                            // 'S'
         if (v >= 0x20) {
             st.buf[st.len++] = v;
