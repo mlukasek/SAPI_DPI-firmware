@@ -118,6 +118,10 @@ Kroky 01–08 zůstanou, jak jsou (výuka, ověřené).
 
 ## Otevřené otázky
 
+- **ČEKÁ NA MARTINA (2026-10-15):** vyzkoušet v CP/M na **klávesnici AND-1V** `DPI DIR /DPITEST` a
+  `DPI GET žába.txt`. Přes COM17 česká písmena nedojdou: BIOS ECMON v `DSMIN` dělá `ANI 7FH`, ž (DAh) → Z.
+  Projde KOI-8čs2 z klávesnice až do argumentů programu? (CCP převádí řádek na velká písmena.)
+
 - **SAPI po některých resetech zatuhne ve smyčce nad UART DSM-1V (port 11h)**, 2026-10-15 dvakrát: po vypnutí
   a zapnutí a po `rtl` z DPI-1L. Prověřit: souvisí to s DPI-1L (pulz /RTL z Pico 100 ms, PicoROM 300 ms; stav
   DCD na COM17)? Zkusit sérii resetů přes `rtl` a přes PicoROM a porovnat. Viz `docs/mereni.md`.
