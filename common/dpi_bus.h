@@ -41,10 +41,15 @@ void dpi_bus_init_passive(void);
 // Read all bus pins at once (bit n = GPn), masked to GP0..GP22.
 uint32_t dpi_bus_read(void);
 
-// true if SAPI is powered and out of reset: /RES high AND not both /IOR and /IOW low.
-// /RES alone is not enough (measured 2026-10-15): with SAPI powered off its driver (74LS125 on JPR-1V) is
-// unpowered, the input floats and on our RP2350 A2 (erratum E9) it can read 1. The strobes have 10k pull-ups
-// that are unpowered then, they read 0; a running Z80 never pulls both low at once.
+// Is SAPI powered and out of reset? /RES alone is not enough (measured 2026-10-15, docs/mereni.md):
+//  - power-off: /RES falls, but 4.5 ms later its unpowered driver (74LS125 on JPR-1V) lets it float and the
+//    input reads 1; /IOR and /IOW keep reading 1 for another 1.2-2.9 s on their 10k pull-ups;
+//  - power-on: /RES floats high for ~1 ms before the power-on reset pulls it low.
+// The lines with 1k pull-ups on JPR-1V (/INT0|/HOLD on GP19 and RDY) fall within 4.5 ms of power-off and rise
+// first at power-on. "Running" therefore means, continuously for at least 200 ms:
+//   /RES high AND (GP19 high OR RDY high) AND NOT (/IOR and /IOW both low)
+// Start the monitor once (a 1 ms repeating timer); until then dpi_bus_sapi_running() returns false.
+void dpi_bus_monitor_start(void);
 bool dpi_bus_sapi_running(void);
 
 // Print one line with all signals decoded, e.g.

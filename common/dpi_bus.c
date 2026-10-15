@@ -34,11 +34,41 @@ uint32_t dpi_bus_read(void) {
     return gpio_get_all() & DPI_BUS_MASK;
 }
 
-bool __not_in_flash_func(dpi_bus_sapi_running)(void) {
+#define RUNNING_STABLE_US 200000
+
+static repeating_timer_t monitor_timer;
+static volatile bool monitor_on;
+static volatile uint32_t ok_since_us;       // 0 = condition not met at the last check
+
+static inline bool __not_in_flash_func(running_now)(void) {
     uint32_t pins = gpio_get_all();
     bool res_high = (pins >> DPI_PIN_RES) & 1u;
+    bool powered = ((pins >> DPI_PIN_INT_HOLD) & 1u) || ((pins >> DPI_PIN_RDY) & 1u);   // 1k pull-ups alive
     bool strobes_both_low = !((pins >> DPI_PIN_IOR) & 1u) && !((pins >> DPI_PIN_IOW) & 1u);
-    return res_high && !strobes_both_low;
+    return res_high && powered && !strobes_both_low;
+}
+
+static bool monitor_callback(repeating_timer_t *t) {
+    (void)t;
+    if (running_now()) {
+        if (ok_since_us == 0) {
+            ok_since_us = time_us_32() | 1u;    // never 0 while valid
+        }
+    } else {
+        ok_since_us = 0;
+    }
+    return true;                            // keep repeating
+}
+
+void dpi_bus_monitor_start(void) {
+    if (!monitor_on) {
+        monitor_on = add_repeating_timer_ms(1, monitor_callback, NULL, &monitor_timer);
+    }
+}
+
+bool __not_in_flash_func(dpi_bus_sapi_running)(void) {
+    uint32_t since = ok_since_us;
+    return monitor_on && running_now() && since != 0 && (time_us_32() - since) >= RUNNING_STABLE_US;
 }
 
 static inline unsigned bit(uint32_t pins, uint pin) {

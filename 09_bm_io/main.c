@@ -22,6 +22,7 @@
 #include "sniffer.h"
 #include "console.h"
 #include "bm.h"
+#include "hardware/structs/pads_bank0.h"
 
 #define CAPTURE_MAX 4096
 #define TEST_PORT   0xB1      // free port (docs/porty.md), written by bmtest
@@ -261,6 +262,42 @@ static void cmd_pwatch(uint32_t seconds) {
     printf("done\n");
 }
 
+// Diagnostics for /RES (GP21) reading 0 after SAPI power-on although the bus /RES is high (Saleae):
+// print the pad register, then switch the input buffer off and on again and read the pin before and after.
+static void cmd_resdiag(void) {
+    uint32_t pad = pads_bank0_hw->io[DPI_PIN_RES];
+    printf("GP21 pad register %08lX: IE=%lu OD=%lu PUE=%lu PDE=%lu SCHMITT=%lu ISO=%lu DRIVE=%lu SLEW=%lu\n",
+           (unsigned long)pad,
+           (unsigned long)((pad & PADS_BANK0_GPIO0_IE_BITS) != 0), (unsigned long)((pad & PADS_BANK0_GPIO0_OD_BITS) != 0),
+           (unsigned long)((pad & PADS_BANK0_GPIO0_PUE_BITS) != 0), (unsigned long)((pad & PADS_BANK0_GPIO0_PDE_BITS) != 0),
+           (unsigned long)((pad & PADS_BANK0_GPIO0_SCHMITT_BITS) != 0), (unsigned long)((pad & PADS_BANK0_GPIO0_ISO_BITS) != 0),
+           (unsigned long)((pad & PADS_BANK0_GPIO0_DRIVE_BITS) >> PADS_BANK0_GPIO0_DRIVE_LSB),
+           (unsigned long)((pad & PADS_BANK0_GPIO0_SLEWFAST_BITS) != 0));
+    printf("GPIO function %u, dir %s\n", (unsigned)gpio_get_function(DPI_PIN_RES), gpio_get_dir(DPI_PIN_RES) ? "out" : "in");
+    uint32_t ior_before = 0;
+    io_cycle_t c;
+    sniffer_flush();
+    absolute_time_t end = make_timeout_time_ms(100);
+    while (!time_reached(end)) {
+        if (sniffer_poll(&c, true, true)) {
+            ior_before++;
+        }
+    }
+    printf("/RES reads %u, I/O cycles on the bus in 100 ms: %lu%s\n", pin_level(DPI_PIN_RES), (unsigned long)ior_before,
+           (!pin_level(DPI_PIN_RES) && ior_before) ? "  <- contradiction: the Z80 runs, so /RES must be high" : "");
+    gpio_set_input_enabled(DPI_PIN_RES, false);
+    sleep_us(100);
+    gpio_set_input_enabled(DPI_PIN_RES, true);
+    sleep_us(100);
+    printf("after input buffer off/on: /RES reads %u\n", pin_level(DPI_PIN_RES));
+    gpio_set_input_hysteresis_enabled(DPI_PIN_RES, false);
+    sleep_us(100);
+    printf("Schmitt trigger off: /RES reads %u\n", pin_level(DPI_PIN_RES));
+    gpio_set_input_hysteresis_enabled(DPI_PIN_RES, true);
+    sleep_us(100);
+    printf("Schmitt trigger on again: /RES reads %u\n", pin_level(DPI_PIN_RES));
+}
+
 static void cmd_rtl(void) {
     if (!pin_level(DPI_PIN_RES)) {
         printf("/RES is low: SAPI is off or already in reset, nothing to do\n");
@@ -297,6 +334,8 @@ static void execute(char *line) {
         cmd_snoop(n1, false);
     } else if (strcmp(cmd, "stats") == 0) {
         stats(true);
+    } else if (strcmp(cmd, "resdiag") == 0) {
+        cmd_resdiag();
     } else if (strcmp(cmd, "pwatch") == 0) {
         cmd_pwatch(n1);
     } else if (strcmp(cmd, "rtl") == 0) {
@@ -310,6 +349,7 @@ int main(void) {
     // Bus pins first: until now they are in the reset state (isolated, pull-down on).
     dpi_bus_init_passive();
     bm_init();
+    dpi_bus_monitor_start();    // "SAPI running" = conditions met continuously for 200 ms (common/dpi_bus.c)
 
     stdio_init_all();
     if (cyw43_arch_init() != 0) {

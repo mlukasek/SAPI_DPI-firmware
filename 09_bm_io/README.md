@@ -22,7 +22,8 @@ JP1/JP2 na DPI-1L v BM, JP3 na ARB-1C v AEN. Konzole na USB (COM14):
   - `bm_end()`: všechno zpět na vstupy, teprve pak /HOLD.
 
   Bit-bang z ARM, z RAM, s vypnutými přerušeními, prodlevy čítačem DWT.
-- **`dpi_bus_sapi_running()`:** /RES nestačí, při vypnutém SAPI čte 1 (plovoucí vstup, erratum E9).
+- **`dpi_bus_sapi_running()`:** /RES nestačí (při vypnutí po 4,5 ms plave a čte 1). „Běží“ = /RES = 1, GP19 nebo RDY
+  v H (pull-upy 1k na JPR-1V), /IOR a /IOW ne obě v L, a to nepřetržitě 200 ms (časovač každou 1 ms).
 
 ## Výsledky (2026-10-15, podrobně v `docs/mereni.md`)
 

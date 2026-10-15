@@ -148,10 +148,13 @@ Pico napájené z USB, SAPI vypnuto a po 20 s zapnuto (bez RESET), dvakrát. Pic
   - /RTL spadne po 2–3,5 s.
 - **Zapnutí:**
   - /HOLD a RDY naskočí první, za 0,1 ms se uvolní strobe;
-  - Saleae: **/RES v L 291 ms (power-on reset), pak H, Z80 běží** (/IOR 160 000×/s, zápisy ECMON);
-  - **Pico ale čte /RES = 0 dál, nejméně 55 s** (do konce záznamu), při prvním pokusu se opravilo až někdy později.
-    Příčina zatím neznámá (podezření: erratum E9 na RP2350 A2, nebo vliv náběhu +5 V na pad GP21).
+  - asi 0,85 ms čte Pico /RES = 1 (plave), než ho budič stáhne do power-on resetu;
+  - **/RES v L 291–292 ms** (power-on reset), pak H a Z80 běží. Pico i Saleae shodně, na milisekundu;
+  - /RES na sběrnici analogově (Saleae) **4,0–4,3 V** (výstup 74LS125), /HOLD a RDY 5,06 V; `resdiag`: pad GP21
+    nastavený správně (IE = 1, bez pull, Schmitt) a čte 1.
+- **Oprava omylu:** v prvním vyhodnocení jsem psal, že Pico po zapnutí čte /RES = 0 ještě desítky sekund. To byla
+  chyba mého filtru výpisu (grep schoval řádky s /RES = 1), Pico čte /RES správně.
 - **Důsledky:**
-  - `dpi_bus_sapi_running()` jen podle /RES a strobe je špatně: asi 1,2 s po vypnutí a asi 1 ms při zapnutí hlásí
-    „běží“. Opravit: přidat /HOLD (GP19, pull-up 1k na JPR-1V, spadne za 4,5 ms) a ustálení 200 ms;
-  - po zapnutí SAPI nelze spoléhat na /RES = 1 (bezpečný směr: Pico si myslí, že je reset, a nebudí).
+  - `dpi_bus_sapi_running()` jen podle /RES a strobe je špatně: asi 1,2–2,9 s po vypnutí a asi 1 ms při zapnutí
+    hlásí „běží“. Oprava: přidat /HOLD (GP19, pull-up 1k na JPR-1V, při vypnutí spadne za 4,5 ms) a ustálení 200 ms;
+  - pod CP/M jde RDY každých 317,6 ms asi na 130 µs do L (nejspíš čekání AND-1V při zápisu kurzoru do videopaměti).
