@@ -222,9 +222,14 @@ Chybové kódy v bajtu 2: 6 jiná verze hry, 7 místnost neexistuje nebo je pln�
 
 ## 8a. Další rozhodnutí pro DPI (2026-10-15)
 
-- **Jména souborů v UTF-8** (jako MZPico, FatFs `FF_LFN_UNICODE 2`). ASCII jména jsou všude stejná. Česká písmena
-  přijdou do Z80 jako dva bajty, ale jméno zůstane jednoznačné a lze ho poslat zpět. Záznam FILINFO: hlavní jméno
-  max. 31 bajtů. Delší jméno: v záznamu bude krátké jméno 8.3 (jako Unicard u LFN nad 32 znaků).
+- **Jména souborů v KOI-8čs2** (změněno Martinem 2026-10-15, původně UTF-8). Tuto znakovou sadu má SAPI-1 na C0–FFh
+  (AND-1V, AND-1Z, DBS-1A, tiskárny; `SAPIemu/docs/desky/AND-1V.md:28`), česká jména jsou tedy na SAPI hned správně.
+  - DPI převádí KOI-8čs2 ↔ Unicode (FatFs ukládá LFN stejně v UTF-16). Program na SAPI nic nepřevádí.
+  - Převodní tabulka se převezme z `SAPIemu/src/core/charset.cpp` (C0–FFh podle znakového generátoru).
+  - Jméno se znakem, který v KOI-8čs2 není (např. ü, emoji): v záznamu bude krátké jméno 8.3. Stejně se naloží se
+    jménem delším než 31 bajtů (jako Unicard u LFN nad 32 znaků).
+  - Příkazy 01h ASCII a 02h SHASCII mají dál význam Unicardu (převod obsahu souborů a textových výstupů pro Sharp),
+    jména jsou vždy v KOI-8čs2.
 - **Architektura:**
   - **jádro 1** jen obsluhuje porty: rychlá smyčka, RDY, odpovědi z připravených dat a z cache;
   - **jádro 0** je jediný vlastník FatFs (SD), sítě, USB a konzole. Jádro 1 mu pošle požadavek a drží WAIT,
@@ -261,7 +266,7 @@ do Unicardu s NOBOMIM. Sloupec „DPI“ je návrh, kde rozhraní rozhodnutí po
 
 ## 10. Klient a testy pro DPI (rozhodnuto 2026-10-15)
 
-1. **Program pod CP/M** (z88dk `zcc +cpm`, pracovně `UC.COM`: `dir`, `cd`, `get`, `put`, `del`, `ren`, `md`, `info`…),
+1. **Program pod CP/M** (z88dk `zcc +cpm`, **`DPI.COM`** podle karty: `dir`, `cd`, `get`, `put`, `del`, `ren`, `md`, `info`…),
    ovladatelný z konzole CP/M na AND-1V i na sériové konzoli COM17 (`tools/load.py --reset serial`).
 2. **Příkazy v konzoli DPI (USB)**, které pošlou stejné sekvence do obsluhy Repository API uvnitř Pico. Slouží
    k testu bez SAPI a k ladění.

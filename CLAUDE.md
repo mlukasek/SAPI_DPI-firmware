@@ -32,7 +32,7 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
     **B0h/B1h**.
   - Chybové kódy a rozšíření **MZPico 90–9Ah, A0–A9h** převzít jako rozhraní (NET přes `api.mzpico.com`, hraní
     napříč platformami), kód MZPico ne.
-  - Klient: program pod CP/M (z88dk) + příkazy konzole DPI pro test bez SAPI.
+  - Klient: `DPI.COM` pod CP/M (z88dk) + příkazy konzole DPI pro test bez SAPI. Jména souborů v KOI-8čs2.
   - Konfigurace v `/DPI` (`DPI.INI`, `SECRET.INI` skrytý před Repository API, `LOG.TXT`).
   - DSM-1 i přes druhý virtuální COM port (2× CDC). Propojky trvale v BM.
 - **Další: `13_repo`**: rámec portových zařízení (`common/devio`, jádro 1, RDY jako krok 05) + Repository API na

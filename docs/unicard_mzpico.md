@@ -35,7 +35,7 @@ Důvody jsou citované z dokumentů MZPico, kde nějaké uvádějí.
 | REVD | `00 1A 03 typ` | `major minor 4Dh('M') deska` | identifikace MZPico; „MZIX still detects“ |
 | REV | `MZ800 v0.26` | `MZPico <ver> Deluxe/Frugal` | — |
 | Svazky a cesty | jeden svazek, GETCWD `/…` | `sd:`, `flash:`, `cloud:`; GETCWD `sd:/…`; CHDIR mění svazek; `0:` = flash | klienti čekající `/` uvidí `sd:` |
-| Kódování jmen | CP852 | CP437 + UTF-8 | — |
+| Kódování jmen | CP852 | CP437 + UTF-8 | — (DPI: KOI-8čs2, sada SAPI) |
 | SharpASCII | převody (s chybou směru, Q4) | převod Sharp → ASCII z mz800emu na vstupu (opačně než originál), zápis do souboru bez převodu | — |
 | FILINFO | LFN se nezapíše (Q2) | LFN max. 31 znaků, 8.3 z `altname` nebo jména | oprava |
 | READDIR | vše, `..` od FatFs | skrývá HID/SYS, vlastní `..` v podadresářích, filtr SETSORT | „so the explorer's Back entry is present“. SETSORT platí do RESET, program spuštěný z exploreru dostane filtrované READDIR. |
