@@ -102,7 +102,7 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
   - `dpi_net`: `ini`, `wifi`, `net` (TCP/DNS 80–89h), `netgame` (NET A0–A9h), `config` (`/DPI/DPI.INI`);
   - `dpi_usb`: `usb` (konzole + SD karta jako USB disk + reset, vlastní `usb/tusb_config.h`);
   - `dpi_cards`: emulované karty, `i8255`, `pmd32`, `dpp1`, `ide_disk`, `ide1`, `dsm1`, `tcpser`, `tape`, `ramdisk`,
-    `systime`, `rtc72421`, `cards`; `dpi_ntp`: `ntp`.
+    `systime`, `rtc72421`, `rpd1`, `cards`; `dpi_ntp`: `ntp`.
   Nové funkce přímo do `firmware/` a `common/` (žádné nové složky kroků), popis do `docs/funkce/` nebo
   `docs/karty/`, testy pro Z80 do `tests/z80/`. Staré kroky: `archiv/kroky/` (lokálně) nebo tag `kroky-01-21`.
   Archivní kroky se na místě nepřeloží (`../common` ukazuje jinam): `git worktree add ../dpi-kroky kroky-01-21`.
