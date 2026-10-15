@@ -159,8 +159,8 @@ s Unicardem NOBOMI. Popis je v README kroků `13a`–`16_usb`, `cpm/README.md` a
   `DPI GET žába.txt` ne: na příkazovém řádku se ž změní na Z. Příčina je v CP/M, ne v klávesnici: BDOS 2.2
   funkce 10 (čtení řádku, `RDBUF2` v `SAPI-karty/ZRMD-1/SRC/BDOS22.MAC`) dělá u každého znaku `AND 7FH`
   (DAh → 5Ah). Z příkazového řádku se tedy 8bitový znak do programu nedostane nikdy.
-  **Úkol (Martin):** DPI najde jméno i bez diakritiky a bez ohledu na velikost písmen (`DPI GET ZABA.TXT` →
-  `žába.txt`, při více shodách chyba), a `DPI.COM` hlásí chyby textem místo čísel (`GET: error 6 (FatFs 4)`).
+  **Hotovo 2026-10-15:** DPI najde jméno bez diakritiky (jen ASCII jméno, při více shodách FatFs 6), `DPI.COM`
+  hlásí chyby textem (`funkce/repository.md`).
 
 - **SAPI po některých resetech zatuhne ve smyčce nad UART DSM-1V (port 11h)**, 2026-10-15 dvakrát: po vypnutí
   a zapnutí a po `rtl` z DPI-1L. Prověřit: souvisí to s DPI-1L (pulz /RTL z Pico 100 ms, PicoROM 300 ms; stav

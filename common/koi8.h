@@ -16,3 +16,8 @@ size_t utf8_to_koi8(const char *in, uint8_t *out, size_t size);
 
 // Case-insensitive comparison of two KOI-8cs2 names of n bytes at most (ASCII and the Czech letters C0h-DFh / E0h-FFh).
 int koi8_ncasecmp(const uint8_t *a, const uint8_t *b, size_t n);
+
+// The same without the diacritics: a KOI-8cs2 letter counts as its ASCII base letter in upper case (z with caron = Z,
+// a with acute = A). CP/M gives programs only 7-bit command lines (BDOS AND 7FH), so ZABA.TXT must find zaba with marks.
+uint8_t koi8_plain(uint8_t c);
+int koi8_nplaincmp(const uint8_t *a, const uint8_t *b, size_t n);

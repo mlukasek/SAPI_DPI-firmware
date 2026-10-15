@@ -172,7 +172,16 @@ uint8_t usb_disk_state(void) {
 // 2026-10-15). Eject in Windows stops the whole USB device without telling the disk: the questions just end.
 #define PC_IDLE_MS 5000
 
+static volatile bool serial_on;
+
 void usb_poll(void) {
+    // A bus reset (USB plugged in after the start, Eject in Windows, a new enumeration) clears the whole state of
+    // TinyUSB (usbd.c configuration_reset), the SOF callback that moves the second CDC included: switch it on again
+    // whenever the device is mounted anew. (2026-10-15: the Pico started from the bus, USB came later, COM18 dead.)
+    static bool was_mounted;
+    bool mounted = tud_mounted();
+    if (mounted && !was_mounted && serial_on) tud_sof_cb_enable(true);
+    was_mounted = mounted;
     if (!lent) return;
     // last_cmd_ms first: the USB interrupt may set a newer time meanwhile, and "now - newer" would wrap to a huge
     // number (that returned the card in the middle of a copy, 2026-10-15)
@@ -317,7 +326,7 @@ void repo_sdcard_execute(const repo_req_t *r, repo_res_t *res) {
 #define RING 1024
 static uint8_t rx_ring[RING], tx_ring[RING];
 static volatile uint16_t rx_head, rx_tail, tx_head, tx_tail;   // head: written by the producer
-static volatile bool serial_on;
+// serial_on: above usb_poll
 
 void tud_sof_cb(uint32_t frame_count) {
     (void)frame_count;

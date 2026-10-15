@@ -61,6 +61,9 @@ static int qn;
 // statistics
 static volatile uint32_t reads, writes, misses, stall_us_max, stall_us_total;
 static uint32_t loads, ahead_loads, writebacks, load_us_max;
+static uint32_t load_errors, write_errors;
+static FRESULT last_error;
+static bool load_failed;                // the block the Z80 waits for could not be read
 static uint32_t miss_queued, miss_cold, miss_evicted, poll_gap_max, poll_last;   // why the Z80 had to wait
 static uint8_t was_loaded[NBLK / 8];    // blocks that have been in the cache: a miss on one was read ahead too early
                                         // or thrown out (the cache too small for the pattern)
@@ -100,7 +103,10 @@ static int __not_in_flash_func(slot_of)(uint32_t a) {
         }
         miss = b;
         dpi_unlock(&lock);
-        while (map[b] < 0 && !away) tight_loop_contents();     // core 0 loads it (the Z80 is in WAIT)
+        while (map[b] < 0 && !away) {   // core 0 loads it (the Z80 is in WAIT)
+            if (miss < 0) miss = b;     // core 0 could not (an SD card error): ask again, it tries once more
+            tight_loop_contents();
+        }
     }
 }
 
@@ -167,7 +173,11 @@ static bool write_back(int s) {
     UINT bw;
     FRESULT fr = f_lseek(&fil, (FSIZE_t)slot_blk[s] << BLK_SHIFT);
     if (fr == FR_OK) fr = f_write(&fil, data[s], BLK, &bw);
-    if (fr != FR_OK || bw != BLK) return false;
+    if (fr != FR_OK || bw != BLK) {
+        write_errors++;
+        last_error = fr;
+        return false;
+    }
     slot_saved[s] = gen;                // a write meanwhile leaves it changed: written again later
     writebacks++;
     return true;
@@ -205,7 +215,11 @@ static bool load(int b, bool ahead) {
     UINT br = 0;
     FRESULT fr = f_lseek(&fil, (FSIZE_t)b << BLK_SHIFT);
     if (fr == FR_OK) fr = f_read(&fil, data[s], BLK, &br);
-    if (fr != FR_OK) return false;
+    if (fr != FR_OK) {
+        load_errors++;
+        last_error = fr;
+        return false;
+    }
     if (br < BLK) memset(data[s] + br, 0xFF, BLK - br);
     t = time_us_32() - t;
     if (t > load_us_max) load_us_max = t;
@@ -233,15 +247,19 @@ void ramdisk_poll(void) {
     if (poll_last && now_us - poll_last > poll_gap_max) poll_gap_max = now_us - poll_last;
     poll_last = now_us;
     int32_t m = miss;
-    if (m >= 0) {                       // the Z80 waits: first of all
+    static uint32_t retry_at;           // after an SD card error: not in every pass (the card's time-outs would
+    if (m >= 0 && (!load_failed || (int32_t)(now_us - retry_at) >= 0)) {   // starve USB and the rest of the loop)
         bool queued = false;
         for (int i = 0; i < qn; i++) if (queue[i] == m) queued = true;
         if (queued) miss_queued++;
         else if (was_loaded[m >> 3] & (1u << (m & 7))) miss_evicted++;
         else miss_cold++;
         load(m, false);
-        if (miss == m) miss = -1;
+        load_failed = map[m] < 0;
+        if (load_failed) retry_at = now_us + 100000u;   // it stays asked for, tried again in 100 ms
+        else if (miss == m) miss = -1;
     }
+    if (load_failed) return;            // no read-ahead or write-back while the card fails
     while (touch_tail != touch_head) {  // the Z80 entered a block: read ahead of it
         int b = touch[touch_tail % TOUCH];
         touch_tail++;
@@ -396,5 +414,8 @@ void ramdisk_print(void) {
     printf("  misses: %lu still in the read-ahead queue, %lu loaded before and evicted, %lu never loaded; "
            "longest main loop pass %lu us\n", (unsigned long)miss_queued, (unsigned long)miss_evicted,
            (unsigned long)miss_cold, (unsigned long)poll_gap_max);
-
+    if (load_errors || write_errors) {
+        printf("  SD card errors: %lu reads, %lu writes failed, the last FatFs %d\n", (unsigned long)load_errors,
+               (unsigned long)write_errors, last_error);
+    }
 }

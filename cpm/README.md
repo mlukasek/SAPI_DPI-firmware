@@ -15,6 +15,7 @@ DPI SDCARD [PC|SAPI]         kde je SD karta; do PC jako USB disk; zpět pro SAP
 ```
 
 - Jména na SD jsou v KOI-8čs2 (znaková sada SAPI). `DIR` je ukazuje česky.
+- Chyby píše textem s kódem, např. `GET: file not found (FatFs 4)`, `CD: path not found (FatFs 5)`.
 - **CCP převede příkazový řádek na velká písmena.** Soubory, které CP/M vytvoří na SD, mají proto velká jména.
   FAT na velikosti písmen při hledání nezáleží.
 - **Česká písmena na příkazovém řádku CP/M nedojdou nikdy,** ani z klávesnice AND-1V (Martin 2026-10-15): BDOS 2.2

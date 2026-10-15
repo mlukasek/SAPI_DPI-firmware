@@ -64,6 +64,9 @@ readonly=0
 
 ## Pozor
 
+- Když čtení bloku ze SD selže, Z80 čeká dál a DPI to zkouší znovu po 100 ms; `zrd` ukáže počty chyb SD a poslední
+  FatFs. (Dřív se jádro 1 zaseklo navždy, 2026-10-15, `docs/mereni.md`.)
+
 - Příkaz `stats` (počty přístupů za 1 s) zastaví na sekundu hlavní smyčku. Kdo pak čeká na blok, čeká i on (měřeno:
   0,92 s). Totéž zapůjčení a vrácení SD karty (asi 0,1 s).
 

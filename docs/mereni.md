@@ -808,3 +808,29 @@ Emulovaná ZRD-1V na 60h s obrazem `/RAMDISK/RD68.BIN` (kopie `/ZRMD/ZRD000.BIN`
 - RAM disk během dema: 3 220 884 čtení, 854 bloků načtených dopředu, 5 chybějících bloků (3 dřív vyhozené z cache,
   2 poprvé čtené), Z80 čekal celkem 24,8 ms, nejdéle 7,0 ms. Načtení bloku ze SD nejdéle 4,7 ms.
 - Hlavní smyčka DPI během dema nejdéle: Wi-Fi 7,7 ms, karty 6,7 ms.
+
+## 2026-10-15 noc: hledání jmen bez diakritiky, texty chyb, dvě chyby (RAM disk, druhý USB port)
+
+**Hledání bez diakritiky** (`common/koi8.c` `koi8_plain`, `common/repo_fs.c` `look_up`):
+- Z konzole DPI: `rget /DPITEST/ZABA.TXT` a `/dpitest/zaba.txt` → `žába.txt`; `LODZ.TXT` → `Łódź.txt`.
+- **Chyba první verze:** `rput /DPITEST/žaba.txt` přepsal `žába.txt` (jméno s diakritikou se také zjednodušilo na ZABA).
+  Oprava: bez diakritiky se hledá jen jméno celé v ASCII (tak přijde z příkazového řádku CP/M). `žába.txt` obnoven
+  příkazem `fixture`. Pak `žaba.txt` vznikl jako nový soubor a `ZABA.TXT` → FatFs 6 (nejednoznačné), `žaba.txt`
+  smazán (`repo 31`).
+- Z CP/M (COM18, nový `DPI.COM`): `DPI GET /DPITEST/ZABA.TXT` → `žába.txt` 21 B, `DPI GET /DPITEST/LODZ.TXT` →
+  `Łódź.txt` 22 B, `DPI GET /DPITEST/NEXISTUJE.TXT` → „GET: file not found (FatFs 4)“, `DPI CD /NENI` →
+  „CD: path not found (FatFs 5)“.
+
+**Chyba RAM disku (zaseknutí jádra 1):** při posílání `DPI.COM` XMODEMem na emulovaný A: (RD60.BIN) se přenos zastavil
+na paketu 97/99, pak watchdog `devio` odpovídal FFh. Debug Probe: jádro 1 v `slot_of` (`ramdisk.c`), čekalo na blok.
+Příčina: `load()` ze SD selhalo, `ramdisk_poll` přesto zrušilo požadavek (`miss = -1`) a jádro 1 čekalo navždy.
+Oprava: požadavek trvá, dokud blok není načtený, jádro 1 ho při čekání obnoví, další pokus nejdřív za 100 ms (každý
+průchod by časovými limity SD zablokoval USB), počty chyb čtení a zápisu a poslední FatFs v `zrd`.
+- Po zásahu Debug Probe (halt, neúspěšný resume) a i po nahrání přes OpenOCD Windows hlásil „Device Descriptor Request
+  Failed“: SD karta byla v chybovém stavu a firmware na ni při startu čekal. Pomohlo úplné vypnutí (USB odpojit,
+  SAPI vypnout, pak zapnout). Proč SD selhala, se nezjistilo (čítače přibyly až potom); po restartu žádné chyby.
+
+**Chyba druhého USB portu (COM18 bez dat):** Pico naběhlo ze sběrnice a USB se připojilo až potom: DSM-1 odeslala
+535 znaků, z PC nic nepřišlo, `received 0`. TinyUSB při každém resetu sběrnice smaže `_usbd_dev` (`usbd.c`
+`configuration_reset`), tedy i zapnutý callback SOF, který přenáší druhý CDC. Oprava v `usb_poll`: po každém novém
+připojení (`tud_mounted` z 0 na 1) `tud_sof_cb_enable(true)`. Ověření přepojením kabelu: čeká na Martina.

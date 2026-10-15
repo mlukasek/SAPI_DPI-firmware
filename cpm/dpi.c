@@ -51,14 +51,28 @@ static void puts_param(const char *s)
     put(0);
 }
 
+/* error texts: the repository error (status byte 2) and, for 6, the FatFs result (byte 3) */
+static const char *const repo_err[] = {
+    "error", "not implemented", "bad parameter", "too long", "no file open", "busy", "SD card error", "cloud error"
+};
+static const char *const fatfs_err[] = {
+    "ok", "disk error", "internal error", "SD card not ready", "file not found", "path not found",
+    "invalid or ambiguous name", "access denied (read only, full, or not empty)", "already exists",
+    "invalid object", "write protected", "invalid drive",
+    "the SD card is on the PC (DPI SDCARD SAPI)", "no FAT file system", "format aborted", "timeout",
+    "file in use", "out of memory", "too many open files", "invalid parameter"
+};
+
 static int failed(const char *what)
 {
     status();
     if (st[0] & ST_ERROR) {
-        printf("%s: error %u", what, st[2]);
-        if (st[2] == 6 && st[3] == 12) printf(" (the SD card is on the PC: DPI SDCARD SAPI)");
-        else if (st[2] == 6) printf(" (FatFs %u)", st[3]);
-        printf("\n");
+        if (st[2] == 6 && st[3] < sizeof(fatfs_err) / sizeof(fatfs_err[0]))
+            printf("%s: %s (FatFs %u)\n", what, fatfs_err[st[3]], st[3]);
+        else if (st[2] < sizeof(repo_err) / sizeof(repo_err[0]))
+            printf("%s: %s (error %u)\n", what, repo_err[st[2]], st[2]);
+        else
+            printf("%s: error %u\n", what, st[2]);
         return 1;
     }
     return 0;

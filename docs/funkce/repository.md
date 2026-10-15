@@ -131,3 +131,14 @@ rin 0|1 [n], rout 0|1 <hex>, log [clear], status, stats, pins, rtl
 
 Česká jména v konzoli: terminál posílá UTF-8, konzole ho převede do KOI-8čs2 jako program na SAPI. Výstup
 `tools/dpi_console.py` ve Windows potřebuje `PYTHONIOENCODING=utf-8`.
+
+## Jména bez diakritiky (2026-10-15)
+
+Příkazový řádek CP/M je jen 7bitový (BDOS 2.2 funkce 10 dělá `AND 7FH`), česká jména tedy z CP/M napsat nejdou.
+`look_up` proto zkouší postupně: přesné jméno, jméno v KOI-8čs2 bez ohledu na velikost písmen, a nakonec **jméno bez
+diakritiky** (`koi8_plain`: ž → Z, á → A, Ł → L). Poslední krok jen:
+- pro jméno celé v ASCII (jméno s diakritikou se myslí přesně tak: nový `žaba.txt` nesmí přepsat `žába.txt`);
+- když pasuje jediný soubor. Víc shod = FatFs 6 (FR_INVALID_NAME), `DPI.COM` píše „invalid or ambiguous name“.
+
+`DPI GET ZABA.TXT` tak najde `žába.txt`. Platí to i pro zápis: `DPI PUT ZABA.TXT` přepíše `žába.txt` (stejně jako
+`README.TXT` přepíše `readme.txt`).

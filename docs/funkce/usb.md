@@ -76,3 +76,9 @@ předběžné.
 | soubor zapsaný Windows, čtený přes DPI | stejný součet bajtů (4 MB i 1 MB zapsaný těsně před `sdcard sapi`) |
 | `DPI SDCARD PC`, `DPI DIR`, `DPI SDCARD SAPI`, `DPI SDCARD` ze Z80 | půjčeno, chyba 6 s vysvětlením, vráceno, stav |
 | „Vysunout“ ve Windows | zařízení odebráno celé; DPI si kartu vzalo samo po 5 s („the PC stopped asking“) |
+
+## Druhý COM port po novém připojení USB (2026-10-15)
+
+TinyUSB při resetu sběrnice (USB zapojené až po startu Pico, „Vysunout“, nová enumerace) smaže svůj stav včetně
+callbacku SOF, který přenáší druhý CDC. `usb_poll` ho proto po každém novém připojení zapne znovu. Bez toho COM18
+po zapojení kabelu k už běžícímu DPI nepřenášel nic.

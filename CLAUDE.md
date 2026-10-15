@@ -93,7 +93,11 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
   (konzole COM18: nástroje s `--com COM18` / `--port COM18`), na 60h emulovaná ZRD-1V (`/RAMDISK/RD68.BIN` = Bad
   Apple, `RD60.BIN` = záloha disku A:). Bad Apple z emulace plynule, hudba sedí. `[bench] ports=JPR-1V:00-02,
   MPH-1V:50-57`, `write=RAM-1V:63`. Po krátkém vypnutí ECMON zavádí smetí z 003Bh: `load.py --boot 3` (nebo 1).
-  BDOS 2.2 maskuje příkazový řádek na 7 bitů: úkoly hledání bez diakritiky a texty chyb v `DPI.COM`.
+  BDOS 2.2 maskuje příkazový řádek na 7 bitů: **hotovo** hledání bez diakritiky (`look_up`, jen ASCII jména) a texty
+  chyb v `DPI.COM`. Opraveno: zaseknutí jádra 1 v `ramdisk.c slot_of` po chybě SD; druhý CDC (COM18) mrtvý po
+  připojení USB k běžícímu DPI (SOF znovu v `usb_poll`). **Čeká:** ověřit přepojením USB, že COM18 jede dál.
+  Emulovaný A: je teď `/RAMDISK/RD60.BIN` (kopie disku A:, s novým `DPI.COM`). Zásah Debug Probe (halt) může
+  nechat USB mrtvé: pak USB odpojit, SAPI vypnout, zapnout, zapojit.
 - **Další** (pořadí v `docs/plan_faze2.md`): `[bench]`, `[bus] dram`, karty na skutečných adresách, bus master
   v hlavním firmwaru. z88dk: `E:\SAPI_GIT\Tools\z88dk`, v2.4.
 - **Vyřešeno:** „zatuhnutí“ nad portem 11h po resetu = konzole CP/M na DSM-1V, když je COM17 otevřený (DCD).

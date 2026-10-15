@@ -42,8 +42,13 @@ static bool get_cwd(char *out, size_t size) {
     return f_getcwd(out, (UINT)size) == FR_OK;
 }
 
+static bool ambiguous;                  // the last resolve() met a name without diacritics that fits several entries
+
 // Find the real name of one path component in directory 'dir_path' (UTF-8, "0:/..."): the exact name first, then
-// an entry whose KOI-8cs2 form (also cut to 31 bytes) equals 'koi_name'. Returns false if there is none.
+// an entry whose KOI-8cs2 form (also cut to 31 bytes) equals 'koi_name' without regard to case, and at last one that
+// equals it also without the diacritics (ZABA.TXT finds zaba with marks: CP/M command lines are 7-bit). That last one
+// only for a name in plain ASCII, and only if a single entry fits: several (ZABA, zaba with marks, ...) are ambiguous,
+// nothing is taken. Returns false if there is none.
 static bool look_up(const char *dir_path, const char *utf8_name, const uint8_t *koi_name, char *real, size_t size) {
     static char full[PATH_MAX_UTF8];
     snprintf(full, sizeof(full), "%s%s%s", dir_path, dir_path[strlen(dir_path) - 1] == '/' ? "" : "/", utf8_name);
@@ -67,13 +72,32 @@ static bool look_up(const char *dir_path, const char *utf8_name, const uint8_t *
         }
     }
     f_closedir(&d);
-    return found;
+    bool ascii = true;                  // only a 7-bit name is looked up without diacritics: a name with marks is meant
+    for (size_t i = 0; i < klen; i++) { // as it is (a new file "zaba" with other marks must not overwrite this one)
+        if (koi_name[i] >= 0x80) ascii = false;
+    }
+    if (found || !ascii || f_opendir(&d, dir_path) != FR_OK) {
+        return found;
+    }
+    int fits = 0;                       // without the diacritics
+    while (f_readdir(&d, &fno) == FR_OK && fno.fname[0]) {
+        static uint8_t k[256];
+        size_t n = utf8_to_koi8(fno.fname, k, sizeof(k));
+        if ((n == klen && koi8_nplaincmp(k, koi_name, n) == 0) ||
+            (n > NAME_FIELD - 1 && klen == NAME_FIELD - 1 && koi8_nplaincmp(k, koi_name, NAME_FIELD - 1) == 0)) {
+            if (!fits++) snprintf(real, size, "%s", fno.fname);
+        }
+    }
+    f_closedir(&d);
+    if (fits > 1) ambiguous = true;
+    return fits == 1;
 }
 
 // KOI-8cs2 path from the Z80 -> absolute FatFs path "0:/A/B" with the real names. '.' and '..' are resolved here.
 // A component that does not exist (MKDIR, RENAME target) is kept as it was given. Returns false if the path is bad.
 static bool resolve(const uint8_t *koi_path, char *out, size_t size) {
     static char cwd[PATH_MAX_UTF8];
+    ambiguous = false;
     const uint8_t *p = koi_path;
     if (p[0] == '0' && p[1] == ':') {
         p += 2;                         // "0:" drive prefix, accepted as the Unicard
@@ -127,6 +151,7 @@ static bool is_protected(const char *path) {    // never rename or delete these
 // ---- results ----
 
 static void fatfs(repo_res_t *res, FRESULT fr) {
+    if ((fr == FR_NO_FILE || fr == FR_NO_PATH) && ambiguous) fr = FR_INVALID_NAME;     // several fit without diacritics
     res->ff_res = (uint8_t)fr;
     if (fr != FR_OK) res->err_code = REPO_ERR_FATFS;
 }

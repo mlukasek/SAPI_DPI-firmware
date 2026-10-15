@@ -121,6 +121,26 @@ static uint8_t fold(uint8_t c) {
     return c;
 }
 
+uint8_t koi8_plain(uint8_t c) {
+    if (c >= 'a' && c <= 'z') return (uint8_t)(c - 0x20);
+    if (c < 0xC0) return c;
+    uint16_t cp = koi[c - 0xC0];
+    char b = 0;
+    if (cp >= 0xC0 && cp < 0x100) b = base_c0[cp - 0xC0];
+    else if (cp >= 0x100 && cp < 0x180) b = base_100[cp - 0x100];
+    if (b >= 'a' && b <= 'z') b = (char)(b - 0x20);
+    return b && b != '_' ? (uint8_t)b : c;      // not a letter (semigraphics, signs): itself
+}
+
+int koi8_nplaincmp(const uint8_t *a, const uint8_t *b, size_t n) {
+    for (size_t i = 0; i < n; i++) {
+        uint8_t x = koi8_plain(a[i]), y = koi8_plain(b[i]);
+        if (x != y) return x < y ? -1 : 1;
+        if (x == 0) return 0;
+    }
+    return 0;
+}
+
 int koi8_ncasecmp(const uint8_t *a, const uint8_t *b, size_t n) {
     for (size_t i = 0; i < n; i++) {
         uint8_t x = fold(a[i]), y = fold(b[i]);
