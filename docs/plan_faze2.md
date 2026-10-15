@@ -49,6 +49,17 @@ Rozhodnutí Martina 2026-10-15:
 - pořadí: rámec a Repository, konfigurace, karty;
 - propojky JP1/JP2 trvale v BM (software SAPI přerušení karet nepoužívá).
 
+## BomberNet na SAPI (Martin 2026-10-16, priorita)
+
+Cíl: síťový BomberNet na skutečném SAPI s DPI-1L proti SAPIemu, webu mzpico.com (MZ-800), ZX, CPC, PC a komukoli
+přes relay `ws://api.mzpico.com/net`.
+- **A. SAPIemu:** síťovou část DPI-1L (Repository API + NET, bez emulace karet) udělá Claude SAPIemu podle
+  předávacího zadání [sapiemu_dpi.md](sapiemu_dpi.md) (s referenčními záznamy ze skutečné DPI-1L). Do `..\SAPIemu`
+  odsud nic nezapisovat.
+- **B. Hra:** nové repo `..\SAPI-BomberNet`: C jádro BomberNetu (submodul, stejný build a hashe), platforma SAPI
+  podle `SAPI-Bomberman/sapi/platform.asm` (CGA-1V, YM3812, 82C54, klávesnice), `uc_sapi.c` na B0h/B1h.
+- **C. Hraní** napříč platformami, pak na skutečném SAPI.
+
 ## Další plán (Martin 2026-10-15)
 
 Karty (pořadí):

@@ -20,6 +20,9 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
 
 ## Stav (2026-10-15) a další krok
 
+- **2026-10-16, priorita: BomberNet na SAPI** (`docs/plan_faze2.md` nahoře). Předávací zadání pro SAPIemu
+  `docs/sapiemu_dpi.md` (s referenčními bajty ze skutečné DPI-1L). Hra v novém repu `..\SAPI-BomberNet`.
+
 - **Fáze 1 (oživení) hotová**, kroky `01_hello` až `08_int`, tabulka v `docs/plan.md`. Všechny signály DPI-1L ověřené.
 - **Fáze 2** (`docs/plan_faze2.md`, tabulka stavu nahoře): hotové `common/`, `09_bm_io` (bus master), `10_zrd_read`
   (záloha ZRD-1V na SD a do PC, obsah = `SAPIemu/media/zrmd-1/ba-ramdisk.bin`), `11_zrd_write` (zápis ze SD i z PC).

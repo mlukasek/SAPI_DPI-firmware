@@ -835,3 +835,15 @@ průchod by časovými limity SD zablokoval USB), počty chyb čtení a zápisu 
 `configuration_reset`), tedy i zapnutý callback SOF, který přenáší druhý CDC. Oprava v `usb_poll`: po každém novém
 připojení (`tud_mounted` z 0 na 1) `tud_sof_cb_enable(true)`. **Ověřeno:** Martin přepojil USB kabel za běhu,
   COM18 pak oběma směry (`DIR DPI.COM`, `DPI INFO` přes `cpm_run.py --port COM18`), bez chyb SD.
+
+## 2026-10-16: referenční záznam NET pro SAPIemu
+
+Konzole DPI (`repo …`) proti `ws://api.mzpico.com/net`, druhý hráč `tools/net_peer.py join`. Celý záznam bajtů je
+v [sapiemu_dpi.md](sapiemu_dpi.md) §6.
+- Bez místnosti: REVD `00 02 44 01`, INFO `01 01 04 09 …`, WIFISTATUS 03, neznámý příkaz → ERROR 1, příkazy NET mimo
+  místnost → ERROR 8, chybné parametry → ERROR 10.
+- Hra 2 sloty × 2 bajty: CREATE → kód, JOIN druhého hráče, READY → seed, SEND a POLL obou slotů, MSG a RECV, HASH,
+  LEAVE (druhý hráč dostal `dropped`). Vše v pořádku.
+- **Pozor na build:** první pokus měl DPI build 0604h a `net_peer.py` build 1 → relay JOIN odmítla
+  (`error` 6 „build mismatch“), DPI pak hrála sama (produkční relay startuje i s jedním členem).
+- CREATE trvalo 0,5 s, při druhém pokusu 5,0 s (odezva relay).
