@@ -9,7 +9,19 @@
 | 10_zrd_read | hotovo 2026-10-15, záloha 4 MB za 8,6 s, shoda s `ba-ramdisk.bin` |
 | 11_zrd_write | hotovo 2026-10-15, 4 MB zapsáno a ověřeno za 16,2 s, z PC 50 KB/s |
 | 12_wifi (vedlejší krok) | hotovo 2026-10-15: scan, připojení k DomaciSit s heslem zadaným za běhu, DHCP, DNS |
-| **13_repo** | **další na řadě** (Repository API) |
+| Rozbor Unicard a karet | hotovo 2026-10-15: [unicard.md](unicard.md), [unicard_mzpico.md](unicard_mzpico.md), [emulace_karet.md](emulace_karet.md), návrh [konfigurace.md](konfigurace.md) |
+| **13_repo** | **další na řadě**: rámec portových zařízení (`common/devio`, jádro 1, RDY) + Repository API podle `unicard.md` |
+| 14_net | TCP/DNS 80–89 a NET A0–A9 (relay `tcp` nebo `ws`) |
+| 15_config | `DPI.INI` podle domluveného `konfigurace.md` |
+| 16+ | emulace karet, propojky v BM: PMD32-SD/DPP-1 (28–2Fh), IDE-1 (58–5Fh), DSM-1 telnet, RTC ZRMD-1 (70–7Fh), RAM disk 60h |
+
+Rozhodnutí Martina 2026-10-15:
+- základem Repository API je originál NOBOMI `unicard-mk3b` **včetně větve `net-bombernet`**; chyby, které správný
+  klient nepozná, opravit a nabídnout NOBOMIMU;
+- MZPico jen jako inspirace, kód ne;
+- síť: NET A0–A9 s volitelným transportem k relay (TCP nebo WebSocket) + TCP/DNS 80–89;
+- pořadí: rámec a Repository, konfigurace, karty;
+- propojky JP1/JP2 trvale v BM (software SAPI přerušení karet nepoužívá).
 
 ## Cíl
 
@@ -100,6 +112,11 @@ Kroky 01–08 zůstanou, jak jsou (výuka, ověřené).
 - **SAPI po některých resetech zatuhne ve smyčce nad UART DSM-1V (port 11h)**, 2026-10-15 dvakrát: po vypnutí
   a zapnutí a po `rtl` z DPI-1L. Prověřit: souvisí to s DPI-1L (pulz /RTL z Pico 100 ms, PicoROM 300 ms; stav
   DCD na COM17)? Zkusit sérii resetů přes `rtl` a přes PicoROM a porovnat. Viz `docs/mereni.md`.
+  **Hypotézy z rozboru 2026-10-15** ([emulace_karet.md](emulace_karet.md)): (a) ECMON zvolí sériovou konzoli,
+  protože terminál na COM17 drží DCD aktivní, a čeká na znak v `DSMIN` (`ECMONM.MAC:714-717`); (b) zámek MR na
+  DSM-1V (nastaví ho /RES, uvolní až čtení paměti). Zkusit reset s odpojeným terminálem na COM17.
+- **Délka WAIT a DRAM:** Z80 během WAIT neobčerstvuje paměť. Zjistit typ RAM na RAM-1V a JPR-1V a změřit nejdelší
+  WAIT Repository API (OPEN, READDIR).
 
 - Používá CP/M ZRD-1V i mimo boot (disk A:), a tedy může zálohu narušit souběžný přístup? (pravděpodobně ano,
   záloha jen v klidu)

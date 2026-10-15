@@ -50,6 +50,12 @@ Paměťové karty dekódující A15–A8 ruší své čekání při /IOR a /IOW,
 
 **Okno DPI B0–BFh, Repository API na B0h (příkaz/stav) a B1h (data).** Obojí nastavitelné v konfiguraci.
 
+Doplněno 2026-10-15 ([unicard.md](unicard.md), [emulace_karet.md](emulace_karet.md)):
+- Repository API obsadí **blok B0–B3h**: originální Unicard dekóduje 50–53h a 52h/53h zrcadlí 50h/51h.
+- Cíle emulace karet na jejich původních adresách (software je má napevno): DPP-1 + PMD32-SD **28–2Fh**,
+  IDE-1 **58–5Fh**, RTC ZRMD-1 **70–7Fh**, DSM-1 10h nebo 14h (po vypnutí kanálu DSM-1V), RAM disk 60–63h (po
+  přepojení fyzické ZRD-1V).
+
 ## Doporučení (podklad pro rozhodnutí)
 
 - **Repository API: B0h = příkaz/stav, B1h = data**, nastavitelné v konfiguraci (`dpi.ini`).

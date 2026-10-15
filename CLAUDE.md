@@ -23,11 +23,19 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
 - **Fáze 1 (oživení) hotová**, kroky `01_hello` až `08_int`, tabulka v `docs/plan.md`. Všechny signály DPI-1L ověřené.
 - **Fáze 2** (`docs/plan_faze2.md`, tabulka stavu nahoře): hotové `common/`, `09_bm_io` (bus master), `10_zrd_read`
   (záloha ZRD-1V na SD a do PC, obsah = `SAPIemu/media/zrmd-1/ba-ramdisk.bin`), `11_zrd_write` (zápis ze SD i z PC).
-- Vedlejší krok `12_wifi` hotový (Wi-Fi se připojí, heslo se zadává za běhu v Tera Termu).
-- **Další: `13_repo`**, Repository API z Unicardu (`..\MZPico-firmware\src\mz_devices\unicard.cpp`) na **B0h/B1h**
-  (rozhodnuto, `docs/porty.md`), s WAIT (RDY) jako krok 05, klient pro Z80 z MZPico (`external/manager/mz-comm.c`).
-- **Otevřená otázka:** SAPI po některých resetech zatuhne ve smyčce nad UART DSM-1V (port 11h), viz
-  `docs/plan_faze2.md`. Prověřit sérií resetů přes `rtl` a přes PicoROM.
+- Vedlejší krok `12_wifi` hotový (Wi-Fi se připojí, heslo za běhu nebo z `DPI.INI` na SD).
+- **Rozbor 2026-10-15:** `docs/unicard.md` (specifikace Repository API pro DPI), `docs/unicard_mzpico.md` (srovnání),
+  `docs/emulace_karet.md` (karty SAPI, propojky v BM stačí), návrh `docs/konfigurace.md` (k domluvě).
+- **Rozhodnutí Martina:** Repository API = originál NOBOMI `..\unicard-mk3b` **včetně větve `origin/net-bombernet`**
+  (bajt po bajtu, chyby nepozorovatelné správným klientem opravit a nabídnout NOBOMIMU). **MZPico jen inspirace,
+  žádný kód.** Síť: NET A0–A9 (relay přes TCP nebo WebSocket) + TCP/DNS 80–89. Propojky trvale v BM.
+- **Další: `13_repo`**: rámec portových zařízení (`common/devio`, jádro 1, RDY jako krok 05) + Repository API na
+  **B0–B3h** podle `docs/unicard.md`. Klient pod CP/M v z88dk (`E:\SAPI_GIT\Tools\z88dk`, v2.4, `zcc +cpm`).
+  Pak 14_net, 15_config (`DPI.INI`), 16+ emulace karet (pořadí v `docs/plan_faze2.md`).
+- **Otevřené otázky:** SAPI po některých resetech zatuhne ve smyčce nad UART DSM-1V (port 11h), hypotézy (DCD na
+  COM17, zámek MR) v `docs/plan_faze2.md`. Délka WAIT proti DRAM (typ RAM na RAM-1V/JPR-1V).
+- **Bezpečnost:** Repository API zpřístupní SAPI celou SD, tedy i `DPI.INI` s heslem. Před nasazením vyřešit
+  (návrh v `docs/konfigurace.md`: tajné údaje zvlášť a skryté).
 
 ## Kde co je
 
@@ -38,7 +46,9 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
 - `lib/no-OS-FatFS`: git submodul (microSD, FatFs). Po klonování `git submodule update --init`.
 - `z80/`: testovací ROM (pasmo). `tools/`: skripty na PC.
 - `docs/`: `plan.md` (fáze 1), `plan_faze2.md`, `mereni.md`, `casovani.md`, `pracoviste.md`, `porty.md` (mapa portů
-  všech karet SAPI-1).
+  všech karet SAPI-1), `unicard.md`, `unicard_mzpico.md`, `emulace_karet.md`, `konfigurace.md`.
+- Nástroje mimo repo: `E:\SAPI_GIT\Tools` (pasmo, z88dk v2.4, debugprobe). Reference: `..\unicard-mk3b` (originál
+  Unicardu, větev `origin/net-bombernet`), `..\MZPico-firmware`, `..\BomberNet` (relay a spec NET), `..\SAPIemu`.
 - Hardware a pravidla pro firmware: `..\SAPI_DPI-1L\docs\navrh.md`. Emulátor: `..\SAPIemu` (dokumentace, modely karet),
   spouštět jen release `..\SAPIemu-release\` (alpha 0.5.0).
 

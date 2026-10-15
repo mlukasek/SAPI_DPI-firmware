@@ -1,0 +1,231 @@
+# Repository API Unicardu na DPI (specifikace)
+
+Rozbor 2026-10-15. Popisuje protokol repozitáře **MZFREPO** z originální Unicard mk3 (Bohumil Novacek, NOBOMI)
+tak, aby ho DPI-1 a DPI-1L mohly implementovat shodně bajt po bajtu. Rozdíly proti MZPico jsou v
+[unicard_mzpico.md](unicard_mzpico.md).
+
+**Zdroj pravdy:** `E:\SAPI_GIT\unicard-mk3b` (fork `github.com/mlukasek/unicard-mk3b`, fw v3.0.26).
+- Větev `main`: `c4a6e22 Initial copy commit` (2026-09-26). Čísla řádků v tomto dokumentu jsou z ní, pokud není
+  uvedeno jinak. `C:` = `src/emu_MZFREPO.c`.
+- Větev **`origin/net-bombernet`**, **základ pro DPI** (rozhodnutí Martina 2026-10-15):
+  - `d00afe3` (Martin Lukášek, 2026-09-26): NET A0–A9, INFO 95h, stavový bit 6 IN_PROGRESS, chybový kód v bajtu 2
+    (`src/emu_NET.c/.h`);
+  - `22db28b` (nobomi, 2026-09-27): oprava SEEK a TELL.
+- Hlavička protokolu v kódu: `C:54-460` (česky). Kde se kód s hlavičkou rozchází, platí kód. Takové místo je
+  označené **[kód ≠ popis]**.
+- Licence: **GPLv2 nebo pozdější** (`C:1-18`, © 2009 Michal Hucik, © 2012 Bohumil Novacek). Lze převzít do
+  firmwaru DPI pod GPLv3 s uvedením autorů.
+
+## 1. Porty a WAIT
+
+| Unicard (MZ-700/800/1500) | DPI | Zápis (OUT) | Čtení (IN) |
+|---|---|---|---|
+| 50h | **B0h** | příkaz (CMD) | stav (STATUS) |
+| 51h | **B1h** | data (parametry, zápis do souboru) | data (výstup příkazu, adresář, čtení souboru) |
+| 52h | B2h | zrcadlo 50h | zrcadlo 50h |
+| 53h | B3h | zrcadlo 51h | zrcadlo 51h |
+
+- Originál dekóduje blok 4 portů a rozlišuje jen A0 (`interrupt.c:751`, `C:1746`, `C:2312`). DPI dělá totéž, port
+  je nastavitelný (výchozí B0h, okno DPI B0–BFh, viz [porty.md](porty.md)).
+- ZX Spectrum má 16bitové porty FF3Bh/FF7Bh. Na SAPI nemá smysl.
+- **Každý přístup na port drží Z80 ve WAIT**, dokud ARM operaci nedokončí (`irq_700.s:185-224`, `main.c:930-942`,
+  `main.c:1064-1065`). Platí to i pro příkazy s prací na SD (OPEN přečte hned 4 KB, MKDIR, SYNC…). Z80 tedy nikdy
+  nevidí stav „pracuji“. Po dokončení OUT je příkaz hotový (kromě síťových operací, ty běží na pozadí).
+- Čtení dat ze souboru má rychlou cestu v přerušení přímo z cache (`C:515-542`, `interrupt.c:1808-1817`).
+- STSR (03h) a GDGSYNC (0Bh) se vykonávají přímo v přerušení (`interrupt.c:752-757`).
+
+**Pro DPI:** WAIT přes RDY (krok 05). Z80 během WAIT neobčerstvuje DRAM, proto dlouhé operace krýt cache jako originál
+a délku WAIT změřit (otevřená otázka: typ RAM na RAM-1V a JPR-1V).
+
+## 2. Stav (čtení portu B0h)
+
+Čtyři bajty za sebou. Ukazatel `sts_pos` nuluje každý zápis příkazu (i STSR) a každý přístup na data pomalou cestou.
+Rychlá cesta (čtení souboru v přerušení) ho **nenuluje**. Pátý a další bajt je 00h. Kdo si není jistý, pošle STSR.
+
+| Bajt | Obsah |
+|---|---|
+| 0 | bit 0 čeká na parametry (PARAMRQ), bit 1 připraven výstup (DOUTRQ), bit 2 otevřený adresář, bit 3 otevřený soubor pro čtení, bit 4 pro zápis, bit 5 EOF (velikost ≤ pozice), **bit 6 IN_PROGRESS** (jen `net-bombernet`: NETCREATE/NETJOIN čeká na relay), bit 7 ERROR |
+| 1 | poslední příkaz; F0h po čtení ze souboru, F1h po zápisu. Po NEXT ukazuje 41h nebo 42h. |
+| 2 | při ERROR chybový kód (`main`: vždy 00h; `net-bombernet`: kód NET 6–11, jinak 00h); jinak při PARAMRQ volné místo v bufferu parametrů, při DOUTRQ zbývající bajty výstupu; jinak u otevřeného adresáře zbytek záznamu; jinak 0 |
+| 3 | FRESULT posledního volání FatFs (0 OK, 4 NO_FILE, 5 NO_PATH, 7 DENIED, 8 EXIST, 9 INVALID_OBJECT…, `ff.h:217-236`) |
+
+- ERROR popisuje vždy jen poslední operaci: nastaví se na začátku každého zápisu příkazu i dat a každého čtení dat
+  pomalou cestou, smaže se při úspěchu. STSR a GDGSYNC ho nemění.
+- Po zapnutí: 00 00 00 00.
+
+## 3. Parametry a výstup
+
+Fáze (`C:462-470`): DONE 0, PARAMRQ 1, DOUTRQ 2, interní START/PARAM/PARAMOK/WORK 3–6, `net-bombernet` přidává
+NETWAIT 7.
+
+**Parametry** (`InputParams`, `C:775-833`) se posílají za příkazem na datový port podle formátu příkazu:
+
+| Písmeno | Význam |
+|---|---|
+| `B` | jeden bajt bez převodu |
+| `S` | řetězec. Ukončí ho **libovolný bajt < 20h** (00h, 0Dh…). Prázdný řetězec = jen ukončovací bajt. V režimu SHASCII se znaky převádějí (viz Q4). |
+| `X` | jen TCPSEND: délka WORD (little endian, bit 15 = odeslat hned) a data |
+
+- Buffer má 255 B. Volné místo na začátku = 255 − počet `S`, takže stav bajt 2 ukazuje FFh, FEh nebo FDh. Když
+  dojde na 0, příkaz se zahodí s chybou (přetečení).
+- Vícebajtová čísla jsou little endian, IP adresa po bajtech od prvního oktetu.
+
+**Výstup** (`OutputData`, `C:737-762`): čtení datového portu vrací bajty výstupu, po posledním přejde fáze na DONE.
+Textové výstupy (REV, GETCWD) mají místo 00h na konci 0Dh a v režimu SHASCII se převádějí.
+
+**Přerušení příkazu:** každý známý příkaz přepíše rozpracovaný. STORNO (04h) jen nastaví DONE, soubory nezavírá.
+Neznámý příkaz nastaví ERROR, ale fázi nezmění [kód ≠ popis].
+
+## 4. Příkazy
+
+`str` = řetězec ukončený bajtem < 20h. Odkazy jsou do `C:` (větev `main`).
+
+| Kód | Název | Parametry | Výstup | Poznámky |
+|---|---|---|---|---|
+| 00 | RESET | – | – | SHASCII vypnout, `f_chdir("/")`, zavřít adresář i soubor (se zápisem cache) (`C:1526-1540`). **Klient ho má poslat na začátku**, stav repozitáře přežije reset počítače. |
+| 01 | ASCII | – | – | převody vypnuty (výchozí) |
+| 02 | SHASCII | – | – | převody Sharp ASCII zapnuty |
+| 03 | STSR | – | – | jen vynuluje ukazatel stavu |
+| 04 | STORNO | – | – | DONE, chyba smazána, soubory zůstanou otevřené |
+| 05 | REV | – | text, např. `MZ800 v0.26` + 0Dh | chyba Q6 |
+| 06 | REVD | – | 4 B: verze 0, revize 26 (1Ah), podtyp 3, typ počítače (0 MZ-800, 3 MZ-1500, 4 MZ-700, 5 MZ-2500, 6 ZX) | `version.h:22-27` |
+| 07 | BOOT | – | – | HW reset počítače (`main.c:803-829`). Klíč 55h/AAh plánovaný, neimplementovaný. |
+| 0B | GDGSYNC | hodnota v registru B (A8–A15), 4× | – | jen Sharp (videorežimy, synchronizace) |
+| 10 | MOUNT | B jednotka (0–3 FDD, 4 RAMdisk, 5 QD, 6 EMM, 7 SASI), str cesta | – | uloží cestu do `/unicard/fd0..3.cfg` apod. a obraz načte. Prázdná cesta = odpojit (vždy hlásí chybu, quirk). |
+| 11 | INTCALLER | – | 1 B: bit 0 FDC, bit 1 SIO RX, bit 2 SIO TX | zdroj přerušení Unicardu |
+| 20 | GETFREE | – | 8 B: DWORD sektorů celkem, DWORD volných | |
+| 21 | CHDIR | str | – | |
+| 22 | GETCWD | – | text, např. `/GAMES` + 0Dh, bez `0:` | |
+| 30 | STAT | str | záznam FILINFO 55 B | chyba Q2 |
+| 31 | UNLINK | str | – | neprázdný adresář = DENIED |
+| 32 | CHMOD | B atributy, B maska, str | – | 01 RDO, 02 HID, 04 SYS, 20 ARC |
+| 33 | UTIME | 6 B (ignorováno), str | – | [kód ≠ popis] datum a čas se berou z řetězce: `d.m.yyyy h:m:s jméno` nebo `yyyy-m-d h:m:s jméno`, rok 2000–2099 (`utils.c:78-118`) |
+| 34 | RENAME | str staré, str nové | – | umí přesun mezi adresáři |
+| 40 | MKDIR | str | – | |
+| 41 | READDIR | str adresář | proud záznamů FILINFO 55 B | zavře otevřený soubor; `.` vynechá, `..` vrací; konec = adresář se zavře (bit 2 zhasne) |
+| 42 | FILELIST | str adresář | text: `jméno[/]` 0Dh `velikost` 0Dh | velikosti ≥ 10⁸ chybně (Q8) |
+| 43 | NEXT | – | – | přeskočí zbytek záznamu a načte další |
+| 50 | OPEN | B režim, str cesta | – | režim FatFs: 01 READ, 02 WRITE, 04 CREATE_NEW, 08 CREATE_ALWAYS, 10 OPEN_ALWAYS, **20h = převod SharpASCII pro čtení/zápis dat**. Zavře adresář, přečte první 4 KB. |
+| 51 | SEEK | B režim (0 od začátku, 1 od konce, 2 vpřed, 3 vzad), DWORD | – | v `main` nefunkční (Q1), opraveno v `net-bombernet` |
+| 52 | TRUNC | – | – | zkrátí na aktuální pozici |
+| 53 | SYNC | – | – | zapíše cache |
+| 54 | CLOSE | – | – | zapíše cache a zavře; bez souboru OK |
+| 55 | TELL | – | DWORD pozice | |
+| 56 | SIZE | – | DWORD velikost | |
+| 60 | RTCSETD | B den, B měsíc, B rok−1980 | – | |
+| 61 | RTCSETT | B hod, B min, B s | – | |
+| 62 | RTCGETD | – | 3 B: D, M, R−1980 | |
+| 63 | RTCGETT | – | 3 B: H, M, S | |
+| 70–72 | USHELLON / USHELLOFF / USARTBPS | –/–/DWORD | – | sériový shell Unicardu |
+| 80 | TCPSTATUS | – | 10 B: připojeno (0/1), 0, WORD bajtů k přečtení (≤ 1024), IP (4 B), port (WORD) | jedno spojení, jen klient |
+| 81 | TCPIP | 4 B IP | – | |
+| 82 | TCPPORT | WORD | – | |
+| 83 | TCPOPEN | – | – | na pozadí; **vypne SHASCII** |
+| 84 | TCPCLOSE | – | – | **vypne SHASCII** |
+| 85 | TCPSEND | `X`: WORD délka (bit 15 = hned), data | – | funkční jen 1–252 B (Q9) |
+| 86 | TCPRECV | WORD max | WORD n, n bajtů (n ≤ 253) | |
+| 88 | DNSREQ | str jméno | – | na pozadí |
+| 89 | DNSRES | – | 5 B: stav (0 IDLE, 1 RESOLVING, 2 RESOLVED, 3 UNKNOWN_HOST, 4 BAD_ARGS), IP | |
+| **95** | **INFO** | – | 16 B: [0] = 1 revize rozšíření, [1] typ počítače, [2] = 0, [3] příznaky (bit 3 = NET), zbytek 0 | jen `net-bombernet`, kompatibilní s MZPico |
+| **A0–A9** | **NET** | viz §7 | | jen `net-bombernet` |
+| F0/F1 | INTGETC/INTPUTC | | | interní, objeví se jen ve stavu bajt 1 |
+
+## 5. Soubory, adresáře, cesty, znaky
+
+- **Jeden soubor a jeden adresář**, bez čísel handle. READDIR/FILELIST zavře soubor, OPEN zavře adresář.
+- **Datový port bez příkazu:**
+  - čtení: z otevřeného adresáře další bajt záznamu, jinak z otevřeného souboru další bajt (za EOF 00h bez chyby,
+    EOF ukazuje stavový bit 5), jinak 00h a ERROR;
+  - zápis: do otevřeného souboru, jinak ERROR.
+- **Cache:** 2× 4 KB s předčítáním další stránky (`C:48-52`, `C:529-552`). Zapsaná data jdou na SD až při změně
+  stránky, SYNC, CLOSE, TRUNC, RESET nebo READDIR. Ne při resetu počítače.
+- **Cesty:** FatFs R0.13a, `FF_FS_RPATH=2`: `/` i `\`, `.` a `..`, relativní od aktuálního adresáře, volitelně `0:`.
+  Délka omezená bufferem parametrů (u jednoho řetězce 253 znaků). Velká a malá písmena se nerozlišují.
+- **Jména:** LFN do 32 znaků (`FF_MAX_LFN=32`), kódová stránka **CP852** (`ffconf.h`, `FF_LFN_UNICODE=0`).
+- **Sharp ASCII** (`C:653-700`): tabulka 90h–C0h ↔ malá písmena a znaky, 80h ↔ `}`, 00h–5Dh beze změny, ostatní
+  na mezeru. `ToSHASCII` = ASCII → Sharp, `FromSHASCII` = Sharp → ASCII. Pro SAPI se nepoužije, ale DPI ho
+  implementuje kvůli shodě.
+
+## 6. Záznam FILINFO (READDIR, STAT), 55 B
+
+| Posun | Délka | Obsah |
+|---|---|---|
+| 0 | 4 | velikost (LE) |
+| 4 | 2 | datum: bity 15–9 rok−1980, 8–5 měsíc, 4–0 den |
+| 6 | 2 | čas: bity 15–11 hodina, 10–5 minuta, 4–0 sekunda/2 |
+| 8 | 1 | atributy: 01 RDO, 02 HID, 04 SYS, 10 DIR, 20 ARC |
+| 9 | 13 | krátké jméno 8.3 ukončené 00h (`altname`). **Prázdné**, pokud položka nemá LFN a jméno je čisté velké 8.3. |
+| 22 | 1 | délka hlavního jména |
+| 23 | 32 | hlavní jméno (LFN) ukončené 00h, podle popisu. V originálu se nezapisuje (Q2). |
+
+Záznam je `memcpy` prvních 22 B struktury `FILINFO` (`C:1120-1123`, `C:1320-1322`).
+
+## 7. NET (větev `net-bombernet`, kompatibilní s MZPico a BomberNet)
+
+Síťová hra přes relay: místnosti, sloty, vstupy pro snímky, zprávy. Spec: `BomberNet/docs/net-protocol.md`.
+- Unicard: spojení s relay přes **čisté TCP, JSON řádky, port 8766** (`network.cfg`: `NETRELAYADDR`,
+  `NETRELAYPORT`). MZPico: **WebSocket** `ws://<relay>/net?game=…`. Pro Z80 je API stejné.
+- CREATE a JOIN čekají na relay: fáze NETWAIT, stavový bit 6. Dokončí se při čtení stavu bajtu 0. Nový příkaz
+  čekání zruší. Reset počítače opustí místnost.
+
+| Kód | Název | Parametry | Výstup |
+|---|---|---|---|
+| A0 | STATUS | – | 8 B: stav, slot, členové, maska ready, rtt (MZPico 0), dostupné snímky, čekající zprávy, poslední chyba |
+| A1 | CREATE | 23 B: hra W, build W, sloty 1–4, bajty 1–4, délka, 16 B nastavení | kód místnosti (4 znaky) + 0Dh, slot |
+| A2 | JOIN | hra W, build W, str kód | 20 B: slot, sloty, bajty, délka nastavení, 16 B nastavení |
+| A3 | LEAVE | – | – |
+| A4 | READY | B | seed W, startovní snímek W (FFFFh/FFFFh = čeká se) |
+| A5 | SEND | snímek W + 4 B | – |
+| A6 | POLL | snímek W | dostupnost W + sloty × bajty |
+| A7 | HASH | snímek W, hash W | – |
+| A8 | MSG | komu, délka, 32 B | – |
+| A9 | RECV | – | 34 B: od koho (FFh = nic), délka, 32 B |
+
+Chybové kódy v bajtu 2: 6 jiná verze hry, 7 místnost neexistuje nebo je plná, 8 nejsme v místnosti, 9 není spojení,
+10 chybný parametr, 11 plný buffer (`emu_NET.h` ve větvi).
+
+## 8. Detekce karty
+
+- **REVD:** `OUT (B0h),06h`, stav musí být bajt 0 = 02h, bajt 1 = 06h, bajt 2 = 4, pátý bajt 00h. Pak 4 B dat.
+  Na SAPI nestačí test na FFh: JPR-1V u neobsazeného portu vrací poslední bajt sběrnice ([porty.md](porty.md)).
+- **INFO (95h):** rozšíření a příznak NET. Na Unicardu bez `net-bombernet` dá ERROR (neznámý příkaz).
+- Typ počítače v REVD bajt 3: pro SAPI navrhnout **nový kód** (např. 7) po domluvě s NOBOMIM.
+
+## 9. Chyby a zvláštnosti originálu a rozhodnutí pro DPI
+
+Zásada (Martin 2026-10-15): chování originálu bajt po bajtu. **Opravit tam, kde to správně napsaný klient nepozná.**
+Každou opravu nabídnout NOBOMIMU.
+
+| # | Chyba v originálu (`main`) | DPI |
+|---|---|---|
+| Q1 | SEEK posune jen ukazatel FatFs, ne pozici proudu; režimy 2/3 počítají od `f_tell` (`C:965-1005`) | **převzít opravu z `net-bombernet`** (`emu_REPODISC_seek`, od logické pozice) |
+| Q1b | TRUNC zkracuje na ukazateli FatFs (`C:2143-2153`) | opravit: zkrátit na logické pozici |
+| Q2 | LFN se do záznamu FILINFO nezapíše (pozůstatek starého API FatFs, `C:1091`, `C:1313`); bajty 23–54 obsahují starý obsah bufferu | opravit: hlavní jméno ukončené 00h, doplnit nulami, max. 31 znaků |
+| Q3 | rychlá cesta čtení souboru nepřevádí SharpASCII, nenuluje ukazatel stavu (`C:515-542`) | jedna cesta: převod podle režimu 20h vždy; ukazatel stavu nulovat jako pomalá cesta |
+| Q4 | parametry řetězců a zápis do souboru se v režimu SHASCII převádějí `ToSHASCII` místo `FromSHASCII` (`C:811`, `C:1852`) | opravit (Sharp → ASCII na vstupu). Na SAPI se SHASCII stejně nepoužije. |
+| Q5 | OPEN nezavře předchozí soubor (data v cache se ztratí) (`C:1011-1050`) | opravit: nejdřív CLOSE |
+| Q6 | REV zapisuje text na ukazatel `buf` místo do `buf_byte`; jako první příkaz po startu vrátí obsah flash (`C:2022`) | opravit: vždy `buf_byte` |
+| Q7 | zápis nekontroluje režim; zápis za 4 KB bez FA_READ selže (`C:1844-1880`, `C:594`) | opravit: zápis do souboru bez FA_WRITE = ERROR; cache nenačítat stránku, kterou zápis celou přepíše |
+| Q8 | velikost ≥ 100 000 000 ve FILELIST vypíše nesmysl (`long2dec`, `C:710-730`) | opravit |
+| Q9 | TCPSEND s délkou ≥ 253 skončí po 1 bajtu a pošle paměť za bufferem (`C:796-807`) | opravit: délka > 252 = ERROR |
+| Q10 | chyba `f_readdir` uprostřed adresáře nechá prázdný záznam a čtení jde za buffer (`C:1097-1101`) | opravit: zavřít adresář, ERROR |
+| Q11 | chybové kódy Unicardu jsou TODO, bajt 2 = 0 | zachovat 0 pro souborové příkazy (shoda), kódy NET podle větve. Vlastní kódy jen po domluvě. |
+| Q12 | komentář USARTBPS v `USARTshell.c` neodpovídá kódu | nepodstatné (USART na DPI není) |
+| Q13 | UTIME ignoruje binární bajty a parsuje řetězec | zachovat chování kódu (je to jediné funkční) |
+| Q14 | RTCSETD s rokem < 2000 přeteče | DPI: rok 1980–2099 bez přetečení |
+| — | TCP: neúspěšné spojení se neohlásí, přijatá data nad 1 KB se zahodí, `dns_tmr()` se nevolá (DNS bez timeoutu) | opravit: TCPSTATUS bajt 1 = 2 „spojení selhalo“ (návrh), řízení toku, timeout DNS |
+| — | reset počítače nezavře TCP | zachovat (shoda), NET místnost se opouští podle větve |
+
+**Co na DPI nebude** (vrací ERROR jako neznámý příkaz): GDGSYNC 0Bh, USART 70–72h, MOUNT 10h pro mechaniky Sharpu
+(později možná pro emulované karty SAPI, po domluvě s NOBOMIM). INTCALLER vrátí 00h.
+**BOOT 07h** provede reset SAPI přes /RTL.
+
+## 10. Referenční klient
+
+`unicard_manager_real/unicard_manager/unicard.asm`: ZX Unicard Manager v0.1 (c) 2013 NOBOMI, porty FF3Bh/FF7Bh.
+Používá RESET, ASCII, CHDIR, GETCWD, FILELIST, NEXT, OPEN, CLOSE. Postup:
+1. RESET, ASCII, CHDIR `/` + 00h;
+2. po posledním bajtu parametrů přečíst stav bajt 0 a otestovat bit 7;
+3. GETCWD: přečíst stav bajty 0–2, bajt 2 = počet, pak tolik bajtů dat (poslední 0Dh);
+4. FILELIST `.`: číst do bajtu < 20h, u adresářů poslat NEXT místo čtení velikosti;
+5. OPEN režim 01h, cesta + 0Dh, kontrola bitu 7, pak čtení po 512 B smyčkou `IN A,(C)`.
