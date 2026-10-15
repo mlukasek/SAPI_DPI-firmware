@@ -22,3 +22,14 @@ target_link_libraries(dpi_common INTERFACE
     hardware_gpio
     hardware_pio
 )
+
+# Port framework (from step 13b): emulated devices on Z80 ports, PIO + DMA table + core 1.
+#   target_link_libraries(<step> dpi_devio)
+add_library(dpi_devio INTERFACE)
+target_sources(dpi_devio INTERFACE ${CMAKE_CURRENT_LIST_DIR}/devio.c)
+pico_generate_pio_header(dpi_devio ${CMAKE_CURRENT_LIST_DIR}/devio.pio)
+target_link_libraries(dpi_devio INTERFACE
+    dpi_common
+    hardware_dma
+    pico_multicore
+)

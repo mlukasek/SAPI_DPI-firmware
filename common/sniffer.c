@@ -46,6 +46,17 @@ bool sniffer_poll(io_cycle_t *out, bool want_reads, bool want_writes) {
     return false;
 }
 
+bool __not_in_flash_func(sniffer_poll_raw)(uint32_t *pins) {
+    if (pio_sm_is_rx_fifo_empty(pio, sm)) {
+        return false;
+    }
+    if (pio_sm_is_rx_fifo_full(pio, sm)) {
+        overflows++;                // cycles may have been dropped meanwhile
+    }
+    *pins = pio_sm_get(pio, sm);
+    return true;
+}
+
 static void __not_in_flash_func(pio_irq_handler)(void) {
     if (pio_sm_is_rx_fifo_full(pio, sm)) {
         overflows++;                // the FIFO may have dropped cycles meanwhile

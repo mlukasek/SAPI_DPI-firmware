@@ -22,6 +22,10 @@ void sniffer_flush(void);
 // want_reads / want_writes: cycles of the other kind are taken from the FIFO and dropped.
 bool sniffer_poll(io_cycle_t *out, bool want_reads, bool want_writes);
 
+// Fast polling (runs from RAM, for core 1 of the port framework): one raw snapshot, bits 0-7 D0-D7,
+// 8-15 A0-A7, 16 /IOR (0 = read), 17 /IOW (0 = write). Counts overflows like the interrupt mode.
+bool sniffer_poll_raw(uint32_t *pins);
+
 // Interrupt mode: from now on every captured cycle is passed to 'callback' from a PIO interrupt,
 // so none is lost while the main loop is busy (USB, SD card). Do not call sniffer_poll() any more.
 // The callback runs in interrupt context: keep it short.

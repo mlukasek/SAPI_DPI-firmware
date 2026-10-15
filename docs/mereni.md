@@ -320,3 +320,23 @@ Saleae (`tools/wait_timing.py work/cap_rdy6..9`), čas na sběrnici:
 - Výpočet z Z80 (sestupná hrana automatického TW, asi 300 ns) sedí.
 - **Pro rámec 13b:** rozhodnutí „náš port“ a stažení RDY nejpozději asi 230 ns v čase PIO (rezerva 40 ns a víc).
   Při 2 MHz je času dvakrát víc.
+
+## 2026-10-15: rámec portů `common/devio` (13b_devio)
+
+PIO + DMA tabulka 256 portů + jádro 1, testovací zařízení IN B0h = čítač, OUT B1h = kontrola ozvěny (`porttest.bin`).
+- **CP/M, nic namapované:** `stats` 01h 12 896 čtení/s; Saleae 50 ms: 1 948 /IOR, všechny 616 ns, 0 s RDY.
+- **`test 100000`:** 100 000 ozvěn za 1 296 ms (77 152/s), 0 chybných, 1 přetečení snifferu (při startu: sniffer běžel
+  dřív než jádro 1).
+- **Saleae, 12 263 čtení B0h:** /IOR ↓ → RDY ↓ **136–160 ns** (termín 320 ns z 13a), RDY v L 424–656 ns (medián
+  544), RDY ↑ → /IOR ↑ 280–536 ns, /IOR 1 112–1 120 ns (bez WAIT 616 ns). Data stabilní nejméně 8 ns před uvolněním
+  RDY (Z80 je bere až na konci cyklu, nejméně 280 ns poté).
+- **Chyby nalezené testem:**
+  1. watchdog `since = now | 1`: `now - since` záporně, tedy jako obří `uint32_t` → 17 877 falešných zásahů za
+     1,3 s, 7 205 špatných ozvěn ze 100 000;
+  2. reset PIO watchdogem nechal pozdní odpověď jádra 1 v TX FIFO a PIO ji vzalo jako položku tabulky (218 špatných
+     ozvěn při `slow 200000`).
+  Oprava: watchdog nic neresetuje, odpoví FFh sám. Odpověď jen pod spinlockem a jen dokud trvá příznak čtení. Zásah
+  jen tehdy, když od začátku čekání nepřibylo zodpovězené čtení.
+- **`slow 200000`** (obsluha čeká 200 ms): watchdog odpověděl 233× (FFh), špatných ozvěn 231 (= ty FFh), Z80 jede asi
+  7 čtení/s. Po `slow 0`: `test 100000` opět 0 chyb.
+- **CP/M s namapovaným B0h/B1h:** 01h 12 895 čtení/s, Saleae 1 947 /IOR po 616 ns, 0 s RDY.
