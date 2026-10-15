@@ -6,3 +6,6 @@ build/
 __pycache__/
 # captures and other local results
 work/
+# never commit Wi-Fi passwords or other secrets
+*secret*
+wifi.local
