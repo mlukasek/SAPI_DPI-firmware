@@ -8,10 +8,14 @@ Why the reset: if the image changes while the Z80 runs from it, the Z80 executes
 moment and may overwrite RAM. On 2026-10-15 that wiped ECMON's signature (AA 55 00 at F792h) and its boot choice
 (003Bh); ECMON then stayed in its menu until 3 was chosen again (docs/mereni.md).
 Sequence: reset low, upload, reset z (SAPI starts the new image).
+PicoROM keeps the file name as the image name and refuses a long one ("payload too large", e.g.
+JPR-1ZI_ECMON_2k_IDE-1_Martin.bin, after the data went in): the image is uploaded from a copy with a short name.
 """
 import os
+import shutil
 import subprocess
 import sys
+import tempfile
 
 PICOROM = 'E:/SAPI_GIT/PicoROM/picorom.exe'
 NAME = 'SAPI_P28-01'
@@ -31,6 +35,11 @@ def main():
         image = os.path.join(Z80, arg + '.bin')
     if not os.path.exists(image):
         sys.exit('no image %s (assemble it with pasmo first)' % image)
+    stem = os.path.splitext(os.path.basename(image))[0]
+    if len(stem) > 15:                  # a short name for PicoROM
+        short = os.path.join(tempfile.mkdtemp(), stem[-15:] + '.bin')
+        shutil.copyfile(image, short)
+        image = short
     steps = [['reset', NAME, 'low'], ['upload', NAME, image, '16KBit'], ['reset', NAME, 'z']]
     for s in steps:
         r = subprocess.run([PICOROM] + s, capture_output=True, text=True)

@@ -32,17 +32,20 @@ Z80 ─ IN/OUT 28h-2Fh ─► jádro 1 (devio): 8255 kanálu 1 a 2 (common/i8255
 - Nastavení:
 
   ```ini
-  [card.pmd]
+  [card.dpp]
   type=DPP-1
   base=28h                ; 00h-38h po 8 (přepínač S1)
-  pmd_channel=2           ; ECMON a BIOS J. Bíby: kanál 2 (2Ch-2Fh)
-  pmd_card=/PMD32         ; složka se images.cfg
+  pmd_channel=2           ; PMD32-SD na kanálu 2 (2Ch-2Fh, ECMON a BIOS J. Bíby), 0 = nepřipojený
+
+  [pmd32]                 ; jednotka PMD32-SD (připojená k DPP-1, nebo od kroku 18 k IDE-1)
+  card=/PMD32             ; složka se images.cfg
   drive_a=1614.2MB        ; mechanika A = CP/M D:
   drive_b=1618_1.8SD      ; mechanika B = CP/M E:
   ;wp_a=1                 ; ochrana proti zápisu
   ```
 
-  Bez sekce (nebo s `enable=0`) je karta vypnutá. Mechanika A bez obrazu dostane výchozí obraz z `images.cfg`
+  Při vzniku kroku 17 bylo všechno v jedné sekci `[card.pmd]`. Krok 18 ji rozdělil, protože PMD32-SD jde připojit
+  i k IDE-1 (`common/cards.c`). Bez sekce karty (nebo s `enable=0`) je karta vypnutá. Mechanika A bez obrazu dostane výchozí obraz z `images.cfg`
   (řádek `*JMÉNO`), jako firmware po zapnutí.
 - **Změna mechaniky** příkazem H ze SAPI (`CD.COM` na RAM disku: `CD E:obraz`, `CD E!obraz` s ochranou) nebo z konzole se zapíše do `DPI.INI`,
   stejně jako originál do EEPROM.

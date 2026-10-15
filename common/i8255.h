@@ -1,5 +1,6 @@
 // Intel 8255 PPI (MHB8255A) as seen by the Z80, step 17. Modes 0, 1 and 2 of port A and modes 0 and 1 of port B,
-// ported from SAPIemu (src/chips/i8255.*, the same author's emulator). Nothing is wired to the pins: inputs read 1.
+// ported from SAPIemu (src/chips/i8255.*, the same author's emulator). Input pins: pins_a/b/c (FFh = nothing wired;
+// IDE-1 puts the IDE data bus there).
 // The peripheral side of the strobed modes (PMD32-SD on DPP-1) uses i8255_ack_a / i8255_strobe_a.
 // No locking here: the card (dpp1.c) holds its lock around every call, core 1 (Z80) and core 0 (device) share it.
 
@@ -14,8 +15,10 @@ typedef struct {
     uint8_t in_a, in_b;                 // strobed input latches (modes 1, 2)
     bool obf_a, ibf_a, inte1, inte2;    // port A handshake: output full, input full, interrupt enables
     bool obf_b, ibf_b, inte_b;          // port B mode 1
+    uint8_t pins_a, pins_b, pins_c;     // levels on the input pins (set by the peripheral, FFh = open)
 } i8255_t;
 
+void i8255_init(i8255_t *p);                    // power on: pins open (FFh), then reset
 void i8255_reset(i8255_t *p);                   // /RES: mode 0, all ports inputs
 uint8_t i8255_read(i8255_t *p, int reg);        // reg 0..3 = PA, PB, PC, control (reads FFh)
 void i8255_write(i8255_t *p, int reg, uint8_t v);

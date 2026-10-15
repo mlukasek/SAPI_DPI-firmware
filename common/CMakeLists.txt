@@ -88,13 +88,16 @@ target_link_libraries(dpi_usb INTERFACE
     pico_unique_id
 )
 
-# Emulated SAPI cards (from step 17): DPP-1 (2x 8255) with a PMD32-SD on core 0, configured in /DPI/DPI.INI.
+# Emulated SAPI cards (from step 17): DPP-1, IDE-1, PMD32-SD; configured in /DPI/DPI.INI (common/cards.h).
 #   target_link_libraries(<step> dpi_cards)
 add_library(dpi_cards INTERFACE)
 target_sources(dpi_cards INTERFACE
     ${CMAKE_CURRENT_LIST_DIR}/i8255.c      # 8255 as seen by the Z80 (from SAPIemu)
     ${CMAKE_CURRENT_LIST_DIR}/pmd32.c      # PMD32-SD floppy emulator (from SAPIemu, firmware v3.2)
-    ${CMAKE_CURRENT_LIST_DIR}/dpp1.c       # DPP-1 card: ports, DPI.INI [card.pmd]
+    ${CMAKE_CURRENT_LIST_DIR}/dpp1.c       # DPP-1 card: ports, DPI.INI [card.dpp]
+    ${CMAKE_CURRENT_LIST_DIR}/ide_disk.c   # IDE disk (from SAPIemu): registers on core 1, sectors on core 0
+    ${CMAKE_CURRENT_LIST_DIR}/ide1.c       # IDE-1 card: IDE 8255 + PMD32-SD 8255, DPI.INI [card.ide]
+    ${CMAKE_CURRENT_LIST_DIR}/cards.c      # all cards: init, poll, reset, console; the PMD32-SD unit [pmd32]
 )
 target_link_libraries(dpi_cards INTERFACE
     dpi_net

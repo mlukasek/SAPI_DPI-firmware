@@ -13,7 +13,10 @@ static inline bool strobed_in_a(const i8255_t *p) { return mode2_a(p) || (mode1_
 static inline bool strobed_out_a(const i8255_t *p) { return mode2_a(p) || (mode1_a(p) && !(p->ctrl & 0x10)); }
 static inline bool strobed_in_b(const i8255_t *p) { return (p->ctrl & 0x06) == 0x06; }
 
-#define PINS 0xFF                       // nothing drives the input pins
+void i8255_init(i8255_t *p) {
+    p->pins_a = p->pins_b = p->pins_c = 0xFF;
+    i8255_reset(p);
+}
 
 void __not_in_flash_func(i8255_reset)(i8255_t *p) {
     i8255_write(p, 3, 0x9B);
@@ -34,7 +37,7 @@ static uint8_t __not_in_flash_func(pc_value)(const i8255_t *p) {
         v |= p->inte2 ? 0x10 : 0;
         v |= intr_a(p) ? 0x08 : 0;
     } else if (mode1_a(p)) {
-        uint8_t io = (p->ctrl & 0x08) ? PINS : p->out_c;    // the two free upper lines, per D3
+        uint8_t io = (p->ctrl & 0x08) ? p->pins_c : p->out_c;    // the two free upper lines, per D3
         if (p->ctrl & 0x10) {           // input: PC5 IBF, PC4 INTE, PC3 INTR; PC6, PC7 free
             v |= p->ibf_a ? 0x20 : 0;
             v |= p->inte2 ? 0x10 : 0;
@@ -46,8 +49,8 @@ static uint8_t __not_in_flash_func(pc_value)(const i8255_t *p) {
         }
         v |= intr_a(p) ? 0x08 : 0;
     } else {                            // mode 0: upper half per D3, PC3 per D0
-        v |= (p->ctrl & 0x08) ? (PINS & 0xF0) : (p->out_c & 0xF0);
-        v |= (p->ctrl & 0x01) ? (PINS & 0x08) : (p->out_c & 0x08);
+        v |= (p->ctrl & 0x08) ? (p->pins_c & 0xF0) : (p->out_c & 0xF0);
+        v |= (p->ctrl & 0x01) ? (p->pins_c & 0x08) : (p->out_c & 0x08);
     }
     if (strobed_in_b(p)) {              // group B mode 1 input: PC2 INTE_B, PC1 IBF_B, PC0 INTR_B
         v |= p->inte_b ? 0x04 : 0;
@@ -58,7 +61,7 @@ static uint8_t __not_in_flash_func(pc_value)(const i8255_t *p) {
         v |= p->obf_b ? 0 : 0x02;
         v |= (p->inte_b && !p->obf_b) ? 0x01 : 0;
     } else {
-        v |= (p->ctrl & 0x01) ? (PINS & 0x07) : (p->out_c & 0x07);
+        v |= (p->ctrl & 0x01) ? (p->pins_c & 0x07) : (p->out_c & 0x07);
     }
     return v;
 }
@@ -70,13 +73,13 @@ uint8_t __not_in_flash_func(i8255_read)(i8255_t *p, int reg) {
             p->ibf_a = false;           // reading clears IBF
             return p->in_a;
         }
-        return (p->ctrl & 0x10) ? PINS : p->out_a;
+        return (p->ctrl & 0x10) ? p->pins_a : p->out_a;
     case 1:
         if (strobed_in_b(p)) {
             p->ibf_b = false;
             return p->in_b;
         }
-        return (p->ctrl & 0x02) ? PINS : p->out_b;
+        return (p->ctrl & 0x02) ? p->pins_b : p->out_b;
     case 2:
         return pc_value(p);
     default:

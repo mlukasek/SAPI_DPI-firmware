@@ -1,0 +1,22 @@
+// Emulated SAPI cards (from step 17): one place for the main program. Each card has a section in /DPI/DPI.INI;
+// without it the card is off.
+//   [card.dpp]  DPP-1, 2x 8255 (common/dpp1.c), PMD32-SD on channel 1 or 2
+//   [card.ide]  IDE-1, IDE disk + 8255 for a PMD32-SD (common/ide1.c)
+//   [pmd32]     the PMD32-SD unit: its "SD card" folder and drives A-D; connected to the DPP-1 or the IDE-1
+// The Z80 side of every card runs on core 1 (devio), files and protocols on core 0 (cards_poll).
+
+#pragma once
+
+#include <stdbool.h>
+#include "i8255.h"
+#include "dpi_lock.h"
+
+void cards_init(void);                  // after config_load and devio_init, before devio_start
+void cards_poll(void);                  // main loop
+void cards_reset(void);                 // SAPI reset (/RES)
+void cards_print(void);                 // console 'cards'
+void cards_pmd_command(char *args);     // console 'pmd [list | mount <A-D> <image> [wp] | eject <A-D>]'
+
+// The PMD32-SD unit (one, like the real one with one cable): the card whose 8255 it is connected to calls this.
+// Reads [pmd32]. false if it is connected to another card already.
+bool pmd32_connect(i8255_t *ppi, dpi_lock_t *lock, const char *where);

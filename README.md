@@ -97,7 +97,8 @@ Licence: GPLv3 (`LICENSE`), stejně jako hardware. Kód převzatý z Unicardu (G
 | 15_config | `/DPI/DPI.INI`, `SECRET.INI`, `LOG.TXT`, GETCONFIG/SETCONFIG | ověřeno |
 | 16_usb | SD karta jako USB disk pro PC (`DPI SDCARD PC/SAPI`) | ověřeno |
 | 17_dpp1 | první emulovaná karta: DPP-1 s PMD32-SD (28–2Fh), disky D: a E: v CP/M | ověřeno v SAPI |
-| 18+ | další karty (IDE-1, DSM-1, RTC, RAM disk), pořadí v `docs/plan_faze2.md` | **další na řadě** |
+| 18_ide1 | IDE-1: disk IDE (B:, C:) z obrazu na SD, PMD32-SD i na IDE-1 | ověřeno v SAPI |
+| 19+ | další karty (DSM-1, RTC, RAM disk), pořadí v `docs/plan_faze2.md` | **další na řadě** |
 
 ## Poznámky
 

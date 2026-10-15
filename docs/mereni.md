@@ -584,3 +584,24 @@ pmd_channel=2, pmd_card=/PMD32, drive_a=1614.2MB, drive_b=1618_1.8SD` (jako sest
   Kopírování 24 MB pak prošlo celé.
 - Windows při připojení disku čtou asi 15 400 sektorů (7,5 MB), při 680 KB/s to trvá asi 11 s. Skripty proto
   musí čekat, až je disk opravdu přístupný.
+
+## 2026-10-15: IDE-1 s diskem IDE (18_ide1)
+
+`common/ide_disk.c`, `common/ide1.c`, `common/cards.c`. `DPI.INI` převedené přes `sdcard pc` (PowerShell/Python):
+`[card.pmd]` → `[card.dpp]` + `[pmd32]`, nová `[card.ide]` (image `/IDE/SAPI_HDD.IMG`, create_mb 128, pmd 0).
+- **Nový obraz:** „IDE: created 0:/IDE/SAPI_HDD.IMG, 128 MB (856 ms)“ (`f_expand` + E5h do adresářů 16 slotů).
+- **Boot** (ECMON pro DPP-1, volba 3): „PMD32-SD OK“, **„INIT HDD DPI-1L IDE disk“**, „OFFSET B: 0000H, C: 0200H“.
+  BIOS při startu udělá 263 strobů (reset, IDENTIFY).
+- **CP/M:** `DIR B:` → No File, `STAT B:` i `STAT C:` → 8168K. `PIP B:=A:DPI.COM`, `B:DPI INFO` se spustí z B:.
+  `PIP C:=D:BASCOM.COM` (z PMD32-SD na IDE) v pořádku.
+- **Rychlost** (32 KB `BASCOM.COM`, odečtena režie `cpm_run` 2,04 s): čtení C: → A: 1,24 s (26 KB/s), zápis A: → B:
+  2,73 s (12 KB/s). Na SD: 528 načtení (nejvýš 2,1 ms), 163 zápisů (nejvýš 4,1 ms), 0 chyb. Asi 2× rychlejší než
+  PMD32-SD (BIOS čte IDE po slovech bez handshaku po bajtech).
+- **Trvalost:** po zapůjčení SD karty PC („SD card lent“, obraz zavřený) a návratu i po resetu SAPI jsou na B: a C:
+  stejné soubory.
+- **PMD32-SD přes IDE-1** (5Ch–5Fh): `[card.dpp] pmd_channel=0`, `[card.ide] pmd=1`, v PicoROM
+  `JPR-1ZI_ECMON_2k_IDE-1_Martin.bin` ze SAPIemu (proti `ECMON_2k_Martin.bin` z PicoROM se liší 12 bajty; ten je
+  shodný s DPP variantou SAPIemu). Boot „PMD32-SD OK“, `DIR D:` a `DIR E:*.COM` v pořádku (126 sektorů), DPP-1 kanál 2
+  zůstal v CW 9Bh. Pak vráceno (ECMON pro DPP-1, PMD32-SD na DPP-1) a ověřeno.
+- **`tools/rom.py`:** PicoROM odmítla dlouhé jméno obrazu („ParameterSet rom_name … payload too large“), data se ale
+  nahrála. `rom.py` teď nahrává z kopie s krátkým jménem.

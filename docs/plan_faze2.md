@@ -21,8 +21,9 @@
 | 14_net, část 14c | hotovo 2026-10-15: NET A0–A9 (`common/netgame.c`), WebSocket na api.mzpico.com ověřen s druhým hráčem na PC (`tools/net_peer.py`); REVD zůstává „D“, NET v INFO bit 08h. TCP s řádky JSON i WebSocket ověřené také proti lokální `relay.py` |
 | 15_config | hotovo 2026-10-15: `common/config` (`/DPI/DPI.INI` výchozí s komentáři, `[bus] [repo] [net]`, `LOG.TXT`), heslo přesunuto z `/DPI.INI` do `/DPI/SECRET.INI` přejmenováním, GETCONFIG 92h / SETCONFIG 99h (komentáře zůstávají), Repository API ověřené ze Z80 na C0h |
 | 16_usb | hotovo 2026-10-15: `common/usb` (CDC + reset + MSC), SD karta půjčená PC jako USB disk (`sdcard pc/sapi`, `DPI SDCARD [PC|SAPI]`, SDCARD B0h), 676/742 KB/s, „Vysunout“ ve Windows pozná DPI podle ticha 5 s |
-| 17_dpp1 | hotovo 2026-10-15: první emulovaná karta, DPP-1 s PMD32-SD (28–2Fh, `common/i8255`, `pmd32`, `dpp1` převzaté ze SAPIemu). ECMON/CP/M: „PMD32-SD OK“, D: a E: z obrazů v `/PMD32`, čtení 11 KB/s, zápis 5 KB/s (limit je BIOS). `[card.pmd]` v `DPI.INI`. |
-| **18+** | **další:** IDE-1 (58–5Fh), DSM-1 (telnet a druhý CDC na `common/usb`), RTC ZRMD-1 (70–7Fh), RAM disk 60h. S tím `[bench]` a `[bus] dram` v `DPI.INI`. |
+| 17_dpp1 | hotovo 2026-10-15: první emulovaná karta, DPP-1 s PMD32-SD (28–2Fh, `common/i8255`, `pmd32`, `dpp1` převzaté ze SAPIemu). ECMON/CP/M: „PMD32-SD OK“, D: a E: z obrazů v `/PMD32`, čtení 11 KB/s, zápis 5 KB/s (limit je BIOS). |
+| 18_ide1 | hotovo 2026-10-15: IDE-1 (58–5Fh), disk IDE z obrazu `/IDE/SAPI_HDD.IMG` (128 MB, vytvoří se), B: a C: v CP/M, čtení 26 KB/s, zápis 12 KB/s; PMD32-SD jde připojit k DPP-1 i k IDE-1 (ověřeno s ECMON pro IDE-1). `DPI.INI`: `[card.dpp]`, `[card.ide]`, `[pmd32]`, `common/cards.c`. |
+| **19+** | **další:** DSM-1 (telnet a druhý CDC na `common/usb`), RTC ZRMD-1 (70–7Fh), RAM disk 60h. S tím `[bench]` a `[bus] dram` v `DPI.INI`. |
 
 Rozhodnutí Martina 2026-10-15:
 - Repository API **kompatibilní s Unicardem NOBOMI** (`unicard-mk3b` včetně větve `net-bombernet`), ale **ne klon**:

@@ -1,0 +1,140 @@
+// Emulated SAPI cards, see cards.h.
+
+#include <ctype.h>
+#include <stdio.h>
+#include <string.h>
+
+#include "pico/stdlib.h"
+#include "ff.h"
+#include "ini.h"
+#include "config.h"
+#include "pmd32.h"
+#include "ide_disk.h"
+#include "dpp1.h"
+#include "ide1.h"
+#include "cards.h"
+
+#define PMD_SECTION "pmd32"
+
+static bool pmd_on;
+static char pmd_where[32];
+
+// ---- the PMD32-SD unit ----
+
+bool pmd32_connect(i8255_t *ppi, dpi_lock_t *lock, const char *where) {
+    static char v[80], card[24] = "0:/PMD32";
+    if (pmd_on) {
+        config_log("PMD32-SD is connected to %s already, not to %s", pmd_where, where);
+        return false;
+    }
+    if (config_get(PMD_SECTION, "card", v, sizeof(v)) && v[0]) {
+        const char *p = v[0] == '/' ? v + 1 : v;
+        if (strlen(p) < sizeof(card) - 4) snprintf(card, sizeof(card), "0:/%s", p);
+    }
+    pmd32_init(ppi, lock, card);
+    for (int d = 0; d < PMD32_DRIVES; d++) {
+        char k[8];
+        static char w[8];
+        snprintf(k, sizeof(k), "drive_%c", 'a' + d);
+        if (!config_get(PMD_SECTION, k, v, sizeof(v)) || !v[0]) continue;
+        snprintf(k, sizeof(k), "wp_%c", 'a' + d);
+        bool wp = config_get(PMD_SECTION, k, w, sizeof(w)) && w[0] == '1';
+        int r = pmd32_mount(d, v, wp);
+        if (r) config_log("PMD32-SD %c: %s: %s", 'A' + d, v, pmd32_result_text(r));
+    }
+    pmd32_mount_default();
+    pmd_on = true;
+    snprintf(pmd_where, sizeof(pmd_where), "%s", where);
+    config_log("PMD32-SD on %s, card %s", where, card);
+    return true;
+}
+
+// a drive changed (command H from SAPI, or the console): kept in DPI.INI, as the real device keeps it in its EEPROM
+void pmd32_drive_changed(int drive, const char *path, bool wp) {
+    char k[8];
+    snprintf(k, sizeof(k), "drive_%c", 'a' + drive);
+    FRESULT fr = ini_set(CONFIG_PATH, PMD_SECTION, k, path);
+    snprintf(k, sizeof(k), "wp_%c", 'a' + drive);
+    if (fr == FR_OK) fr = ini_set(CONFIG_PATH, PMD_SECTION, k, wp ? "1" : "");
+    config_log("PMD32-SD %c: %s%s%s", 'A' + drive, path[0] ? path : "ejected", wp ? " (wp)" : "",
+               fr == FR_OK ? "" : ", DPI.INI not written");
+}
+
+void cards_pmd_command(char *args) {
+    char *rest = NULL;
+    char *cmd = args ? strtok_r(args, " ", &rest) : NULL;
+    if (!pmd_on) {
+        printf("PMD32-SD is not connected (DPI.INI: [card.dpp] pmd_channel or [card.ide] pmd)\n");
+        return;
+    }
+    if (!cmd) {
+        printf("PMD32-SD on %s\n", pmd_where);
+        pmd32_print();
+        return;
+    }
+    if (!strcmp(cmd, "list")) {
+        pmd32_list();
+        return;
+    }
+    char *drv = strtok_r(NULL, " ", &rest);
+    int d = drv ? toupper((unsigned char)drv[0]) - 'A' : -1;
+    if (d < 0 || d >= PMD32_DRIVES || drv[1]) {
+        printf("usage: pmd [list | mount <A-D> <image> [wp] | eject <A-D>]\n");
+        return;
+    }
+    if (!strcmp(cmd, "eject")) {
+        pmd32_eject(d);
+        pmd32_drive_changed(d, "", false);
+    } else if (!strcmp(cmd, "mount") && rest && *rest) {
+        bool wp = false;
+        size_t n = strlen(rest);
+        if (n > 3 && !strcmp(rest + n - 3, " wp")) {
+            wp = true;
+            rest[n - 3] = 0;
+        }
+        int r = pmd32_mount(d, rest, wp);
+        if (r) printf("%c: %s: %s\n", 'A' + d, rest, pmd32_result_text(r));
+        else pmd32_drive_changed(d, rest, wp);
+    } else {
+        printf("usage: pmd [list | mount <A-D> <image> [wp] | eject <A-D>]\n");
+        return;
+    }
+    pmd32_print();
+}
+
+// ---- all cards ----
+
+void cards_init(void) {
+    dpp1_init();
+    ide1_init();
+}
+
+void cards_poll(void) {
+    if (pmd_on) pmd32_poll();
+    ide_disk_poll();
+}
+
+void cards_reset(void) {
+    dpp1_reset();
+    ide1_reset();
+}
+
+void cards_print(void) {
+    dpp1_print();
+    ide1_print();
+    if (pmd_on) {
+        printf("PMD32-SD on %s\n", pmd_where);
+        pmd32_print();
+    }
+}
+
+// the SD card goes to the PC as a USB disk and comes back (common/usb.c)
+void dpi_sd_leaving(void) {
+    if (pmd_on) pmd32_sd_leaving();
+    ide_disk_sd_leaving();
+}
+
+void dpi_sd_back(void) {
+    if (pmd_on) pmd32_sd_back();
+    ide_disk_sd_back();
+}

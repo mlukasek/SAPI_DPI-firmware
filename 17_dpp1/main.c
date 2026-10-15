@@ -61,7 +61,7 @@
 #include "net.h"
 #include "config.h"
 #include "usb.h"
-#include "dpp1.h"
+#include "cards.h"
 
 #define LOG_PORT 0xBF
 #define LOG_SIZE 4096u
@@ -573,7 +573,7 @@ static void execute(char *line) {
         static char args[96];
         snprintf(args, sizeof(args), "%s%s%s%s%s", a1 ? a1 : "", a2 ? " " : "", a2 ? a2 : "",
                  rest && *rest ? " " : "", rest && *rest ? rest : "");
-        dpp1_command(args[0] ? args : NULL);
+        cards_pmd_command(args[0] ? args : NULL);
     } else if (strcmp(cmd, "sdcard") == 0) {
         if (a1 && (strcmp(a1, "pc") == 0 || strcmp(a1, "sapi") == 0)) {
             // through the repository, as DPI.COM does: its file and directory are closed first
@@ -635,7 +635,7 @@ int main(void) {
     if (dpi_config.repo_enable) {
         repo_init(dpi_config.repo_port);    // Repository API, B0h/B1h by default
     }
-    dpp1_init();                    // DPP-1 with PMD32-SD on 28h-2Fh, if DPI.INI has [card.pmd]
+    cards_init();                   // emulated cards configured in DPI.INI (DPP-1 with PMD32-SD on 28h-2Fh)
     devio_start();                  // core 1
     if (sd) {
         wifi_auto();                // connect in the background with the SD card settings
@@ -646,12 +646,12 @@ int main(void) {
         wifi_poll();                // Wi-Fi state, retry after a failed connection
         netgame_poll();             // NET: ends a pending CREATE/JOIN, 10 s timeout
         usb_poll();                 // USB disk: the card comes back after Eject or when USB is unplugged
-        dpp1_poll();                // PMD32-SD on the DPP-1: its protocol runs here (timeouts in ms)
+        cards_poll();               // PMD32-SD protocol (timeouts in ms), IDE sectors
         static bool was_running;
         bool running = dpi_bus_sapi_running();
         if (was_running && !running) {
             netgame_reset();        // SAPI reset or switched off: leave the NET room (no player is left in it)
-            dpp1_reset();           // /RES resets the 8255 of the DPP-1
+            cards_reset();          // /RES resets the 8255 of the cards
         }
         was_running = running;
         if (devio_watchdog()) {
