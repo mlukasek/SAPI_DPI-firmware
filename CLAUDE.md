@@ -70,13 +70,19 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
 ## Kde co je
 
 - `NN_nazev/`: kroky, každý samostatný CMake projekt (Pico SDK 2.3.1, `PICO_BOARD pico2_w`) s README v češtině.
-  Kroky 01–08 mají vlastní kopie modulů, od kroku 09 se používá `common/` (knihovna CMake `dpi_common`):
-  `dpi_bus` (piny, `dpi_bus_sapi_running()`, monitor /RES), `sniffer` (jeden automat PIO, polling i přerušení),
-  `console` (řádková konzole, echo vypínatelné), `bm` (bus master), `zrd` (ZRD-1V: sledování Z80, čtení, zápis).
+  Kroky 01–08 mají vlastní kopie modulů, od kroku 09 se používá `common/` (knihovny CMake v `common/CMakeLists.txt`):
+  - `dpi_common`: `dpi_bus` (piny, `dpi_bus_sapi_running()`, monitor /RES, takt 250 MHz), `sniffer`, `console`,
+    `bm` (bus master), `zrd` (ZRD-1V);
+  - `dpi_devio`: rámec portů `devio` (PIO + DMA tabulka, jádro 1), `dpi_lock.h`;
+  - `dpi_repo`: Repository API `repo` (jádro 1); `dpi_repo_fs`: `repo_fs` (FatFs na jádru 0), `koi8`;
+  - `dpi_net`: `ini`, `wifi`, `net` (TCP/DNS 80–89h), `netgame` (NET A0–A9h), `config` (`/DPI/DPI.INI`);
+  - `dpi_usb`: `usb` (konzole + SD karta jako USB disk + reset, vlastní `usb/tusb_config.h`).
+  Nejnovější krok se vším je `16_usb`. Nový krok = kopie posledního.
 - `lib/no-OS-FatFS`: git submodul (microSD, FatFs). Po klonování `git submodule update --init`.
 - `z80/`: testovací ROM (pasmo). `tools/`: skripty na PC.
 - `docs/`: `plan.md` (fáze 1), `plan_faze2.md`, `mereni.md`, `casovani.md`, `pracoviste.md`, `porty.md` (mapa portů
-  všech karet SAPI-1), `unicard.md`, `unicard_mzpico.md`, `emulace_karet.md`, `konfigurace.md`.
+  všech karet SAPI-1), `unicard.md`, `unicard_mzpico.md`, `devio.md`, `net.md`, `emulace_karet.md`, `konfigurace.md`.
+- `cpm/`: `DPI.COM` (z88dk) a návod, jak programy dostat do CP/M.
 - Nástroje mimo repo: `E:\SAPI_GIT\Tools` (pasmo, z88dk v2.4, debugprobe). Reference: `..\unicard-mk3b` (originál
   Unicardu, větev `origin/net-bombernet`), `..\MZPico-firmware`, `..\BomberNet` (relay a spec NET), `..\SAPIemu`.
 - Hardware a pravidla pro firmware: `..\SAPI_DPI-1L\docs\navrh.md`. Emulátor: `..\SAPIemu` (dokumentace, modely karet),
@@ -135,7 +141,8 @@ cmake -S . -B build -G Ninja && cmake --build build
 ## Hesla a tajné údaje
 
 - **`E:\SAPI_GIT\secret.ini` obsahuje hesla autora (Wi-Fi). Nečíst, nevypisovat, nekopírovat do repa ani do chatu.**
-  Do Pico se dostane jen přes microSD (`DPI.INI`) nebo skriptem, který obsah přenese a nevypíše.
+  Na microSD je v `/DPI/SECRET.INI` (od kroku 15, přesunuto firmwarem z `/DPI.INI` bez čtení obsahu). Repository API
+  ho skrývá. Pozor: když je karta půjčená PC (`DPI SDCARD PC`), je ve Windows vidět, obsah nečíst.
 - `.gitignore` vylučuje `*secret*` a `wifi.local`. Heslo nikdy v kódu, v příkazové řádce ani ve výpisu.
 
 ## Bezpečnost sběrnice (dodržovat v každém kroku)

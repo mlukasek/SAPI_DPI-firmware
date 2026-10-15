@@ -14,14 +14,16 @@ a [emulace_karet.md](emulace_karet.md).
 - **`SECRET.INI` Repository API nepřečte.** Návrh: ani ho nevypíše v adresáři a nejde přejmenovat ani smazat. Web a
   konzole ukážou jen „nastaveno“.
 - `DPI.INI` půjde ze SAPI číst a měnit přes GETCONFIG/SETCONFIG (92h/99h z MZPico).
-- `12_wifi` dosud čte `[wifi]` z `/DPI.INI` v kořeni. Při přechodu se to přesune do `/DPI/SECRET.INI`.
+- `12_wifi` četl `[wifi]` z `/DPI.INI` v kořeni. Krok 15 soubor přesunul do `/DPI/SECRET.INI` (přejmenováním).
 - **DSM-1 přes USB:** Pico se na USB přihlásí jako **dvě sériová zařízení** (TinyUSB, 2× CDC): konfigurační konzole
   a emulovaný DSM-1. Backend `usb` vedle `telnet` a `raw`.
 - Připojování obrazů ze SAPI (bod 5 níže) se probere později.
 
-## Co už je
+## Co už je (stav po kroku 16)
 
-- `DPI.INI` v kořeni microSD, sekce `[wifi]` s klíči `ssid` a `password` (krok 12, `12_wifi/main.c:158-225`).
+- `/DPI/DPI.INI` se sekcemi `[bus]`, `[repo]`, `[net]`, `/DPI/SECRET.INI` s `[wifi]`, `/DPI/LOG.TXT`,
+  GETCONFIG/SETCONFIG: krok 15, [15_config/README.md](../15_config/README.md).
+- Původně (krok 12): `DPI.INI` v kořeni microSD, sekce `[wifi]` s klíči `ssid` a `password`.
 - Jednoduchý parser: `[sekce]`, `klíč=hodnota`, komentáře `;` a `#`.
 - Heslo se na SD dostane jen přes `tools/sdput.py`, a ten obsah nikde nevypisuje.
 

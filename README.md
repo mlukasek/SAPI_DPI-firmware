@@ -15,7 +15,10 @@ Kde co je:
   `docs/casovani.md`.
 - **Laboratorní pracoviště** (sestava, COM porty, PicoROM, pravidla pro testovací ROM, Saleae, emulátor):
   `docs/pracoviste.md`.
-- **Testovací ROM pro Z80:** `z80/`.
+- **Repository API (Unicard) pro DPI:** `docs/unicard.md`, srovnání s MZPico `docs/unicard_mzpico.md`. **Rámec
+  portů:** `docs/devio.md`. **Síť a NET:** `docs/net.md`. **Konfigurace:** `docs/konfigurace.md`. **Emulace karet:**
+  `docs/emulace_karet.md`.
+- **Testovací ROM pro Z80:** `z80/`. **Programy pro CP/M** (`DPI.COM`): `cpm/`. **Skripty na PC:** `tools/`.
 
 Licence: GPLv3 (`LICENSE`), stejně jako hardware. Kód převzatý z Unicardu (GPLv2+) a MZPico-firmware
 (Apache-2.0) se dá do GPLv3 zařadit.
@@ -35,6 +38,10 @@ Licence: GPLv3 (`LICENSE`), stejně jako hardware. Kód převzatý z Unicardu (G
 
 ## Nástroje
 
+- **Skripty v `tools/`** (Python, `pyserial`): `load.py` (nahrání a reset SAPI), `dpi_console.py` (příkazy konzole
+  COM14), `rom.py` (PicoROM), `cpm_run.py` a `xmodem_send.py` (CP/M přes COM17), `sdput.py` (soubor na SD bez výpisu
+  obsahu), `zrd.py` (ZRD-1V), `net_peer.py` (druhý hráč NET), `logic_capture.py` a `*_timing.py` (Saleae).
+- **Programy pro CP/M:** z88dk v2.4 (`zcc +cpm`), návod v `cpm/README.md`. **Testovací ROM:** pasmo 0.5.3.
 - VS Code a rozšíření **Raspberry Pi Pico** (`raspberry-pi.raspberry-pi-pico`). Rozšíření samo nainstaluje
   do `~/.pico-sdk` Pico SDK, ARM GCC, CMake, Ninja, picotool a OpenOCD.
 - Projekt se ve VS Code otevírá jako složka kroku, např. `01_hello`. Rozšíření pozná CMakeLists s blokem
@@ -57,10 +64,14 @@ Licence: GPLv3 (`LICENSE`), stejně jako hardware. Kód převzatý z Unicardu (G
   Volby výběru zařízení musí být až za jménem souboru: `picotool load -x x.elf --ser … -f`.
 - **picotool:** `picotool load -x build/hello.elf --ser A2B45BF3FCC5DE2A -f`. Volba `-f` restartuje běžící Pico do BOOTSEL (funguje, když
   firmware má USB stdio), `-x` po nahrání program spustí.
+- **`python tools/load.py <krok> [--reset and|serial]`:** nahraje firmware a volitelně resetuje SAPI s konzolí CP/M
+  na AND-1V nebo na COM17. Počká, až ovladač serenum uvolní COM17 (`docs/pracoviste.md`).
+- **Od kroku 16** má USB zařízení DPI-1L konzoli (dál COM14), reset rozhraní pro picotool a disk (SD karta půjčená PC,
+  `16_usb/README.md`). „Vysunout“ ve Windows odpojí celé zařízení i s konzolí, pomůže přepojení kabelu.
 - **Debug Probe (SWD):** ve VS Code „Run“ nebo F5, přes OpenOCD a Cortex-Debug. UART z Debug Probe na DPI-1L použít
   nejde, protože GP0/GP1 jsou datová sběrnice D0/D1. Konzole proto běží vždy přes USB (virtuální COM port Pico).
 
-## Kroky (fáze 1: oživení DPI-1L)
+## Kroky
 
 | Krok | Obsah | Stav |
 |---|---|---|
@@ -77,7 +88,15 @@ Licence: GPLv3 (`LICENSE`), stejně jako hardware. Kód převzatý z Unicardu (G
 | 10_zrd_read | záloha ZRD-1V na microSD a do PC | ověřeno, shoda s ba-ramdisk.bin |
 | 11_zrd_write | nahrávání do ZRD-1V (HEX, obraz) ze SD a z PC | ověřeno |
 | 12_wifi | Wi-Fi: scan, připojení (heslo za běhu), DHCP, DNS | ověřeno |
-| 13_repo | Repository API (Unicard) na B0h/B1h | **další na řadě** |
+| 13a_rdy_timing | termín RDY: musí být v L do 320 ns po sestupu /IOR | změřeno |
+| 13b_devio | rámec portů `common/devio`: PIO + DMA tabulka 256 portů, jádro 1 odpovídá, takt 250 MHz | ověřeno v SAPI |
+| 13c_repo_core | Repository API (Unicard) na B0h/B1h: stav, parametry, REV, REVD, RTC, INFO | ověřeno, `repotest.bin` |
+| 13d_repo_files | soubory a adresáře na microSD, jména v KOI-8čs2, skryté tajné soubory | ověřeno ze Z80 |
+| 13e (`cpm/`) | `DPI.COM` pod CP/M: INFO, DIR, CD, GET, PUT, DEL, REN, MD (později SDCARD) | ověřeno v CP/M |
+| 14_net | Wi-Fi, TCP/DNS 80–89h, NET A0–A9h (síťová hra přes relay `api.mzpico.com`) | ověřeno |
+| 15_config | `/DPI/DPI.INI`, `SECRET.INI`, `LOG.TXT`, GETCONFIG/SETCONFIG | ověřeno |
+| 16_usb | SD karta jako USB disk pro PC (`DPI SDCARD PC/SAPI`) | ověřeno |
+| 17+ | emulace karet SAPI (propojky v BM), pořadí v `docs/plan_faze2.md` | **další na řadě** |
 
 ## Poznámky
 

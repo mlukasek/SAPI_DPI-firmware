@@ -21,10 +21,7 @@
 | 14_net, část 14c | hotovo 2026-10-15: NET A0–A9 (`common/netgame.c`), WebSocket na api.mzpico.com ověřen s druhým hráčem na PC (`tools/net_peer.py`); REVD zůstává „D“, NET v INFO bit 08h. TCP s řádky JSON i WebSocket ověřené také proti lokální `relay.py` |
 | 15_config | hotovo 2026-10-15: `common/config` (`/DPI/DPI.INI` výchozí s komentáři, `[bus] [repo] [net]`, `LOG.TXT`), heslo přesunuto z `/DPI.INI` do `/DPI/SECRET.INI` přejmenováním, GETCONFIG 92h / SETCONFIG 99h (komentáře zůstávají), Repository API ověřené ze Z80 na C0h |
 | 16_usb | hotovo 2026-10-15: `common/usb` (CDC + reset + MSC), SD karta půjčená PC jako USB disk (`sdcard pc/sapi`, `DPI SDCARD [PC|SAPI]`, SDCARD B0h), 676/742 KB/s, „Vysunout“ ve Windows pozná DPI podle ticha 5 s |
-| potom | 17+ emulace karet (`[bench]`, `[card.*]`, `dram`), DSM-1 i přes druhý CDC (na `common/usb` jen přibude) |
-| 14_net | TCP/DNS 80–89 a NET A0–A9 (relay `tcp` nebo `ws`) |
-| 15_config | `DPI.INI` podle domluveného `konfigurace.md` |
-| 16+ | emulace karet, propojky v BM: PMD32-SD/DPP-1 (28–2Fh), IDE-1 (58–5Fh), DSM-1 telnet, RTC ZRMD-1 (70–7Fh), RAM disk 60h |
+| **17+** | **další:** emulace karet, propojky v BM: PMD32-SD/DPP-1 (28–2Fh), IDE-1 (58–5Fh), DSM-1 (telnet a druhý CDC na `common/usb`), RTC ZRMD-1 (70–7Fh), RAM disk 60h. S tím `[bench]`, `[card.*]` a `[bus] dram` v `DPI.INI`. |
 
 Rozhodnutí Martina 2026-10-15:
 - Repository API **kompatibilní s Unicardem NOBOMI** (`unicard-mk3b` včetně větve `net-bombernet`), ale **ne klon**:
@@ -105,21 +102,18 @@ Kroky 01–08 zůstanou, jak jsou (výuka, ověřené).
 - Nejdřív do volné oblasti RAM disku (ověřit, že CP/M ji nepoužívá, podle adresáře na 0x8000), teprve pak oblast systému.
 - Před prvním zápisem musí být hotová záloha z kroku 10.
 
-### 13_repo: Repository API (Unicard) na B0h/B1h
+### 13–16: Repository API, síť, konfigurace, USB (hotovo)
 
-- Převzít `MZPico-firmware/src/mz_devices/unicard.cpp` a `.hpp`: stavový automat příkazů (OPEN, READ, READDIR …) nad FatFs.
-- Sběrnice: B0h/B1h přes PIO s WAIT jako krok 05. Podle `docs/casovani.md` stačí odpověď z přerušení,
-  pro rychlost případně vyhrazené jádro 1 (`listen_loop` z MZPico).
-- Klient pro Z80: `external/manager/mz-comm.c` z MZPico (z88dk), porty změnit na B0h/B1h. Testovací program
-  pod CP/M: výpis adresáře SD karty, kopírování souboru.
-- Test shody: `tests/unicard_sim` z MZPico.
+Původní záměr převzít kód MZPico se změnil (rozhodnutí výše): Repository API je vlastní návrh kompatibilní
+s Unicardem NOBOMI. Popis je v README kroků `13a`–`16_usb`, `cpm/README.md` a v `docs/unicard.md`, `docs/devio.md`,
+`docs/net.md`, `docs/konfigurace.md`.
 
 ### Později
 
-- Konfigurace `DPI.INI` na SD: Wi-Fi (`[wifi] ssid, password`, automatické připojení při startu), porty,
-  emulované karty. Heslo jen na SD a v `E:\SAPI_GIT\secret.ini` autora (mimo repa, Claude ho nečte).
-- Emulace karet: DSM-1V (model z `SAPIemu/src/cards/dsm1.cpp`), ZRD-1V/ZRMD-1 (`zrmd1.cpp`), ROM-1.
-- Wi-Fi, webové rozhraní, NTP.
+- Emulace karet (17+): podle `docs/emulace_karet.md`. Vzory: DSM-1V `SAPIemu/src/cards/dsm1.cpp`, ZRD-1V/ZRMD-1
+  `zrmd1.cpp`, ROM-1.
+- Webové rozhraní, NTP (RTC zatím od 1. 1. 1980), DSM-1 přes telnet a druhý CDC.
+- Domluvit s NOBOMIM rozsahy kódů (90–9Fh, A0–AFh, B0–BFh; SDCARD B0h je předběžný) a opravy originálu.
 
 ## Otevřené otázky
 
