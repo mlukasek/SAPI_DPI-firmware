@@ -6,47 +6,42 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Firmware pro karty DPI-1 a DPI-1L (Raspberry Pi Pico 2 W na sběrnici SAPI-1, Z80). Autor Martin Lukášek
 (mlukasek), komunikace **česky**. **Všechno v kódu anglicky**: identifikátory, komentáře, výpisy, CMakeLists,
-skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3.
+skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. Repo `github.com/mlukasek/SAPI_DPI-firmware`
+(soukromé). Commity lokálně průběžně, **push jen na výslovný pokyn**.
 
 ## Způsob práce (důležité)
 
-- Martin se na projektu **učí vývoj pro Pico**. Postupovat po malých krocích, každý krok vysvětlit (nové pojmy SDK,
-  pady, PIO, přerušení, USB, SWD), po kroku se zastavit a počkat na Martina.
-- Kód píše většinou Claude, Martin překládá, nahrává a zkouší. Kód musí být čitelný a komentovaný jako výukový.
-- Před hardwarovými akcemi (upload do PicoROM, reset SAPI, nahrání do Pico) Martinovi říct, co se stane.
-- Ptát se na nejasnosti, doporučení dávat jako první možnost.
+- Martin se na projektu **učí vývoj pro Pico**. Malé kroky, každý krok vysvětlit, po kroku shrnout a počkat na Martina.
+- **Od 2026-10-14 večer Claude sám překládá, nahrává (picotool), spouští testy, ovládá PicoROM a Saleae**, Martin dělá
+  jen fyzické zásahy (propojky, karty, vypínání, klávesnice SAPI). V odpovědi upozornit na zajímavá místa v kódu.
+- Před hardwarovými akcemi (upload do PicoROM, reset SAPI, buzení sběrnice) říct, co se stane.
+- **Všechna měření zapisovat** do `docs/mereni.md`, časy souhrnně do `docs/casovani.md`, poučení do příslušných README.
+- Ptát se na nejasnosti, doporučení dávat jako první možnost. Chyby přiznat a opravit i v dokumentaci.
 
-## Stav a další krok
+## Stav (2026-10-15) a další krok
 
-- **Fáze 1 je hotová (2026-10-15)**, stav v tabulce nahoře v `docs/plan.md`, kroky 01_hello až 08_int.
-  Ověřeno v SAPI: všechny vstupy (`iotest`), reset SAPI z Pico přes /RTL, výstupy D0–D7 (`porttest`, PIO odpovídá
-  na IN za 120–128 ns), RDY (`waittest`, RDY 88–96 ns po /IOR, ARM odpoví z přerušení asi za 464 ns),
-  /HOLD+/HLDA (`holdtest`, sběrnice za 0,4–1,6 µs, bez buzení), microSD s CS na GND (`sdtest`, 2 MB/s),
-  /INT0+/INTA (`inttest`, IM 1, /INTA za 1–4 µs). Časy souhrnně v `docs/casovani.md`.
-- **JP1/JP2 jsou od 2026-10-15 zase v BM. Poloha se mění, před testem ověřit u Martina.** V poloze INT nespouštět `06_hold` (`hold` by
-  stáhl /INT0), v poloze BM nespouštět `08_int` (`int` by stáhl /HOLD). **JP3 na ARB-1C je v AEN** (JPR-1V je před
-  budiči 8282), buzení adres v BM je tedy možné. Na microSD jsou obrazy ZRMD autora (`ZRMD/`), nemazat.
-- **Fáze 2 běží** (`docs/plan_faze2.md`, tabulka stavu nahoře): hotový `common/` a `09_bm_io` (bus master ověřen).
-  Hotové i `10_zrd_read` a `11_zrd_write` (záloha a zápis ZRD-1V ověřené). Další je `12_repo`. Rozpoznání běžícího SAPI: `dpi_bus_sapi_running()`, ne samotné /RES (při vypnutí plave).
-- **Další: fáze 2, plán v `docs/plan_faze2.md`** (JP1/JP2 v BM): cykly bus masteru (první čtení statusu DSM-1V 11h a zápis na volný port ověřený snifferem), čtení
-  ZRD-1V do PC, Repository API. Kanály Saleae na DKS-1: 0 /RES, 1 RDY, 2 /IOR, 3 /IOW,
-  4/5/10/11 data (DB1–DB4), 6 /MR, 7 /MW, 8 STSTB, 12 CLK.
-- Testy si Claude spouští sám: `tools/dpi_console.py` (konzole COM14, Tera Term na ní nesmí být připojený),
-  PicoROM CLI, `tools/logic_capture.py` (Logic 2 musí běžet). Po testech vrátit do PicoROM ECMON.
-- Fáze 2 (výhled v `docs/plan.md`): architektura podle `..\MZPico-firmware`, Repository API z Unicardu na portech
-  mimo 50h (na SAPI je tam MPH-1V), práce se ZRD-1V v BM: **nejdřív jen číst (záloha), teprve pak nahrávat HEX.**
+- **Fáze 1 (oživení) hotová**, kroky `01_hello` až `08_int`, tabulka v `docs/plan.md`. Všechny signály DPI-1L ověřené.
+- **Fáze 2** (`docs/plan_faze2.md`, tabulka stavu nahoře): hotové `common/`, `09_bm_io` (bus master), `10_zrd_read`
+  (záloha ZRD-1V na SD a do PC, obsah = `SAPIemu/media/zrmd-1/ba-ramdisk.bin`), `11_zrd_write` (zápis ze SD i z PC).
+- **Další: `12_repo`**, Repository API z Unicardu (`..\MZPico-firmware\src\mz_devices\unicard.cpp`) na **B0h/B1h**
+  (rozhodnuto, `docs/porty.md`), s WAIT (RDY) jako krok 05, klient pro Z80 z MZPico (`external/manager/mz-comm.c`).
+- **Otevřená otázka:** SAPI po některých resetech zatuhne ve smyčce nad UART DSM-1V (port 11h), viz
+  `docs/plan_faze2.md`. Prověřit sérií resetů přes `rtl` a přes PicoROM.
 
 ## Kde co je
 
-- `NN_nazev/`: výukové kroky, každý samostatný CMake projekt (Pico SDK 2.3.1, `PICO_BOARD pico2_w`) s README.
-  Společné soubory (`dpi_bus.c/h`) se zatím kopírují do každého kroku.
-- `z80/`: testovací ROM (pasmo). `docs/plan.md` plán, `docs/mereni.md` výsledky, `docs/casovani.md` **časování
-  sběrnice a odezvy DPI-1L (při měření doplňovat)**, `docs/pracoviste.md` pracoviště.
-- Hardware a pravidla pro firmware (mapa GPIO, open-drain, /RES, BM): `..\SAPI_DPI-1L\docs\navrh.md`.
-- Pracoviště (sestava, COM porty, PicoROM, Saleae, emulátor): `docs/pracoviste.md`. Starší měřicí skripty:
-  `..\SAPIemu\tools\hwbench\`. Ověřování v emulátoru jen s release `..\SAPIemu-release\` (alpha 0.5.0).
+- `NN_nazev/`: kroky, každý samostatný CMake projekt (Pico SDK 2.3.1, `PICO_BOARD pico2_w`) s README v češtině.
+  Kroky 01–08 mají vlastní kopie modulů, od kroku 09 se používá `common/` (knihovna CMake `dpi_common`):
+  `dpi_bus` (piny, `dpi_bus_sapi_running()`, monitor /RES), `sniffer` (jeden automat PIO, polling i přerušení),
+  `console` (řádková konzole, echo vypínatelné), `bm` (bus master), `zrd` (ZRD-1V: sledování Z80, čtení, zápis).
+- `lib/no-OS-FatFS`: git submodul (microSD, FatFs). Po klonování `git submodule update --init`.
+- `z80/`: testovací ROM (pasmo). `tools/`: skripty na PC.
+- `docs/`: `plan.md` (fáze 1), `plan_faze2.md`, `mereni.md`, `casovani.md`, `pracoviste.md`, `porty.md` (mapa portů
+  všech karet SAPI-1).
+- Hardware a pravidla pro firmware: `..\SAPI_DPI-1L\docs\navrh.md`. Emulátor: `..\SAPIemu` (dokumentace, modely karet),
+  spouštět jen release `..\SAPIemu-release\` (alpha 0.5.0).
 
-## Překlad a nahrání
+## Překlad, nahrání, testy
 
 Nástroje jsou v `~/.pico-sdk` (nejsou v PATH). Git Bash, ve složce kroku:
 
@@ -54,30 +49,45 @@ Nástroje jsou v `~/.pico-sdk` (nejsou v PATH). Git Bash, ve složce kroku:
 P=~/.pico-sdk
 export PATH="$P/cmake/v4.3.4/bin:$P/ninja/v1.13.2:$P/toolchain/15_2_Rel1/bin:$PATH"
 cmake -S . -B build -G Ninja && cmake --build build
+~/.pico-sdk/picotool/2.3.1/picotool/picotool.exe load -x build/<x>.elf --ser A2B45BF3FCC5DE2A -f
 ```
 
-Nahrání: `~/.pico-sdk/picotool/2.3.1/picotool/picotool.exe load -x build/<x>.elf --ser A2B45BF3FCC5DE2A -f`
-(na USB je i PicoROM, bez `--ser` picotool odmítne; sériové číslo = ID desky Pico na DPI-1L; výběr zařízení až
-za jménem souboru).
+- `--ser`: na USB je i PicoROM (RP2040), bez něj picotool odmítne. Volby výběru zařízení až za jménem souboru.
+  Když Pico zamrzne (lockup), nahrát přes Debug Probe: `openocd -s scripts -f interface/cmsis-dap.cfg
+  -f target/rp2350.cfg -c "adapter speed 5000" -c "program x.elf verify reset exit"` (`~/.pico-sdk/openocd/0.12.0+dev`).
+- Konzole Pico je COM14: `python tools/dpi_console.py "cmd1" "cmd2"` (Tera Term na COM14 nesmí být připojený).
+  Dlouhé příkazy spouštět s `--timeout` a raději v pozadí. Pozor: když Pico zamrzne s otevřeným COM14, Windows
+  port odmítá (chyba 31) až do odpojení USB.
+- PicoROM, ECMON, kanály Saleae, COM porty: `docs/pracoviste.md`. **Po testech vrátit do PicoROM ECMON.**
+  Saleae: `tools/logic_capture.py` (Logic 2 musí běžet, automation port 10430), rozbory `tools/*_timing.py`.
+- Po nahrání firmwaru s `zrd` dát `rtl`, aby Pico vidělo nastavení 61h–63h při bootu CP/M.
+- Nový krok: zkopírovat `.vscode/` a `pico_sdk_import.cmake` z posledního kroku a upravit `CMakeLists.txt`
+  (blok „DO NOT EDIT“ beze změny). Import přes rozšíření Pico padá na ne-ASCII znacích v `CMakeLists.txt`.
 
-Nový krok: zkopírovat `.vscode/` a `pico_sdk_import.cmake` z posledního kroku, `CMakeLists.txt` podle něj
-(blok „DO NOT EDIT“ beze změny). Import přes rozšíření Pico padá na ne-ASCII znacích v `CMakeLists.txt`.
+## Pasti (ověřené)
 
-## Pasti nástrojů (ověřeno 2026-10-14)
-
-- GDB z 15_2_Rel1 občas odpoví až po 3–10 s a Cortex-Debug to po 5 s vzdá. `launch.json` proto používá GDB
-  ze 14_2_Rel1.
-- Generátor rozšíření Pico (`pico_project.py`) bere cesty k ninja/cmake bez `.exe`.
-- Pico má RP2350 **A2**: erratum E9, nepoužívat interní pull-down (test zkratů je proto přes pull-up).
+- GDB z 15_2_Rel1 občas odpoví až po 3–10 s, Cortex-Debug to po 5 s vzdá: `launch.json` má GDB ze 14_2_Rel1.
+- Pico má RP2350 **A2**: erratum E9, nepoužívat interní pull-down.
+- **/RES při vypnutém SAPI plave a čte 1**, při vypínání zakmitá. „SAPI běží“ jen přes `dpi_bus_sapi_running()`
+  (/RES, pull-upy 1k na GP19 nebo RDY, strobe, ustálení 200 ms, přerušení na sestupnou hranu /RES).
+- SDK má jednu obsluhu přerušení GPIO na jádro: v `common/` ji vlastní monitor /RES, ostatní přes `dpi_bus_set_res_listener()`.
+- Časově kritický kód (bus master) z RAM (`__not_in_flash_func`), bez volání funkcí z flash, s vypnutými přerušeními.
+- Sniffer vidí i vlastní cykly bus mastera: před `bm_end()` `sniffer_flush()`.
+- Port 63h je i MAP registr RAM-1V: zapisovat vždy s MAP bity, které tam nechal Z80 (neznámé = 00).
+- PIO port s FIFO: když je FIFO prázdná, vystavit poslední hodnotu (ARM nestíhá doplňovat při výpisu přes USB).
+- Na PC: `pyserial` `s.read(n)` blokuje celý timeout portu, na „čekání na ticho“ používat `in_waiting`.
+  Souvislý proud výpisu přes USB stdio občas ztratí znaky: přenos po úsecích s kontrolním součtem a opakováním.
+- Pro Clauda: v heredocu Bash se zpětná lomítka v Pythonu kazí (cesty `..\X`), takové úpravy dělat nástrojem Edit.
+  Výpisy stavů nefiltrovat grepem podle části řádku (schovalo to náběh /RES a vedlo k mylnému závěru).
 
 ## Bezpečnost sběrnice (dodržovat v každém kroku)
 
 - Dokud krok výslovně netestuje výstup, firmware na GP0–22 nesahá nebo je nastaví jako vstupy bez pull rezistorů.
 - RDY, /INT0 nebo /HOLD a /RTL jsou open-drain: OUT=0, mění se jen směr. Nikdy je nebudit do H.
-- D0–D7 budit jen během vlastního /IOR (nebo /INTA) a jen při /RES=H.
-- Testovací ROM pro Z80: viz `docs/pracoviste.md` (`OUT (C),A` s B=0, kód pod 0400h, nepsat na 00h, 60h–63h;
-  ROM používající RAM zapíše na 003Bh hodnotu 3, aby ECMON po návratu bootoval CP/M).
-
-## Git
-
-Repo `github.com/mlukasek/SAPI_DPI-firmware` (soukromé). Commity lokálně průběžně, push jen na výslovný pokyn.
+- D0–D7 budit jen během vlastního /IOR (nebo /INTA) a jen když SAPI běží. Pojistka na sestupnou hranu /RES.
+- **Poloha JP1/JP2 se mění (teď BM), před testem ověřit.** V INT nespouštět `hold`/bus master (stáhl by /INT0),
+  v BM nespouštět `int` (stáhl by /HOLD). JP3 na ARB-1C je v AEN.
+- Testovací ROM: `OUT (C),A` s B=0 (PicoROM vidí A10), kód pod 0400h, nepsat na 00h a 60h–63h; ROM používající RAM
+  zapíše na 003Bh hodnotu 3 (volba ECMON). Na microSD jsou obrazy autora (`ZRMD/`), nemazat.
+- ZRD-1V nese data autora: zapisovat jen po záloze (`ZRMD/ZRD000.BIN` na SD = obsah 2026-10-15), po nahrání jiného
+  obrazu resetovat SAPI.
