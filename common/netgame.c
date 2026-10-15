@@ -558,8 +558,9 @@ void repo_netgame_execute(const repo_req_t *r, repo_res_t *res) {
     char l[200];
     cyw43_arch_lwip_begin();
     // a new command: the Z80 does not wait for an older CREATE/JOIN any more. Taken here, not only in
-    // netgame_poll(), so that an old cancel or an old result can not end the command started now.
-    repo_take_cancel();
+    // netgame_poll(), so that an old cancel or an old result can not end the command started now. The cancelled
+    // CREATE/JOIN closes its link: a 'room' that comes later must not put the card in a room nobody asked for.
+    if (repo_take_cancel() && (pend_cmd || pend_done)) leave();
     pend_cmd = 0;
     pend_done = false;
     switch (r->cmd) {
@@ -594,9 +595,9 @@ void repo_netgame_execute(const repo_req_t *r, repo_res_t *res) {
         uint16_t game = (uint16_t)(p[0] | p[1] << 8), build = (uint16_t)(p[2] | p[3] << 8);
         char c[8];
         size_t n = 0;
-        for (const uint8_t *s = p + 4; *s && n < 7; s++) {
-            if (!((*s >= 'A' && *s <= 'Z') || (*s >= 'a' && *s <= 'z') || (*s >= '0' && *s <= '9'))) {
-                n = 99;                         // only letters and digits (as the Unicard)
+        for (const uint8_t *s = p + 4; *s; s++) {
+            if (n == 7 || !((*s >= 'A' && *s <= 'Z') || (*s >= 'a' && *s <= 'z') || (*s >= '0' && *s <= '9'))) {
+                n = 99;                         // 1-7 letters and digits (as the Unicard)
                 break;
             }
             c[n++] = (char)((*s >= 'a' && *s <= 'z') ? *s - 32 : *s);
@@ -697,7 +698,11 @@ void netgame_poll(void) {
     uint8_t err = 0, out[24];
     uint16_t len = 0;
     cyw43_arch_lwip_begin();
-    if (cancel) pend_cmd = 0;                   // the Z80 started another command: the result is not wanted
+    if (cancel && (pend_cmd || pend_done)) {    // the Z80 started another command: the result is not wanted,
+        pend_cmd = 0;                           // and the link of the cancelled CREATE/JOIN is closed
+        pend_done = false;
+        leave();
+    }
     if (pend_cmd && time_us_32() - pend_since > PENDING_TIMEOUT_US) {
         close_pcb();                            // no answer in 10 s (MZPico waited for ever once the socket was open)
         last_error = E_NOLINK;
@@ -731,6 +736,7 @@ void netgame_reset(void) {
     leave();
     last_error = 0;
     cyw43_arch_lwip_end();
+    repo_complete(0, NULL, 0);                  // a reset during CREATE/JOIN: the status leaves IN_PROGRESS
 }
 
 void netgame_config(const char *host, uint16_t port, bool websocket) {

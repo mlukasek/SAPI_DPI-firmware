@@ -297,3 +297,18 @@ Aby v emulátoru fungoval `DPI.COM` (`cpm/`) a programy pro Repository API, stej
 - **Release** (např. 0.6.0): ostatní projekty (SAPI-BomberNet) smějí spouštět jen release SAPIemu.
 - Co v zadání nesedí, nejasnosti nebo rozdíly proti záznamům v §6: zapsat a zeptat se Martina. Opravy firmwaru
   DPI udělá session firmwaru.
+
+## 9. Odpovědi na otázky SAPIemu (2026-10-16)
+
+Otázky z `SAPIemu/docs/desky/DPI-1L.md` („Rozdíly a otázky k firmwaru“). Body 1–3 byly odchylky firmwaru od zadání,
+firmware je opravený (`common/netgame.c`, ověřeno na skutečné DPI-1L, `mereni.md`). Emulátor ať se chová podle zadání:
+
+1. **/RES během CREATE/JOIN:** karta opustí místnost **a stav opustí IN_PROGRESS** (fáze DONE bez chyby, bajt 0
+   = 00h). Ostatní stav Repository API (poslední příkaz, chyba) zůstává jako po resetu Unicardu.
+   Firmware: `netgame_reset()` volá `repo_complete(0, NULL, 0)`. Na kartě: `rtl` během CREATE → stav `00 A1 00 00`.
+2. **Zrušené CREATE/JOIN** (nový příkaz během čekání) **zavře spojení**. Pozdější `room` tedy nepřijde a karta
+   v místnosti není. Platí i pro výsledek, který přišel, ale Z80 si ho nepřečetl, protože mezitím zadal jiný
+   příkaz. Na kartě: CREATE, hned STATUS → po 6 s STATUS `01 FF …`, `ngame` link 0, nolink.
+3. **JOIN s kódem delším než 7 znaků = chyba 10.** Na kartě: `"ABCDEFGH"` → `80 A2 0A`.
+4. **RTC 60–63h a BOOT 07h** smí emulátor nechat jako ERROR 1. BomberNet je nepotřebuje. RTC patří k volitelné
+   části se soubory (§7), BOOT by v emulátoru znamenal reset stroje (`reset` přes MCP), až bude potřeba.

@@ -847,3 +847,13 @@ v [sapiemu_dpi.md](sapiemu_dpi.md) §6.
 - **Pozor na build:** první pokus měl DPI build 0604h a `net_peer.py` build 1 → relay JOIN odmítla
   (`error` 6 „build mismatch“), DPI pak hrála sama (produkční relay startuje i s jedním členem).
 - CREATE trvalo 0,5 s, při druhém pokusu 5,0 s (odezva relay).
+
+## 2026-10-16: opravy NET podle otázek SAPIemu
+
+Konzole DPI (`rout`, `rin`, `repo`) proti `ws://api.mzpico.com/net`, firmware s opravami v `netgame.c`:
+- JOIN `"ABCDEFGH"` → `80 A2 0A 00` (chyba 10). `"ABCDEFG"` → chyba 9: relay neexistující kód odmítne už při
+  navazování WebSocketu.
+- CREATE zadaný po bajtech (`rout`), stav `40 A1 00 00`, hned `repo a0` (zruší ho) → `01 FF 00…`; po 6 s znovu
+  `01 FF 00…`, `ngame`: link 0, nolink. Dřív by karta po příchodu `room` zůstala v místnosti.
+- CREATE, stav `40 A1 00 00`, `rtl` (reset SAPI) → po 2 s `00 A1 00 00` (dřív zůstávalo 40h), `ngame` nolink.
+- SAPI pak znovu do CP/M (`load.py --reset serial --boot 3`).
