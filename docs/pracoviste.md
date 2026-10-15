@@ -7,7 +7,8 @@ Stav 2026-10-14. Karty v rámu se mění, před měřením ověřit.
 - **SAPI-1 „V“:** JPR-1V, AND-1V, DSM-1V, ZRD-1V (rev 1.1, bez zámku zápisu), RAM-1V, DKS-1 a **DPI-1L**.
   MPH-1V teď v rámu není.
 - **Konzole SAPI** je AND-1V s klávesnicí. Když je na COM17 (DSM-1V, 9600 Bd) otevřený terminál a SAPI se resetuje,
-  ECMON spustí konzoli CP/M na COM17 místo AND-1V (ECMON se řídí signálem DCD z DSM-1V).
+  ECMON spustí konzoli CP/M na COM17 místo AND-1V (ECMON se řídí signálem DCD z DSM-1V). Stačí, že port drží
+  otevřený **jakýkoli program nebo skript** (DTR). Ověřeno 2026-10-15 sérií 36 resetů (`mereni.md`).
 - **ECMON** (`E:\SAPI_GIT\PicoROM\ECMON_2k_Martin.bin`) běží z PicoROM v patici ROM na JPR-1V. Boot CP/M ze ZRD-1V
   je volba 3 (HDD). **Volby 0–2 zamrznou**, protože v sestavě není řadič disket (FDC8, RPD8, MFC8).
   ECMON si volbu pamatuje v RAM na 003Bh a po resetu ji rovnou spustí (`SAPIemu/docs/software/ECMON.md`).

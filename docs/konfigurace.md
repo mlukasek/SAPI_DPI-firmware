@@ -29,6 +29,11 @@
 ssid=...
 password=...            ; nikdy se nevypisuje (viz Bezpečnost)
 
+[bus]                   ; vlastnosti sestavy
+dram=0                  ; 1 = v sestavě je DRAM s refreshem ze Z80 (RAM-1, RAM-1Z): WAIT nejvýš asi 1 ms,
+                        ;     delší operace na pozadí (bit 6 IN_PROGRESS), viz unicard.md §1
+                        ; 0 = jen SRAM (RAM-1V a moderní karty): WAIT do dokončení jako originál Unicard
+
 [repo]                  ; Repository API (Unicard)
 enable=1
 port=B0h                ; blok 4 portů B0-B3h

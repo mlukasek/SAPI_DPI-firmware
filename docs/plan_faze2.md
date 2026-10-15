@@ -112,11 +112,18 @@ Kroky 01–08 zůstanou, jak jsou (výuka, ověřené).
 - **SAPI po některých resetech zatuhne ve smyčce nad UART DSM-1V (port 11h)**, 2026-10-15 dvakrát: po vypnutí
   a zapnutí a po `rtl` z DPI-1L. Prověřit: souvisí to s DPI-1L (pulz /RTL z Pico 100 ms, PicoROM 300 ms; stav
   DCD na COM17)? Zkusit sérii resetů přes `rtl` a přes PicoROM a porovnat. Viz `docs/mereni.md`.
-  **Hypotézy z rozboru 2026-10-15** ([emulace_karet.md](emulace_karet.md)): (a) ECMON zvolí sériovou konzoli,
-  protože terminál na COM17 drží DCD aktivní, a čeká na znak v `DSMIN` (`ECMONM.MAC:714-717`); (b) zámek MR na
-  DSM-1V (nastaví ho /RES, uvolní až čtení paměti). Zkusit reset s odpojeným terminálem na COM17.
-- **Délka WAIT a DRAM:** Z80 během WAIT neobčerstvuje paměť. Zjistit typ RAM na RAM-1V a JPR-1V a změřit nejdelší
-  WAIT Repository API (OPEN, READDIR).
+  **Vyřešeno 2026-10-15 (`mereni.md`):** nejde o zatuhnutí, ale o konzoli CP/M na DSM-1V. ECMON ji zvolí, když
+  je DCD aktivní, tedy když má nějaký program COM17 otevřený (DTR). 26 resetů se zavřeným COM17 skončilo na AND-1V,
+  5 s otevřeným na COM17, kde CP/M odpovídá. Délka /RTL nehraje roli. Nevyzkoušeno jen zapnutí SAPI.
+- **Chyba snifferu (`common/io_cycle.pio`), opravit:** část čtení se počítá jako zápis a nese data z doby po konci
+  cyklu (`mereni.md`). Oprava: jedno čtení pinů do Y, test strobe na jeho invertované kopii, do ISR jen snímek
+  se strobe v L:
+  `mov y, pins` / `mov osr, ~y` / `out null, 16` / `out x, 2` / `jmp !x, done` / `mov isr, y` / `jmp check`.
+  Ověřit `stats` na smyčce `DSMIN` (11h jen čtení) a testy `iotest`, `porttest`, `bmtest`.
+- **Délka WAIT a DRAM:** Z80 během WAIT neobčerstvuje paměť. RAM-1V a moderní karty mají SRAM (Martin), ale
+  RAM-1 a RAM-1Z mají DRAM s refreshem ze Z80 (`SAPIemu/docs/desky/RAM-1.md:23`, `RAM-1Z.md:14`). Firmware proto
+  bude mít **nastavení** „DRAM v sestavě“, které omezí délku WAIT (návrh v `unicard.md` §1 a `konfigurace.md`).
+  Změřit nejdelší WAIT Repository API (OPEN, READDIR).
 
 - Používá CP/M ZRD-1V i mimo boot (disk A:), a tedy může zálohu narušit souběžný přístup? (pravděpodobně ano,
   záloha jen v klidu)

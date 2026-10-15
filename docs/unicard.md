@@ -34,8 +34,18 @@ tak, aby ho DPI-1 a DPI-1L mohly implementovat shodně bajt po bajtu. Rozdíly p
 - Čtení dat ze souboru má rychlou cestu v přerušení přímo z cache (`C:515-542`, `interrupt.c:1808-1817`).
 - STSR (03h) a GDGSYNC (0Bh) se vykonávají přímo v přerušení (`interrupt.c:752-757`).
 
-**Pro DPI:** WAIT přes RDY (krok 05). Z80 během WAIT neobčerstvuje DRAM, proto dlouhé operace krýt cache jako originál
-a délku WAIT změřit (otevřená otázka: typ RAM na RAM-1V a JPR-1V).
+**Pro DPI:** WAIT přes RDY (krok 05). Z80 během WAIT neobčerstvuje DRAM (refresh je v T4 cyklu M1).
+- RAM-1V a ostatní moderní karty mají SRAM, dlouhý WAIT jim nevadí (Martin 2026-10-15).
+- Původní RAM-1 a RAM-1Z mají DRAM s refreshem ze Z80 (`SAPIemu/docs/desky/RAM-1.md:23`: „Není zajištěný při
+  dlouhém HALT nebo WAIT“; `RAM-1Z.md:14`). RMD-1 má vlastní čítač refreshe z FI2 a nevadí mu to.
+- **Návrh: nastavení `dram` (výchozí vypnuto).** Se zapnutým `dram` firmware drží WAIT nejvýš asi 1 ms (řádově
+  desetina doby uchování DRAM 2 ms), aby Z80 stihl mezi přístupy dost cyklů M1 na refresh. Operace, které trvají déle
+  (OPEN, READDIR, SYNC, MKDIR na SD), pak:
+  1. obslouží rychle z cache, kde to jde (předčítání jako originál);
+  2. jinak WAIT uvolní a operaci dokončí na pozadí. Z80 v tu chvíli uvidí stavový bit 6 IN_PROGRESS (zavedený ve
+     větvi `net-bombernet`). Klient, který ho nečte (napsaný pro originál), by ale vzal neúplný výsledek. Proto je
+     to volba pro sestavy s DRAM a v dokumentaci musí být varování.
+  Bez `dram` se DPI chová jako originál (WAIT do dokončení). Konkrétní mez a chování určit měřením v kroku 13.
 
 ## 2. Stav (čtení portu B0h)
 

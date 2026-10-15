@@ -150,4 +150,6 @@ Propojky zůstanou v BM.
 - Má DSM-1V v rámu opravdu A = 10h a B = 14h?
 - ZRD-1V rev 2.1 je popsaná jen ze schématu, Martin má rev 1.1.
 - DKS-1 bez portů je předpoklad.
-- Typ RAM na RAM-1V a JPR-1V kvůli dlouhému WAIT (DRAM?).
+- ~~Typ RAM kvůli dlouhému WAIT~~: RAM-1V a moderní karty mají SRAM, RAM-1 a RAM-1Z DRAM s refreshem ze Z80
+  (Martin 2026-10-15). Řeší nastavení `dram` v [konfigurace.md](konfigurace.md).
+- Hypotéza k zatuhnutí nad 11h potvrzena: konzole CP/M na DSM-1V při aktivním DCD (otevřený COM17), viz `mereni.md`.

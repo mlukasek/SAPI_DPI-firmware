@@ -32,8 +32,11 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
 - **Další: `13_repo`**: rámec portových zařízení (`common/devio`, jádro 1, RDY jako krok 05) + Repository API na
   **B0–B3h** podle `docs/unicard.md`. Klient pod CP/M v z88dk (`E:\SAPI_GIT\Tools\z88dk`, v2.4, `zcc +cpm`).
   Pak 14_net, 15_config (`DPI.INI`), 16+ emulace karet (pořadí v `docs/plan_faze2.md`).
-- **Otevřené otázky:** SAPI po některých resetech zatuhne ve smyčce nad UART DSM-1V (port 11h), hypotézy (DCD na
-  COM17, zámek MR) v `docs/plan_faze2.md`. Délka WAIT proti DRAM (typ RAM na RAM-1V/JPR-1V).
+- **Vyřešeno:** „zatuhnutí“ nad portem 11h po resetu = konzole CP/M na DSM-1V, když je COM17 otevřený (DCD).
+  Skripty musí COM17 zavřít před resetem SAPI.
+- **Chyba snifferu** v `common/io_cycle.pio` (část čtení počítá jako zápisy, `docs/mereni.md`), oprava navržená
+  v `docs/plan_faze2.md`, zatím neprovedená.
+- DRAM (RAM-1, RAM-1Z) potřebuje omezený WAIT: nastavení `dram` (návrh v `docs/unicard.md` §1).
 - **Bezpečnost:** Repository API zpřístupní SAPI celou SD, tedy i `DPI.INI` s heslem. Před nasazením vyřešit
   (návrh v `docs/konfigurace.md`: tajné údaje zvlášť a skryté).
 

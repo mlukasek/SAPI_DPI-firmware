@@ -220,3 +220,29 @@ Pico napájené z USB, SAPI vypnuto a po 20 s zapnuto (bez RESET), dvakrát. Pic
   - Od startu do připojení s IP asi 17 s.
   - Pak **připojeno: IP 192.168.1.184, maska 255.255.255.0, brána 192.168.1.1, RSSI −51 dBm**.
   - DNS: www.sapi.cz = 95.129.97.74, github.com = 140.82.121.4.
+
+## 2026-10-15: „zatuhnutí“ nad portem 11h po resetu = konzole CP/M na DSM-1V (DCD z COM17)
+
+Firmware `11_zrd_write` (`rtl`, `stats`, `zrdstate`), skript série resetů (po resetu 4 s, pak `stats`).
+COM17 = DSM-1V kanál A (port 10h), adaptér MOXA USB, 9600 Bd. Tera Term nebyl spuštěný.
+
+| Série | COM17 | Výsledek |
+|---|---|---|
+| 10× `rtl` (/RTL z Pico, 100 ms) | zavřený | 10× konzole AND-1V (port 01h asi 12 900 přístupů/s) |
+| 10× reset z PicoROM (300 ms) | zavřený | 10× konzole AND-1V |
+| 5× `rtl` | **otevřený** (pyserial: DTR = RTS = 1) | 5× **konzole CP/M na COM17**: přístupy jen na 11h, asi 160 000/s, AND-1V se nečte |
+| 3× `rtl` + 3× PicoROM, po zavření COM17 | zavřený | 6× konzole AND-1V |
+
+- Reset přes `rtl` opravdu proběhl: počítadlo přístupů na 60h–63h stouplo o 83 716 (boot CP/M ze ZRD-1V).
+- Se sériovou konzolí CP/M na COM17 normálně odpovídá: CR → `A>`, `DIR` → `BADAPPLE.DAT  |  BADAPPLE.COM`.
+- **Závěr:** nejde o zatuhnutí. ECMON v `CINIT` čte DCD (`IN MSR; ANI 20H; JZ TTY`, `SAPI-karty/ZRMD-1/SRC/ECMONM.MAC`
+  kolem ř. 1440) a při aktivním DCD dá konzoli CP/M na DSM-1V. Smyčka nad 11h je `DSMIN` (čekání na znak,
+  ř. 713-716). DCD je aktivní, dokud má nějaký program COM17 otevřený (DTR). Délka pulzu /RTL nehraje roli.
+  Pravděpodobně byl COM17 při obou dřívějších případech otevřený některým skriptem. Nevyzkoušeno: zapnutí SAPI
+  se zavřeným COM17.
+- **Nalezená chyba snifferu** (`common/io_cycle.pio`): smyčka `DSMIN` jen čte, ale `stats` ukazuje na 11h asi
+  57 000 čtení a 103 000 zápisů za sekundu (součet = rychlost smyčky 25 T při 4 MHz). Na 01h podobně 10 870 + 2 030.
+  Příčina: v cyklu automat vezme snímek do OSR, otestuje strobe a teprve potom bere nový snímek do ISR
+  (`still: mov isr, pins`). Když strobe mezi tím vystoupí, odešle se snímek s oběma strobe v H a ARM ho podle
+  /IOR = 1 počítá jako zápis (`sniffer.c:36`). Data takového snímku jsou z doby po konci cyklu. Opravit: snímek
+  testovat a uložit ze stejného čtení pinů (návrh v `plan_faze2.md`).
