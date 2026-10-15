@@ -158,3 +158,10 @@ Pico napájené z USB, SAPI vypnuto a po 20 s zapnuto (bez RESET), dvakrát. Pic
   - `dpi_bus_sapi_running()` jen podle /RES a strobe je špatně: asi 1,2–2,9 s po vypnutí a asi 1 ms při zapnutí
     hlásí „běží“. Oprava: přidat /HOLD (GP19, pull-up 1k na JPR-1V, při vypnutí spadne za 4,5 ms) a ustálení 200 ms;
   - pod CP/M jde RDY každých 317,6 ms asi na 130 µs do L (nejspíš čekání AND-1V při zápisu kurzoru do videopaměti).
+- **Ověření nové kontroly „SAPI běží“ (2026-10-15, třetí vypnutí a zapnutí):**
+  - zapnutí: „běží“ = 1 přesně 200,8 ms po náběhu /RES (power-on reset 291 ms);
+  - vypnutí: /RES zakmitá (0-1-0-1 za zlomek ms). 1ms časovač pokles minul a „běží“ hlásilo ještě 4 ms (do pádu
+    /HOLD). Oprava: přerušení GPIO na sestupnou hranu /RES ustálení hned vynuluje. Ověřeno resetem přes `rtl`
+    (pulz /RES 6 µs): „běží“ = 0 na 200 ms;
+  - po vypnutí a zapnutí bez vymazané RAM ECMON čekal na sériové konzoli (port 11h 160 000×/s). Pomohl reset
+    (`rtl`), pak CP/M nabootoval.

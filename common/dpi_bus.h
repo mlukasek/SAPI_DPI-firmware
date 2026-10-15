@@ -48,8 +48,14 @@ uint32_t dpi_bus_read(void);
 // The lines with 1k pull-ups on JPR-1V (/INT0|/HOLD on GP19 and RDY) fall within 4.5 ms of power-off and rise
 // first at power-on. "Running" therefore means, continuously for at least 200 ms:
 //   /RES high AND (GP19 high OR RDY high) AND NOT (/IOR and /IOW both low)
-// Start the monitor once (a 1 ms repeating timer); until then dpi_bus_sapi_running() returns false.
+// The monitor samples every 1 ms (repeating timer) and additionally catches every falling edge of /RES in a GPIO
+// interrupt: at power-off /RES bounces 0-1-0-1 within a fraction of a millisecond, a 1 ms sample can miss it.
+// Start the monitor once; until then dpi_bus_sapi_running() returns false.
+// The monitor owns the GPIO interrupt callback (the SDK has one per core). Other modules that need /RES edges
+// register a listener instead of installing their own callback.
+typedef void (*dpi_res_listener_t)(bool res_high);
 void dpi_bus_monitor_start(void);
+void dpi_bus_set_res_listener(dpi_res_listener_t listener);
 bool dpi_bus_sapi_running(void);
 
 // Print one line with all signals decoded, e.g.

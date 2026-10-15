@@ -60,10 +60,32 @@ static bool monitor_callback(repeating_timer_t *t) {
     return true;                            // keep repeating
 }
 
+static volatile dpi_res_listener_t res_listener;
+
+// GPIO interrupt on both edges of /RES: a falling edge cancels "running" at once, even a short bounce
+static void res_irq_callback(uint gpio, uint32_t events) {
+    if (gpio != DPI_PIN_RES) {
+        return;
+    }
+    if (events & GPIO_IRQ_EDGE_FALL) {
+        ok_since_us = 0;
+    }
+    dpi_res_listener_t l = res_listener;
+    if (l) {
+        l(gpio_get(DPI_PIN_RES));
+    }
+}
+
 void dpi_bus_monitor_start(void) {
     if (!monitor_on) {
+        gpio_set_irq_enabled_with_callback(DPI_PIN_RES, GPIO_IRQ_EDGE_FALL | GPIO_IRQ_EDGE_RISE, true,
+                                           res_irq_callback);
         monitor_on = add_repeating_timer_ms(1, monitor_callback, NULL, &monitor_timer);
     }
+}
+
+void dpi_bus_set_res_listener(dpi_res_listener_t listener) {
+    res_listener = listener;
 }
 
 bool __not_in_flash_func(dpi_bus_sapi_running)(void) {
