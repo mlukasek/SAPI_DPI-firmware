@@ -23,7 +23,7 @@
 #include "repo.h"
 #include "repo_fs.h"
 
-enum { PH_DONE, PH_PARAMRQ, PH_DOUTRQ };
+enum { PH_DONE, PH_PARAMRQ, PH_DOUTRQ, PH_PROGRESS };   // PROGRESS: NET CREATE/JOIN, status bit 6
 
 #define CMD_RESET     0x00
 #define CMD_ASCII     0x01
@@ -72,6 +72,16 @@ static const struct { uint8_t cmd; const char *fmt; } fs_cmds[] = {
     {0x86, "BB"},       // TCPRECV: WORD max
     {0x88, "S"},        // DNSREQ
     {0x89, ""},         // DNSRES
+    {0xA0, ""},         // NET STATUS    (game relay: common/netgame.c, step 14c, docs/net.md)
+    {0xA1, "BBBBBBBBBBBBBBBBBBBBBBB"},  // CREATE: game W, build W, slots, bytes, settings length, 16 settings
+    {0xA2, "BBBBS"},    // JOIN: game W, build W, code
+    {0xA3, ""},         // LEAVE
+    {0xA4, "B"},        // READY
+    {0xA5, "BBBBBB"},   // SEND: frame W, 4 input bytes
+    {0xA6, "BB"},       // POLL: frame W
+    {0xA7, "BBBB"},     // HASH: frame W, hash W
+    {0xA8, "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB"},  // MSG: to, length, 32 bytes
+    {0xA9, ""},         // RECV
 };
 
 #define CMD_OPEN  0x50
@@ -104,6 +114,7 @@ static struct {
 } st;
 
 static volatile bool busy;      // a request is waiting for core 0
+static volatile bool cancel;    // a pending NET command was replaced by a new command (repo_take_cancel)
 static repo_req_t req;
 
 static uint8_t base;
@@ -156,6 +167,11 @@ static void __not_in_flash_func(post)(uint8_t cmd) {
 // Wi-Fi state for WIFISTATUS and INFO (MZPico numbering, common/wifi.h). Without the Wi-Fi module: 6 = not supported.
 uint8_t __attribute__((weak)) repo_wifi_state(void) {
     return 6;
+}
+
+// INFO byte 3 features of the network modules: 08h NET (common/netgame.c). Without it: none.
+uint8_t __attribute__((weak)) repo_net_features(void) {
+    return 0;
 }
 
 // ---- RTC (AON timer of the RP2350) ----
@@ -228,6 +244,9 @@ static void command(uint8_t c) {
     st.sts_pos = 0;
     if (c == CMD_STSR) {                // only rewinds the status pointer
         return;
+    }
+    if (st.phase == PH_PROGRESS) {
+        cancel = true;                  // a new command drops the pending CREATE/JOIN (as the Unicard)
     }
     st.cmd = c;
     st.err = false;
@@ -324,7 +343,7 @@ static void command(uint8_t c) {
         st.buf[0] = 1;
         st.buf[1] = DPI_BOARD;
         st.buf[2] = (uint8_t)(PICO_FLASH_SIZE_BYTES >> 20);
-        st.buf[3] = repo_wifi_state() != 6 ? 0x01 : 0x00;  // 01h Wi-Fi (NET 08h comes with step 14c)
+        st.buf[3] = (repo_wifi_state() != 6 ? 0x01 : 0x00) | repo_net_features();   // 01h Wi-Fi, 08h NET
         output(16);
         break;
     case CMD_WIFISTATUS:                // MZPico extension: 0 init .. 3 connected .. 6 not supported
@@ -479,6 +498,7 @@ static uint8_t __not_in_flash_func(status)(void) {
         }
         if (st.phase == PH_PARAMRQ) v |= REPO_ST_PARAMRQ;
         if (st.phase == PH_DOUTRQ) v |= REPO_ST_DOUTRQ;
+        if (st.phase == PH_PROGRESS) v |= REPO_ST_IN_PROGRESS;
         if (st.err) v |= REPO_ST_ERROR;
         break;
     case 1:
@@ -537,6 +557,9 @@ void repo_service(void) {
     }
     if (req.cmd == REPO_REQ_PAGE) {     // the waiting byte: retried, or failed if the page could not be loaded
         page_failed = res.err_code != 0;
+    } else if (res.pending) {
+        st.phase = PH_PROGRESS;         // goes on in the background, repo_complete() ends it
+        st.err = false;
     } else if (res.err_code) {
         fail(res.err_code);
     } else if (res.out_len) {
@@ -545,6 +568,27 @@ void repo_service(void) {
     }
     busy = false;
     dpi_unlock(&lock);
+}
+
+void repo_complete(uint8_t err, const uint8_t *data, uint16_t len) {
+    dpi_lock(&lock);
+    if (st.phase == PH_PROGRESS) {
+        if (err) {
+            fail(err);
+        } else if (len) {
+            memcpy(st.buf, data, len);
+            output(len);
+        } else {
+            st.phase = PH_DONE;
+        }
+    }
+    dpi_unlock(&lock);
+}
+
+bool repo_take_cancel(void) {
+    if (!cancel) return false;
+    cancel = false;
+    return true;
 }
 
 // ---- access (core 1 handlers, and the console on core 0) ----

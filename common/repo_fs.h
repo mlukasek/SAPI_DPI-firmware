@@ -40,6 +40,8 @@ typedef struct {
     uint8_t flags;                      // REPO_ST_DIR, REPO_ST_FILE_READ, ... as they are now
     uint16_t out_len;                   // command output on the data port (phase DOUTRQ), 0 = none
     uint16_t rec_len;                   // directory record streamed on the data port, 0 = none
+    bool pending;                       // the command goes on in the background (NET CREATE/JOIN): status bit 6
+                                        // IN_PROGRESS until core 0 calls repo_complete()
     uint8_t data[256];
 } repo_res_t;
 
@@ -51,3 +53,14 @@ void repo_service(void);
 
 // Core 0: TCP and DNS commands 80h-89h (common/net.c); the default in repo_fs.c answers NOT_IMPLEMENTED.
 void repo_net_execute(const repo_req_t *req, repo_res_t *res);
+
+// Core 0: NET commands A0h-A9h (common/netgame.c); the default answers NOT_IMPLEMENTED.
+void repo_netgame_execute(const repo_req_t *req, repo_res_t *res);
+void repo_netgame_reset(void);          // RESET 00h: leave the room (core 0)
+
+// Core 0, main loop only (never from an lwIP callback): the end of a pending command. err = 0: 'len' bytes of
+// output, else an error code for status byte 2. Ignored if the Z80 has started another command meanwhile.
+void repo_complete(uint8_t err, const uint8_t *data, uint16_t len);
+
+// Core 0: true once after the Z80 started a new command while one was pending (the pending one is dropped).
+bool repo_take_cancel(void);

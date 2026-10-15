@@ -472,3 +472,28 @@ příkazy jako program na Z80:
 - `neexistuje.invalid` → DNSRES stav 3 (UNKNOWN_HOST) za 34 ms.
 - Odmítnuté spojení (192.168.1.1:1, RST) → TCPSTATUS `00 03` (selhalo), v originálu nerozlišitelné.
 - Neexistující adresa (192.168.1.254) → po 10 s TCPSTATUS `00 03`. Vlastní limit, lwIP by SYN opakovalo déle.
+
+## 2026-10-15: NET A0h–A9h, síťová hra přes relay (14_net, část 14c)
+
+`common/netgame.c` (jádro 0, lwIP), WebSocket na `ws://api.mzpico.com/net` (produkční relay MZPico). Pico ovládané
+z konzole příkazy `repo a1 …` (stejné bajty jako program na Z80), druhý hráč na PC `tools/net_peer.py`.
+- **Produkční relay spustí hru, jakmile jsou připravení všichni přítomní**, i když je v místnosti jen zakladatel
+  (`start` s maskou 1). Zakladatel musí s READY počkat, až STATUS ukáže 2 členy.
+- INFO (95h) bajt 3 = `09` (Wi-Fi + NET).
+- **CREATE z Pico:** kód `ZGRD` za necelou sekundu (celý příkaz z konzole i s LEAVE 1,2 s). Stav IN_PROGRESS,
+  výsledek `5A 47 52 44 0D 00`. PC se přidá jako slot 1.
+- **READY:** první volání `FF FF FF FF`, po startu seed a start frame (`F6 E0 00 00`).
+- **SEND/POLL:** snímky 0–4 z obou stran, POLL 4 → `04 00 E0 E1 14 14` (Pico slot 0, PC slot 1), POLL 0 → `A0 A1 10 10`.
+  STATUS `03 00 02 03 00 05 01 00` (běží, 5 snímků, 1 zpráva).
+- **RECV:** `01 04 "z PC"`, prázdná fronta → `FF 00 …`. **MSG** „AHOJ!“ na PC došla, HASH bez odezvy (relay
+  odpovídá jen `desync`).
+- **LEAVE:** PC dostalo `msg` a 63 ms po něm `dropped`, `leave` tedy odešel před zavřením spojení (chyba MZPico
+  opravena). STATUS po LEAVE `01 FF 00 00 …`.
+- **JOIN z Pico** (PC založí 3 sloty po 1 B): kód malými písmeny projde, výstup `01 03 01 02 01 02 00 …` (slot 1 ze 3,
+  nastavení 01 02), POLL vrací 2 + 3 × 1 B.
+- **Neexistující kód** `QQQQ` → chyba 7 (ROOM), relay pak spojení zavře. STATUS bajt 7 zůstane 7.
+- **Reset SAPI (/RTL) v místnosti** → Pico místnost opustí, PC dostane `dropped`.
+- **Časový limit:** relay 10.255.255.1 (SYN se ztratí) → CREATE chyba 9 po 10,6 s. Adresa v LAN bez odpovědi na ARP
+  → chyba 9 za 0,5 s (lwIP to vzdá samo).
+- **TCP s řádky JSON** (`relay.py` na PC, port 8766): zatím neověřeno, firewall Windows zahazuje příchozí spojení
+  z Pico (CREATE skončí limitem 10 s, relay nic nevidí).

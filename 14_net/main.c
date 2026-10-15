@@ -6,6 +6,8 @@
 //
 // Wi-Fi commands:
 //   wifi                 state, SSID, IP address, RSSI
+//   ngame                NET (A0h-A9h, step 14c): relay, link, room; 'repo a1 ...' waits for CREATE/JOIN
+//   ngame relay <host> [port] [ws|tcp]   another relay (default api.mzpico.com 80 ws; tcp: relay.py, 8766)
 //   scan                 access points in range (core 0 is busy up to 10 s: the Z80 may wait meanwhile)
 //   auto                 connect again with the SD card settings
 //
@@ -33,6 +35,7 @@
 #include "repo_fs.h"
 #include "koi8.h"
 #include "wifi.h"
+#include "netgame.h"
 
 #define LOG_PORT 0xBF
 #define LOG_SIZE 4096u
@@ -88,6 +91,8 @@ static void print_help(void) {
     printf("  fixture             create /DPITEST with test names\n");
     printf("  log [clear]         what the Z80 wrote to %02Xh\n", LOG_PORT);
     printf("  status, stats       framework counters, reads and writes per port during one second\n");
+    printf("  ngame               NET state (relay, room, frames)\n");
+    printf("  ngame relay <host> [port] [ws|tcp]  another relay (tcp = JSON lines, relay.py 8766)\n");
     printf("  pins, rtl           bus pins, reset SAPI over /RTL\n");
 }
 
@@ -155,6 +160,13 @@ static void cmd_repo(char *p) {
     }
     uint8_t s[4];
     read_status(s);
+    uint32_t t0 = time_us_32();
+    while ((s[0] & REPO_ST_IN_PROGRESS) && time_us_32() - t0 < 15000000u) {
+        netgame_poll();                 // NET CREATE/JOIN: wait as a Z80 program would (the relay answers in the background)
+        wifi_poll();
+        sleep_ms(10);
+        read_status(s);
+    }
     print_status(s);
     if ((s[0] & REPO_ST_DOUTRQ) && !(s[0] & REPO_ST_ERROR)) {
         static uint8_t out[256];
@@ -534,6 +546,13 @@ static void execute(char *line) {
         cmd_stats();
     } else if (strcmp(cmd, "tget") == 0) {
         cmd_tget(a1, a2);
+    } else if (strcmp(cmd, "ngame") == 0) {
+        if (a1 && strcmp(a1, "relay") == 0 && a2) {    // ngame relay <host> [port] [ws|tcp]
+            char *port = strtok_r(NULL, " ", &rest), *mode = strtok_r(NULL, " ", &rest);
+            bool ws = !mode || strcmp(mode, "tcp") != 0;
+            netgame_config(a2, port ? (uint16_t)strtoul(port, NULL, 10) : (ws ? 80 : 8766), ws);
+        }
+        netgame_print();
     } else if (strcmp(cmd, "wifi") == 0) {
         wifi_print_status();
     } else if (strcmp(cmd, "scan") == 0) {
@@ -574,6 +593,13 @@ int main(void) {
     while (true) {
         repo_service();             // SD card work of the Repository API
         wifi_poll();                // Wi-Fi state, retry after a failed connection
+        netgame_poll();             // NET: ends a pending CREATE/JOIN, 10 s timeout
+        static bool was_running;
+        bool running = dpi_bus_sapi_running();
+        if (was_running && !running) {
+            netgame_reset();        // SAPI reset or switched off: leave the NET room (no player is left in it)
+        }
+        was_running = running;
         if (devio_watchdog()) {
             printf("\n[devio] core 1 did not answer for 50 ms: the watchdog answered FFh\n");
         }

@@ -94,6 +94,32 @@ V obou implementacích: JOIN nechá starou délku nastavení. CREATE si slots a 
 - Příchozí řádky zpracovávat průběžně na jádru 0, frontu po zavření a resetu vyčistit.
 - Slots a bytes z CREATE si pamatovat, hodnoty od relay omezit, RECV a nastavení doplňovat nulami.
 - INFO bajt 3 bit 08h.
-- **K rozhodnutí:** BomberNet (`netdev_card.c:22`) pozná kartu s NET jen podle REVD bajtu 2 = **4Dh („M“)**. DPI má
-  podle dohody „D“, takže by ho BomberNet nepoznal. Možnosti: (a) REVD „M“ jako MZPico; (b) BomberNet upravit, aby
-  hledal příznak NET v INFO (95h bajt 3 bit 08h). Unicard má REVD 3, takže ho BomberNet také nepozná.
+- **REVD zůstává „D“ (rozhodnuto 2026-10-15):** aktuální BomberNet (Martinův PR #1, `bb29481`) kontroluje u REVD jen
+  platnou stavovou sekvenci `02 06 04` a NET pozná podle **INFO (95h) bajt 3 bit 08h**. „M“ jen rozlišuje MZPico
+  od Unicardu. Rozbor výše z `netdev_card.c` vycházel ze starší verze.
+- BomberNet (2026-10-15) má platformy MZ-800 (MZPico, Unicard), ZX Spectrum (Spectranet, WebSocket přímo v Z80,
+  `c/common/ws.c`), Amstrad CPC (deska M4) a PC, všechny v jedné síťové místnosti. Port pro SAPI bude další platforma
+  ve vlastním repu (vychází z `..\SAPI-Bomberman`, zatím bez sítě). Do repa BomberNet nic nedáváme.
+- Testy NET proti produkční relay `ws://api.mzpico.com/net`: Martin souhlasil (2026-10-15).
+
+## Implementace na DPI (krok 14c, `common/netgame.c`)
+
+- Vše běží na **jádře 0**. Příkazy přicházejí přes `repo_service()` → `repo_fs_execute()` → `repo_netgame_execute()`
+  a berou zámek lwIP (`cyw43_arch_lwip_begin`). Řádky od relay se zpracují rovnou v callbacku lwIP (žádná fronta,
+  která by mohla přetéct).
+- **CREATE a JOIN** vrátí `pending`, `repo.c` nastaví fázi PROGRESS (stavový bit 6). Callback jen uloží výsledek,
+  `netgame_poll()` v hlavní smyčce ho předá přes `repo_complete()` mimo zámek lwIP (`repo_complete` bere zámek
+  repozitáře). Limit 10 s platí i po otevření spojení.
+- Nový příkaz během CREATE/JOIN čekání zruší (jako Unicard). Každý příkaz NET navíc na začátku zahodí starý příznak
+  zrušení i hotový starý výsledek, aby nedokončil příkaz zadaný teď.
+- **LEAVE** odešle `leave` a pak zavře spojení. Totéž dělá RESET 00h (jako MZPico) a pád SAPI z běhu
+  (`dpi_bus_sapi_running`, reset nebo vypnutí). LEAVE nuluje členy a masku ready (jako oba vzory).
+- Ztráta spojení nastaví chybu 9 jen ve hře nebo při čekání. Po `error` od relay (relay pak spojení zavře) zůstane
+  její kód.
+- `avail` se počítá jen ve hře (bez místnosti by nulová maska udělala „kompletní“ z každého snímku).
+- Výchozí relay `api.mzpico.com:80`, WebSocket. Konzole: `ngame` (stav), `ngame relay <host> [port] [ws|tcp]`.
+  Krok 15 to bude číst z `[net]` v `/DPI/DPI.INI`.
+- Test: `tools/net_peer.py create|join` je druhý hráč na PC (WebSocket bez knihoven). Měření v `mereni.md`.
+
+**Zjištění o produkční relay (2026-10-15):** hru spustí, jakmile jsou připravení všichni přítomní, i když je
+v místnosti jen jeden člen. Zakladatel má s READY počkat na další hráče (STATUS bajt 2).

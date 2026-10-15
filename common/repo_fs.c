@@ -239,6 +239,16 @@ void __attribute__((weak)) repo_net_execute(const repo_req_t *r, repo_res_t *res
     res->err_code = REPO_ERR_NOT_IMPLEMENTED;
 }
 
+// RESET: NET leaves its room (common/netgame.c); without it: nothing
+void __attribute__((weak)) repo_netgame_reset(void) {
+}
+
+// NET commands, step 14c (common/netgame.c); without it: not implemented
+void __attribute__((weak)) repo_netgame_execute(const repo_req_t *r, repo_res_t *res) {
+    (void)r;
+    res->err_code = REPO_ERR_NOT_IMPLEMENTED;
+}
+
 // ---- the commands ----
 
 void repo_fs_execute(const repo_req_t *r, repo_res_t *res) {
@@ -249,6 +259,7 @@ void repo_fs_execute(const repo_req_t *r, repo_res_t *res) {
 
     switch (r->cmd) {
     case 0x00:                                          // RESET
+        repo_netgame_reset();                           // leave a NET room (MZPico does, the Unicard not)
         close_dir();
         fr = close_file();
         fatfs(res, fr != FR_OK ? fr : f_chdir("0:/"));
@@ -399,6 +410,8 @@ void repo_fs_execute(const repo_req_t *r, repo_res_t *res) {
     default:
         if (r->cmd >= 0x80 && r->cmd <= 0x89) {
             repo_net_execute(r, res);                   // TCP and DNS: common/net.c (weak default below)
+        } else if (r->cmd >= 0xA0 && r->cmd <= 0xA9) {
+            repo_netgame_execute(r, res);               // NET (game relay): common/netgame.c
         } else {
             res->err_code = REPO_ERR_NOT_IMPLEMENTED;
         }
