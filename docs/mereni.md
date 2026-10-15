@@ -573,7 +573,11 @@ pmd_channel=2, pmd_card=/PMD32, drive_a=1614.2MB, drive_b=1618_1.8SD` (jako sest
   znovu otevřené a `DIR D:` hned funguje.
 - **`pmd mount B 1618_2.8SD`:** `DIR E:` ukáže obsah jiného obrazu (ROM a EPR soubory), `DPI.INI` má
   `drive_b=1618_2.8SD`. Vráceno na `1618_1.8SD`.
-- Na kopiích obrazů není `CD.COM` (správce obrazů ze SAPI), příkaz H ze SAPI zatím nevyzkoušen.
+- **`CD.COM`** (RomBorSoft 08/2015) je na obrazu RAM disku `SAPI_CPM_Martin_2019-10-07` (v ZRD-1V), na obrazech
+  PMD32-SD ani v `SAPI-karty/PMD32-SD/SW` není. Ze SAPI: `CD @` → `SD:/`, `CD #` vypíše 21 souborů, `CD *` → `D:/1614.2MB`,
+  `E:/1618_1.8SD`, `CD E&` → `Trks=77 Secs=26 FSS=128`, `CD E!1618_2.8SD` (příkaz H s ochranou) → `DPI.INI`
+  `drive_b=1618_2.8SD`, `wp_b=1`, `DIR E:` ukáže nový obsah, `CD E:1618_1.8SD` vrátí a `wp_b` smaže, `CD $ TEST.8SD`
+  (příkaz N) → „Image created“, 256 256 B (pak smazán přes Repository API).
 - **Oprava v `common/usb.c`** při kopírování obrazů: automatické vracení karty („PC se 5 s neptá“) se spouštělo
   uprostřed kopírování. Hlavní smyčka přečetla čas a pak `last_cmd_ms`, které mezitím přerušení USB posunulo
   dopředu, takže rozdíl přetekl na obrovské číslo. Teď se nejdřív čte `last_cmd_ms` a rozdíl se bere se znaménkem.
