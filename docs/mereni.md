@@ -134,3 +134,24 @@ Sestava (2026-10-14): JPR-1V (ECMON v PicoROM), AND-1V (konzole), DSM-1V, ZRD-1V
   RDY, /HOLD a /RTL 0 (pull-upy bez napájení). Nová funkce `dpi_bus_sapi_running()`: /RES = 1 a zároveň ne obě
   /IOR a /IOW v 0 (běžící Z80 je nikdy nestáhne obě). Používá ji `bm_begin()`. Pojistky v krocích 04 a 05
   (přerušení na sestupnou hranu /RES) spoléhají na to, že /RES při vypínání spadne (MCP100), než začne plavat.
+
+## 2026-10-15: co Pico čte při vypnutí a zapnutí SAPI (`pwatch` v 09_bm_io + Saleae)
+
+Pico napájené z USB, SAPI vypnuto a po 20 s zapnuto (bez RESET), dvakrát. Pico zapisuje změny /RES, RDY,
+/HOLD, /HLDA, /RTL a „/IOR i /IOW v L“; Saleae (2 MS/s, práh 3,3 V) kanály /RES, RDY, /IOR, /IOW, /HOLD, /HLDA.
+
+- **Vypnutí:**
+  - /RES spadne do 0 (MCP100), takže pojistka na sestupnou hranu /RES funguje;
+  - **po 4,5 ms čte Pico /RES zase 1** (vstup plave). Saleae ukazuje na sběrnici krátké zákmity a pak L;
+  - současně spadnou /HOLD a RDY (pull-upy 1k na JPR-1V bez napájení);
+  - /IOR a /IOW čtou obě 0 až po 1,2–1,7 s (pull-upy 10k drží H, dokud se nevybije +5 V);
+  - /RTL spadne po 2–3,5 s.
+- **Zapnutí:**
+  - /HOLD a RDY naskočí první, za 0,1 ms se uvolní strobe;
+  - Saleae: **/RES v L 291 ms (power-on reset), pak H, Z80 běží** (/IOR 160 000×/s, zápisy ECMON);
+  - **Pico ale čte /RES = 0 dál, nejméně 55 s** (do konce záznamu), při prvním pokusu se opravilo až někdy později.
+    Příčina zatím neznámá (podezření: erratum E9 na RP2350 A2, nebo vliv náběhu +5 V na pad GP21).
+- **Důsledky:**
+  - `dpi_bus_sapi_running()` jen podle /RES a strobe je špatně: asi 1,2 s po vypnutí a asi 1 ms při zapnutí hlásí
+    „běží“. Opravit: přidat /HOLD (GP19, pull-up 1k na JPR-1V, spadne za 4,5 ms) a ustálení 200 ms;
+  - po zapnutí SAPI nelze spoléhat na /RES = 1 (bezpečný směr: Pico si myslí, že je reset, a nebudí).

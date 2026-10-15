@@ -38,6 +38,7 @@ static void print_help(void) {
     printf("  bmtest [n]         n sessions (default 1000): write B1h, read 11h, check\n");
     printf("  snoop [n]          capture next n I/O cycles; snoopw [n] writes only\n");
     printf("  stats              reads and writes per port during one second\n");
+    printf("  pwatch [s]         watch /RES, RDY, /HOLD, /HLDA, /RTL while SAPI is switched (default 60 s)\n");
     printf("  rtl                reset SAPI over /RTL\n");
 }
 
@@ -231,6 +232,35 @@ static void cmd_bmtest(uint32_t n) {
     printf("bmtest %s\n", (wrong == 0 && missing == 0) ? "PASSED" : "FAILED");
 }
 
+// Watch what the Pico reads while SAPI is switched off and on: /RES, RDY, /HOLD, /HLDA, /RTL and
+// "both /IOR and /IOW low", printed on every change with the time. The strobes alone change all the time
+// while the Z80 runs, so only their "both low" state is watched.
+static void cmd_pwatch(uint32_t seconds) {
+    if (seconds == 0) {
+        seconds = 60;
+    }
+    const uint32_t mask = (1u << DPI_PIN_RES) | (1u << DPI_PIN_RDY) | (1u << DPI_PIN_INT_HOLD) |
+                          (1u << DPI_PIN_INTA_HLDA) | (1u << DPI_PIN_RTL);
+    printf("watching for %lu s: /RES RDY /HOLD /HLDA /RTL, strobes both low, sapi_running\n", (unsigned long)seconds);
+    uint32_t t0 = time_us_32();
+    uint32_t last = 0xFFFFFFFFu;
+    absolute_time_t end = make_timeout_time_ms(seconds * 1000u);
+    while (!time_reached(end)) {
+        uint32_t pins = dpi_bus_read();
+        bool both_low = !((pins >> DPI_PIN_IOR) & 1u) && !((pins >> DPI_PIN_IOW) & 1u);
+        uint32_t state = (pins & mask) | (both_low ? 1u : 0u) | (dpi_bus_sapi_running() ? 2u : 0u);
+        if (state != last) {
+            printf("%10.3f ms  /RES=%lu RDY=%lu /HOLD=%lu /HLDA=%lu /RTL=%lu  strobes_both_low=%u  sapi_running=%u\n",
+                   (time_us_32() - t0) / 1000.0,
+                   (unsigned long)((pins >> DPI_PIN_RES) & 1u), (unsigned long)((pins >> DPI_PIN_RDY) & 1u),
+                   (unsigned long)((pins >> DPI_PIN_INT_HOLD) & 1u), (unsigned long)((pins >> DPI_PIN_INTA_HLDA) & 1u),
+                   (unsigned long)((pins >> DPI_PIN_RTL) & 1u), both_low, (state & 2u) ? 1u : 0u);
+            last = state;
+        }
+    }
+    printf("done\n");
+}
+
 static void cmd_rtl(void) {
     if (!pin_level(DPI_PIN_RES)) {
         printf("/RES is low: SAPI is off or already in reset, nothing to do\n");
@@ -267,6 +297,8 @@ static void execute(char *line) {
         cmd_snoop(n1, false);
     } else if (strcmp(cmd, "stats") == 0) {
         stats(true);
+    } else if (strcmp(cmd, "pwatch") == 0) {
+        cmd_pwatch(n1);
     } else if (strcmp(cmd, "rtl") == 0) {
         cmd_rtl();
     } else {
