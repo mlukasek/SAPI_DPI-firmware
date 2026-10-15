@@ -525,3 +525,28 @@ z konzole příkazy `repo a1 …` (stejné bajty jako program na Z80), druhý hr
   - po restartu s `port=C0h`: B0h `68`, **C0h `status 02 INFO …`**.
 - Úklid: `RPORT.COM` smazán z RAM disku, testovací `DPI.INI` smazán (firmware vytvořil výchozí), CP/M zpět na AND-1V.
 - Kroky 13d a 14 se se změněným `common/` dál přeloží (slabé výchozí `repo_config_*`).
+
+## 2026-10-15: SD karta jako USB disk (16_usb)
+
+`common/usb.c`: vlastní popis USB (CDC + reset + MSC), sektory přímo v callbacku TinyUSB. Karta je půjčená, jen když
+je FatFs odpojený.
+- **Windows:** po nahrání „USB Composite Device“, COM14 beze změny, „Reset“ (MI_02), „USB Mass Storage Device“
+  (MI_03). Nahrání přes `load.py` (reset přes vlastní popis USB) funguje.
+- **`disk on`:** F: „SAPI_DPI-1L“, FAT32, 31,9 GB (62 333 952 sektorů). Windows při připojení přečtou 15 443 sektorů.
+  Repository API mezitím: READDIR → chyba 6, FatFs 12.
+- **Rychlost z PowerShellu:** čtení `ZRMD/ZRD000.BIN` (4 MB) 6,06 s = 676 KB/s, zápis 4 MB 5,52 s = 742 KB/s.
+- **Kontrola přes DPI:** 4 MB zapsané Windows → `rget` součet 1FE246F0 = součet na PC. 1 MB zapsaný těsně před
+  `disk off` → 07F63939 = PC. Soubor smazaný ve Windows na DPI není.
+- **`disk off`:** F: zůstane jako prázdná čtečka (velikost 0), zařízení i COM14 v pořádku.
+- **„Vysunout“ ve Windows** (Shell, sloveso Eject):
+  - Windows „bezpečně odeberou“ celé složené zařízení (stav Error), tedy i COM14 a reset. Pomůže jen přepojení
+    kabelu. `pnputil /restart-device` potřebuje práva správce, reset Pico přes Debug Probe nepomůže.
+  - Totéž se dvěma LUNy (druhý jako prázdný slot čtečky). Hypotéza „čtečka karet vysune jen médium“ neplatí.
+  - Disku přitom nepřijde START STOP UNIT a `tud_mounted()` zůstane true, takže první verze kartu nevrátila (ze SAPI
+    `DPI DIR` → chyba 6, `DPI DISK OFF` ji vrátil).
+  - **TEST UNIT READY:** Windows se ptají asi 1× za sekundu, i když disk nepoužívají (24 za 23 s, 94 za 94 s). Po
+    vysunutí přestanou. Nové pravidlo: 5 s bez příkazu = PC kartu pustilo. Log: „SD card back from the PC (the PC
+    stopped asking (Eject in Windows), FatFs 0)“. Při běžné práci a 30 s nečinnosti zůstane karta půjčená.
+- **Ze Z80** (CP/M na COM17): `DPI DISK` → „The SD card is a USB disk on the PC now…“, `DPI DIR` → „error 6 (the SD
+  card is a USB disk on the PC: DPI DISK OFF)“, `DPI DISK OFF` → „back with the DPI“, `DPI INFO` v pořádku.
+- Pico je napájené ze sběrnice: přepojení USB ho nerestartuje (`disk` ukazuje dobu od startu 363 s po přepojení).

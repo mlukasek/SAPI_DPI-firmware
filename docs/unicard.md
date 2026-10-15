@@ -221,6 +221,10 @@ Chybové kódy v bajtu 2: 6 jiná verze hry, 7 místnost neexistuje nebo je pln�
 
 ## 8a. Další rozhodnutí pro DPI (2026-10-15)
 
+- **DISK B0h** (krok 16, předběžně z rozsahu B0–BFh pro rozšíření DPI): parametr 1 = půjčit SD kartu PC jako USB
+  disk, 0 = vrátit, FFh = stav; výstup 1 B (0 = DPI, 1 = PC). Během půjčení vrací souborové příkazy chybu 6 s FatFs 12.
+  Podrobně [16_usb/README.md](../16_usb/README.md).
+
 - **Jména souborů v KOI-8čs2** (změněno Martinem 2026-10-15, původně UTF-8). Tuto znakovou sadu má SAPI-1 na C0–FFh
   (AND-1V, AND-1Z, DBS-1A, tiskárny; `SAPIemu/docs/desky/AND-1V.md:28`), česká jména jsou tedy na SAPI hned správně.
   - DPI převádí KOI-8čs2 ↔ Unicode (FatFs ukládá LFN stejně v UTF-16). Program na SAPI nic nepřevádí.

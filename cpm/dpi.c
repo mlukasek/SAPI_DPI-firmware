@@ -6,6 +6,7 @@
  *   DPI GET sdfile [cpmfile]       SD card -> CP/M (the CP/M name: ASCII 8.3 made from the SD name)
  *   DPI PUT cpmfile [sdfile]       CP/M -> SD card (whole 128-byte records, as CP/M keeps the file)
  *   DPI DEL sdfile   DPI REN old new   DPI MD dir
+ *   DPI DISK [OFF]                 the SD card as a USB disk on the PC / back to the DPI (step 16, DISK B0h)
  *
  * Names on the SD card come and go in KOI-8cs2 (the SAPI character set); CP/M names must be 7-bit, so GET turns
  * Czech letters into plain ones. The CCP makes the command line upper case; the SD card does not care.
@@ -55,7 +56,8 @@ static int failed(const char *what)
     status();
     if (st[0] & ST_ERROR) {
         printf("%s: error %u", what, st[2]);
-        if (st[2] == 6) printf(" (FatFs %u)", st[3]);
+        if (st[2] == 6 && st[3] == 12) printf(" (the SD card is a USB disk on the PC: DPI DISK OFF)");
+        else if (st[2] == 6) printf(" (FatFs %u)", st[3]);
         printf("\n");
         return 1;
     }
@@ -232,6 +234,24 @@ static void do_put(const char *cpm, const char *sd)
     if (!failed("PUT")) printf("%s -> %s, %lu bytes\n", cpm, sd ? sd : cpm, n);
 }
 
+/* DISK B0h (DPI extension): 1 = lend the SD card to the PC as a USB disk, 0 = take it back */
+static void do_disk(int off)
+{
+    cmd(0xB0);
+    put(off ? 0 : 1);
+    if (failed("DISK")) {
+        if (st[2] == 5) printf("No PC on the USB of the DPI.\n");
+        return;
+    }
+    if (output() == 1 && buf[0] == 1) {
+        printf("The SD card is a USB disk on the PC now. DPI files give errors meanwhile.\n"
+               "Done on the PC: DPI DISK OFF (Eject in Windows works too, but it also unplugs\n"
+               "the DPI console from the PC until the USB cable is plugged in again).\n");
+    } else {
+        printf("The SD card is back with the DPI.\n");
+    }
+}
+
 static void usage(void)
 {
     printf("DPI.COM - SD card of the DPI-1L (Repository API on B0h/B1h)\n"
@@ -239,7 +259,8 @@ static void usage(void)
            "  DPI CD path            DPI PWD\n"
            "  DPI GET sdfile [cpmfile]\n"
            "  DPI PUT cpmfile [sdfile]\n"
-           "  DPI DEL sdfile         DPI REN old new        DPI MD dir\n");
+           "  DPI DEL sdfile         DPI REN old new        DPI MD dir\n"
+           "  DPI DISK [OFF]         SD card as a USB disk on the PC / back\n");
 }
 
 int main(int argc, char **argv)
@@ -260,6 +281,7 @@ int main(int argc, char **argv)
     else if (!strcmp(c, "DEL") && argc > 2) do_path_cmd(0x31, "DEL", argv[2], NULL);
     else if (!strcmp(c, "REN") && argc > 3) do_path_cmd(0x34, "REN", argv[2], argv[3]);
     else if (!strcmp(c, "MD") && argc > 2) do_path_cmd(0x40, "MD", argv[2], NULL);
+    else if (!strcmp(c, "DISK")) do_disk(argc > 2 && !strcmp(argv[2], "OFF"));
     else usage();
     return 0;
 }

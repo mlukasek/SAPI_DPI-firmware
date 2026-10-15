@@ -1,0 +1,290 @@
+// USB of the DPI, see usb.h (step 16). Descriptors in place of the default ones of pico_stdio_usb
+// (PICO_STDIO_USB_USE_DEFAULT_DESCRIPTORS=0): the same CDC console and reset interface, plus a mass storage
+// interface (MSC) for the SD card.
+
+#include <stdio.h>
+#include <string.h>
+
+#include "pico/stdlib.h"
+#include "pico/unique_id.h"
+#include "pico/usb_reset.h"
+#include "tusb.h"
+#include "ff.h"
+#include "hw_config.h"
+#include "sd_card.h"
+#include "usb.h"
+#include "config.h"
+
+// ---- descriptors ----
+
+#define ITF_CDC     0           // two interfaces (control + data)
+#define ITF_RESET   2           // = PICO_USB_RESET_MS_OS_20_DESCRIPTOR_ITF (default 2): Windows needs no driver
+#define ITF_MSC     3
+#define ITF_COUNT   4
+
+#define EP_CDC_CMD  0x81
+#define EP_CDC_OUT  0x02
+#define EP_CDC_IN   0x82
+#define EP_MSC_OUT  0x03
+#define EP_MSC_IN   0x83
+
+enum { STR_LANG, STR_MANUF, STR_PRODUCT, STR_SERIAL, STR_CDC, STR_RESET, STR_MSC, STR_COUNT };
+
+static const tusb_desc_device_t desc_device = {
+    .bLength = sizeof(tusb_desc_device_t),
+    .bDescriptorType = TUSB_DESC_DEVICE,
+    .bcdUSB = 0x0210,           // 2.1: Windows reads the MS OS 2.0 descriptor of the reset interface (usb_reset.c)
+    .bDeviceClass = TUSB_CLASS_MISC,
+    .bDeviceSubClass = MISC_SUBCLASS_COMMON,
+    .bDeviceProtocol = MISC_PROTOCOL_IAD,
+    .bMaxPacketSize0 = CFG_TUD_ENDPOINT0_SIZE,
+    .idVendor = 0x2E8A,         // Raspberry Pi
+    .idProduct = 0x0009,        // Pico SDK CDC: the same as before, so Windows keeps the COM port number
+    .bcdDevice = 0x0100,
+    .iManufacturer = STR_MANUF,
+    .iProduct = STR_PRODUCT,
+    .iSerialNumber = STR_SERIAL,
+    .bNumConfigurations = 1,
+};
+
+#define DESC_LEN (TUD_CONFIG_DESC_LEN + TUD_CDC_DESC_LEN + TUD_RPI_RESET_DESC_LEN + TUD_MSC_DESC_LEN)
+
+static const uint8_t desc_config[DESC_LEN] = {
+    TUD_CONFIG_DESCRIPTOR(1, ITF_COUNT, 0, DESC_LEN, 0, 250),
+    TUD_CDC_DESCRIPTOR(ITF_CDC, STR_CDC, EP_CDC_CMD, 8, EP_CDC_OUT, EP_CDC_IN, 64),
+    TUD_RPI_RESET_DESCRIPTOR(ITF_RESET, STR_RESET),
+    TUD_MSC_DESCRIPTOR(ITF_MSC, STR_MSC, EP_MSC_OUT, EP_MSC_IN, 64),
+};
+
+static char serial[PICO_UNIQUE_BOARD_ID_SIZE_BYTES * 2 + 1];
+
+static const char *const strings[STR_COUNT] = {
+    [STR_MANUF] = "Raspberry Pi",
+    [STR_PRODUCT] = "DPI-1L",
+    [STR_SERIAL] = serial,
+    [STR_CDC] = "DPI console",
+    [STR_RESET] = "Reset",
+    [STR_MSC] = "DPI SD card",
+};
+
+const uint8_t *tud_descriptor_device_cb(void) {
+    return (const uint8_t *)&desc_device;
+}
+
+const uint8_t *tud_descriptor_configuration_cb(uint8_t index) {
+    (void)index;
+    return desc_config;
+}
+
+const uint16_t *tud_descriptor_string_cb(uint8_t index, uint16_t langid) {
+    (void)langid;
+    static uint16_t out[32];
+    uint8_t n;
+    if (!serial[0]) {
+        pico_get_unique_board_id_string(serial, sizeof(serial));   // the same serial number as before
+    }
+    if (index == STR_LANG) {
+        out[1] = 0x0409;        // English
+        n = 1;
+    } else {
+        if (index >= STR_COUNT) return NULL;
+        const char *s = strings[index];
+        for (n = 0; n < 31 && s[n]; n++) out[1 + n] = (uint8_t)s[n];
+    }
+    out[0] = (uint16_t)((TUSB_DESC_STRING << 8) | (2 * n + 2));
+    return out;
+}
+
+// ---- the disk ----
+
+static volatile bool lent;              // the PC has the card; read only by the USB interrupt
+static volatile bool attention;         // tell the PC once that the medium changed
+static volatile bool eject_request;     // Windows ejected the disk: the main loop takes the card back
+static uint32_t sectors;
+static volatile uint32_t sectors_read, sectors_written, errors;
+static volatile uint32_t tur_count, last_cmd_ms;   // how often the PC asks "medium ready?", when it last did anything
+
+static void seen(void) {
+    last_cmd_ms = to_ms_since_boot(get_absolute_time());
+}
+static char cwd[128];                   // repository directory, restored when the card comes back
+
+static sd_card_t *card(void) {
+    return sd_get_by_num(0);
+}
+
+int usb_disk_lend(void) {
+    if (lent) return USB_LEND_OK;
+    if (!tud_mounted()) return USB_LEND_NO_USB;     // no PC (the DPI may run from the SAPI power alone)
+    sd_card_t *sd = card();
+    if (!sd || (sd->state.m_Status & (STA_NOINIT | STA_NODISK))) return USB_LEND_NO_CARD;
+    if (f_getcwd(cwd, sizeof(cwd)) != FR_OK) strcpy(cwd, "/");
+    sectors = sd->get_num_sectors(sd);
+    config_log("SD card lent to the PC as a USB disk (%lu MB)", (unsigned long)(sectors / 2048));  // still mounted
+    f_mount(NULL, "0:", 0);             // FatFs lets go: from now on every f_* answers FR_NOT_ENABLED
+    sectors_read = sectors_written = errors = tur_count = 0;
+    seen();                             // the PC gets PC_IDLE_MS to start asking
+    attention = true;
+    lent = true;                        // the USB interrupt may use the card from here on
+    return USB_LEND_OK;
+}
+
+static void disk_return(const char *why) {
+    if (!lent) return;
+    lent = false;                       // the PC sees "medium not present" from the next command
+    // Runs on core 0 like the USB interrupt, so no sector callback is half done here.
+    sd_card_t *sd = card();
+    FRESULT fr = f_mount(&sd->state.fatfs, "0:", 1);
+    if (fr == FR_OK && f_chdir(cwd) != FR_OK) f_chdir("0:/");
+    config_log("SD card back from the PC (%s, FatFs %d): %lu sectors read, %lu written, %lu errors", why, fr,
+               (unsigned long)sectors_read, (unsigned long)sectors_written, (unsigned long)errors);
+}
+
+void usb_disk_return(void) {
+    disk_return("DISK off");
+}
+
+bool repo_disk_lent(void) {
+    return lent;
+}
+
+uint8_t usb_disk_state(void) {
+    return lent ? USB_DISK_PC : USB_DISK_DPI;
+}
+
+// Windows asks TEST UNIT READY about once a second while it holds the disk, even when idle (measured
+// 2026-10-15). Eject in Windows stops the whole USB device without telling the disk: the questions just end.
+#define PC_IDLE_MS 5000
+
+void usb_poll(void) {
+    if (!lent) return;
+    bool idle = to_ms_since_boot(get_absolute_time()) - last_cmd_ms > PC_IDLE_MS;
+    if (eject_request || !tud_mounted() || idle) {
+        disk_return(eject_request ? "ejected" : !tud_mounted() ? "USB gone" : "the PC stopped asking (Eject in Windows)");
+        eject_request = false;
+    }
+}
+
+void usb_print(void) {
+    printf("up %lu s, USB: %s, SD card: %s", (unsigned long)(to_ms_since_boot(get_absolute_time()) / 1000),
+           tud_mounted() ? "connected to a PC" : "no PC",
+           lent ? "lent to the PC" : "with the DPI");
+    if (lent) {
+        printf(", %lu sectors (%lu MB), read %lu, written %lu, errors %lu", (unsigned long)sectors,
+               (unsigned long)(sectors / 2048), (unsigned long)sectors_read, (unsigned long)sectors_written,
+               (unsigned long)errors);
+        printf(", TEST UNIT READY %lu, last command %lu ms ago", (unsigned long)tur_count,
+               (unsigned long)(to_ms_since_boot(get_absolute_time()) - last_cmd_ms));
+    }
+    printf("\n");
+}
+
+// ---- MSC callbacks (TinyUSB, low-priority USB interrupt on core 0) ----
+//
+// Eject in Windows removes the whole USB device, the console too, until the cable is plugged in again (with one
+// LUN and also with two as a card reader, measured 2026-10-15). The card comes back to the DPI then (usb_poll).
+
+void tud_msc_inquiry_cb(uint8_t lun, uint8_t vendor_id[8], uint8_t product_id[16], uint8_t product_rev[4]) {
+    (void)lun;
+    memcpy(vendor_id, "DPI-1L  ", 8);
+    memcpy(product_id, "SD card         ", 16);
+    memcpy(product_rev, "1.0 ", 4);
+}
+
+bool tud_msc_test_unit_ready_cb(uint8_t lun) {
+    seen();
+    tur_count++;
+    if (!lent) {
+        tud_msc_set_sense(lun, SCSI_SENSE_NOT_READY, 0x3A, 0x00);         // medium not present
+        return false;
+    }
+    if (attention) {
+        attention = false;
+        tud_msc_set_sense(lun, SCSI_SENSE_UNIT_ATTENTION, 0x28, 0x00);    // medium may have changed
+        return false;
+    }
+    return true;
+}
+
+void tud_msc_capacity_cb(uint8_t lun, uint32_t *block_count, uint16_t *block_size) {
+    (void)lun;
+    *block_count = lent ? sectors : 0;
+    *block_size = 512;
+}
+
+bool tud_msc_start_stop_cb(uint8_t lun, uint8_t power_condition, bool start, bool load_eject) {
+    (void)lun;
+    (void)power_condition;
+    if (load_eject && !start && lent) {
+        eject_request = true;           // Eject in Windows: the card goes back to the DPI
+    }
+    return true;
+}
+
+bool tud_msc_is_writable_cb(uint8_t lun) {
+    (void)lun;
+    return true;
+}
+
+int32_t tud_msc_read10_cb(uint8_t lun, uint32_t lba, uint32_t offset, void *buffer, uint32_t bufsize) {
+    (void)lun;
+    (void)offset;                       // always 0: the buffer is a multiple of 512
+    seen();
+    if (!lent) return -1;
+    sd_card_t *sd = card();
+    uint32_t n = bufsize / 512;
+    if (sd->read_blocks(sd, buffer, lba, n) != SD_BLOCK_DEVICE_ERROR_NONE) {
+        errors++;
+        return -1;
+    }
+    sectors_read += n;
+    return (int32_t)(n * 512);
+}
+
+int32_t tud_msc_write10_cb(uint8_t lun, uint32_t lba, uint32_t offset, uint8_t *buffer, uint32_t bufsize) {
+    (void)lun;
+    (void)offset;
+    seen();
+    if (!lent) return -1;
+    sd_card_t *sd = card();
+    uint32_t n = bufsize / 512;
+    if (sd->write_blocks(sd, buffer, lba, n) != SD_BLOCK_DEVICE_ERROR_NONE) {
+        errors++;
+        return -1;
+    }
+    sectors_written += n;
+    return (int32_t)(n * 512);
+}
+
+int32_t tud_msc_scsi_cb(uint8_t lun, uint8_t const scsi_cmd[16], void *buffer, uint16_t bufsize) {
+    (void)buffer;
+    (void)bufsize;
+    if (scsi_cmd[0] == SCSI_CMD_PREVENT_ALLOW_MEDIUM_REMOVAL) {
+        return 0;                       // allowed, nothing to do
+    }
+    tud_msc_set_sense(lun, SCSI_SENSE_ILLEGAL_REQUEST, 0x20, 0x00);       // invalid command
+    return -1;
+}
+
+// ---- Repository API: DISK B0h (DPI extension) ----
+
+#include "repo.h"
+#include "repo_fs.h"
+
+// parameter 1 = lend, 0 = take back, FFh = only ask; output 1 byte: 0 = the DPI has the card, 1 = the PC has it.
+// Errors: 5 BUSY = no PC on the USB, 6 = no SD card, 2 = another parameter.
+void repo_disk_execute(const repo_req_t *r, repo_res_t *res) {
+    uint8_t p = r->param[0];
+    if (p == 1) {
+        int e = usb_disk_lend();
+        if (e == USB_LEND_NO_USB) { res->err_code = REPO_ERR_BUSY; return; }
+        if (e == USB_LEND_NO_CARD) { res->err_code = REPO_ERR_FATFS; return; }
+    } else if (p == 0) {
+        usb_disk_return();
+    } else if (p != 0xFF) {
+        res->err_code = REPO_ERR_BAD_PARAM;
+        return;
+    }
+    res->data[0] = usb_disk_state();
+    res->out_len = 1;
+}

@@ -268,6 +268,16 @@ int __attribute__((weak)) repo_config_set(const char *section, const char *key, 
     return -1;
 }
 
+// DISK, step 16 (common/usb.c); without it: never lent, not implemented
+bool __attribute__((weak)) repo_disk_lent(void) {
+    return false;
+}
+
+void __attribute__((weak)) repo_disk_execute(const repo_req_t *r, repo_res_t *res) {
+    (void)r;
+    res->err_code = REPO_ERR_NOT_IMPLEMENTED;
+}
+
 // NET commands, step 14c (common/netgame.c); without it: not implemented
 void __attribute__((weak)) repo_netgame_execute(const repo_req_t *r, repo_res_t *res) {
     (void)r;
@@ -281,6 +291,14 @@ void repo_fs_execute(const repo_req_t *r, repo_res_t *res) {
     static char path[PATH_MAX_UTF8], path2[PATH_MAX_UTF8];
     const uint8_t *s1 = r->param;                       // first string parameter (most commands)
     FRESULT fr;
+
+    // the SD card is a USB disk on the PC: no file system here (RESET still leaves a NET room and succeeds)
+    bool fs_cmd = r->cmd < 0x80 || r->cmd == 0x92 || r->cmd == 0x99 || r->cmd >= 0xF0;
+    if (fs_cmd && repo_disk_lent()) {
+        if (r->cmd == 0x00) repo_netgame_reset();
+        else fatfs(res, FR_NOT_ENABLED);
+        return;
+    }
 
     switch (r->cmd) {
     case 0x00:                                          // RESET
@@ -448,6 +466,15 @@ void repo_fs_execute(const repo_req_t *r, repo_res_t *res) {
 
     case 0x54:                                          // CLOSE (no file: OK)
         fatfs(res, close_file());
+        break;
+
+    case 0xB0:                                          // DISK (DPI): 1 = lend the card to the PC, 0 = back
+        if (r->param[0] == 1) {
+            close_dir();
+            fr = close_file();                          // written back before FatFs lets go of the card
+            if (fr != FR_OK) { fatfs(res, fr); break; }
+        }
+        repo_disk_execute(r, res);
         break;
 
     case REPO_REQ_PAGE:                                 // core 1 needs the page with pos

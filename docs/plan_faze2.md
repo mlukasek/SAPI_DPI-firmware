@@ -20,7 +20,8 @@
 | 14_net, část 14b | hotovo 2026-10-15: TCP/DNS 80–89 (`common/net.c`), stav spojení v TCPSTATUS bajtu 1, řízení toku, limity DNS 5 s a spojení 10 s; HTTP GET 51 KB bez ztráty |
 | 14_net, část 14c | hotovo 2026-10-15: NET A0–A9 (`common/netgame.c`), WebSocket na api.mzpico.com ověřen s druhým hráčem na PC (`tools/net_peer.py`); REVD zůstává „D“, NET v INFO bit 08h. TCP s řádky JSON i WebSocket ověřené také proti lokální `relay.py` |
 | 15_config | hotovo 2026-10-15: `common/config` (`/DPI/DPI.INI` výchozí s komentáři, `[bus] [repo] [net]`, `LOG.TXT`), heslo přesunuto z `/DPI.INI` do `/DPI/SECRET.INI` přejmenováním, GETCONFIG 92h / SETCONFIG 99h (komentáře zůstávají), Repository API ověřené ze Z80 na C0h |
-| potom | 16+ emulace karet (`[bench]`, `[card.*]`, `dram`) |
+| 16_usb | hotovo 2026-10-15: `common/usb` (CDC + reset + MSC), SD karta půjčená PC jako USB disk (`disk on/off`, `DPI DISK [OFF]`, DISK B0h), 676/742 KB/s, „Vysunout“ ve Windows pozná DPI podle ticha 5 s |
+| potom | 17+ emulace karet (`[bench]`, `[card.*]`, `dram`), DSM-1 i přes druhý CDC (na `common/usb` jen přibude) |
 | 14_net | TCP/DNS 80–89 a NET A0–A9 (relay `tcp` nebo `ws`) |
 | 15_config | `DPI.INI` podle domluveného `konfigurace.md` |
 | 16+ | emulace karet, propojky v BM: PMD32-SD/DPP-1 (28–2Fh), IDE-1 (58–5Fh), DSM-1 telnet, RTC ZRMD-1 (70–7Fh), RAM disk 60h |

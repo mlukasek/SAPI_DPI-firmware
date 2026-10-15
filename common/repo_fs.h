@@ -63,6 +63,11 @@ void repo_netgame_reset(void);          // RESET 00h: leave the room (core 0)
 bool repo_config_record(const char *section, unsigned n, uint8_t rec[80]);
 int repo_config_set(const char *section, const char *key, const char *value);
 
+// Core 0: DISK B0h (DPI extension), the SD card as a USB disk on the PC (common/usb.c, step 16). Called after the
+// repository's file and directory are closed. The default answers NOT_IMPLEMENTED.
+void repo_disk_execute(const repo_req_t *req, repo_res_t *res);
+bool repo_disk_lent(void);              // the PC has the card: file commands answer error 6, FatFs 12 (NOT_ENABLED)
+
 // Core 0, main loop only (never from an lwIP callback): the end of a pending command. err = 0: 'len' bytes of
 // output, else an error code for status byte 2. Ignored if the Z80 has started another command meanwhile.
 void repo_complete(uint8_t err, const uint8_t *data, uint16_t len);

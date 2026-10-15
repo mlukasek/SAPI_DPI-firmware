@@ -1,0 +1,75 @@
+# Krok 16: SD karta jako USB disk pro PC
+
+Všechno z kroku 15. USB zařízení DPI-1L má navíc disk (MSC), takže SD kartu jde na chvíli „půjčit“ do Windows,
+porýpat se v ní a vrátit ji DPI. Modul `common/usb`.
+
+## USB zařízení
+
+| Rozhraní | Co | Poznámka |
+|---|---|---|
+| 0, 1 | konzole (CDC) | dál **COM14**: stejné VID/PID (2E8A:0009) a sériové číslo jako dřív |
+| 2 | reset (Raspberry Pi) | `picotool` a `tools/load.py` fungují jako dřív, Windows nepotřebuje ovladač (MS OS 2.0) |
+| 3 | disk (MSC) | „DPI-1L SD card“, bez média, dokud není karta půjčená |
+
+- Popis zařízení je v `common/usb.c` místo výchozího z `pico_stdio_usb` (`PICO_STDIO_USB_USE_DEFAULT_DESCRIPTORS=0`).
+  `common/usb/tusb_config.h` zapíná MSC jen v krocích, které linkují `dpi_usb`.
+- Zpracování USB zůstává na pozadí v přerušení `pico_stdio_usb` s nízkou prioritou (jádro 0). Sektory se čtou a
+  zapisují přímo v callbacku TinyUSB. Odpověď „ještě nepřipraveno“ by TinyUSB volalo znovu dokola v tomtéž
+  přerušení a hlavní smyčka by se nedostala ke slovu.
+- Flash +5 KB, RAM +4,7 KB (buffer 4 KB = 8 sektorů na jedno volání).
+
+## Půjčení karty
+
+- **Kartu má vždy jen jeden vlastník.** Při půjčení DPI zavře soubor a adresář Repository API (zapíše změny), uloží
+  si aktuální adresář a odpojí FatFs. PC pak čte a zapisuje sektory. Při vrácení DPI FatFs znovu připojí a vrátí
+  adresář.
+- Během půjčení vrací Repository API na souborové příkazy **chybu 6, FatFs 12** (NOT_ENABLED). RESET projde.
+  Wi-Fi, NET a nastavení z `DPI.INI` (načtené při startu) běží dál.
+- Kartu PC půjčí:
+  - **`DPI DISK`** pod CP/M (příkaz Repository API **B0h DISK**, parametr 1);
+  - **`disk on`** v konzoli.
+- Kartu DPI dostane zpět:
+  - **`DPI DISK OFF`** (B0h, parametr 0) nebo `disk off`. **Doporučená cesta:** Windows ukážou prázdnou čtečku a
+    konzole zůstane;
+  - **„Vysunout“ ve Windows:** Windows „bezpečně odeberou“ **celé** zařízení DPI-1L včetně konzole COM14 (i se dvěma
+    LUNy jako čtečka karet, vyzkoušeno). Disku nic nepošlou, jen se ho přestanou ptát. DPI to pozná, když 5 s
+    nepřijde žádný příkaz (`PC_IDLE_MS`; Windows se ptají TEST UNIT READY asi 1× za sekundu, i když disk nepoužívají),
+    a kartu si vezme. Konzole se vrátí až po přepojení kabelu;
+  - odpojením USB.
+- Zápůjčky a vrácení (i s důvodem) se zapisují do `/DPI/LOG.TXT`.
+- Pico je napájené ze sběrnice SAPI, takže ho přepojení USB nerestartuje.
+
+## DISK B0h (rozšíření DPI)
+
+| Parametr | Akce | Výstup (1 B) | Chyby |
+|---|---|---|---|
+| 01 | půjčit kartu PC | 01 = karta u PC | 5 = na USB není PC, 6 = není karta |
+| 00 | vrátit kartu DPI | 00 = karta u DPI | |
+| FF | jen zjistit stav | 00/01 | |
+
+Kód je z rozsahu B0–BFh, který navrhujeme NOBOMIMU pro rozšíření DPI (`docs/unicard_mzpico.md`). Zatím je to
+předběžné.
+
+## Konzole
+
+- `disk`: doba od startu, stav USB a karty, při zápůjčce sektory, chyby, počet TEST UNIT READY a doba od posledního
+  příkazu PC.
+- `disk on`, `disk off`: přes Repository API (B0h), stejně jako `DPI.COM`.
+
+## Zajímavá místa v kódu
+
+- `tud_msc_read10_cb` / `tud_msc_write10_cb` v `common/usb.c`: rovnou `read_blocks` / `write_blocks` ovladače SD.
+  Je to bezpečné jen proto, že FatFs je odpojený. Ovladač čeká na DMA aktivně a jeho mutex je volný.
+- `usb_disk_return`: běží na jádru 0 stejně jako přerušení USB, takže žádný callback sektoru není rozpracovaný.
+- `usb_poll`: tři důvody k vrácení (vysunutí, odpojené USB, PC se 5 s neptá).
+
+## Výsledky (2026-10-15, `docs/mereni.md`)
+
+| Zkouška | Výsledek |
+|---|---|
+| Windows po nahrání | COM14 zůstal, přibyl „USB Mass Storage Device“, `load.py` dál funguje |
+| `disk on` | F: „SAPI_DPI-1L“, FAT32, 30 GB |
+| čtení / zápis 4 MB z Windows | 676 / 742 KB/s |
+| soubor zapsaný Windows, čtený přes DPI | stejný součet bajtů (4 MB i 1 MB zapsaný těsně před `disk off`) |
+| `DPI DISK`, `DPI DIR`, `DPI DISK OFF` ze Z80 | půjčeno, chyba 6 s vysvětlením, vráceno |
+| „Vysunout“ ve Windows | zařízení odebráno celé; DPI si kartu vzalo samo po 5 s („the PC stopped asking“) |

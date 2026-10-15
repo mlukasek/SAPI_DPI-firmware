@@ -74,3 +74,16 @@ target_link_libraries(dpi_net INTERFACE
 )
 # at 250 MHz (dpi_clock_init) the default divider 2 would run the CYW43 SPI at about 62 MHz, the chip allows 50
 target_compile_definitions(dpi_net INTERFACE CYW43_PIO_CLOCK_DIV_INT=3)
+
+# USB (from step 16): console + the SD card as a USB disk for the PC (MSC) + reset interface, in place of the
+# default descriptors of pico_stdio_usb. common/usb/tusb_config.h turns MSC on only for the steps that link this.
+#   target_link_libraries(<step> dpi_usb)
+add_library(dpi_usb INTERFACE)
+target_sources(dpi_usb INTERFACE ${CMAKE_CURRENT_LIST_DIR}/usb.c)
+target_include_directories(dpi_usb INTERFACE ${CMAKE_CURRENT_LIST_DIR}/usb)
+target_compile_definitions(dpi_usb INTERFACE PICO_STDIO_USB_USE_DEFAULT_DESCRIPTORS=0)
+target_link_libraries(dpi_usb INTERFACE
+    dpi_net                # config_log: lending and returning the card go to /DPI/LOG.TXT
+    pico_stdio_usb
+    pico_unique_id
+)

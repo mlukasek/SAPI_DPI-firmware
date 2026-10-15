@@ -11,6 +11,7 @@ DPI CD cesta     DPI PWD     změna a výpis adresáře na SD
 DPI GET sd [cpm]             SD -> CP/M (jméno pro CP/M: ASCII 8.3 z jména na SD)
 DPI PUT cpm [sd]             CP/M -> SD (celé 128bajtové záznamy, jak je CP/M drží)
 DPI DEL sd   DPI REN a b   DPI MD adresář
+DPI DISK [OFF]               SD karta jako USB disk na PC / zpět do DPI (krok 16, DISK B0h)
 ```
 
 - Jména na SD jsou v KOI-8čs2 (znaková sada SAPI). `DIR` je ukazuje česky.
