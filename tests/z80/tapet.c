@@ -1,4 +1,4 @@
-/* DSM-1 cassette test on 18h (step 19b).
+/* DSM-1 cassette test on 18h (or -DB=0x10).
  *   TAPET W   record 3 blocks (10 10 10, type, 64 bytes of a pattern), a gap after each, motor off
  *   TAPET R   play: only read and remember (as a real reader would keep up); then split the blocks by the gaps,
  *             check MIKOS blocks (275 B, 10 10 10, sum of bytes 3..271 = byte 272), count overruns
@@ -6,7 +6,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-#define B 0x18
+#ifndef B
+#define B 0x18                          /* zcc ... -DB=0x10 for the card on 10h */
+#endif
 #define MAXB 80
 
 static unsigned int blen[MAXB];

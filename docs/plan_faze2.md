@@ -61,7 +61,8 @@ Karty (pořadí):
 Nejdou: FDC-1, MFC-1A (DMA). ROM-1 jde, ale nemá software.
 
 Dotáhnout:
-- **emulace na skutečných adresách** po přestavbě rámu (Martin u SAPI): DSM-1 na 10h (konzole ECMONu, kazeta MIKOS),
+- **emulace na skutečných adresách** po přestavbě rámu: ~~DSM-1 na 10h~~ **hotovo 2026-10-15** (konzole ECMONu na
+  COM18, kazeta TOOL 80 30/30; MIKOS z PicoROM zatím ne),
   RAM disk na 60h (boot CP/M; Bad Apple chce CGA-1V);
 - **RPD-1 s MIKOS/D** (ROM `SAPIemu/roms/mikos` přes PicoROM);
 - ~~**kontrola kolizí portů**~~ **hotovo 2026-10-15** (`[bench]`, `ports`, `funkce/konfigurace.md`);
@@ -153,9 +154,12 @@ s Unicardem NOBOMI. Popis je v README kroků `13a`–`16_usb`, `cpm/README.md` a
 
 ## Otevřené otázky
 
-- **ČEKÁ NA MARTINA (2026-10-15):** vyzkoušet v CP/M na **klávesnici AND-1V** `DPI DIR /DPITEST` a
-  `DPI GET žába.txt`. Přes COM17 česká písmena nedojdou: BIOS ECMON v `DSMIN` dělá `ANI 7FH`, ž (DAh) → Z.
-  Projde KOI-8čs2 z klávesnice až do argumentů programu? (CCP převádí řádek na velká písmena.)
+- **Čeština z klávesnice AND-1V (Martin 2026-10-15 večer):** `DPI DIR /DPITEST` ukazuje česká jména správně.
+  `DPI GET žába.txt` ne: na příkazovém řádku se ž změní na Z. Příčina je v CP/M, ne v klávesnici: BDOS 2.2
+  funkce 10 (čtení řádku, `RDBUF2` v `SAPI-karty/ZRMD-1/SRC/BDOS22.MAC`) dělá u každého znaku `AND 7FH`
+  (DAh → 5Ah). Z příkazového řádku se tedy 8bitový znak do programu nedostane nikdy.
+  **Úkol (Martin):** DPI najde jméno i bez diakritiky a bez ohledu na velikost písmen (`DPI GET ZABA.TXT` →
+  `žába.txt`, při více shodách chyba), a `DPI.COM` hlásí chyby textem místo čísel (`GET: error 6 (FatFs 4)`).
 
 - **SAPI po některých resetech zatuhne ve smyčce nad UART DSM-1V (port 11h)**, 2026-10-15 dvakrát: po vypnutí
   a zapnutí a po `rtl` z DPI-1L. Prověřit: souvisí to s DPI-1L (pulz /RTL z Pico 100 ms, PicoROM 300 ms; stav

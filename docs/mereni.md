@@ -762,3 +762,24 @@ a půjčí D0–D7 (`bm_bus_taken`, `bm_bus_giving_back`).
 - První verze četla `[bench]` přes `config_num`, která bere samotné číslice desítkově: z 10-17 bylo 0Ah–11h, z 60-63
   3Ch–3Fh a vznikla falešná kolize s RPD-1 na 3Ch. Porty v `[bench]` se teď čtou vždy šestnáctkově.
 - Po vrácení (DSM-1 18h, RTC-1 A0h): bez chyb, na 63h „ZRD-1V + RAM-1V“.
+
+## 2026-10-15 večer: čeština z klávesnice AND-1V (Martin u SAPI)
+
+- `DPI DIR /DPITEST` z klávesnice AND-1V: česká jména (žába, smích, Velmi dlouhé jméno…) zobrazená správně.
+- `DPI GET žába.txt`: na příkazovém řádku se ž změní na Z. BDOS CP/M 2.2 (funkce 10) maskuje každý znak `AND 7FH`
+  (`BDOS22.MAC`, `RDBUF2`), takže ž (DAh) = Z (5Ah). Stejně jako na COM17 (tam navíc `ANI 7FH` v `DSMIN`).
+- `DPI GET ZABA.TXT` → `GET: error 6 (FatFs 4)` (FR_NO_FILE): DPI zatím jméno bez diakritiky nehledá.
+
+## 2026-10-15 večer: emulovaná DSM-1 na 10h místo fyzické DSM-1V (Martin u SAPI)
+
+Martin vyndal DSM-1V. `[card.dsm] base=10h` (backend USB = COM18), `[bench] ports=JPR-1V:00-02,ZRD-1V:60-63`.
+- **Konzole ECMONu:** s otevřeným COM18 (DCD aktivní) po zapnutí SAPI nic na AND-1V, celý výpis ECMONu a BIOSu přišel
+  na COM18. Po prvním zapnutí ECMON neukázal menu (podpis v RAM přežil krátké vypnutí) a zavedl variantu 2 (MFC),
+  která bez MFC-1A stojí. `tools/load.py --reset serial --boot 3 --com COM18`: „CON: AND1Z + C262.3 (DSM1.1)“, `A>`.
+  V tomto výpisu chyběly dva znaky („BI-3K“): `load.py` posílá během zavádění klávesu 3 opakovaně a konzole ECMONu
+  na klávesu reaguje.
+- **Výstup:** `DPI DIR /DPITEST` třikrát po sobě přes COM18 shodně a celý (česká jména v KOI-8čs2 → UTF-8).
+- **XMODEM přes konzoli** (`DOCPM10`, `tools/xmodem_send.py --port COM18`): `TAPET.COM` 17 467 B v pořádku.
+- **Kazeta na 10h** (`tests/z80/tapet.c` přeložený s `-DB=0x10`): nová páska `/TAPE/T10.DTP`, `TAPET W` 3 bloky po
+  68 B, přehrání 3 bloky beze ztrát. `TOOL80.DTP`: 30 bloků po 275 B, **30 kontrolních součtů MIKOS v pořádku**,
+  0 přetečení. MIKOS samotný (z PicoROM) zatím nezkoušen: potřebuje paměťovou mapu JPR-1, na JPR-1V nejisté.
