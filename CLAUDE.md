@@ -43,7 +43,8 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
     s FatFs, `common/koi8`), adresáře i soubory, ověřeno ze Z80 (`z80/repotest.asm`). Testovací soubory na SD:
     `/DPITEST` (`fixture`).
   - `devio`: WAIT i v OUT pro porty s `DEVIO_WRITE_WAIT` (Martin, jako Unicard a MZPico), takt **250 MHz**
-    (`dpi_clock_init`), lehký zámek `dpi_lock.h`. Repository API 2 čekací takty, jednoduché zařízení 1.
+    (`dpi_clock_init`, **víc než 250 MHz Martin nechce**), lehký zámek `dpi_lock.h`. Repository API 2 čekací takty,
+    jednoduché zařízení 1. Návrh, ceny a **odložená varianta fronta + `devio_hold` (commit `4e3866e`)**: `docs/devio.md`.
 - **Další:** 13e `DPI.COM` pod CP/M v z88dk (`E:\SAPI_GIT\Tools\z88dk`, v2.4, `zcc +cpm`). Pak 14_net, 15_config (`DPI.INI`),
   16+ emulace karet (pořadí v `docs/plan_faze2.md`).
 - **Vyřešeno:** „zatuhnutí“ nad portem 11h po resetu = konzole CP/M na DSM-1V, když je COM17 otevřený (DCD).
