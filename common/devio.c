@@ -23,7 +23,7 @@ static devio_cycle_fn cycle_hook;
 static PIO pio;
 static uint sm, offset;
 static int dma_a, dma_b;
-static volatile uint32_t n_reads, n_writes, n_recoveries;
+static volatile uint32_t n_reads, n_writes, n_recoveries, n_loops;
 static spin_lock_t *answer_lock;    // see answer()
 
 void devio_init(void) {
@@ -116,6 +116,7 @@ static inline bool __not_in_flash_func(answer)(uint8_t v) {
 
 static void __not_in_flash_func(devio_core1_loop)(void) {
     while (true) {
+        n_loops++;                                                  // heartbeat for diagnostics
         drain();
         if (pio->irq & 1u) {                                        // the PIO holds a read of our port
             drain();                                                // writes that came before it first
@@ -161,6 +162,6 @@ bool devio_watchdog(void) {
 }
 
 devio_stats_t devio_stats(void) {
-    devio_stats_t s = {n_reads, n_writes, n_recoveries, sniffer_overflows()};
+    devio_stats_t s = {n_reads, n_writes, n_recoveries, sniffer_overflows(), n_loops};
     return s;
 }

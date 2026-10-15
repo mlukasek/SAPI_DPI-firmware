@@ -52,7 +52,7 @@ void console_poll(console_help_fn help, console_exec_fn execute) {
             if (echo) {
                 printf("\b \b");                            // erase the character in the terminal
             }
-        } else if (c >= ' ' && c < 0x7F && len < LINE_MAX - 1) {
+        } else if (c >= ' ' && c != 0x7F && len < LINE_MAX - 1) {   // bytes 80h-FFh too: UTF-8 (Czech names)
             line[len++] = (char)c;
             if (echo) {
                 putchar(c);

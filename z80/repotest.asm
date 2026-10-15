@@ -54,16 +54,42 @@ status: ld c,CMDP               ; status byte 0 -> E
         in a,(c)
         ld c,LOGP
         out (c),a
+        bit 7,e                 ; error: next command
+        jr nz,next
+        bit 2,e                 ; directory open: read all records
+        jr nz,dirrec
         bit 1,e                 ; output ready?
         jr z,next
-        bit 7,e                 ; not with an error
-        jr nz,next
 output: ld c,DATP
         in a,(c)
         ld c,LOGP
         out (c),a
         dec d
         jr nz,output
+        jr next
+
+; directory: D = bytes of the current record (status byte 2); read them, then STSR and the status again
+dirrec: ld a,d
+        or a
+        jr z,next
+dirbyte:
+        ld c,DATP
+        in a,(c)
+        ld c,LOGP
+        out (c),a
+        dec d
+        jr nz,dirbyte
+        ld c,CMDP
+        ld a,03h                ; STSR: status from byte 0 again
+        out (c),a
+        in a,(c)                ; byte 0: is the directory still open?
+        ld e,a
+        in a,(c)                ; byte 1
+        in a,(c)                ; byte 2: bytes of the next record
+        ld d,a
+        in a,(c)                ; byte 3
+        bit 2,e
+        jr nz,dirrec
         jr next
 
 done:   jr done
@@ -79,6 +105,15 @@ table:  db 00h,0                ; RESET
         db 62h,0                ; RTCGETD
         db 63h,0                ; RTCGETT
         db 7Fh,0                ; unknown -> error 1
+        ; step 13d: SD card (python 13d_repo_files 'fixture' creates /DPITEST)
+        db 21h,9,"/DPITEST",0   ; CHDIR
+        db 22h,0                ; GETCWD
+        db 30h,9,0DAh,0C1h,"ba.txt",0   ; STAT of "žába.txt" in KOI-8cs2 (DAh = ž, C1h = á)
+        db 30h,9,"L",0CFh,"dz.txt",0    ; STAT of "Lódz.txt": found as "Łódź.txt" (CFh = ó)
+        db 42h,2,".",0          ; FILELIST of the current directory
+        db 41h,2,".",0          ; READDIR
+        db 30h,16,"/DPI/SECRET.INI",0   ; hidden: error 6, FatFs 4
+        db 21h,2,"/",0          ; back to the root
         db 0FFh
 
         ds 2048-$,0FFh          ; 2 KB image like the other bench ROMs

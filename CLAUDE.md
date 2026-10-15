@@ -102,6 +102,9 @@ cmake -S . -B build -G Ninja && cmake --build build
 - `devio`: obsluhy portů běží na jádru 1. Musí být krátké, z RAM, bez printf, SD a USB. `devio` si bere D0–D7 a RDY
   do PIO, s bus masterem (`bm`) zatím běžet nemůže. FIFO automatu se nesmí spojit (`JOIN_RX`), když ARM potřebuje TX
   (nastavení Y): `pull` by čekal navždy (13a).
+- **Zásobník jádra 0 má jen 2 KB a pod ním leží zásobník jádra 1.** Velké buffery (cesty 512 B…) dávat statické,
+  ne na zásobník (13d: přetečení shodilo jádro 1 do HardFault). Diagnostika: OpenOCD `targets rp2350.cm1`, `halt`,
+  `reg pc`, `mdw <sp> 16`, adresy přes `arm-none-eabi-addr2line`.
 - Časy v `uint32_t` (`time_us_32`) porovnávat jen rozdílem od uloženého začátku. Žádné triky jako `since = now | 1`
   (13b: falešné zásahy watchdogu).
 - Sniffer vidí i vlastní cykly bus mastera: před `bm_end()` `sniffer_flush()`.

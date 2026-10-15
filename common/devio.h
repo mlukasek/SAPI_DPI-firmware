@@ -41,6 +41,7 @@ typedef struct {
     uint32_t writes;            // writes passed to a write handler
     uint32_t recoveries;        // reads answered by the watchdog
     uint32_t overflows;         // sniffer FIFO found full (cycles may be lost)
+    uint32_t loops;             // passes of the core 1 loop (does core 1 run?)
 } devio_stats_t;
 
 devio_stats_t devio_stats(void);

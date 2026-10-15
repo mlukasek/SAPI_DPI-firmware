@@ -42,3 +42,17 @@ target_link_libraries(dpi_repo INTERFACE
     dpi_devio
     pico_aon_timer
 )
+
+# Repository API on the SD card (from step 13d): FatFs on core 0, names in KOI-8cs2.
+# The step must add the FatFs library first:
+#   add_subdirectory(${CMAKE_CURRENT_LIST_DIR}/../lib/no-OS-FatFS/src no-OS-FatFS)
+#   target_link_libraries(<step> dpi_repo_fs)   (+ hw_config.c of the step)
+add_library(dpi_repo_fs INTERFACE)
+target_sources(dpi_repo_fs INTERFACE
+    ${CMAKE_CURRENT_LIST_DIR}/repo_fs.c
+    ${CMAKE_CURRENT_LIST_DIR}/koi8.c
+)
+target_link_libraries(dpi_repo_fs INTERFACE
+    dpi_repo
+    no-OS-FatFS-SD-SDIO-SPI-RPi-Pico
+)

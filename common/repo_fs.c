@@ -1,0 +1,302 @@
+// Repository API, the SD card part (core 0), see repo_fs.h and docs/unicard.md
+//
+// Buffers are static, not on the stack: the core 0 stack is only 2 KB and core 1's stack lies right below it.
+// (Path buffers of 3.5 KB on the stack overflowed it and crashed core 1, step 13d.) Only core 0 runs this code.
+//
+// Step 13d, part 1: paths and directories. RESET, GETFREE, CHDIR, GETCWD, STAT, UNLINK, RENAME, MKDIR, READDIR,
+// FILELIST, NEXT (CHMOD and UTIME: not implemented, FF_USE_CHMOD 0). Files (OPEN ...) come in part 2.
+//
+// Names: the Z80 sends and gets KOI-8cs2 (common/koi8), FatFs keeps UTF-8. A name the Z80 got in a converted form
+// (letters KOI-8cs2 does not have, cut to 31 bytes in a FILINFO record) is found again by comparing the converted
+// forms of the directory entries ("look-up"), the exact name always wins.
+// /DPI/SECRET.INI (passwords) is never listed, opened, renamed or deleted; /DPI itself is never renamed or deleted.
+
+#include <stdio.h>
+#include <string.h>
+#include <strings.h>
+
+#include "ff.h"
+#include "koi8.h"
+#include "repo.h"
+#include "repo_fs.h"
+
+#define PATH_MAX_UTF8 512
+#define SECRET_PATH "0:/DPI/SECRET.INI"
+#define DPI_DIR     "0:/DPI"
+#define NAME_FIELD  32                  // FILINFO record: name at 23, 32 bytes (31 + 00)
+
+static DIR dir;
+static bool dir_open;
+static bool dir_is_dpi;                 // the open directory is /DPI: hide SECRET.INI
+static bool dir_is_root;                // the open directory is the root: hide DPI.INI (step 12)
+static FILINFO fno;                     // big (LFN buffer), keep it off the stack
+
+// ---- paths ----
+
+// FatFs CWD as "0:/A/B"
+static bool get_cwd(char *out, size_t size) {
+    return f_getcwd(out, (UINT)size) == FR_OK;
+}
+
+// Find the real name of one path component in directory 'dir_path' (UTF-8, "0:/..."): the exact name first, then
+// an entry whose KOI-8cs2 form (also cut to 31 bytes) equals 'koi_name'. Returns false if there is none.
+static bool look_up(const char *dir_path, const char *utf8_name, const uint8_t *koi_name, char *real, size_t size) {
+    static char full[PATH_MAX_UTF8];
+    snprintf(full, sizeof(full), "%s%s%s", dir_path, dir_path[strlen(dir_path) - 1] == '/' ? "" : "/", utf8_name);
+    if (f_stat(full, NULL) == FR_OK) {
+        snprintf(real, size, "%s", utf8_name);
+        return true;
+    }
+    DIR d;
+    if (f_opendir(&d, dir_path) != FR_OK) {
+        return false;
+    }
+    bool found = false;
+    size_t klen = strlen((const char *)koi_name);
+    while (!found && f_readdir(&d, &fno) == FR_OK && fno.fname[0]) {
+        static uint8_t k[256];
+        size_t n = utf8_to_koi8(fno.fname, k, sizeof(k));
+        if ((n == klen && koi8_ncasecmp(k, koi_name, n) == 0) ||
+            (n > NAME_FIELD - 1 && klen == NAME_FIELD - 1 && koi8_ncasecmp(k, koi_name, NAME_FIELD - 1) == 0)) {
+            snprintf(real, size, "%s", fno.fname);
+            found = true;
+        }
+    }
+    f_closedir(&d);
+    return found;
+}
+
+// KOI-8cs2 path from the Z80 -> absolute FatFs path "0:/A/B" with the real names. '.' and '..' are resolved here.
+// A component that does not exist (MKDIR, RENAME target) is kept as it was given. Returns false if the path is bad.
+static bool resolve(const uint8_t *koi_path, char *out, size_t size) {
+    static char cwd[PATH_MAX_UTF8];
+    const uint8_t *p = koi_path;
+    if (p[0] == '0' && p[1] == ':') {
+        p += 2;                         // "0:" drive prefix, accepted as the Unicard
+    }
+    if (*p == '/' || *p == '\\') {
+        snprintf(out, size, "0:");
+    } else {
+        if (!get_cwd(cwd, sizeof(cwd))) return false;
+        snprintf(out, size, "%s", cwd);
+        size_t l = strlen(out);
+        if (l > 0 && out[l - 1] == '/') out[l - 1] = 0;  // "0:/" -> "0:"
+    }
+    while (*p) {
+        while (*p == '/' || *p == '\\') p++;
+        if (!*p) break;
+        static uint8_t comp[256];
+        size_t n = 0;
+        while (*p && *p != '/' && *p != '\\' && n < sizeof(comp) - 1) comp[n++] = *p++;
+        comp[n] = 0;
+        if (strcmp((char *)comp, ".") == 0) continue;
+        if (strcmp((char *)comp, "..") == 0) {
+            char *slash = strrchr(out, '/');
+            if (slash) *slash = 0;      // at the root ".." stays at the root
+            continue;
+        }
+        static char utf8[PATH_MAX_UTF8], real[PATH_MAX_UTF8];
+        koi8_to_utf8(comp, utf8, sizeof(utf8));
+        const char *parent = strcmp(out, "0:") == 0 ? "0:/" : out;
+        if (!look_up(parent, utf8, comp, real, sizeof(real))) {
+            snprintf(real, sizeof(real), "%s", utf8);
+        }
+        size_t l = strlen(out);
+        if (l + 1 + strlen(real) + 1 > size) return false;
+        snprintf(out + l, size - l, "/%s", real);
+    }
+    if (strcmp(out, "0:") == 0) snprintf(out, size, "0:/");
+    return true;
+}
+
+// /DPI.INI in the root is where step 12 keeps the Wi-Fi password until it moves to /DPI/SECRET.INI: hidden as well
+#define OLD_SECRET_PATH "0:/DPI.INI"
+
+static bool is_secret(const char *path) {
+    return strcasecmp(path, SECRET_PATH) == 0 || strcasecmp(path, OLD_SECRET_PATH) == 0;
+}
+
+static bool is_protected(const char *path) {    // never rename or delete these
+    return is_secret(path) || strcasecmp(path, DPI_DIR) == 0;
+}
+
+// ---- results ----
+
+static void fatfs(repo_res_t *res, FRESULT fr) {
+    res->ff_res = (uint8_t)fr;
+    if (fr != FR_OK) res->err_code = REPO_ERR_FATFS;
+}
+
+static void put32(uint8_t *b, uint32_t v) {
+    b[0] = (uint8_t)v;
+    b[1] = (uint8_t)(v >> 8);
+    b[2] = (uint8_t)(v >> 16);
+    b[3] = (uint8_t)(v >> 24);
+}
+
+// 55-byte FILINFO record (docs/unicard.md 6): size, date, time, attributes, 8.3 name, name length, name
+static uint16_t record(const FILINFO *f, uint8_t *b) {
+    static uint8_t name[256];
+    memset(b, 0, 55);
+    put32(b, (uint32_t)f->fsize);
+    b[4] = (uint8_t)f->fdate;
+    b[5] = (uint8_t)(f->fdate >> 8);
+    b[6] = (uint8_t)f->ftime;
+    b[7] = (uint8_t)(f->ftime >> 8);
+    b[8] = f->fattrib;
+    utf8_to_koi8(f->altname, b + 9, 13);
+    size_t n = utf8_to_koi8(f->fname, name, sizeof(name));
+    if (n > NAME_FIELD - 1) n = NAME_FIELD - 1;     // found again by look_up()
+    memcpy(b + 23, name, n);
+    b[22] = (uint8_t)n;
+    return 55;
+}
+
+// FILELIST text record: name['/'] 0Dh size 0Dh
+static uint16_t text_record(const FILINFO *f, uint8_t *b) {
+    static uint8_t name[256];
+    size_t n = utf8_to_koi8(f->fname, name, 200);
+    memcpy(b, name, n);
+    if (f->fattrib & AM_DIR) b[n++] = '/';
+    b[n++] = 0x0D;
+    n += (size_t)snprintf((char *)b + n, 20, "%lu", (f->fattrib & AM_DIR) ? 0ul : (unsigned long)f->fsize);
+    b[n++] = 0x0D;
+    return (uint16_t)n;
+}
+
+static void close_dir(void) {
+    if (dir_open) {
+        f_closedir(&dir);
+        dir_open = false;
+    }
+}
+
+// next directory record into res, or close the directory at the end
+static void dir_next(uint8_t dir_cmd, repo_res_t *res) {
+    while (true) {
+        FRESULT fr = f_readdir(&dir, &fno);
+        if (fr != FR_OK) {
+            close_dir();
+            fatfs(res, fr);
+            return;
+        }
+        if (fno.fname[0] == 0) {        // end of the directory: closed, no error (status bit 2 goes off)
+            close_dir();
+            return;
+        }
+        if (strcmp(fno.fname, ".") == 0) continue;
+        if (dir_is_dpi && strcasecmp(fno.fname, "SECRET.INI") == 0) continue;
+        if (dir_is_root && strcasecmp(fno.fname, "DPI.INI") == 0) continue;
+        res->rec_len = (dir_cmd == 0x42) ? text_record(&fno, res->data) : record(&fno, res->data);
+        return;
+    }
+}
+
+// ---- the commands ----
+
+void repo_fs_execute(const repo_req_t *r, repo_res_t *res) {
+    memset(res, 0, sizeof(*res));
+    static char path[PATH_MAX_UTF8], path2[PATH_MAX_UTF8];
+    const uint8_t *s1 = r->param;                       // first string parameter (most commands)
+    FRESULT fr;
+
+    switch (r->cmd) {
+    case 0x00:                                          // RESET
+        close_dir();
+        fatfs(res, f_chdir("0:/"));
+        break;
+
+    case 0x20: {                                        // GETFREE: total and free sectors
+        DWORD clusters;
+        FATFS *fs;
+        fr = f_getfree("0:", &clusters, &fs);
+        fatfs(res, fr);
+        if (fr == FR_OK) {
+            put32(res->data, (uint32_t)(fs->n_fatent - 2) * fs->csize);
+            put32(res->data + 4, (uint32_t)clusters * fs->csize);
+            res->out_len = 8;
+        }
+        break;
+    }
+
+    case 0x21:                                          // CHDIR
+        if (!resolve(s1, path, sizeof(path))) { res->err_code = REPO_ERR_BAD_PARAM; break; }
+        fatfs(res, f_chdir(path));
+        break;
+
+    case 0x22:                                          // GETCWD: "/A/B" 0Dh
+        fr = f_getcwd(path, sizeof(path));
+        fatfs(res, fr);
+        if (fr == FR_OK) {
+            const char *p = strncmp(path, "0:", 2) == 0 ? path + 2 : path;
+            size_t n = utf8_to_koi8(p, res->data, 254);
+            res->data[n++] = 0x0D;
+            res->out_len = (uint16_t)n;
+        }
+        break;
+
+    case 0x30:                                          // STAT
+        if (!resolve(s1, path, sizeof(path))) { res->err_code = REPO_ERR_BAD_PARAM; break; }
+        fr = is_secret(path) ? FR_NO_FILE : f_stat(path, &fno);
+        fatfs(res, fr);
+        if (fr == FR_OK) res->out_len = record(&fno, res->data);
+        break;
+
+    case 0x31:                                          // UNLINK
+        if (!resolve(s1, path, sizeof(path))) { res->err_code = REPO_ERR_BAD_PARAM; break; }
+        // a secret file does not exist for the Z80 (no hint that it is there); /DPI itself may not go
+        fatfs(res, is_secret(path) ? FR_NO_FILE : is_protected(path) ? FR_DENIED : f_unlink(path));
+        break;
+
+    case 0x32:                                          // CHMOD and UTIME: FF_USE_CHMOD is 0 in the FatFs
+    case 0x33:                                          // library (submodule), parameters taken, then error 1
+        res->err_code = REPO_ERR_NOT_IMPLEMENTED;
+        break;
+
+    case 0x34: {                                        // RENAME: old, new
+        const uint8_t *s2 = s1 + strlen((const char *)s1) + 1;
+        if (!resolve(s1, path, sizeof(path)) || !resolve(s2, path2, sizeof(path2))) {
+            res->err_code = REPO_ERR_BAD_PARAM;
+            break;
+        }
+        fatfs(res, is_secret(path) ? FR_NO_FILE
+                   : (is_protected(path) || is_secret(path2)) ? FR_DENIED : f_rename(path, path2));
+        break;
+    }
+
+    case 0x40:                                          // MKDIR
+        if (!resolve(s1, path, sizeof(path))) { res->err_code = REPO_ERR_BAD_PARAM; break; }
+        fatfs(res, f_mkdir(path));
+        break;
+
+    case 0x41:                                          // READDIR
+    case 0x42:                                          // FILELIST
+        close_dir();
+        if (!resolve(s1[0] ? s1 : (const uint8_t *)".", path, sizeof(path))) {
+            res->err_code = REPO_ERR_BAD_PARAM;
+            break;
+        }
+        fr = f_opendir(&dir, path);
+        fatfs(res, fr);
+        if (fr == FR_OK) {
+            dir_open = true;
+            dir_is_dpi = strcasecmp(path, DPI_DIR) == 0;
+            dir_is_root = strcmp(path, "0:/") == 0;
+            dir_next(r->cmd, res);
+        }
+        break;
+
+    case 0x43:                                          // NEXT: skip the rest of the record
+    case REPO_REQ_DIRNEXT:                              // the record was read to its end
+        if (!dir_open) {
+            if (r->cmd == 0x43) res->err_code = REPO_ERR_BAD_PARAM;
+            break;
+        }
+        dir_next(r->dir_cmd, res);
+        break;
+
+    default:
+        res->err_code = REPO_ERR_NOT_IMPLEMENTED;
+    }
+    res->flags = dir_open ? REPO_ST_DIR : 0;
+}

@@ -351,3 +351,26 @@ PIO + DMA tabulka 256 portů + jádro 1, testovací zařízení IN B0h = číta�
 - **Z80, `z80/repotest.bin` z PicoROM:** 78 bajtů zapsaných na BFh přesně podle tabulky, `status`: 78 čtení obslouženo
   jádrem 1, 16 zápisů (10 příkazů + 6 parametrů), watchdog 0×, přetečení snifferu 0.
 - Po testu ECMON zpět, CP/M na AND-1V, 01h 12 895 čtení/s.
+
+## 2026-10-15: Repository API se SD, 1. část: cesty a adresáře (13d_repo_files)
+
+`common/repo` (jádro 1) předává příkazy pro SD jádru 0 (`common/repo_fs`, FatFs), jména v KOI-8čs2 (`common/koi8`).
+`fixture` vytvoří `/DPITEST` (readme.txt, žába.txt, Grüße aus Köln.txt, Łódź.txt, smích 😀.txt, dlouhé jméno 57 znaků,
+podadresář).
+- **Konzole:** výpisy, převod (ß → ss, Ł → L, ź → z, emoji → `_`, ü/ö/ó v KOI-8čs2 zůstanou), READDIR zkrátí na
+  31 znaků, FILELIST celé. Zpětné dohledání: `Lódz.txt` → Łódź.txt, `Grüsse aus Köln.txt` → Grüße…, `smích _.txt`
+  → emoji, zkrácené dlouhé jméno → celé. CHDIR do `podadresář`, `..`, GETCWD v KOI-8čs2. MKDIR, MKDIR znovu (FatFs 8),
+  RENAME na „nová složka“, UNLINK, NEXT, prázdný adresář (FatFs R0.15 nevrací `.` ani `..`). GETFREE.
+- **Tajné soubory:** `/DPI/SECRET.INI` i dočasně `/DPI.INI` (heslo z kroku 12) se nevypíšou, STAT, UNLINK, RENAME
+  vrací FatFs 4 (neexistuje), i při malých písmenech a relativní cestě. `/DPI` nejde smazat ani přejmenovat (7).
+  Obsah nikdo nečetl.
+- **Konzole DPI** přijímala jen 20h–7Eh, teď i bajty od 80h (UTF-8). Výstup Pythonu ve Windows potřebuje
+  `PYTHONIOENCODING=utf-8`.
+- **Chyba nalezená testem ze Z80:** po prvním příkazu pro SD jádro 1 přestalo odpovídat (watchdog 32× FFh).
+  Diagnostika přes Debug Probe (OpenOCD, `targets rp2350.cm1`, `halt`, `reg pc`): HardFault, rámec výjimky PC = 0x10,
+  LR = `blx r3` v `devio_core1_loop` (volání obsluhy čtení). Příčina: **přetečení zásobníku jádra 0**
+  (`repo_fs_execute` + `resolve` + `look_up` asi 3,5 KB bufferů, zásobník 2 KB, pod ním zásobník jádra 1 ve
+  SCRATCH). Oprava: statické buffery. Po zastavení jádra 1 přes OpenOCD Windows odmítal COM14 (chyba 31), pomohlo
+  až přepojení USB.
+- **Z80, `repotest.bin`** (13c + CHDIR, GETCWD, STAT KOI jmen, FILELIST, READDIR, STAT tajného souboru, CHDIR /):
+  765 bajtů na BFh, vše správně, 821 čtení obslouženo jádrem 1, watchdog 0×.

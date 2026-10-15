@@ -45,5 +45,8 @@ void repo_init(uint8_t base_port);
 uint8_t repo_in(uint8_t offset);
 void repo_out(uint8_t offset, uint8_t value);
 
+// Diagnostics: busy, last request, write queue head and tail
+void repo_debug(uint32_t out[4]);
+
 // BOOT (07h) asks for a reset of SAPI. Core 0 polls this (true once per request) and pulls /RTL.
 bool repo_take_boot_request(void);
