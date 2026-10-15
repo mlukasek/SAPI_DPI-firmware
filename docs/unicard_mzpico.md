@@ -92,9 +92,21 @@ Větev `net-bombernet` Unicardu převzala z toho **INFO 95h** (jen bajty 0, 1, 3
   3. přijmout opravy Q1–Q10 z [unicard.md](unicard.md) do originálu;
   4. nový typ počítače v REVD pro SAPI-1.
 
+## Rozhodnutí Martina (2026-10-15)
+
+- **Převzít rozšíření MZPico 90–9Ah a A0–A9h** kvůli kompatibilitě. `api.mzpico.com` využít na hraní napříč
+  platformami (např. Bomberman na SAPI proti MZ-800 nebo online emulátoru). Do Unicardu se to pak také
+  dopíše.
+- Chybové kódy v bajtu 2 podle MZPico. Porty jen B0h/B1h.
+- Souhlas s návrhy výše (rezervace rozsahů, opravy pro Unicard).
+- K upřesnění při implementaci: příkazy vázané na Sharp (`@menu`, FDDMOUNT 10h pro mechaniky Sharpu, MOUNTS 98h)
+  dostanou na SAPI vlastní význam nebo vrátí NOT_IMPLEMENTED. Svazek `cloud:` (soubory z `api.mzpico.com`) je
+  možné rozšíření.
+
 ## Co z MZPico převezmeme
 
-- **Kód ne.** Základem je `emu_MZFREPO.c` z `net-bombernet` (GPLv2+).
+- **Rozhraní ano** (90–9Ah, A0–A9h, chybové kódy). Kód se nekopíruje. Implementace pro Pico vznikne podle obou
+  zdrojů jako vlastní.
 - Nápady ano:
   - obsluha portů na vyhrazeném jádru 1 (`listen_loop`), síť a SD mimo cestu sběrnice na jádru 0;
   - WebSocket klient k relay (`net_relay.cpp`) jako vzor pro transport `ws`;

@@ -16,10 +16,12 @@
 | 16+ | emulace karet, propojky v BM: PMD32-SD/DPP-1 (28–2Fh), IDE-1 (58–5Fh), DSM-1 telnet, RTC ZRMD-1 (70–7Fh), RAM disk 60h |
 
 Rozhodnutí Martina 2026-10-15:
-- základem Repository API je originál NOBOMI `unicard-mk3b` **včetně větve `net-bombernet`**; chyby, které správný
-  klient nepozná, opravit a nabídnout NOBOMIMU;
-- MZPico jen jako inspirace, kód ne;
-- síť: NET A0–A9 s volitelným transportem k relay (TCP nebo WebSocket) + TCP/DNS 80–89;
+- Repository API **kompatibilní s Unicardem NOBOMI** (`unicard-mk3b` včetně větve `net-bombernet`), ale **ne klon**:
+  vlastní návrh pro Pico, chyby originálu nepřebírat (opravy pak do Unicardu s NOBOMIM);
+- porty jen B0h/B1h; chybové kódy podle MZPico; rozšíření MZPico 90–9Ah a A0–A9h převzít (rozhraní, ne kód);
+- síť: NET A0–A9 přes `api.mzpico.com` (WebSocket, hraní napříč platformami), volitelně TCP relay, + TCP/DNS 80–89;
+- klient: program pod CP/M (z88dk) z AND-1V i COM17 + příkazy v konzoli DPI pro test bez SAPI;
+- konfigurace v `/DPI` (`DPI.INI`, skrytý `SECRET.INI`, `LOG.TXT`); DSM-1 i přes druhý virtuální COM port;
 - pořadí: rámec a Repository, konfigurace, karty;
 - propojky JP1/JP2 trvale v BM (software SAPI přerušení karet nepoužívá).
 

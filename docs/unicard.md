@@ -1,8 +1,20 @@
 # Repository API Unicardu na DPI (specifikace)
 
 Rozbor 2026-10-15. Popisuje protokol repozitáře **MZFREPO** z originální Unicard mk3 (Bohumil Novacek, NOBOMI)
-tak, aby ho DPI-1 a DPI-1L mohly implementovat shodně bajt po bajtu. Rozdíly proti MZPico jsou v
-[unicard_mzpico.md](unicard_mzpico.md).
+jako podklad pro DPI-1 a DPI-1L. Rozdíly proti MZPico jsou v [unicard_mzpico.md](unicard_mzpico.md).
+
+**Zásady (Martin 2026-10-15):**
+- DPI drží **kompatibilitu rozhraní** Repository API, ale **neklonuje firmware Unicardu**. Je to jiný počítač a jiný
+  hardware. Vnitřek se navrhne podle Pico, chyby originálu se nepřebírají (opravy se pak přenesou do Unicardu
+  s NOBOMIM).
+- Co se nezdá, navrhnout jinak a zeptat se.
+- Rozhodnuto:
+  - porty jen **B0h/B1h** bez zrcadel;
+  - chybové kódy ve stavu bajtu 2 **podle MZPico**;
+  - převzít rozšíření MZPico **90–9Ah a A0–A9h** (NET i přes `api.mzpico.com`, hraní napříč platformami).
+
+Chyby originálu byly nalezeny **rozborem zdrojového kódu** `emu_MZFREPO.c` (celý soubor; nejvážnější místa ověřena
+ručně), ne zkouškou na skutečném Unicardu. SEEK potvrzuje i oprava NOBOMIHO ve větvi `net-bombernet`.
 
 **Zdroj pravdy:** `E:\SAPI_GIT\unicard-mk3b` (fork `github.com/mlukasek/unicard-mk3b`, fw v3.0.26).
 - Větev `main`: `c4a6e22 Initial copy commit` (2026-09-26). Čísla řádků v tomto dokumentu jsou z ní, pokud není
@@ -22,11 +34,12 @@ tak, aby ho DPI-1 a DPI-1L mohly implementovat shodně bajt po bajtu. Rozdíly p
 |---|---|---|---|
 | 50h | **B0h** | příkaz (CMD) | stav (STATUS) |
 | 51h | **B1h** | data (parametry, zápis do souboru) | data (výstup příkazu, adresář, čtení souboru) |
-| 52h | B2h | zrcadlo 50h | zrcadlo 50h |
-| 53h | B3h | zrcadlo 51h | zrcadlo 51h |
+| 52h | — | zrcadlo 50h | zrcadlo 50h |
+| 53h | — | zrcadlo 51h | zrcadlo 51h |
 
-- Originál dekóduje blok 4 portů a rozlišuje jen A0 (`interrupt.c:751`, `C:1746`, `C:2312`). DPI dělá totéž, port
-  je nastavitelný (výchozí B0h, okno DPI B0–BFh, viz [porty.md](porty.md)).
+- Originál dekóduje blok 4 portů a rozlišuje jen A0 (`interrupt.c:751`, `C:1746`, `C:2312`). **DPI jen B0h/B1h**
+  (rozhodnuto 2026-10-15, stejně jako MZPico), nastavitelné. B2h/B3h zůstávají volné v okně DPI B0–BFh
+  ([porty.md](porty.md)).
 - ZX Spectrum má 16bitové porty FF3Bh/FF7Bh. Na SAPI nemá smysl.
 - **Každý přístup na port drží Z80 ve WAIT**, dokud ARM operaci nedokončí (`irq_700.s:185-224`, `main.c:930-942`,
   `main.c:1064-1065`). Platí to i pro příkazy s prací na SD (OPEN přečte hned 4 KB, MKDIR, SYNC…). Z80 tedy nikdy
@@ -59,6 +72,9 @@ Rychlá cesta (čtení souboru v přerušení) ho **nenuluje**. Pátý a další
 | 2 | při ERROR chybový kód (`main`: vždy 00h; `net-bombernet`: kód NET 6–11, jinak 00h); jinak při PARAMRQ volné místo v bufferu parametrů, při DOUTRQ zbývající bajty výstupu; jinak u otevřeného adresáře zbytek záznamu; jinak 0 |
 | 3 | FRESULT posledního volání FatFs (0 OK, 4 NO_FILE, 5 NO_PATH, 7 DENIED, 8 EXIST, 9 INVALID_OBJECT…, `ff.h:217-236`) |
 
+- **DPI: bajt 2 při chybě podle MZPico** (rozhodnuto 2026-10-15): 1 NOT_IMPLEMENTED, 2 BAD_PARAM, 3 OVERFLOW,
+  4 NO_FILE, 5 BUSY, 6 FATFS (FRESULT v bajtu 3), 7 CLOUD. U příkazů NET A0–A9 platí kódy NET 6–11 (§7), význam
+  tedy závisí na příkazu stejně jako v MZPico. Klient originálu čte jen bit 7, nic nepozná.
 - ERROR popisuje vždy jen poslední operaci: nastaví se na začátku každého zápisu příkazu i dat a každého čtení dat
   pomalou cestou, smaže se při úspěchu. STSR a GDGSYNC ho nemění.
 - Po zapnutí: 00 00 00 00.
@@ -199,12 +215,14 @@ Chybové kódy v bajtu 2: 6 jiná verze hry, 7 místnost neexistuje nebo je pln�
 - **REVD:** `OUT (B0h),06h`, stav musí být bajt 0 = 02h, bajt 1 = 06h, bajt 2 = 4, pátý bajt 00h. Pak 4 B dat.
   Na SAPI nestačí test na FFh: JPR-1V u neobsazeného portu vrací poslední bajt sběrnice ([porty.md](porty.md)).
 - **INFO (95h):** rozšíření a příznak NET. Na Unicardu bez `net-bombernet` dá ERROR (neznámý příkaz).
-- Typ počítače v REVD bajt 3: pro SAPI navrhnout **nový kód** (např. 7) po domluvě s NOBOMIM.
+- **Návrh pro DPI (k potvrzení):** REVD = `major, minor, 44h ('D'), deska` (bit 0 DPI-1L / DPI-1), obdobně jako
+  MZPico (`major, minor, 4Dh 'M', deska`). Podle bajtu 2 klient pozná DPI. REV = text `DPI-1L vX.Y` + 0Dh. INFO 95h
+  podle MZPico (bajt 1 deska, bajt 3 příznaky: 01 Wi-Fi, 08 NET). Typ počítače SAPI-1 v Unicardu domluvit s NOBOMIM.
 
 ## 9. Chyby a zvláštnosti originálu a rozhodnutí pro DPI
 
-Zásada (Martin 2026-10-15): chování originálu bajt po bajtu. **Opravit tam, kde to správně napsaný klient nepozná.**
-Každou opravu nabídnout NOBOMIMU.
+Zásada (Martin 2026-10-15): chyby originálu do DPI nezanášet. Kompatibilní je rozhraní, ne chyby. Opravy pak přenést
+do Unicardu s NOBOMIM. Sloupec „DPI“ je návrh, kde rozhraní rozhodnutí potřebuje.
 
 | # | Chyba v originálu (`main`) | DPI |
 |---|---|---|
@@ -219,7 +237,7 @@ Každou opravu nabídnout NOBOMIMU.
 | Q8 | velikost ≥ 100 000 000 ve FILELIST vypíše nesmysl (`long2dec`, `C:710-730`) | opravit |
 | Q9 | TCPSEND s délkou ≥ 253 skončí po 1 bajtu a pošle paměť za bufferem (`C:796-807`) | opravit: délka > 252 = ERROR |
 | Q10 | chyba `f_readdir` uprostřed adresáře nechá prázdný záznam a čtení jde za buffer (`C:1097-1101`) | opravit: zavřít adresář, ERROR |
-| Q11 | chybové kódy Unicardu jsou TODO, bajt 2 = 0 | zachovat 0 pro souborové příkazy (shoda), kódy NET podle větve. Vlastní kódy jen po domluvě. |
+| Q11 | chybové kódy Unicardu jsou TODO, bajt 2 = 0 | **kódy MZPico** (rozhodnuto), viz §2 |
 | Q12 | komentář USARTBPS v `USARTshell.c` neodpovídá kódu | nepodstatné (USART na DPI není) |
 | Q13 | UTIME ignoruje binární bajty a parsuje řetězec | zachovat chování kódu (je to jediné funkční) |
 | Q14 | RTCSETD s rokem < 2000 přeteče | DPI: rok 1980–2099 bez přetečení |
@@ -230,7 +248,14 @@ Každou opravu nabídnout NOBOMIMU.
 (později možná pro emulované karty SAPI, po domluvě s NOBOMIM). INTCALLER vrátí 00h.
 **BOOT 07h** provede reset SAPI přes /RTL.
 
-## 10. Referenční klient
+## 10. Klient a testy pro DPI (rozhodnuto 2026-10-15)
+
+1. **Program pod CP/M** (z88dk `zcc +cpm`, pracovně `UC.COM`: `dir`, `cd`, `get`, `put`, `del`, `ren`, `md`, `info`…),
+   ovladatelný z konzole CP/M na AND-1V i na sériové konzoli COM17 (`tools/load.py --reset serial`).
+2. **Příkazy v konzoli DPI (USB)**, které pošlou stejné sekvence do obsluhy Repository API uvnitř Pico. Slouží
+   k testu bez SAPI a k ladění.
+
+## 11. Referenční klient originálu
 
 `unicard_manager_real/unicard_manager/unicard.asm`: ZX Unicard Manager v0.1 (c) 2013 NOBOMI, porty FF3Bh/FF7Bh.
 Používá RESET, ASCII, CHDIR, GETCWD, FILELIST, NEXT, OPEN, CLOSE. Postup:

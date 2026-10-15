@@ -26,11 +26,17 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
 - Vedlejší krok `12_wifi` hotový (Wi-Fi se připojí, heslo za běhu nebo z `DPI.INI` na SD).
 - **Rozbor 2026-10-15:** `docs/unicard.md` (specifikace Repository API pro DPI), `docs/unicard_mzpico.md` (srovnání),
   `docs/emulace_karet.md` (karty SAPI, propojky v BM stačí), návrh `docs/konfigurace.md` (k domluvě).
-- **Rozhodnutí Martina:** Repository API = originál NOBOMI `..\unicard-mk3b` **včetně větve `origin/net-bombernet`**
-  (bajt po bajtu, chyby nepozorovatelné správným klientem opravit a nabídnout NOBOMIMU). **MZPico jen inspirace,
-  žádný kód.** Síť: NET A0–A9 (relay přes TCP nebo WebSocket) + TCP/DNS 80–89. Propojky trvale v BM.
+- **Rozhodnutí Martina (2026-10-15):**
+  - Repository API **kompatibilní** s Unicardem NOBOMI (`..\unicard-mk3b` včetně větve `origin/net-bombernet`),
+    **ne klon**: vlastní návrh pro Pico, chyby originálu nepřebírat (opravy pak do Unicardu s NOBOMIM). Porty jen
+    **B0h/B1h**.
+  - Chybové kódy a rozšíření **MZPico 90–9Ah, A0–A9h** převzít jako rozhraní (NET přes `api.mzpico.com`, hraní
+    napříč platformami), kód MZPico ne.
+  - Klient: program pod CP/M (z88dk) + příkazy konzole DPI pro test bez SAPI.
+  - Konfigurace v `/DPI` (`DPI.INI`, `SECRET.INI` skrytý před Repository API, `LOG.TXT`).
+  - DSM-1 i přes druhý virtuální COM port (2× CDC). Propojky trvale v BM.
 - **Další: `13_repo`**: rámec portových zařízení (`common/devio`, jádro 1, RDY jako krok 05) + Repository API na
-  **B0–B3h** podle `docs/unicard.md`. Klient pod CP/M v z88dk (`E:\SAPI_GIT\Tools\z88dk`, v2.4, `zcc +cpm`).
+  **B0h/B1h** podle `docs/unicard.md`. Klient pod CP/M v z88dk (`E:\SAPI_GIT\Tools\z88dk`, v2.4, `zcc +cpm`).
   Pak 14_net, 15_config (`DPI.INI`), 16+ emulace karet (pořadí v `docs/plan_faze2.md`).
 - **Vyřešeno:** „zatuhnutí“ nad portem 11h po resetu = konzole CP/M na DSM-1V, když je COM17 otevřený (DCD).
   Skripty musí COM17 zavřít před resetem SAPI. COM17 na asi 4 s otevře i neznámý program na PC, když se Pico
@@ -38,8 +44,8 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
   (`--reset and|serial` počká na neaktivní DCD, nebo konzoli CP/M schválně dá na COM17).
 - Chyba snifferu v `common/io_cycle.pio` (část čtení se počítala jako zápisy) **opravena** 2026-10-15, `bmtest` prošel.
 - DRAM (RAM-1, RAM-1Z) potřebuje omezený WAIT: nastavení `dram` (návrh v `docs/unicard.md` §1).
-- **Bezpečnost:** Repository API zpřístupní SAPI celou SD, tedy i `DPI.INI` s heslem. Před nasazením vyřešit
-  (návrh v `docs/konfigurace.md`: tajné údaje zvlášť a skryté).
+- **Bezpečnost:** Repository API zpřístupní SAPI celou SD. Hesla proto patří do `/DPI/SECRET.INI`, který Repository
+  API nepřečte, nevypíše, nepřejmenuje ani nesmaže (`docs/konfigurace.md`). Hlídat od prvního kroku s Repository API.
 
 ## Kde co je
 

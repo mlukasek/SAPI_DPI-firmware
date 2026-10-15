@@ -1,7 +1,21 @@
 # Konfigurace DPI (návrh k domluvě, 2026-10-15)
 
-**Stav: návrh, nic není rozhodnuté.** Slouží jako podklad pro domluvu s Martinem před krokem 15. Navazuje na
-[unicard.md](unicard.md) a [emulace_karet.md](emulace_karet.md).
+**Stav: návrh schválený Martinem 2026-10-15**, podrobnosti se doladí v kroku 15. Navazuje na [unicard.md](unicard.md)
+a [emulace_karet.md](emulace_karet.md).
+
+## Rozhodnutí (Martin 2026-10-15)
+
+- **Všechny konfigurační soubory ve složce `/DPI` na microSD:**
+  - `/DPI/DPI.INI` je **jeden soubor se vším**, sekce podle návrhu níže;
+  - `/DPI/SECRET.INI` obsahuje tajné údaje: Wi-Fi a později hesla k síťovým službám;
+  - `/DPI/LOG.TXT` je log.
+- **`SECRET.INI` Repository API nepřečte.** Návrh: ani ho nevypíše v adresáři a nejde přejmenovat ani smazat. Web a
+  konzole ukážou jen „nastaveno“.
+- `DPI.INI` půjde ze SAPI číst a měnit přes GETCONFIG/SETCONFIG (92h/99h z MZPico).
+- `12_wifi` dosud čte `[wifi]` z `/DPI.INI` v kořeni. Při přechodu se to přesune do `/DPI/SECRET.INI`.
+- **DSM-1 přes USB:** Pico se na USB přihlásí jako **dvě sériová zařízení** (TinyUSB, 2× CDC): konfigurační konzole
+  a emulovaný DSM-1. Backend `usb` vedle `telnet` a `raw`.
+- Připojování obrazů ze SAPI (bod 5 níže) se probere později.
 
 ## Co už je
 
@@ -25,9 +39,7 @@
 ### Jeden soubor `DPI.INI` se sekcemi
 
 ```ini
-[wifi]
-ssid=...
-password=...            ; nikdy se nevypisuje (viz Bezpečnost)
+; /DPI/DPI.INI  (Wi-Fi a hesla jsou v /DPI/SECRET.INI: [wifi] ssid, password)
 
 [bus]                   ; vlastnosti sestavy
 dram=0                  ; 1 = v sestavě je DRAM s refreshem ze Z80 (RAM-1, RAM-1Z): WAIT nejvýš asi 1 ms,
@@ -40,8 +52,8 @@ port=B0h                ; blok 4 portů B0-B3h
 pc_type=7               ; typ počítače v REVD (návrh, domluvit s NOBOMIM)
 
 [net]                   ; síť pro Repository API
-relay=api.example:8766  ; relay pro NET A0-A9
-transport=tcp           ; tcp (JSON řádky, relay.py) | ws (WebSocket, MZPico)
+relay=api.mzpico.com:80 ; relay pro NET A0-A9 (hraní napříč platformami s MZPico a emulátory)
+transport=ws            ; ws (WebSocket, MZPico) | tcp (JSON řádky, BomberNet relay.py, Unicard net-bombernet)
 tcp_default=host:port   ; výchozí cíl TCPOPEN (jako TCPADDR/TCPPORT v Unicardu)
 
 [bench]                 ; porty obsazené fyzickými kartami v rámu (kontrola kolizí)
@@ -62,7 +74,7 @@ mode=rw                 ; rw | nosave | readonly
 [card.con]
 type=DSM-1
 base=14h
-backend=telnet:2323     ; telnet:port | raw:port | usb
+backend=telnet:2323     ; telnet:port | raw:port | usb (druhý virtuální COM port Pico)
 dcd=follow              ; DCD aktivní, jen když je klient připojen
 
 [card.rtc]
@@ -105,8 +117,12 @@ time=ntp
 
 ## K domluvě
 
-1. Jeden `DPI.INI`, nebo více souborů jako Unicard?
-2. Pojmenování sekcí `[card.<jméno>]` a typy karet podle názvů SAPI (`DSM-1`, `IDE-1`…).
-3. Oddělit tajné údaje do `/DPI/SECRET.INI` a skrýt je před Repository API?
-4. Kam s logem a se stavem (např. `/DPI/LOG.TXT`)?
-5. Připojování obrazů ze SAPI přes Repository API: nový příkaz, nebo zatím jen konzole a web?
+1. ~~Jeden `DPI.INI`, nebo více souborů?~~ Jeden `/DPI/DPI.INI`.
+2. ~~Pojmenování sekcí~~: souhlas s `[card.<jméno>]` a typy podle názvů SAPI.
+3. ~~Tajné údaje~~: `/DPI/SECRET.INI`, skrytý před Repository API.
+4. ~~Log~~: `/DPI/LOG.TXT`.
+5. **Připojování obrazů ze SAPI (k diskusi).** Jde o obrazy disků emulovaných karet: `.img` pro IDE-1, diskety
+   PMD32-SD, 4 MB obraz RAM disku, obraz ROM-1. Otázka je, jestli si je program na SAPI (např. utilita pod CP/M)
+   může vybrat a připojit přes Repository API. Unicard to dělá příkazem MOUNT 10h pro mechaniky Sharpu
+   (jednotky 0–7), MZPico má FDDMOUNT 10h a MOUNTS 98h. Pro SAPI by to chtělo vlastní čísla jednotek (emulované
+   karty) a domluvu s NOBOMIM. Do té doby obrazy jen z `DPI.INI`, konzole a později webu.

@@ -139,7 +139,10 @@ Propojky zůstanou v BM.
 
 1. **PMD32-SD na DPP-1 (28–2Fh).** ECMON v PicoROM je varianta DPP, disky D:/E: ze SD.
 2. **IDE-1 (58–5Fh)**, disky B:/C:.
-3. **DSM-1 přes telnet** na uvolněném kanálu DSM-1V. DCD podle klienta, takže ECMON po resetu zvolí telnet.
+3. **DSM-1 přes telnet nebo druhý virtuální COM port Pico** (USB 2× CDC vedle konfigurační konzole, Martin
+   2026-10-15) na uvolněném kanálu DSM-1V. DCD podle klienta, takže ECMON po resetu zvolí tu konzoli. Fyzický
+   DSM-1V zůstane v rámu, dokud emulace nefunguje (Claude přes něj ovládá CP/M, `tools/load.py --reset serial`),
+   pak ho Martin může vyndat.
 4. **RTC ZRMD-1 (70–7Fh)** z NTP.
 5. **RAM disk na 60h** po přepojení fyzické ZRD-1V.
 6. Dále podle zájmu: RMD-1, DSP-1, RTC-1, Z-136, RPD-1 (trik 3Ch = FFh).
