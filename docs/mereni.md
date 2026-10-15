@@ -424,3 +424,20 @@ Martin: místo zastavení Z80 v dalším cyklu (`devio_hold`) chce WAIT přímo 
   60 600 čtení/s místo 12 900. Oprava: menu přes COM17 (DCD), volba 3, CP/M nabootovalo (hlásí „Inic PMD32-SD…
   nenalezen“, „INIT HDD YXYX…“). **Pravidlo: do PicoROM nahrávat jen při resetu SAPI, `tools/rom.py`.**
   `load.py` a `reset_series.py` teď poznají menu ECMON (01h nad 30 000/s).
+
+## 2026-10-15: `DPI.COM` pod CP/M (13e)
+
+- **Přenos do CP/M:** do ZRD-1V nahrán `ZRMD/SAPI_CPM_Martin_2019-10-07.bin` (`zrdload`, ověřeno, 16 s, CRC32
+  A47A2F19). Obsahuje `DOCPM10.COM` a `DOPC10.COM` (XMODEM na DSM-1V 10h). Bad Apple je v záloze `ZRMD/ZRD000.BIN`.
+- `tools/xmodem_send.py`: `DOCPM10` vypisuje stav na stejnou linku. Přenos se zpočátku zasekl na paketu 44 (bajty
+  přicházely během výpisu). Pomohlo počkat 50 ms ticha před každým paketem a brát jen NAK jako start (text
+  „Cekam“ obsahuje C). `HELLO.COM` (pasmo, 1 paket) a `T.COM` (z88dk, 57 paketů) prošly.
+- `T.COM`: `outp(0xB0, 6)`, `inp(0xB0)` → **`status 02`**, první program pod CP/M, který mluví s Repository API.
+- **`DPI.COM`** (z88dk `+cpm`, 11 344 B), přes `tools/cpm_run.py` na COM17:
+  - INFO: `DPI-1L v0.1 (REVD 0.1 'D', board 01)`, `/`, `30405 MB free of 30424 MB`;
+  - DIR / a /DPITEST se jmény v KOI-8čs2 (žába, Grüsse, Lódz, dlouhé jméno celé);
+  - CD, PWD; GET novy.txt (36 B, TYPE ukáže text), GET big.bin (3100 B);
+  - PUT HELLO.COM → GET jako H2.COM → spuštěný H2 vypíše „Hello from the DPI-1L“;
+  - MD, REN do podadresáře, DIR, DEL souboru i adresáře; neexistující soubor → error 6 (FatFs 4).
+- **Omezení:** BIOS ECMON čte DSM-1V s `ANI 7FH`, česká písmena z COM17 se změní (ž → Z). CCP převádí příkazový
+  řádek na velká písmena.

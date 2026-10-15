@@ -9,3 +9,6 @@ work/
 # never commit Wi-Fi passwords or other secrets
 *secret*
 wifi.local
+# CP/M programs built by pasmo or z88dk
+*.com
+*.COM
