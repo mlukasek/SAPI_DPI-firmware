@@ -5,7 +5,8 @@ Stav 2026-10-14. Karty v rámu se mění, před měřením ověřit.
 ## Sestava
 
 - **SAPI-1 „V“:** JPR-1V, AND-1V, DSM-1V, ZRD-1V (rev 1.1, bez zámku zápisu), RAM-1V, DKS-1 a **DPI-1L**.
-  **Od 2026-10-15 večer je DSM-1V venku:** na 10h je emulovaná DSM-1 (DPI), terminál COM18 (druhý USB port DPI).
+  **Od 2026-10-15 večer jsou DSM-1V i ZRD-1V venku:** na 10h je emulovaná DSM-1 (DPI), terminál COM18 (druhý USB
+  port DPI); na 60h emulovaná ZRD-1V s obrazem `/RAMDISK/RD60.BIN` (kopie zálohy disku A: `/ZRMD/DPIBM.BIN`).
   Nástroje proto s `--port COM18` (`cpm_run.py`, `xmodem_send.py`) a `--com COM18` (`load.py`).
   MPH-1V teď v rámu není.
 - **Konzole SAPI** je AND-1V s klávesnicí. Když je na COM17 (DSM-1V, 9600 Bd) otevřený terminál a SAPI se resetuje,

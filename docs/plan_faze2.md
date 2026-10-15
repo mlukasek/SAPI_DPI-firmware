@@ -62,7 +62,8 @@ Nejdou: FDC-1, MFC-1A (DMA). ROM-1 jde, ale nemá software.
 
 Dotáhnout:
 - **emulace na skutečných adresách** po přestavbě rámu: ~~DSM-1 na 10h~~ **hotovo 2026-10-15** (konzole ECMONu na
-  COM18, kazeta TOOL 80 30/30; MIKOS z PicoROM zatím ne),
+  COM18, kazeta TOOL 80 30/30; MIKOS z PicoROM zatím ne), ~~RAM disk na 60h~~ **hotovo 2026-10-15** (CP/M
+  zaveden a používán z emulované ZRD-1V, fyzická venku; Bad Apple chce CGA-1V),
   RAM disk na 60h (boot CP/M; Bad Apple chce CGA-1V);
 - **RPD-1 s MIKOS/D** (ROM `SAPIemu/roms/mikos` přes PicoROM);
 - ~~**kontrola kolizí portů**~~ **hotovo 2026-10-15** (`[bench]`, `ports`, `funkce/konfigurace.md`);

@@ -783,3 +783,16 @@ Martin vyndal DSM-1V. `[card.dsm] base=10h` (backend USB = COM18), `[bench] port
 - **Kazeta na 10h** (`tests/z80/tapet.c` přeložený s `-DB=0x10`): nová páska `/TAPE/T10.DTP`, `TAPET W` 3 bloky po
   68 B, přehrání 3 bloky beze ztrát. `TOOL80.DTP`: 30 bloků po 275 B, **30 kontrolních součtů MIKOS v pořádku**,
   0 přetečení. MIKOS samotný (z PicoROM) zatím nezkoušen: potřebuje paměťovou mapu JPR-1, na JPR-1V nejisté.
+
+## 2026-10-15 večer: CP/M z emulovaného RAM disku na 60h (fyzická ZRD-1V venku)
+
+Martin vyndal i ZRD-1V. `[card.zrd] base=60h`, `image=/RAMDISK/RD60.BIN` = kopie zálohy `/ZRMD/DPIBM.BIN` (21:41),
+`[bench] ports=JPR-1V:00-02` (`write=RAM-1V:63` zůstává: 63h jen varování).
+- První zapnutí: na AND-1V jen dva řádky ECMONu, pak nic, Z80 bez I/O. Emulovaný RAM disk ukázal čtení od 8000h:
+  podpis v RAM přežil krátké vypnutí, na 003Bh zůstala 4 a ECMON rozsah 0–3 po resetu nekontroluje
+  (`SAPIemu docs/software/ECMON.md`), takže zavedl „variantu 4“ z 8000h (adresář). Ne chyba DPI.
+- `tools/load.py --reset serial --boot 3 --com COM18`: CP/M naběhl celý z emulovaného RAM disku: 54 784 čtení,
+  2 chybějící bloky, Z80 čekal 8,3 ms celkem.
+- `DIR *.COM`, `DPI INFO`, `PIP X.COM=DPI.COM`, `X INFO`, `ERA X.COM`: vše v pořádku. Celkem 360 064 čtení,
+  12 928 zápisů, 5 chybějících bloků (všechny poprvé čtené), Z80 čekal 22,9 ms, nejvýš 5,3 ms; 7 bloků zapsáno
+  zpět na SD.
