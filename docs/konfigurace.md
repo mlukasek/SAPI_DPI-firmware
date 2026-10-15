@@ -63,30 +63,39 @@ tcp_default=host:port   ; výchozí cíl TCPOPEN (jako TCPADDR/TCPPORT v Unicard
 [bench]                 ; porty obsazené fyzickými kartami v rámu (kontrola kolizí)
 ports=00-03,10-17,60-63
 
-[card.pmd]              ; jedna sekce na emulovanou kartu. Skutečně (kroky 17, 18): [card.dpp], [card.ide] a [pmd32],
-                        ; klíče v 17_dpp1/README.md a 18_ide1/README.md
+[card.dpp]              ; DPP-1 (krok 17, klíče v 17_dpp1/README.md)
 type=DPP-1
 base=28h
-pmd_channel=2
-images=PMD32/images.cfg
+pmd_channel=2           ; PMD32-SD na kanálu 2
 
-[card.ide]
+[card.ide]              ; IDE-1 (krok 18, 18_ide1/README.md)
 type=IDE-1
-base=58h
-image=IDE/sapi_hdd.img
-mode=rw                 ; rw | nosave | readonly
+ide_base=58h
+pmd_base=5Ch
+image=/IDE/SAPI_HDD.IMG ; vytvoří se, když chybí (create_mb=128)
+readonly=0
+pmd=0                   ; 1 = PMD32-SD na IDE-1 místo na DPP-1
 
-[card.con]
-type=DSM-1
-base=14h
-backend=telnet:2323     ; telnet:port | raw:port | usb (druhý virtuální COM port Pico)
-dcd=follow              ; DCD aktivní, jen když je klient připojen
+[pmd32]                 ; jednotka PMD32-SD (17, 18)
+card=/PMD32
+drive_a=1614.2MB
+drive_b=1618_1.8SD
 
-[card.rtc]
+[card.dsm]              ; DSM-1 / DSM-1V (krok 19, 19_dsm1/README.md)
+type=DSM-1              ; DSM-1V: dva kanály, bez kazety
+base=10h
+baud=9600
+backend=usb             ; usb (druhý COM port) | telnet:2323 | raw:2324 | none; DCD = PC připojené
+tape=/TAPE/TOOL80.DTP   ; kazeta (jen DSM-1), tape_wp=1
+
+[card.rtc]              ; zatím jen návrh
 type=ZRMD-1-RTC
 base=70h
 time=ntp
 ```
+
+Skutečně hotové jsou `[card.dpp]`, `[card.ide]`, `[pmd32]` a `[card.dsm]` (kroky 17–19). Každá karta má pevné
+jméno sekce. `[bench]` (kontrola kolizí s fyzickými kartami) zatím není.
 
 ### Pravidla
 

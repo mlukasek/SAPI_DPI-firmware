@@ -40,7 +40,8 @@ Licence: GPLv3 (`LICENSE`), stejně jako hardware. Kód převzatý z Unicardu (G
 
 - **Skripty v `tools/`** (Python, `pyserial`): `load.py` (nahrání a reset SAPI), `dpi_console.py` (příkazy konzole
   COM14), `rom.py` (PicoROM), `cpm_run.py` a `xmodem_send.py` (CP/M přes COM17), `sdput.py` (soubor na SD bez výpisu
-  obsahu), `zrd.py` (ZRD-1V), `net_peer.py` (druhý hráč NET), `logic_capture.py` a `*_timing.py` (Saleae).
+  obsahu), `zrd.py` (ZRD-1V), `net_peer.py` (druhý hráč NET), `tape.py` (kazety DSM-1: WAV ↔ `.DTP`),
+  `logic_capture.py` a `*_timing.py` (Saleae).
 - **Programy pro CP/M:** z88dk v2.4 (`zcc +cpm`), návod v `cpm/README.md`. **Testovací ROM:** pasmo 0.5.3.
 - VS Code a rozšíření **Raspberry Pi Pico** (`raspberry-pi.raspberry-pi-pico`). Rozšíření samo nainstaluje
   do `~/.pico-sdk` Pico SDK, ARM GCC, CMake, Ninja, picotool a OpenOCD.
@@ -68,6 +69,10 @@ Licence: GPLv3 (`LICENSE`), stejně jako hardware. Kód převzatý z Unicardu (G
   na AND-1V nebo na COM17. Počká, až ovladač serenum uvolní COM17 (`docs/pracoviste.md`).
 - **Od kroku 16** má USB zařízení DPI-1L konzoli (dál COM14), reset rozhraní pro picotool a disk (SD karta půjčená PC,
   `16_usb/README.md`). „Vysunout“ ve Windows odpojí celé zařízení i s konzolí, pomůže přepojení kabelu.
+  **Od kroku 19** navíc druhý COM port (u autora COM18) pro linku emulované DSM-1 (`19_dsm1/README.md`).
+- **Emulované karty** (od kroku 17): DPP-1, IDE-1, PMD32-SD a DSM-1 / DSM-1V se zapínají sekcemi v `/DPI/DPI.INI`
+  (`[card.dpp]`, `[card.ide]`, `[pmd32]`, `[card.dsm]`). **Po nahrání firmwaru resetovat i SAPI**
+  (`load.py --reset …`), jinak emulované 8255 ztratí nastavení, které BIOS dělá jen při startu.
 - **Debug Probe (SWD):** ve VS Code „Run“ nebo F5, přes OpenOCD a Cortex-Debug. UART z Debug Probe na DPI-1L použít
   nejde, protože GP0/GP1 jsou datová sběrnice D0/D1. Konzole proto běží vždy přes USB (virtuální COM port Pico).
 
