@@ -39,8 +39,10 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
   - `13a_rdy_timing`: RDY musí být v L do 320 ns po sestupu /IOR;
   - `13b_devio`: rámec portů **`common/devio`** (knihovna `dpi_devio`). PIO + řetězené DMA hledá v tabulce 256 portů,
     RDY je dole 136–160 ns po /IOR, jádro 1 odpoví do 0,66 µs, watchdog na jádru 0 odpoví FFh po 50 ms.
-- **Další:** 13c jádro Repository API na **B0h/B1h** (bez SD) podle `docs/unicard.md`, 13d soubory přes jádro 0,
-  13e `DPI.COM` pod CP/M v z88dk (`E:\SAPI_GIT\Tools\z88dk`, v2.4, `zcc +cpm`). Pak 14_net, 15_config (`DPI.INI`),
+  - `13c_repo_core`, `13d_repo_files`: **Repository API na B0h/B1h** (`common/repo` jádro 1, `common/repo_fs` jádro 0
+    s FatFs, `common/koi8`), adresáře i soubory, ověřeno ze Z80 (`z80/repotest.asm`). Zápisy do fronty zastaví Z80
+    (`devio_hold`). Testovací soubory na SD: `/DPITEST` (`fixture`).
+- **Další:** 13e `DPI.COM` pod CP/M v z88dk (`E:\SAPI_GIT\Tools\z88dk`, v2.4, `zcc +cpm`). Pak 14_net, 15_config (`DPI.INI`),
   16+ emulace karet (pořadí v `docs/plan_faze2.md`).
 - **Vyřešeno:** „zatuhnutí“ nad portem 11h po resetu = konzole CP/M na DSM-1V, když je COM17 otevřený (DCD).
   Skripty musí COM17 zavřít před resetem SAPI. COM17 na asi 4 s otevře i neznámý program na PC, když se Pico
