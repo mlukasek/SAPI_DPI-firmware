@@ -50,7 +50,7 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
     `tools/cpm_run.py` (konzole na COM17: `tools/load.py --reset serial`). Návod `cpm/README.md`.
   - `14_net`: Wi-Fi s Repository API při 250 MHz (`common/wifi`, `common/ini`), **TCP/DNS 80–89h** (`common/net.c`)
     a **NET A0–A9h** (`common/netgame.c`, WebSocket na `api.mzpico.com`, druhý hráč na PC `tools/net_peer.py`).
-    Specifikace a implementace `docs/net.md`. TCP s řádky JSON (relay.py) napsané, neověřené.
+    Specifikace a implementace `docs/net.md`. Ověřeno i proti lokální `relay.py` (TCP řádky i WebSocket).
 - **Další:** 15_config (`/DPI/DPI.INI` včetně `[net]`, heslo do `SECRET.INI`), 16+ emulace karet (pořadí
   v `docs/plan_faze2.md`). z88dk: `E:\SAPI_GIT\Tools\z88dk`, v2.4.
 - **Vyřešeno:** „zatuhnutí“ nad portem 11h po resetu = konzole CP/M na DSM-1V, když je COM17 otevřený (DCD).

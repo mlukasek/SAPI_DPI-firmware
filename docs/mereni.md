@@ -495,5 +495,13 @@ z konzole příkazy `repo a1 …` (stejné bajty jako program na Z80), druhý hr
 - **Reset SAPI (/RTL) v místnosti** → Pico místnost opustí, PC dostane `dropped`.
 - **Časový limit:** relay 10.255.255.1 (SYN se ztratí) → CREATE chyba 9 po 10,6 s. Adresa v LAN bez odpovědi na ARP
   → chyba 9 za 0,5 s (lwIP to vzdá samo).
-- **TCP s řádky JSON** (`relay.py` na PC, port 8766): zatím neověřeno, firewall Windows zahazuje příchozí spojení
-  z Pico (CREATE skončí limitem 10 s, relay nic nevidí).
+- **Lokální `relay.py`** z BomberNetu (uvicorn, `RELAY_TCP_HOST=0.0.0.0`, závislosti v dočasném venv). Firewall
+  Windows nejdřív zahazoval příchozí spojení z Pico (CREATE skončil limitem 10 s, relay nic neviděla). Martin pak
+  povolil Python v privátní síti.
+  - **TCP s řádky JSON (port 8766, cesta Unicardu):** CREATE z Pico (kód `CVJR`), PC se přidá přes WebSocket 8765.
+    SEND/POLL (`01 00 33 44 11 11`), RECV „tcp ok“, MSG „OK“ na PC došla, LEAVE → PC dostalo `dropped`. Mezery
+    v JSON od relay.py (`"op": "room"`) parser zvládne.
+  - **WebSocket proti uvicornu (port 8765):** JOIN z Pico do místnosti PC (`BNED`), READY → seed `AD 63`, RECV
+    „ws ok“ od slotu 0, LEAVE → `dropped`.
+  - SEND před příchodem `start` vrátí chybu 8 (NOROOM), stejně jako Unicard. Program má poslat první snímek až po
+    READY se seedem. `start` přijde asi 60 ms po READY, proto konzole (rychlejší) dostane z druhého READY ještě FFFF.

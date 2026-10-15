@@ -18,7 +18,7 @@
 | 13e_dpi_com | hotovo 2026-10-15: `cpm/dpi.c` → `DPI.COM` (INFO, DIR, CD, PWD, GET, PUT, DEL, REN, MD), přenos do CP/M XMODEMem (`tools/xmodem_send.py`, `DOCPM10.COM`), ovládání z PC `tools/cpm_run.py` |
 | 14_net, část 14a | hotovo 2026-10-15: Wi-Fi (`common/wifi`, `common/ini`) spolu s Repository API při 250 MHz, WIFISTATUS 93h, INFO bit Wi-Fi, úsporný režim vypnutý (ping průměr 2 ms) |
 | 14_net, část 14b | hotovo 2026-10-15: TCP/DNS 80–89 (`common/net.c`), stav spojení v TCPSTATUS bajtu 1, řízení toku, limity DNS 5 s a spojení 10 s; HTTP GET 51 KB bez ztráty |
-| 14_net, část 14c | hotovo 2026-10-15: NET A0–A9 (`common/netgame.c`), WebSocket na api.mzpico.com ověřen s druhým hráčem na PC (`tools/net_peer.py`); REVD zůstává „D“, NET v INFO bit 08h. TCP s řádky JSON napsané, neověřené (firewall PC) |
+| 14_net, část 14c | hotovo 2026-10-15: NET A0–A9 (`common/netgame.c`), WebSocket na api.mzpico.com ověřen s druhým hráčem na PC (`tools/net_peer.py`); REVD zůstává „D“, NET v INFO bit 08h. TCP s řádky JSON i WebSocket ověřené také proti lokální `relay.py` |
 | potom | 15_config (`/DPI/DPI.INI`, přesun hesla do `SECRET.INI`), 16+ emulace karet |
 | 14_net | TCP/DNS 80–89 a NET A0–A9 (relay `tcp` nebo `ws`) |
 | 15_config | `DPI.INI` podle domluveného `konfigurace.md` |
