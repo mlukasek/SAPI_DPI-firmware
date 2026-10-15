@@ -95,6 +95,10 @@ Kroky 01–08 zůstanou, jak jsou (výuka, ověřené).
 
 ## Otevřené otázky
 
+- **SAPI po některých resetech zatuhne ve smyčce nad UART DSM-1V (port 11h)**, 2026-10-15 dvakrát: po vypnutí
+  a zapnutí a po `rtl` z DPI-1L. Prověřit: souvisí to s DPI-1L (pulz /RTL z Pico 100 ms, PicoROM 300 ms; stav
+  DCD na COM17)? Zkusit sérii resetů přes `rtl` a přes PicoROM a porovnat. Viz `docs/mereni.md`.
+
 - Používá CP/M ZRD-1V i mimo boot (disk A:), a tedy může zálohu narušit souběžný přístup? (pravděpodobně ano,
   záloha jen v klidu)
 - Formát záznamu ZRMD na SD: shodný s obrazy autora (lineární 4 MB, jako SAPIemu).

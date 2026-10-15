@@ -195,5 +195,7 @@ Pico napájené z USB, SAPI vypnuto a po 20 s zapnuto (bez RESET), dvakrát. Pic
   echo konzole vypnuté): 4 KB vzoru přes Intel HEX (záznam typu 04 pro 3Fxxxxh) zapsáno a ověřeno, originál
   vrácen přes `.bin`, disk zase 0 rozdílů. Rychlost asi **50 KB/s** (5 ms na 256 B), stahování 53 KB/s.
 - Chyba ve skriptu: `s.read(4096)` s časovým limitem portu 3 s blokovalo „čekání na ticho“ (4 KB pak trvaly 12 s).
-- Během testů SAPI intenzivně pracovalo s portem 11h (57 000 čtení a 102 000 zápisů za sekundu, nejasné proč),
-  sniffer v přerušení to zvládal bez přeplnění FIFO.
+- **SAPI bylo zatuhlé** (autor nic nespouštěl, musel resetovat): smyčka na portu 11h (57 000 čtení a 102 000 zápisů
+  za sekundu, stav a řízení UART DSM-1V). Vzniklo hned po resetu přes `rtl` (`stats` 5 s po resetu už smyčku
+  ukazoval), před prvním zápisem do ZRD-1V. Podobně dříve po vypnutí a zapnutí (smyčka na 11h, AND-1V „čurbes“).
+  Sniffer v přerušení zátěž zvládal bez přeplnění FIFO.
