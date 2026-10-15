@@ -63,7 +63,9 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
     IDE-1. `DPI.INI`: `[card.dpp]`, `[card.ide]`, `[pmd32]`. Popis `18_ide1/README.md`.
   - `19_dsm1` (19a): DSM-1 / DSM-1V (`common/dsm1`, `tcpser`), PC strana na **COM18** (druhý CDC) nebo telnet
     `192.168.1.184:2323`. Na pracovišti 18h/1Ch (fyzická DSM-1V je na 10h/14h). Test `work/dsmtest/dsmt.c`.
-- **Další:** 19b kazeta DSM-1 (bajty s mezerami), pak 20+ (pořadí v `docs/plan_faze2.md`), `[bench]`, `[bus] dram`. z88dk: `E:\SAPI_GIT\Tools\z88dk`, v2.4.
+  - `19_dsm1` (19b): kazeta DSM-1 (`common/tape`, `.DTP`, `/TAPE`), převod `tools/tape.py`, test `work/tapetest`.
+    MIKOS otestovat, až Martin vyndá DSM-1V (pak `[card.dsm] base=10h`).
+- **Další:** 20+ (RTC ZRMD-1, RAM disk 60h, pořadí v `docs/plan_faze2.md`), `[bench]`, `[bus] dram`. z88dk: `E:\SAPI_GIT\Tools\z88dk`, v2.4.
 - **Vyřešeno:** „zatuhnutí“ nad portem 11h po resetu = konzole CP/M na DSM-1V, když je COM17 otevřený (DCD).
   Skripty musí COM17 zavřít před resetem SAPI. COM17 na asi 4 s otevře i neznámý program na PC, když se Pico
   znovu připojí k USB (ovladač serenum, po nahrání firmwaru). Nahrávat proto přes `tools/load.py`

@@ -24,7 +24,7 @@
 | 17_dpp1 | hotovo 2026-10-15: první emulovaná karta, DPP-1 s PMD32-SD (28–2Fh, `common/i8255`, `pmd32`, `dpp1` převzaté ze SAPIemu). ECMON/CP/M: „PMD32-SD OK“, D: a E: z obrazů v `/PMD32`, čtení 11 KB/s, zápis 5 KB/s (limit je BIOS). |
 | 18_ide1 | hotovo 2026-10-15: IDE-1 (58–5Fh), disk IDE z obrazu `/IDE/SAPI_HDD.IMG` (128 MB, vytvoří se), B: a C: v CP/M, čtení 26 KB/s, zápis 12 KB/s; PMD32-SD jde připojit k DPP-1 i k IDE-1 (ověřeno s ECMON pro IDE-1). `DPI.INI`: `[card.dpp]`, `[card.ide]`, `[pmd32]`, `common/cards.c`. |
 | 19_dsm1, část 19a | hotovo 2026-10-15: DSM-1 / DSM-1V (`common/dsm1`), PC strana přes druhý COM port USB (COM18) nebo telnet/raw TCP po Wi-Fi (`common/tcpser`), DCD podle připojení; ozvěna ze CP/M na 18h a 1Ch bez chyby |
-| **19b** | **další:** kazeta DSM-1 (formát bajty s mezerami, převod WAV/MP3 skriptem na PC), pro MIKOS na JPR-1 |
+| 19_dsm1, část 19b | hotovo 2026-10-15: kazeta DSM-1 (`common/tape`, formát `.DTP` „bajty s mezerami“), `tools/tape.py` (WAV ↔ DTP, nahrávky z archivu bez chyby); přehrání TOOL 80 do Z80 30/30 bloků, nahrávání ověřeno. MIKOS zatím netestován (DSM-1V v rámu na 10h) |
 | 20+ | RTC ZRMD-1 (70–7Fh), RAM disk 60h. S tím `[bench]` a `[bus] dram` v `DPI.INI`. |
 
 Rozhodnutí Martina 2026-10-15:

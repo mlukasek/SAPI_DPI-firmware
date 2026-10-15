@@ -75,6 +75,7 @@
 #include "config.h"
 #include "usb.h"
 #include "cards.h"
+#include "dsm1.h"
 
 #define LOG_PORT 0xBF
 #define LOG_SIZE 4096u
@@ -120,6 +121,7 @@ static void print_help(void) {
     printf("\nDPI step 19: DSM-1, IDE-1, DPP-1 with PMD32-SD, Repository API on %02Xh/%02Xh, Wi-Fi, SD card as USB disk\n",
            dpi_config.repo_port, dpi_config.repo_port + 1);
     printf("  cards               emulated cards: DPP-1, IDE-1 (disk), PMD32-SD, DSM-1\n");
+    printf("  tape [load <f> [wp] | new <f> | eject | rewind | wp on|off]  DSM-1 cassette (.DTP)\n");
     printf("  pmd [list]          PMD32-SD: state, drives; images in the PMD32 folder\n");
     printf("  pmd mount <A-D> <image> [wp], pmd eject <A-D>\n");
     printf("  sdcard [pc|sapi]    SD card: where it is; to the PC as a USB disk; back for SAPI\n");
@@ -583,6 +585,11 @@ static void execute(char *line) {
         cmd_stats();
     } else if (strcmp(cmd, "tget") == 0) {
         cmd_tget(a1, a2);
+    } else if (strcmp(cmd, "tape") == 0) {
+        static char targs[96];
+        snprintf(targs, sizeof(targs), "%s%s%s%s%s", a1 ? a1 : "", a2 ? " " : "", a2 ? a2 : "",
+                 rest && *rest ? " " : "", rest && *rest ? rest : "");
+        dsm1_tape_command(targs[0] ? targs : NULL);
     } else if (strcmp(cmd, "cards") == 0) {
         cards_print();
     } else if (strcmp(cmd, "pmd") == 0) {

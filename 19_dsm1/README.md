@@ -46,9 +46,32 @@ backend_b=telnet:2323   ; USB má jen jeden kanál
 Na pracovišti je fyzická DSM-1V na 10h a 14h, emulace proto zatím na 18h a 1Ch. Až Martin kartu vyndá, stačí
 `base=10h` (konzole ECMON, DCD podle terminálu) a `base_b=14h`.
 
+## Kazeta DSM-1 (19b)
+
+- **Formát `.DTP`** („bajty s mezerami“, `tools/tape.py`): hlavička `DPITAPE` + verze 1, pak bloky: mezera
+  v µs (čas pásky od konce předchozího bloku), počet bajtů, délka rámce v bitech (11 = 8N2 jako MIKOS) a bajty,
+  které jdou těsně za sebou při 2400 Bd. Formát přesně zachytí, co vidí UART: znaky, jejich čas a mezery mezi bloky.
+  Na tom závisí čtečka MIKOS (SINC čeká 10 ms bez znaku, mezery mezi bloky aspoň 70 ms).
+- **Páska se hýbe** jen při KAZ = 1 a sepnutém relé (bit 5), jako magnetofon s dálkovým ovládáním. RD = 1 přehrává,
+  RD = 0 nahrává, tlačítka se nemačkají. Při KAZ běží UART na 2400 Bd a terminál je odpojený (DCD neaktivní).
+- **Přehrávání:** bajt jde do přijímače v okamžiku, kdy na pásce skončí jeho znak. Páska nečeká: když ho Z80
+  nestihne přečíst, nastane přetečení (OE), stejně jako u skutečné karty.
+- **Nahrávání:** znaky z vysílače se ukládají s časem pásky. Znaky těsně za sebou tvoří blok, mezera začne nový
+  blok. Nahrávání přepíše pásku od místa pod hlavou do konce (soubor se tam zkrátí). Blok se zapíše a `f_sync` po
+  skončení bloku (nejvýš 1024 bajtů najednou), po zastavení motoru nebo po změně režimu.
+- **Soubory** jsou ve složce `/TAPE`. V `DPI.INI` `[card.dsm] tape=/TAPE/TOOL80.DTP`, `tape_wp=1` (ochrana proti
+  zápisu). Kazetu má jen `type=DSM-1`.
+- **`tools/tape.py`:**
+  - `wav2dtp` převede nahrávku (WAV, libovolná frekvence) demodulátorem podle SAPIemu (`TapeDeck::demodulate`:
+    Schmittův obvod na 25 % obálky, fázové rozhodování bitů, mřížka podle průchodů uprostřed bitů);
+  - `dtp2wav` vyrobí WAV 48 kHz, 20 vzorků na bit, mezery jako klidový tón (pro přehrání do skutečného SAPI);
+  - `info` vypíše bloky a u bloků MIKOS typ, číslo, jméno a kontrolní součet.
+  - MP3 nejdřív převést na WAV, např. v SAPIemu (uložit kazetu jako WAV).
+
 ## Konzole
 
-- `cards`: u DSM-1 rychlost, formát, modem, DR, TBRE, DCD, PC strana, počet odeslaných a přijatých znaků.
+- `cards`: u DSM-1 rychlost, formát, modem, DR, TBRE, DCD, PC strana, počet odeslaných a přijatých znaků; kazeta.
+- `tape [load <soubor> [wp] | new <soubor> | eject | rewind | wp on|off]`: magnetofon DSM-1.
 
 ## Zajímavá místa v kódu
 
@@ -56,6 +79,8 @@ Na pracovišti je fyzická DSM-1V na 10h a 14h, emulace proto zatím na 18h a 1C
   jen kruhové buffery, oba konce jsou na jádru 0, stačí bariéra překladače.
 - `run` v `common/dsm1.c`: vysílač a přijímač s časem znaku z `time_us_32`. Porovnání času jen rozdílem se znaménkem.
 - `telnet_byte` v `common/tcpser.c`: malý stavový automat na IAC a CR NUL.
+- `tape_play` v `common/tape.c`: čas pásky běží jen při sepnutém motoru. Bajty se čtou ze souboru až ve chvíli,
+  kdy na ně páska dojde, takže kazeta může být libovolně dlouhá.
 
 ## Výsledky (2026-10-15, `docs/mereni.md`)
 
@@ -65,3 +90,6 @@ Na pracovišti je fyzická DSM-1V na 10h a 14h, emulace proto zatím na 18h a 1C
 | DSM-1 na 18h, 9600 Bd, USB, program `DSMT` pod CP/M | modem 10h (DCD aktivní), UART 7Fh, pozdrav došel, 224 znaků ozvěnou beze změny (asi 540 znaků/s tam i zpět) |
 | DSM-1V B na 1Ch, 115200 Bd, telnet 2323 | vyjednání `FF FB 01 FF FB 03`, 416 znaků ozvěnou beze změny (asi 3900 znaků/s) |
 | DSM-1V A (USB) a B (telnet) zároveň | oba kanály v pořádku |
+| `tape.py wav2dtp` na nahrávkách z archivu (TOOL 80, TOOL 48, BASIC EX) | 30, 58 a 30 bloků, všechny kontrolní součty MIKOS OK, 0 chyb rámce |
+| přehrání TOOL 80 do Z80 (program `TAPET R` pod CP/M) | 30 bloků, 8250 bajtů, 30 součtů OK, 0 přetečení, v reálném čase |
+| nahrání 3 bloků (`TAPET W`), převinutí, přehrání | 3 bloky, 204 bajtů, soubor na PC odpovídá tomu, co Z80 poslal |

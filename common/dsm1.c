@@ -13,6 +13,7 @@
 #include "config.h"
 #include "usb.h"
 #include "tcpser.h"
+#include "tape.h"
 #include "dsm1.h"
 
 #define SECTION "card.dsm"
@@ -37,6 +38,7 @@ typedef struct {
     bool tx_busy, rx_busy;
     uint8_t tsr, rx_shift;
     uint32_t tx_done, rx_done, rx_ready;
+    uint32_t last_us;                   // the cassette: tape time goes on by the time between runs
     uint32_t sent, received;
 } chan_t;
 
@@ -124,16 +126,45 @@ static void __not_in_flash_func(dsm_write)(uint8_t port, uint8_t data) {
     dpi_unlock(&lock);
 }
 
+static int frame_bits(const chan_t *c) {
+    return 1 + c->word_bits + (c->no_parity ? 0 : 1) + (c->two_stop ? 2 : 1);
+}
+
+// DSM-1 with KAZ: the UART clock comes from the recorder interface, 2400 Bd
+static bool on_tape(const chan_t *c) {
+    return cassette_card && c == &ch[0] && (c->modem_ctrl & 0x10);
+}
+
 static uint32_t char_us(const chan_t *c) {
-    int bits = 1 + c->word_bits + (c->no_parity ? 0 : 1) + (c->two_stop ? 2 : 1);
-    return (uint32_t)(((uint64_t)bits * 1000000u + c->baud - 1) / c->baud);
+    uint32_t baud = on_tape(c) ? TAPE_BAUD : c->baud;
+    return (uint32_t)(((uint64_t)frame_bits(c) * 1000000u + baud - 1) / baud);
+}
+
+// a byte from the tape: on the receive line now; the tape does not wait for the Z80 (overrun if it is late)
+static void tape_deliver(uint8_t b) {
+    chan_t *c = &ch[0];
+    dpi_lock(&lock);
+    c->oe = c->dr;
+    c->rx_data = b & (uint8_t)((1u << c->word_bits) - 1);
+    c->dr = true;
+    c->fe = c->pe = false;
+    dpi_unlock(&lock);
+    c->received++;
 }
 
 // ---- the line (core 0) ----
 
 static void run(chan_t *c, int i) {
     uint32_t now = time_us_32();
-    bool kaz = cassette_card && (c->modem_ctrl & 0x10);     // DSM-1 on the cassette: the terminal is off (19b)
+    uint32_t elapsed = now - c->last_us;
+    c->last_us = now;
+    bool kaz = on_tape(c);              // DSM-1 on the cassette: the terminal is off
+    bool motor = kaz && (c->modem_ctrl & 0x20), rd = (c->modem_ctrl & 0x08) != 0;
+    if (cassette_card && i == 0) {
+        if (motor && rd) tape_play(elapsed, tape_deliver);
+        else if (motor) tape_record_advance(elapsed);
+        else tape_stop();
+    }
     dcd[i] = !kaz && connected(c);
     uint8_t mask = (uint8_t)((1u << c->word_bits) - 1);
 
@@ -149,6 +180,11 @@ static void run(chan_t *c, int i) {
         c->tbre = true;                 // the holding register is free again
         c->tx_busy = true;
         c->tx_done = now + char_us(c);
+        if (motor && !rd) {
+            dpi_unlock(&lock);
+            tape_record_char(c->tsr & mask, (uint8_t)frame_bits(c));   // to the recorder
+            dpi_lock(&lock);
+        }
     }
     dpi_unlock(&lock);
 
@@ -243,6 +279,11 @@ bool dsm1_init(void) {
         return false;
     }
     cassette_card = !dsm1v;
+    if (cassette_card && config_get(SECTION, "tape", v, sizeof(v)) && v[0]) {
+        static char w[8];
+        bool wp = config_get(SECTION, "tape_wp", w, sizeof(w)) && w[0] == '1';
+        tape_load(v, wp);
+    }
     uint32_t def = dsm1v ? 115200 : 600;
     if (!config_channel(&ch[0], "base", "baud", "backend", def, false)) {
         config_log("DPI.INI [" SECTION "]: no channel base, card off");
@@ -283,4 +324,36 @@ void dsm1_print(void) {
                dcd[i] ? "active" : "inactive", c->backend == BK_USB ? "USB" : c->backend == BK_TCP ? (c->telnet ? "telnet" : "raw TCP") : "none", (unsigned long)c->sent,
                (unsigned long)c->received);
     }
+}
+
+// console: tape [load <file> [wp] | new <file> | eject | rewind | wp on|off]
+void dsm1_tape_command(char *args) {
+    char *rest = NULL;
+    char *cmd = args ? strtok_r(args, " ", &rest) : NULL;
+    if (!on || !cassette_card) {
+        printf("no DSM-1 with a cassette ([card.dsm] type=DSM-1)\n");
+        return;
+    }
+    if (!cmd) {
+    } else if (!strcmp(cmd, "load") && rest && *rest) {
+        bool wp = false;
+        size_t n = strlen(rest);
+        if (n > 3 && !strcmp(rest + n - 3, " wp")) {
+            wp = true;
+            rest[n - 3] = 0;
+        }
+        tape_load(rest, wp);
+    } else if (!strcmp(cmd, "new") && rest && *rest) {
+        tape_new(rest);
+    } else if (!strcmp(cmd, "eject")) {
+        tape_eject();
+    } else if (!strcmp(cmd, "rewind")) {
+        tape_rewind();
+    } else if (!strcmp(cmd, "wp") && rest) {
+        tape_set_wp(!strcmp(rest, "on"));
+    } else {
+        printf("usage: tape [load <file> [wp] | new <file> | eject | rewind | wp on|off]\n");
+        return;
+    }
+    tape_print();
 }

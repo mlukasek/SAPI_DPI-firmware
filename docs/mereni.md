@@ -618,3 +618,19 @@ emulace proto na 18h/1Ch.
   `DSMT 1C` → DCD aktivní, 416 znaků ozvěnou beze změny za 0,11 s (asi 3900 znaků/s).
 - **Oba kanály DSM-1V zároveň** (A USB, B telnet): ozvěna na A v pořádku, počítadla obou kanálů odpovídají.
 - Kroky 16–18 se se změněným `common/usb.c` a kartami dál přeloží (druhý COM port mají také).
+
+## 2026-10-15: kazeta DSM-1 (19_dsm1, část 19b)
+
+`common/tape.c` (formát `.DTP`, „bajty s mezerami“, rozhodl Martin), `tools/tape.py` (převod WAV ↔ DTP).
+- **Převod nahrávek z archivu** (`H:\SAPI-1\SAPI_DOKU_2024-01-03\Kazetopáskové vybavení AUDIO WAV\`, 96 kHz):
+  TOOL 80 30 bloků (mezery 210 ms, první datový blok 6 s za hlavičkou, EOT po 983 ms), TOOL 48 58 bloků, BASIC EX
+  30 bloků. 0 chyb rámce, **všechny kontrolní součty MIKOS OK**. DTP → WAV → DTP dá stejné bajty (první mezera
+  o 0,5 s delší kvůli úvodnímu tónu).
+- **Přehrání do Z80:** DSM-1 na 18h, `/TAPE/TOOL80.DTP`, program `work/tapetest/tapet.c` (`TAPET R`: čte a ukládá,
+  bloky dělí podle mezer, součty kontroluje až na konci): **30 bloků, 8250 bajtů, 30 součtů OK, 0 přetečení**, asi
+  53 s pásky. První verze testu počítala součet hned při příchodu dalšího bloku a přetekla (269 bajtů v C trvá déle
+  než 4,6 ms jednoho znaku). Skutečná čtečka MIKOS čte bloky bez zdržení.
+- **Nahrání:** `tape new /TAPE/TEST.DTP`, `TAPET W` (3 bloky po 68 B, 8N2), `tape rewind`, `TAPET R`: 3 bloky,
+  204 bajtů. Soubor na PC (`tape.py info`): mezery 143, 276, 276 ms, obsah přesně podle programu, rámec 11 bitů.
+- Kazeta zůstala vložená: `/TAPE/TOOL80.DTP` s ochranou proti zápisu. MIKOS se otestuje, až bude DSM-1V z rámu
+  venku a emulovaná DSM-1 může na 10h.

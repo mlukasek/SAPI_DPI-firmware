@@ -15,6 +15,7 @@
 //   baud=9600
 //   backend=usb                ; usb | telnet:2323 | raw:2324 | none (telnet/raw: TCP over Wi-Fi, one client)
 //   base_b=1Ch                 ; DSM-1V channel B (off without it), baud_b, backend_b
+//   tape=/TAPE/TOOL80.DTP      ; DSM-1: the cassette in the recorder at start (common/tape.c), tape_wp=1
 // Not emulated: the interrupt (INT0; the software polls, the jumpers stay in BM) and the DSM-1V reset latch that
 // waits for a memory read (the DPI does not see memory cycles).
 
@@ -26,3 +27,4 @@ bool dsm1_init(void);
 void dsm1_poll(void);                   // main loop: characters on their time, the PC side
 void dsm1_reset(void);                  // SAPI reset: modem control 0, UART reset
 void dsm1_print(void);
+void dsm1_tape_command(char *args);     // console 'tape ...' (DSM-1 only)

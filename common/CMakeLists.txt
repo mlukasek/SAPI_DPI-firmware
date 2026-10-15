@@ -103,6 +103,7 @@ target_sources(dpi_cards INTERFACE
     ${CMAKE_CURRENT_LIST_DIR}/cards.c      # all cards: init, poll, reset, console; the PMD32-SD unit [pmd32]
     ${CMAKE_CURRENT_LIST_DIR}/dsm1.c       # DSM-1 / DSM-1V serial card, DPI.INI [card.dsm]
     ${CMAKE_CURRENT_LIST_DIR}/tcpser.c     # a serial line over TCP (telnet, raw) for the cards
+    ${CMAKE_CURRENT_LIST_DIR}/tape.c       # DSM-1 cassette: .DTP tapes on the SD card
 )
 target_link_libraries(dpi_cards INTERFACE
     dpi_net
