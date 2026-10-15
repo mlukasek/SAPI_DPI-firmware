@@ -46,7 +46,7 @@ beze změny. Propojky JP1/JP2 na DPI-1L zůstávají v poloze BM (software SAPI 
 | DPP-1 + PMD32-SD | 28h–2Fh | emulátor disket PMD32-SD, v CP/M disky D: a E: z obrazů `.2MB` a `.8SD` | [docs/karty/dpp1.md](docs/karty/dpp1.md) |
 | IDE-1 | 58h–5Fh | disk IDE z obrazu (B: a C: v BIOSu ECBIHD), PMD32-SD i na IDE-1 | [docs/karty/ide1.md](docs/karty/ide1.md) |
 | DSM-1 / DSM-1V | 10h–17h | sériová linka na druhém COM portu USB nebo přes telnet, kazeta jako soubor `.DTP` | [docs/karty/dsm1.md](docs/karty/dsm1.md) |
-| ZRD-1V / ZRMD-1 | 60h–63h | RAM disk 4 MB z obrazu na SD, cache 192 KB s předčítáním (sekvenční čtení bez čekání) | [docs/karty/ramdisk.md](docs/karty/ramdisk.md) |
+| ZRD-1V / ZRMD-1 | 60h–63h | RAM disk 4 MB z obrazu na SD, cache 192 KB s předčítáním: CP/M i demo Bad Apple (3 MB videa) z něj běží plynule | [docs/karty/ramdisk.md](docs/karty/ramdisk.md) |
 | RTC ze ZRMD-1 | 70h–7Fh | hodiny Epson RTC-72421 s časem z NTP | [docs/karty/rtc.md](docs/karty/rtc.md) |
 | RTC-1 | A0h–AFh | týdenní hodiny (8255 nad čítačem dvousekund), 2× 8253, watchdog na /RTL; čas z NTP | [docs/karty/rtc1.md](docs/karty/rtc1.md) |
 | DSP-1 | 48h–4Ch | dva sériové kanály 8251 (USB nebo telnet / TCP), XMODEM programy J. Bíby | [docs/karty/dsp1.md](docs/karty/dsp1.md) |

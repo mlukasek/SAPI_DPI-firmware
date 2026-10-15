@@ -796,3 +796,15 @@ Martin vyndal i ZRD-1V. `[card.zrd] base=60h`, `image=/RAMDISK/RD60.BIN` = kopie
 - `DIR *.COM`, `DPI INFO`, `PIP X.COM=DPI.COM`, `X INFO`, `ERA X.COM`: vše v pořádku. Celkem 360 064 čtení,
   12 928 zápisů, 5 chybějících bloků (všechny poprvé čtené), Z80 čekal 22,9 ms, nejvýš 5,3 ms; 7 bloků zapsáno
   zpět na SD.
+
+## 2026-10-15 večer: Bad Apple z emulovaného RAM disku (CGA-1V, MPH-1V)
+
+Martin přidal do volných slotů CGA-1V a MPH-1V. V rámu JPR-1V, AND-1V, RAM-1V, CGA-1V, MPH-1V, DKS-1, DPI-1L.
+Emulovaná ZRD-1V na 60h s obrazem `/RAMDISK/RD68.BIN` (kopie `/ZRMD/ZRD000.BIN` = RAM disk s Bad Apple 1.0.0),
+`[bench] ports=JPR-1V:00-02,MPH-1V:50-57`, konzole emulovaná DSM-1 na 10h (COM18). ECMON volba 1 (`--boot 1`):
+„B,C: RPD1“ (emulovaná RPD-1), `A>`, `BADAPPLE.COM` a `.DAT` na A:.
+- **`BADAPPLE` doběhl celý** (223 s včetně startu, 3 min 40 s videa) a vrátil se do CP/M. **Martin: běželo to
+  plynule, hudba sedí.**
+- RAM disk během dema: 3 220 884 čtení, 854 bloků načtených dopředu, 5 chybějících bloků (3 dřív vyhozené z cache,
+  2 poprvé čtené), Z80 čekal celkem 24,8 ms, nejdéle 7,0 ms. Načtení bloku ze SD nejdéle 4,7 ms.
+- Hlavní smyčka DPI během dema nejdéle: Wi-Fi 7,7 ms, karty 6,7 ms.

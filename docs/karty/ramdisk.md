@@ -79,3 +79,4 @@ Test `work/zrdtest/zrdt.c` pod CP/M, ZRD-1V na 68h, obraz = kopie zálohy `ZRMD/
 | `ZRDT R`: 2048 náhodných stránek | skoro každá chybí (náhodný přístup), čekání v průměru 2,7 ms, nejvýš 4,5 ms |
 | `ZRDT W`: 64 stránek zápis, kontrola, vrácení | 0 chyb, obraz na PC po testu shodný s originálem |
 | zapůjčení SD karty a návrat | obraz zavřený a znovu otevřený, čtení dál v pořádku |
+| **Bad Apple na 60h** (fyzická ZRD-1V venku, CGA-1V a MPH-1V v rámu, 2026-10-15) | demo celé, plynule, hudba sedí (Martin); 3,2 MB čtení, 5 chybějících bloků, Z80 čekal 24,8 ms za 3 min 40 s, nejdéle 7 ms |
