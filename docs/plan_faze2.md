@@ -11,7 +11,8 @@
 | 12_wifi (vedlejší krok) | hotovo 2026-10-15: scan, připojení k DomaciSit s heslem zadaným za běhu, DHCP, DNS |
 | Rozbor Unicard a karet | hotovo 2026-10-15: [unicard.md](unicard.md), [unicard_mzpico.md](unicard_mzpico.md), [emulace_karet.md](emulace_karet.md), návrh [konfigurace.md](konfigurace.md) |
 | 13a_rdy_timing | hotovo 2026-10-15: RDY musí být v L do 320 ns po sestupu /IOR (v čase PIO 270 ns) |
-| **13b–13e** | **další**: 13b rámec portů (PIO + DMA tabulka 256 portů, RDY jen na našich, jádro 1), 13c jádro Repository API bez SD, 13d soubory přes jádro 0, 13e `DPI.COM` pod CP/M |
+| 13b_devio | hotovo 2026-10-15: `common/devio`, PIO + DMA tabulka, RDY 136–160 ns po /IOR, jádro 1 odpoví do 0,66 µs, watchdog, 100 000 ozvěn bez chyby, CP/M nedotčené |
+| **13c–13e** | **další**: 13c jádro Repository API bez SD (stav, parametry, RESET, STSR, REV, REVD, INFO) + příkazy konzole DPI, 13d soubory přes jádro 0, 13e `DPI.COM` pod CP/M |
 | 14_net | TCP/DNS 80–89 a NET A0–A9 (relay `tcp` nebo `ws`) |
 | 15_config | `DPI.INI` podle domluveného `konfigurace.md` |
 | 16+ | emulace karet, propojky v BM: PMD32-SD/DPP-1 (28–2Fh), IDE-1 (58–5Fh), DSM-1 telnet, RTC ZRMD-1 (70–7Fh), RAM disk 60h |
