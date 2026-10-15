@@ -169,8 +169,7 @@ Neznámý příkaz nastaví ERROR, ale fázi nezmění [kód ≠ popis].
   Délka omezená bufferem parametrů (u jednoho řetězce 253 znaků). Velká a malá písmena se nerozlišují.
 - **Jména:** LFN do 32 znaků (`FF_MAX_LFN=32`), kódová stránka **CP852** (`ffconf.h`, `FF_LFN_UNICODE=0`).
 - **Sharp ASCII** (`C:653-700`): tabulka 90h–C0h ↔ malá písmena a znaky, 80h ↔ `}`, 00h–5Dh beze změny, ostatní
-  na mezeru. `ToSHASCII` = ASCII → Sharp, `FromSHASCII` = Sharp → ASCII. Pro SAPI se nepoužije, ale DPI ho
-  implementuje kvůli shodě.
+  na mezeru. `ToSHASCII` = ASCII → Sharp, `FromSHASCII` = Sharp → ASCII. **Na DPI není** (specifikum Sharpu, §8a).
 
 ## 6. Záznam FILINFO (READDIR, STAT), 55 B
 
@@ -226,10 +225,17 @@ Chybové kódy v bajtu 2: 6 jiná verze hry, 7 místnost neexistuje nebo je pln�
   (AND-1V, AND-1Z, DBS-1A, tiskárny; `SAPIemu/docs/desky/AND-1V.md:28`), česká jména jsou tedy na SAPI hned správně.
   - DPI převádí KOI-8čs2 ↔ Unicode (FatFs ukládá LFN stejně v UTF-16). Program na SAPI nic nepřevádí.
   - Převodní tabulka se převezme z `SAPIemu/src/core/charset.cpp` (C0–FFh podle znakového generátoru).
-  - Jméno se znakem, který v KOI-8čs2 není (např. ü, emoji): v záznamu bude krátké jméno 8.3. Stejně se naloží se
-    jménem delším než 31 bajtů (jako Unicard u LFN nad 32 znaků).
-  - Příkazy 01h ASCII a 02h SHASCII mají dál význam Unicardu (převod obsahu souborů a textových výstupů pro Sharp),
-    jména jsou vždy v KOI-8čs2.
+  - **Znaky, které v KOI-8čs2 nejsou** (Martin 2026-10-15: jména nezkracovat ani nenahrazovat krátkým jménem):
+    1. rozumný převod: písmeno s diakritikou bez obdoby v KOI-8čs2 → základní písmeno (ü→u, ö→o, ñ→n, ł→l,
+       ß→ss), typografické uvozovky a pomlčky → ASCII;
+    2. co převést nejde (emoji, jiná písma), nahradí **`?`**. Na FAT ve jménech být nesmí, takže nekoliduje se
+       skutečným souborem.
+  - **Zpětné dohledání:** když program na SAPI pošle takové jméno zpět (OPEN, STAT, RENAME, UNLINK, CHDIR…) a DPI ho
+    přesně nenajde, projde adresář a porovná jména po stejném převodu. Při shodě dvou jmen platí první.
+  - **Délka:** FILELIST (42h, text) vrací celé jméno. READDIR a STAT mají v záznamu FILINFO pevné pole 32 B, tedy
+    nejvýš 31 bajtů. Delší jméno se tam zkrátí a zpětné dohledání najde soubor i podle zkráceného jména.
+  - **SHASCII je specifikum Sharpu, na DPI není:** 02h SHASCII vrátí NOT_IMPLEMENTED, 01h ASCII se přijme bez
+    účinku, bit 20h v režimu OPEN se ignoruje. Jména jsou vždy v KOI-8čs2, obsah souborů se nepřevádí.
 - **Architektura:**
   - **jádro 1** jen obsluhuje porty: rychlá smyčka, RDY, odpovědi z připravených dat a z cache;
   - **jádro 0** je jediný vlastník FatFs (SD), sítě, USB a konzole. Jádro 1 mu pošle požadavek a drží WAIT,
@@ -245,8 +251,8 @@ do Unicardu s NOBOMIM. Sloupec „DPI“ je návrh, kde rozhraní rozhodnutí po
 | Q1 | SEEK posune jen ukazatel FatFs, ne pozici proudu; režimy 2/3 počítají od `f_tell` (`C:965-1005`) | **převzít opravu z `net-bombernet`** (`emu_REPODISC_seek`, od logické pozice) |
 | Q1b | TRUNC zkracuje na ukazateli FatFs (`C:2143-2153`) | opravit: zkrátit na logické pozici |
 | Q2 | LFN se do záznamu FILINFO nezapíše (pozůstatek starého API FatFs, `C:1091`, `C:1313`); bajty 23–54 obsahují starý obsah bufferu | opravit: hlavní jméno ukončené 00h, doplnit nulami, max. 31 znaků |
-| Q3 | rychlá cesta čtení souboru nepřevádí SharpASCII, nenuluje ukazatel stavu (`C:515-542`) | jedna cesta: převod podle režimu 20h vždy; ukazatel stavu nulovat jako pomalá cesta |
-| Q4 | parametry řetězců a zápis do souboru se v režimu SHASCII převádějí `ToSHASCII` místo `FromSHASCII` (`C:811`, `C:1852`) | opravit (Sharp → ASCII na vstupu). Na SAPI se SHASCII stejně nepoužije. |
+| Q3 | rychlá cesta čtení souboru nepřevádí SharpASCII, nenuluje ukazatel stavu (`C:515-542`) | ukazatel stavu nulovat i na rychlé cestě; převod SharpASCII na DPI není (§8a) |
+| Q4 | parametry řetězců a zápis do souboru se v režimu SHASCII převádějí `ToSHASCII` místo `FromSHASCII` (`C:811`, `C:1852`) | na DPI odpadá, SHASCII není (§8a); pro Unicard opravit |
 | Q5 | OPEN nezavře předchozí soubor (data v cache se ztratí) (`C:1011-1050`) | opravit: nejdřív CLOSE |
 | Q6 | REV zapisuje text na ukazatel `buf` místo do `buf_byte`; jako první příkaz po startu vrátí obsah flash (`C:2022`) | opravit: vždy `buf_byte` |
 | Q7 | zápis nekontroluje režim; zápis za 4 KB bez FA_READ selže (`C:1844-1880`, `C:594`) | opravit: zápis do souboru bez FA_WRITE = ERROR; cache nenačítat stránku, kterou zápis celou přepíše |
