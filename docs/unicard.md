@@ -228,10 +228,15 @@ Chybové kódy v bajtu 2: 6 jiná verze hry, 7 místnost neexistuje nebo je pln�
   - **Znaky, které v KOI-8čs2 nejsou** (Martin 2026-10-15: jména nezkracovat ani nenahrazovat krátkým jménem):
     1. rozumný převod: písmeno s diakritikou bez obdoby v KOI-8čs2 → základní písmeno (ü→u, ö→o, ñ→n, ł→l,
        ß→ss), typografické uvozovky a pomlčky → ASCII;
-    2. co převést nejde (emoji, jiná písma), nahradí **`?`**. Na FAT ve jménech být nesmí, takže nekoliduje se
-       skutečným souborem.
+    2. co převést nejde (emoji, jiná písma), nahradí **`_`**. Je platný na FAT i v CP/M. (Původně navržený `?`
+       nejde: soubor s ním na SD nevznikne a v CP/M je to zástupný znak.)
   - **Zpětné dohledání:** když program na SAPI pošle takové jméno zpět (OPEN, STAT, RENAME, UNLINK, CHDIR…) a DPI ho
-    přesně nenajde, projde adresář a porovná jména po stejném převodu. Při shodě dvou jmen platí první.
+    přesně nenajde, projde adresář a porovná jména po stejném převodu. **Přesná shoda má vždy přednost**, takže
+    skutečný soubor s `_` se nesplete. Při shodě dvou převedených jmen platí první. Zápis pod převedeným jménem
+    vytvoří nový soubor, originál zůstane.
+  - **CP/M:** jména v CP/M nesmějí mít znaky nad 7Fh (7. bit znaků jména jsou příznaky R/O, SYS). `DPI.COM` proto
+    při kopírování do CP/M převede KOI-8čs2 na ASCII a zkrátí na 8.3 (`žába.txt` → `ZABA.TXT`). Na SD a ve výpisech
+    zůstanou jména česky.
   - **Délka:** FILELIST (42h, text) vrací celé jméno. READDIR a STAT mají v záznamu FILINFO pevné pole 32 B, tedy
     nejvýš 31 bajtů. Delší jméno se tam zkrátí a zpětné dohledání najde soubor i podle zkráceného jména.
   - **SHASCII je specifikum Sharpu, na DPI není:** 02h SHASCII vrátí NOT_IMPLEMENTED, 01h ASCII se přijme bez
