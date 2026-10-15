@@ -34,6 +34,11 @@ extern dpi_config_t dpi_config;
 // (dpi_config keeps the defaults).
 bool config_load(bool sd);
 
+// [section] key of /DPI/DPI.INI without an inline comment; false if missing (cards of step 17+ read their sections)
+bool config_get(const char *section, const char *key, char *out, size_t size);
+// a number: B0h, 0xB0 or $B0 is hex, digits alone are decimal; false if not a number up to max
+bool config_num(const char *v, uint32_t max, uint32_t *out);
+
 void config_print(void);                        // console: the values in use
 void config_print_file(bool log);               // console: /DPI/DPI.INI, or /DPI/LOG.TXT (never SECRET.INI)
 void config_log(const char *fmt, ...);          // console + /DPI/LOG.TXT (one line)

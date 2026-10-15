@@ -71,7 +71,7 @@ void config_log(const char *fmt, ...) {
 // ---- values ----
 
 // the value of [section] key without an inline comment (" ; ..." or " # ..."); false if the key is missing
-static bool get(const char *section, const char *key, char *out, size_t size) {
+bool config_get(const char *section, const char *key, char *out, size_t size) {
     if (!ini_get(CONFIG_PATH, section, key, out, size)) return false;
     ini_strip_comment(out);
     return true;
@@ -87,7 +87,7 @@ static bool parse_bool(const char *v, bool *out) {
 }
 
 // a number: B0h, 0xB0 or $B0 is hex, digits alone are decimal
-static bool parse_num(const char *v, uint32_t max, uint32_t *out) {
+bool config_num(const char *v, uint32_t max, uint32_t *out) {
     char *end;
     unsigned long x;
     size_t n = strlen(v);
@@ -125,17 +125,17 @@ static void read_values(void) {
     uint32_t n;
     dpi_config_t *c = &dpi_config;
 
-    if (get("bus", "dram", v, sizeof(v))) {
+    if (config_get("bus", "dram", v, sizeof(v))) {
         if (parse_bool(v, &b)) c->dram = b; else bad("bus", "dram", v, "not 0/1");
     }
-    if (get("repo", "enable", v, sizeof(v))) {
+    if (config_get("repo", "enable", v, sizeof(v))) {
         if (parse_bool(v, &b)) c->repo_enable = b; else bad("repo", "enable", v, "not 0/1");
     }
-    if (get("repo", "port", v, sizeof(v))) {
-        if (parse_num(v, 0xFE, &n)) c->repo_port = (uint8_t)n; else bad("repo", "port", v, "not a port 00h-FEh");
+    if (config_get("repo", "port", v, sizeof(v))) {
+        if (config_num(v, 0xFE, &n)) c->repo_port = (uint8_t)n; else bad("repo", "port", v, "not a port 00h-FEh");
     }
     bool ws = c->relay_ws;
-    if (get("net", "transport", v, sizeof(v))) {
+    if (config_get("net", "transport", v, sizeof(v))) {
         if (strcasecmp(v, "ws") == 0) ws = true;
         else if (strcasecmp(v, "tcp") == 0) ws = false;
         else bad("net", "transport", v, "not ws or tcp");
@@ -144,11 +144,11 @@ static void read_values(void) {
         c->relay_ws = ws;
         c->relay_port = ws ? 80 : 8766;     // the usual port of the transport, unless relay= gives one
     }
-    if (get("net", "relay", v, sizeof(v)) && v[0]) {
+    if (config_get("net", "relay", v, sizeof(v)) && v[0]) {
         char *colon = strrchr(v, ':');
         n = c->relay_port;
         if (colon) *colon = 0;
-        if ((colon && (!parse_num(colon + 1, 65535, &n) || n == 0)) || !v[0] || strlen(v) >= sizeof(c->relay_host)) {
+        if ((colon && (!config_num(colon + 1, 65535, &n) || n == 0)) || !v[0] || strlen(v) >= sizeof(c->relay_host)) {
             if (colon) *colon = ':';
             bad("net", "relay", v, "not host[:port]");
         } else {
@@ -156,11 +156,11 @@ static void read_values(void) {
             c->relay_port = (uint16_t)n;
         }
     }
-    if (get("net", "tcp_default", v, sizeof(v)) && v[0]) {
+    if (config_get("net", "tcp_default", v, sizeof(v)) && v[0]) {
         char *colon = strrchr(v, ':');
         uint8_t ip[4];
         if (colon) *colon = 0;
-        if (!colon || !parse_ip(v, ip) || !parse_num(colon + 1, 65535, &n)) {
+        if (!colon || !parse_ip(v, ip) || !config_num(colon + 1, 65535, &n)) {
             if (colon) *colon = ':';
             bad("net", "tcp_default", v, "not a.b.c.d:port");
         } else {

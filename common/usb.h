@@ -18,3 +18,7 @@ void usb_disk_return(void);             // take it back (FatFs mounted again)
 uint8_t usb_disk_state(void);           // USB_DISK_DPI or USB_DISK_PC
 void usb_poll(void);                    // main loop: takes the card back after Eject or when USB is unplugged
 void usb_print(void);                   // console: USB and disk state, sectors read and written
+
+// Hooks of emulated cards that keep files open on the SD card: before FatFs lets go, after it is back.
+void dpi_sd_leaving(void);
+void dpi_sd_back(void);

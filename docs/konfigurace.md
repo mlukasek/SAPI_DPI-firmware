@@ -63,7 +63,7 @@ tcp_default=host:port   ; výchozí cíl TCPOPEN (jako TCPADDR/TCPPORT v Unicard
 [bench]                 ; porty obsazené fyzickými kartami v rámu (kontrola kolizí)
 ports=00-03,10-17,60-63
 
-[card.pmd]              ; jedna sekce na emulovanou kartu
+[card.pmd]              ; jedna sekce na emulovanou kartu (DPP-1 hotová v kroku 17, klíče v 17_dpp1/README.md)
 type=DPP-1
 base=28h
 pmd_channel=2

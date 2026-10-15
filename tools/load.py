@@ -4,6 +4,7 @@
     python tools/load.py 11_zrd_write --reset and     # load, then reset SAPI, CP/M console on AND-1V
     python tools/load.py 11_zrd_write --reset serial  # load, then reset SAPI, CP/M console on COM17 (DSM-1V)
     python tools/load.py --reset and                  # no load, only the reset
+    python tools/load.py --reset serial --show        # ... and print what SAPI wrote on COM17 while booting
 
 Why the wait: when the Pico reappears on USB, Windows' serenum filter on the MOXA port (COM17) probes for a
 PnP serial device for about 4 s: DTR on, RTS toggling. DSM-1V channel A then sees DCD active and ECMON, if SAPI
@@ -105,6 +106,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('step', nargs='?', help='step directory (e.g. 11_zrd_write) or .elf; omit to only reset')
     ap.add_argument('--reset', choices=['none', 'and', 'serial'], default='none')
+    ap.add_argument('--show', action='store_true', help="with '--reset serial': print the boot text of COM17")
     ap.add_argument('--port', default='COM14')
     ap.add_argument('--com', default='COM17', help='DSM-1V channel A')
     a = ap.parse_args()
@@ -137,8 +139,10 @@ def main():
         with serial.Serial(a.com, 9600, timeout=0.5) as c:     # open = DTR on = DCD active on DSM-1V
             time.sleep(0.2)
             reset(s, has_rtl)
-            time.sleep(3.5)
-            c.reset_input_buffer()
+            time.sleep(8.0 if a.show else 3.5)
+            boot = c.read(c.in_waiting)
+            if a.show:
+                print(boot.decode('latin-1').replace('\r', ''))
             c.write(b'\r')
             time.sleep(1.0)
             answer = c.read(200).decode(errors='replace')

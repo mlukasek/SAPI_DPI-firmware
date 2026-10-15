@@ -96,7 +96,8 @@ Licence: GPLv3 (`LICENSE`), stejně jako hardware. Kód převzatý z Unicardu (G
 | 14_net | Wi-Fi, TCP/DNS 80–89h, NET A0–A9h (síťová hra přes relay `api.mzpico.com`) | ověřeno |
 | 15_config | `/DPI/DPI.INI`, `SECRET.INI`, `LOG.TXT`, GETCONFIG/SETCONFIG | ověřeno |
 | 16_usb | SD karta jako USB disk pro PC (`DPI SDCARD PC/SAPI`) | ověřeno |
-| 17+ | emulace karet SAPI (propojky v BM), pořadí v `docs/plan_faze2.md` | **další na řadě** |
+| 17_dpp1 | první emulovaná karta: DPP-1 s PMD32-SD (28–2Fh), disky D: a E: v CP/M | ověřeno v SAPI |
+| 18+ | další karty (IDE-1, DSM-1, RTC, RAM disk), pořadí v `docs/plan_faze2.md` | **další na řadě** |
 
 ## Poznámky
 

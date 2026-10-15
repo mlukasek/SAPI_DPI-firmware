@@ -137,7 +137,8 @@ DPI (okno B0–BFh). DKS-1 asi porty nemá (neověřeno). Software navíc sahá 
 
 Propojky zůstanou v BM.
 
-1. **PMD32-SD na DPP-1 (28–2Fh).** ECMON v PicoROM je varianta DPP, disky D:/E: ze SD.
+1. **PMD32-SD na DPP-1 (28–2Fh).** ECMON v PicoROM je varianta DPP, disky D:/E: ze SD. **Hotovo 2026-10-15,
+   krok `17_dpp1`.**
 2. **IDE-1 (58–5Fh)**, disky B:/C:.
 3. **DSM-1 přes telnet nebo druhý virtuální COM port Pico** (USB 2× CDC vedle konfigurační konzole, Martin
    2026-10-15) na uvolněném kanálu DSM-1V. DCD podle klienta, takže ECMON po resetu zvolí tu konzoli. Fyzický

@@ -551,3 +551,32 @@ je FatFs odpojený. Testováno ještě s názvy `disk on/off` a `DPI DISK [OFF]`
 - **Ze Z80** (CP/M na COM17): `DPI DISK` → „The SD card is a USB disk on the PC now…“, `DPI DIR` → „error 6 (the SD
   card is a USB disk on the PC: DPI DISK OFF)“, `DPI DISK OFF` → „back with the DPI“, `DPI INFO` v pořádku.
 - Pico je napájené ze sběrnice: přepojení USB ho nerestartuje (`disk` ukazuje dobu od startu 363 s po přepojení).
+
+## 2026-10-15: DPP-1 s PMD32-SD (17_dpp1)
+
+`common/i8255.c`, `common/pmd32.c` (převod ze SAPIemu), `common/dpp1.c`. Obrazy ze `SAPIemu/media/pmd32sd` zkopírované
+přes `sdcard pc` do `/PMD32` (21 souborů, 24 MB za 33,4 s). `DPI.INI`: `[card.pmd] type=DPP-1, base=28h,
+pmd_channel=2, pmd_card=/PMD32, drive_a=1614.2MB, drive_b=1618_1.8SD` (jako sestava `cpm_zrmd_dpp1` SAPIemu).
+- **Boot CP/M** (ECMON z PicoROM, volba 3, `load.py --reset serial --show`): „D: PMD32-SD/2M, E: PMD32-SD/IMAGE
+  8"SS,SD … **PMD32-SD OK**“. První pokus „Inic PMD32-SD…… PMD32-SD nenalezen“: v hlavní smyčce chybělo
+  `dpp1_poll()`, 8255 měl CW C4 od BIOSu, ale zařízení nevysílalo AAh (IBF 0).
+- **`DIR D:`** (BASCOM, MBAS, …) a **`DIR E:`** (zdrojáky .MAC) v pořádku, 126 sektorů.
+- **Zápis:** `PIP D:=A:DPI.COM` (99 sektorů), `D:DPI INFO` se spustí z D:, pak `ERA`.
+- **Rychlost** (PIP 32 KB `BASCOM.COM`, 253 záznamů, odečtena režie `cpm_run` asi 2 s): čtení D: → A: asi 3,0 s
+  (11 KB/s), zápis A: → D: asi 6,1 s (5 KB/s), 0 chyb. Čas na SD na sektor: čtení 120 µs (max 1,2 ms), zápis
+  s `f_sync` 3,0 ms (max 5,9 ms). Na protokol připadá asi 90 µs na bajt.
+- **Zkouška zrychlení:** `pmd32_poll` zůstane ve smyčce protokolu, dokud se bajty hýbou (až 2 ms): 5,04 s místo
+  5,06 s, bez rozdílu. Limit je smyčka BIOSu na Z80, ne DPI. Vráceno.
+- **Nahrání firmwaru bez resetu SAPI:** 8255 se vrátí do módu 0 (CW 9Bh), BIOS nastavuje C4h jen při startu. Další
+  PIP na D: se zasekl (chyba BDOS čeká na klávesu). Po nahrání proto vždy resetovat i SAPI.
+- **Zapůjčení SD karty PC** během běhu: `pmd` ukáže „lent to the PC“, mechaniky „not open“. Po vrácení jsou obrazy
+  znovu otevřené a `DIR D:` hned funguje.
+- **`pmd mount B 1618_2.8SD`:** `DIR E:` ukáže obsah jiného obrazu (ROM a EPR soubory), `DPI.INI` má
+  `drive_b=1618_2.8SD`. Vráceno na `1618_1.8SD`.
+- Na kopiích obrazů není `CD.COM` (správce obrazů ze SAPI), příkaz H ze SAPI zatím nevyzkoušen.
+- **Oprava v `common/usb.c`** při kopírování obrazů: automatické vracení karty („PC se 5 s neptá“) se spouštělo
+  uprostřed kopírování. Hlavní smyčka přečetla čas a pak `last_cmd_ms`, které mezitím přerušení USB posunulo
+  dopředu, takže rozdíl přetekl na obrovské číslo. Teď se nejdřív čte `last_cmd_ms` a rozdíl se bere se znaménkem.
+  Kopírování 24 MB pak prošlo celé.
+- Windows při připojení disku čtou asi 15 400 sektorů (7,5 MB), při 680 KB/s to trvá asi 11 s. Skripty proto
+  musí čekat, až je disk opravdu přístupný.

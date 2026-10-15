@@ -109,6 +109,13 @@ static void seen(void) {
 }
 static char cwd[128];                   // repository directory, restored when the card comes back
 
+// emulated cards with files on the SD card (common/dpp1.c); without them nothing to do
+void __attribute__((weak)) dpi_sd_leaving(void) {
+}
+
+void __attribute__((weak)) dpi_sd_back(void) {
+}
+
 static sd_card_t *card(void) {
     return sd_get_by_num(0);
 }
@@ -121,6 +128,7 @@ int usb_disk_lend(void) {
     if (f_getcwd(cwd, sizeof(cwd)) != FR_OK) strcpy(cwd, "/");
     sectors = sd->get_num_sectors(sd);
     config_log("SD card lent to the PC as a USB disk (%lu MB)", (unsigned long)(sectors / 2048));  // still mounted
+    dpi_sd_leaving();                   // emulated cards close their files (PMD32-SD images)
     f_mount(NULL, "0:", 0);             // FatFs lets go: from now on every f_* answers FR_NOT_ENABLED
     sectors_read = sectors_written = errors = tur_count = 0;
     seen();                             // the PC gets PC_IDLE_MS to start asking
@@ -136,6 +144,7 @@ static void disk_return(const char *why) {
     sd_card_t *sd = card();
     FRESULT fr = f_mount(&sd->state.fatfs, "0:", 1);
     if (fr == FR_OK && f_chdir(cwd) != FR_OK) f_chdir("0:/");
+    if (fr == FR_OK) dpi_sd_back();
     config_log("SD card back from the PC (%s, FatFs %d): %lu sectors read, %lu written, %lu errors", why, fr,
                (unsigned long)sectors_read, (unsigned long)sectors_written, (unsigned long)errors);
 }
@@ -158,7 +167,10 @@ uint8_t usb_disk_state(void) {
 
 void usb_poll(void) {
     if (!lent) return;
-    bool idle = to_ms_since_boot(get_absolute_time()) - last_cmd_ms > PC_IDLE_MS;
+    // last_cmd_ms first: the USB interrupt may set a newer time meanwhile, and "now - newer" would wrap to a huge
+    // number (that returned the card in the middle of a copy, 2026-10-15)
+    uint32_t last = last_cmd_ms;
+    bool idle = (int32_t)(to_ms_since_boot(get_absolute_time()) - last) > PC_IDLE_MS;
     if (eject_request || !tud_mounted() || idle) {
         disk_return(eject_request ? "ejected" : !tud_mounted() ? "USB gone" : "the PC stopped asking (Eject in Windows)");
         eject_request = false;
@@ -173,8 +185,8 @@ void usb_print(void) {
         printf(", %lu sectors (%lu MB), read %lu, written %lu, errors %lu", (unsigned long)sectors,
                (unsigned long)(sectors / 2048), (unsigned long)sectors_read, (unsigned long)sectors_written,
                (unsigned long)errors);
-        printf(", TEST UNIT READY %lu, last command %lu ms ago", (unsigned long)tur_count,
-               (unsigned long)(to_ms_since_boot(get_absolute_time()) - last_cmd_ms));
+        printf(", TEST UNIT READY %lu, last command %ld ms ago", (unsigned long)tur_count,
+               (long)(int32_t)(to_ms_since_boot(get_absolute_time()) - last_cmd_ms));
     }
     printf("\n");
 }
