@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 # SAPI_DPI-firmware – kontext
 
-Firmware pro karty DPI-1 a DPI-1L (Raspberry Pi Pico 2 W na sběrnici SAPI-1, Z80). Autor Martin Lukášek
+Firmware pro kartu DPI-1L (později i DPI-1) (Raspberry Pi Pico 2 W na sběrnici SAPI-1, Z80). Autor Martin Lukášek
 (mlukasek), komunikace **česky**. **Všechno v kódu anglicky**: identifikátory, komentáře, výpisy, CMakeLists,
 skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. Repo `github.com/mlukasek/SAPI_DPI-firmware`
 (soukromé). Commity lokálně průběžně, **push jen na výslovný pokyn**.
@@ -15,7 +15,7 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
 - **Od 2026-10-14 večer Claude sám překládá, nahrává (picotool), spouští testy, ovládá PicoROM a Saleae**, Martin dělá
   jen fyzické zásahy (propojky, karty, vypínání, klávesnice SAPI). V odpovědi upozornit na zajímavá místa v kódu.
 - Před hardwarovými akcemi (upload do PicoROM, reset SAPI, buzení sběrnice) říct, co se stane.
-- **Všechna měření zapisovat** do `docs/mereni.md`, časy souhrnně do `docs/casovani.md`, poučení do příslušných README.
+- **Všechna měření zapisovat** do `docs/mereni.md`, časy souhrnně do `docs/casovani.md`, poučení do `docs/funkce/` nebo `docs/karty/`.
 - Ptát se na nejasnosti, doporučení dávat jako první možnost. Chyby přiznat a opravit i v dokumentaci.
 
 ## Stav (2026-10-15) a další krok
@@ -72,7 +72,12 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
     Test `work/rtctest/rtct.c`, `RTC421.COM` z `SAPIemu/media/pmd32sd/b_rtc_zdp_zrmd.8sd`.
     Wi-Fi se připojuje znovu samo (3× po 2 s, pak po minutě; pokus blokuje jádro 0 až 41 ms, watchdog `devio`
     to nespustí); test `wifi drop <s>`.
-- **Další:** 22+ (pořadí v `docs/plan_faze2.md`), `[bench]`, `[bus] dram`. z88dk: `E:\SAPI_GIT\Tools\z88dk`, v2.4.
+- **2026-10-15 sloučeno:** jediný firmware ve `firmware/` (verze 0.2, z `21_rtc`). Kroky 01–21 jen pod git tagem
+  `kroky-01-21` a lokálně v `archiv/kroky/` (v `.gitignore`, na GitHub ne). README kroků přesunuté do
+  `docs/funkce/` (devio, repository, sit, konfigurace, usb) a `docs/karty/` (dpp1, ide1, dsm1, ramdisk, rtc), testy
+  pro Z80 do `tests/z80/` (dřív `work/*test`). README.md je klasické GitHub README (Martin: o učení tam nic).
+- **Další** (pořadí v `docs/plan_faze2.md`): `[bench]`, `[bus] dram`, karty na skutečných adresách, bus master
+  v hlavním firmwaru. z88dk: `E:\SAPI_GIT\Tools\z88dk`, v2.4.
 - **Vyřešeno:** „zatuhnutí“ nad portem 11h po resetu = konzole CP/M na DSM-1V, když je COM17 otevřený (DCD).
   Skripty musí COM17 zavřít před resetem SAPI. COM17 na asi 4 s otevře i neznámý program na PC, když se Pico
   znovu připojí k USB (ovladač serenum, po nahrání firmwaru). Nahrávat proto přes `tools/load.py`
@@ -84,8 +89,9 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
 
 ## Kde co je
 
-- `NN_nazev/`: kroky, každý samostatný CMake projekt (Pico SDK 2.3.1, `PICO_BOARD pico2_w`) s README v češtině.
-  Kroky 01–08 mají vlastní kopie modulů, od kroku 09 se používá `common/` (knihovny CMake v `common/CMakeLists.txt`):
+- `firmware/`: jediný firmware, CMake projekt `dpi` (Pico SDK 2.3.1, `PICO_BOARD pico2_w`), výstup
+  `firmware/build/dpi.elf`. Verze v `firmware/CMakeLists.txt` (`DPI_VERSION`) a `common/repo.h` (REV, REVD, INFO).
+  `.vscode/` pro rozšíření Pico. Moduly v `common/` (knihovny CMake v `common/CMakeLists.txt`):
   - `dpi_common`: `dpi_bus` (piny, `dpi_bus_sapi_running()`, monitor /RES, takt 250 MHz), `sniffer`, `console`,
     `bm` (bus master), `zrd` (ZRD-1V);
   - `dpi_devio`: rámec portů `devio` (PIO + DMA tabulka, jádro 1), `dpi_lock.h`;
@@ -94,10 +100,12 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
   - `dpi_usb`: `usb` (konzole + SD karta jako USB disk + reset, vlastní `usb/tusb_config.h`);
   - `dpi_cards`: emulované karty, `i8255`, `pmd32`, `dpp1`, `ide_disk`, `ide1`, `dsm1`, `tcpser`, `tape`, `ramdisk`,
     `systime`, `rtc72421`, `cards`; `dpi_ntp`: `ntp`.
-  Nejnovější krok se vším je `21_rtc`. Nový krok = kopie posledního.
+  Nové funkce přímo do `firmware/` a `common/` (žádné nové složky kroků), popis do `docs/funkce/` nebo
+  `docs/karty/`, testy pro Z80 do `tests/z80/`. Staré kroky: `archiv/kroky/` (lokálně) nebo tag `kroky-01-21`.
+  Archivní kroky se na místě nepřeloží (`../common` ukazuje jinam): `git worktree add ../dpi-kroky kroky-01-21`.
 - `lib/no-OS-FatFS`: git submodul (microSD, FatFs). Po klonování `git submodule update --init`.
-- `z80/`: testovací ROM (pasmo). `tools/`: skripty na PC.
-- `docs/`: `plan.md` (fáze 1), `plan_faze2.md`, `mereni.md`, `casovani.md`, `pracoviste.md`, `porty.md` (mapa portů
+- `z80/`: testovací ROM (pasmo, `z80/README.md`). `tests/z80/`: testy pro CP/M (z88dk). `tools/`: skripty na PC.
+- `docs/`: rejstřík `docs/README.md`, `funkce/`, `karty/`, `plan.md` (fáze 1), `plan_faze2.md`, `mereni.md`, `casovani.md`, `pracoviste.md`, `porty.md` (mapa portů
   všech karet SAPI-1), `unicard.md`, `unicard_mzpico.md`, `devio.md`, `net.md`, `emulace_karet.md`, `konfigurace.md`.
 - `cpm/`: `DPI.COM` (z88dk) a návod, jak programy dostat do CP/M.
 - Nástroje mimo repo: `E:\SAPI_GIT\Tools` (pasmo, z88dk v2.4, debugprobe). Reference: `..\unicard-mk3b` (originál
@@ -107,13 +115,13 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
 
 ## Překlad, nahrání, testy
 
-Nástroje jsou v `~/.pico-sdk` (nejsou v PATH). Git Bash, ve složce kroku:
+Nástroje jsou v `~/.pico-sdk` (nejsou v PATH). Git Bash, ve složce `firmware/`:
 
 ```sh
 P=~/.pico-sdk
 export PATH="$P/cmake/v4.3.4/bin:$P/ninja/v1.13.2:$P/toolchain/15_2_Rel1/bin:$PATH"
 cmake -S . -B build -G Ninja && cmake --build build
-~/.pico-sdk/picotool/2.3.1/picotool/picotool.exe load -x build/<x>.elf --ser A2B45BF3FCC5DE2A -f
+~/.pico-sdk/picotool/2.3.1/picotool/picotool.exe load -x build/dpi.elf --ser A2B45BF3FCC5DE2A -f
 ```
 
 - `--ser`: na USB je i PicoROM (RP2040), bez něj picotool odmítne. Volby výběru zařízení až za jménem souboru.
@@ -128,8 +136,8 @@ cmake -S . -B build -G Ninja && cmake --build build
 - Po nahrání firmwaru s `zrd` dát `rtl`, aby Pico vidělo nastavení 61h–63h při bootu CP/M. **Ale přes `tools/load.py
   --reset and`, ne hned:** po připojení Pico k USB ovladač serenum na asi 4 s aktivuje DTR na COM17. DCD je pak aktivní a ECMON po
   resetu spustí konzoli CP/M na COM17 místo AND-1V (`docs/mereni.md`).
-- Nový krok: zkopírovat `.vscode/` a `pico_sdk_import.cmake` z posledního kroku a upravit `CMakeLists.txt`
-  (blok „DO NOT EDIT“ beze změny). Import přes rozšíření Pico padá na ne-ASCII znacích v `CMakeLists.txt`.
+- Nahrání a reset SAPI: `python tools/load.py firmware --reset and|serial`. Import projektu přes rozšíření Pico
+  padá na ne-ASCII znacích v `CMakeLists.txt` (blok „DO NOT EDIT“ nechat beze změny).
 
 ## Pasti (ověřené)
 

@@ -1,5 +1,8 @@
 # DPI-1L, fáze 1: vývojové prostředí, první program, oživení na SAPI-1
 
+> Složky vývojových kroků (`01_hello` … `21_rtc`), na které se tu odkazuje, jsou od 2026-10-15 v gitu pod tagem
+> `kroky-01-21` (`git checkout kroky-01-21`). Aktuální firmware je ve složce `firmware/`.
+
 ## Stav (2026-10-15)
 
 | Krok plánu | Projekt | Stav |

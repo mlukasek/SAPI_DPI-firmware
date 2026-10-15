@@ -1,5 +1,8 @@
 # Rámec portů `common/devio`: návrh, varianty a měření
 
+> Složky vývojových kroků (`01_hello` … `21_rtc`), na které se tu odkazuje, jsou od 2026-10-15 v gitu pod tagem
+> `kroky-01-21` (`git checkout kroky-01-21`). Aktuální firmware je ve složce `firmware/`.
+
 Rámec, přes který emulovaná zařízení odpovídají Z80 na svých portech (kroky 13b–13d). Kód: `common/devio.c`,
 `common/devio.pio`, `common/devio.h`. Měření: [mereni.md](mereni.md), souhrn časů: [casovani.md](casovani.md).
 

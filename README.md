@@ -1,131 +1,241 @@
 # SAPI_DPI-firmware
 
-Firmware pro karty **DPI-1** a **DPI-1L** počítače SAPI-1, obě s Raspberry Pi Pico 2 W (RP2350).
+Firmware karty **DPI-1L** pro československý mikropočítač **SAPI-1** (Tesla, Z80). DPI-1L je
+[Raspberry Pi Pico 2 W](https://www.raspberrypi.com/products/raspberry-pi-pico-2/) (RP2350, Wi-Fi) zasunutý přímo
+do sběrnice ARB-1C, bez dalších logických obvodů. Firmware z něj dělá:
 
-- Hardware DPI-1L: [SAPI_DPI-1L](../SAPI_DPI-1L). Mapa GPIO a pravidla pro firmware jsou v `docs/navrh.md`.
-- Hardware DPI-1: [SAPI_DPI-1](../SAPI_DPI-1).
+- **úložiště souborů na microSD** pro programy na SAPI, kompatibilní s Repository API karty Unicard;
+- **síťovou kartu**: TCP/DNS a síťová hra (NET) přes Wi-Fi;
+- **emulátor karet SAPI-1**: diskové jednotky, IDE disk, sériovou kartu s kazetou, RAM disk a hodiny, všechno
+  z obrazů na microSD a bez změny softwaru SAPI.
 
-Firmware vzniká od nuly po malých krocích, zároveň jako výuka vývoje pro Pico. Každý krok je samostatný projekt
-v podsložce `NN_nazev/` a má vlastní README s výkladem.
+Hardware karty je v repu [SAPI_DPI-1L](https://github.com/mlukasek/SAPI_DPI-1L) (KiCad, výrobní data).
 
-Kde co je:
-- **Stav, plán fáze 1 a výhled fáze 2:** `docs/plan.md` (tabulka stavu je nahoře). **Plán fáze 2:** `docs/plan_faze2.md`.
-- **Mapa I/O portů všech karet SAPI-1 a volba portů DPI:** `docs/porty.md`.
-- **Výsledky měření na SAPI:** `docs/mereni.md`. **Časování sběrnice a odezvy DPI-1L** (referenční tabulka):
-  `docs/casovani.md`.
-- **Laboratorní pracoviště** (sestava, COM porty, PicoROM, pravidla pro testovací ROM, Saleae, emulátor):
-  `docs/pracoviste.md`.
-- **Repository API (Unicard) pro DPI:** `docs/unicard.md`, srovnání s MZPico `docs/unicard_mzpico.md`. **Rámec
-  portů:** `docs/devio.md`. **Síť a NET:** `docs/net.md`. **Konfigurace:** `docs/konfigurace.md`. **Emulace karet:**
-  `docs/emulace_karet.md`.
-- **Testovací ROM pro Z80:** `z80/`. **Programy pro CP/M** (`DPI.COM`): `cpm/`. **Skripty na PC:** `tools/`.
+**Stav:** verze 0.2, vývoj. Všechny funkce níže jsou ověřené na skutečném SAPI-1 (JPR-1V se Z80, ECMON, CP/M),
+podrobnosti v [docs/mereni.md](docs/mereni.md).
 
-Licence: GPLv3 (`LICENSE`), stejně jako hardware. Kód převzatý z Unicardu (GPLv2+) a MZPico-firmware
-(Apache-2.0) se dá do GPLv3 zařadit.
+## Funkce
 
-## Na jiném počítači
+### Repository API (Unicard) na B0h/B1h
 
-1. Naklonovat vedle `SAPI_DPI-1L` (odkazy v dokumentaci počítají se sousedními složkami v `E:\SAPI_GIT\`)
-   a stáhnout knihovnu FatFs: `git clone --recurse-submodules …`, nebo dodatečně `git submodule update --init`.
-2. Nainstalovat VS Code a rozšíření **Raspberry Pi Pico**, **Cortex-Debug** a **C/C++**.
-3. Otevřít složku kroku, např. `03_sniffer`. Rozšíření podle bloku „DO NOT EDIT“ v `CMakeLists.txt` nabídne
-   stažení SDK 2.3.1, toolchainu 15_2_Rel1 a picotoolu 2.3.1 do `~/.pico-sdk`.
-4. **Na ladění (F5) je potřeba i toolchain 14_2_Rel1** kvůli GDB (viz Poznámky). Buď ho nainstalovat přes
-   rozšíření (příkaz „Switch Pico SDK“ na chvíli přepnout a vrátit), nebo v `.vscode/launch.json` změnit `gdbPath`.
-5. Úloha Run vybírá Pico podle sériového čísla `A2B45BF3FCC5DE2A` (`.vscode/tasks.json`). Pro jiné Pico ho
-   změnit, číslo vypíše `01_hello` jako „board ID“.
-6. Testovací ROM: pasmo 0.5.3 a PicoROM CLI, viz `docs/pracoviste.md`.
+- Soubory a adresáře na microSD (FAT/exFAT, dlouhá jména). Programy na SAPI je otevírají, čtou, zapisují a procházejí
+  stejnými příkazy jako na kartě Unicard (NOBOMI). Jména jsou pro Z80 v KOI-8čs2, znakové sadě SAPI.
+- Chyby originálu, které správný program nepozná, jsou opravené (SEEK, OPEN, zápis přes 4 KB …), viz
+  [docs/unicard.md](docs/unicard.md).
+- Rozšíření MZPico: INFO, GETCONFIG/SETCONFIG, WIFISTATUS, SDCARD.
+- **`DPI.COM`** pro CP/M: `DPI DIR`, `CD`, `GET`, `PUT`, `DEL`, `REN`, `MD`, `INFO`, `SDCARD` ([cpm/](cpm/)).
+- Skryté `/DPI/SECRET.INI` (heslo k Wi-Fi) program na SAPI nepřečte ani nevypíše.
 
-## Nástroje
+### Síť
 
-- **Skripty v `tools/`** (Python, `pyserial`): `load.py` (nahrání a reset SAPI), `dpi_console.py` (příkazy konzole
-  COM14), `rom.py` (PicoROM), `cpm_run.py` a `xmodem_send.py` (CP/M přes COM17), `sdput.py` (soubor na SD bez výpisu
-  obsahu), `zrd.py` (ZRD-1V), `net_peer.py` (druhý hráč NET), `tape.py` (kazety DSM-1: WAV ↔ `.DTP`),
-  `logic_capture.py` a `*_timing.py` (Saleae).
-- **Programy pro CP/M:** z88dk v2.4 (`zcc +cpm`), návod v `cpm/README.md`. **Testovací ROM:** pasmo 0.5.3.
-- VS Code a rozšíření **Raspberry Pi Pico** (`raspberry-pi.raspberry-pi-pico`). Rozšíření samo nainstaluje
-  do `~/.pico-sdk` Pico SDK, ARM GCC, CMake, Ninja, picotool a OpenOCD.
-- Projekt se ve VS Code otevírá jako složka kroku, např. `01_hello`. Rozšíření pozná CMakeLists s blokem
-  „DO NOT EDIT … Pico VS Code Extension“ a nabídne Compile a Run.
-- Překlad z příkazové řádky (Git Bash, ve složce kroku):
+- Wi-Fi s DHCP a DNS. Po výpadku se DPI připojí znovu samo.
+- **TCP/DNS** (příkazy 80h–89h): spojení ze Z80 kamkoli na internet.
+- **NET** (A0h–A9h): síťová hra přes relay `api.mzpico.com` (WebSocket, hraní napříč platformami s MZPico
+  a emulátory), nebo přes vlastní relay BomberNet (TCP).
+- **Systémový čas z NTP** s českým časovým pásmem. Používají ho hodiny RTC, Unicard GETTIME a časy souborů na SD.
 
-  ```sh
-  P=~/.pico-sdk
-  export PATH="$P/cmake/v4.3.4/bin:$P/ninja/v1.13.2:$P/toolchain/15_2_Rel1/bin:$PATH"
-  cmake -S . -B build -G Ninja
-  cmake --build build
-  ```
+### Emulované karty
+
+Zapínají se v `/DPI/DPI.INI`. Karta odpovídá na portech skutečné karty, takže ECMON, BIOS CP/M i programy fungují
+beze změny. Propojky JP1/JP2 na DPI-1L zůstávají v poloze BM (software SAPI přerušení karet nepoužívá).
+
+| Karta | Porty | Co dělá | Popis |
+|---|---|---|---|
+| DPP-1 + PMD32-SD | 28h–2Fh | emulátor disket PMD32-SD, v CP/M disky D: a E: z obrazů `.2MB` a `.8SD` | [docs/karty/dpp1.md](docs/karty/dpp1.md) |
+| IDE-1 | 58h–5Fh | disk IDE z obrazu (B: a C: v BIOSu ECBIHD), PMD32-SD i na IDE-1 | [docs/karty/ide1.md](docs/karty/ide1.md) |
+| DSM-1 / DSM-1V | 10h–17h | sériová linka na druhém COM portu USB nebo přes telnet, kazeta jako soubor `.DTP` | [docs/karty/dsm1.md](docs/karty/dsm1.md) |
+| ZRD-1V / ZRMD-1 | 60h–63h | RAM disk 4 MB z obrazu na SD, cache 192 KB s předčítáním (sekvenční čtení bez čekání) | [docs/karty/ramdisk.md](docs/karty/ramdisk.md) |
+| RTC ze ZRMD-1 | 70h–7Fh | hodiny Epson RTC-72421 s časem z NTP | [docs/karty/rtc.md](docs/karty/rtc.md) |
+
+Porty jdou v `DPI.INI` přesunout, když v rámu sedí skutečná karta stejného typu.
+
+### Další
+
+- **SD karta jako USB disk:** na pokyn z konzole nebo ze SAPI (`DPI SDCARD PC`) se microSD na chvíli „půjčí“ do
+  PC a pak vrátí ([docs/funkce/usb.md](docs/funkce/usb.md)).
+- **Konzole na USB** (virtuální COM port): stav, karty, obrazy disků, testy Repository API, Wi-Fi, čas.
+- **Konfigurace** v `/DPI/DPI.INI`, log v `/DPI/LOG.TXT`. Ze SAPI jde číst i měnit (GETCONFIG/SETCONFIG).
+
+## Jak to funguje
+
+```
+         SAPI-1 (Z80)                                 Raspberry Pi Pico 2 W (RP2350, 250 MHz)
+ ┌──────────────────────┐   /IOR, /IOW, A0-A7    ┌───────────────────────────────────────────────┐
+ │ ECMON, CP/M, programy│ ────────────────────► │ PIO + DMA: tabulka 256 portů, RDY (WAIT)      │
+ │                      │ ◄──────────────────── │ jádro 1: odpovědi na portech emulovaných      │
+ │  IN/OUT na porty     │   D0-D7, RDY          │          zařízení (z RAM, bez čekání na flash) │
+ └──────────────────────┘                        │ jádro 0: microSD (FatFs), Wi-Fi (lwIP), USB,  │
+                                                 │          pomalá práce karet, konzole          │
+                                                 └───────────────────────────────────────────────┘
+```
+
+- Cizí porty PIO ignoruje, Z80 na nich nečeká. Na vlastních portech ho drží ve WAIT, dokud jádro 1 neodpoví.
+  RDY jde dolů 136–160 ns po začátku /IOR, termín je 320 ns ([docs/casovani.md](docs/casovani.md)).
+- Co potřebuje SD kartu nebo síť (blok RAM disku mimo cache, otevření souboru), dělá jádro 0. Z80 mezitím čeká
+  ve WAIT, nebo se ptá na stav, jako u skutečné karty.
+- Podrobně: [docs/funkce/devio.md](docs/funkce/devio.md), návrh desky a pravidla sběrnice v
+  [SAPI_DPI-1L/docs/navrh.md](https://github.com/mlukasek/SAPI_DPI-1L/blob/main/docs/navrh.md).
+
+## Co je potřeba
+
+- Karta **DPI-1L** s Raspberry Pi Pico 2 W a microSD kartou (FAT32 nebo exFAT).
+- **SAPI-1** se sběrnicí ARB-1C a procesorovou deskou JPR-1V (Z80), ARB-1C s propojkou JP3 v poloze AEN.
+- Pro překlad: [Pico SDK](https://github.com/raspberrypi/pico-sdk) 2.3.1, ARM GCC 15.2 (`15_2_Rel1`), CMake, Ninja,
+  picotool 2.3.1. Nejjednodušší je VS Code s rozšířením **Raspberry Pi Pico**, které všechno stáhne do
+  `~/.pico-sdk`.
+- Pro programy pod CP/M: [z88dk](https://github.com/z88dk/z88dk) v2.4. Pro testovací ROM:
+  [pasmo](https://pasmo.speccy.org/) 0.5.3. Skripty v `tools/`: Python 3 s `pyserial`.
+
+## Sestavení
+
+```sh
+git clone --recurse-submodules https://github.com/mlukasek/SAPI_DPI-firmware.git
+cd SAPI_DPI-firmware/firmware
+cmake -S . -B build -G Ninja
+cmake --build build
+```
+
+Výsledek je `firmware/build/dpi.uf2` (a `dpi.elf`). Bez `--recurse-submodules` je potřeba dodatečně
+`git submodule update --init` (knihovna FatFs v `lib/no-OS-FatFS`).
+
+Nástroje z rozšíření VS Code jsou v `~/.pico-sdk`. Na příkazové řádce (Git Bash) je stačí přidat do `PATH`:
+
+```sh
+P=~/.pico-sdk
+export PATH="$P/cmake/v4.3.4/bin:$P/ninja/v1.13.2:$P/toolchain/15_2_Rel1/bin:$PATH"
+```
+
+Ve VS Code stačí otevřít složku `firmware/`. Rozšíření Pico pozná `CMakeLists.txt` a nabídne Compile, Run (picotool)
+a ladění přes Debug Probe (F5).
 
 ## Nahrání do Pico
 
-- **UF2:** podržet BOOTSEL a připojit USB. Objeví se disk `RP2350`, na který se přetáhne `build/*.uf2`.
-- **Více zařízení Raspberry Pi na USB** (PicoROM, Debug Probe): picotool pak hlásí „Command requires a single
-  RP-series device to be targeted“. Úloha Run proto vybírá Pico podle sériového čísla (`--ser A2B45BF3FCC5DE2A`,
-  jedinečné ID desky, které vypíše `01_hello`). Po výměně Pico je potřeba ho v `.vscode/tasks.json` změnit.
-  Volby výběru zařízení musí být až za jménem souboru: `picotool load -x x.elf --ser … -f`.
-- **picotool:** `picotool load -x build/hello.elf --ser A2B45BF3FCC5DE2A -f`. Volba `-f` restartuje běžící Pico do BOOTSEL (funguje, když
-  firmware má USB stdio), `-x` po nahrání program spustí.
-- **`python tools/load.py <krok> [--reset and|serial]`:** nahraje firmware a volitelně resetuje SAPI s konzolí CP/M
-  na AND-1V nebo na COM17. Počká, až ovladač serenum uvolní COM17 (`docs/pracoviste.md`).
-- **Od kroku 16** má USB zařízení DPI-1L konzoli (dál COM14), reset rozhraní pro picotool a disk (SD karta půjčená PC,
-  `16_usb/README.md`). „Vysunout“ ve Windows odpojí celé zařízení i s konzolí, pomůže přepojení kabelu.
-  **Od kroku 19** navíc druhý COM port (u autora COM18) pro linku emulované DSM-1 (`19_dsm1/README.md`).
-- **Emulované karty** (od kroku 17): DPP-1, IDE-1, PMD32-SD a DSM-1 / DSM-1V se zapínají sekcemi v `/DPI/DPI.INI`
-  (`[card.dpp]`, `[card.ide]`, `[pmd32]`, `[card.dsm]`, `[card.zrd]`, `[card.rtc]`, `[time]`), u RAM disku i ZRD-1V / ZRMD-1. **Po nahrání firmwaru resetovat i SAPI**
-  (`load.py --reset …`), jinak emulované 8255 ztratí nastavení, které BIOS dělá jen při startu.
-- **Debug Probe (SWD):** ve VS Code „Run“ nebo F5, přes OpenOCD a Cortex-Debug. UART z Debug Probe na DPI-1L použít
-  nejde, protože GP0/GP1 jsou datová sběrnice D0/D1. Konzole proto běží vždy přes USB (virtuální COM port Pico).
+- **UF2:** podržet tlačítko BOOTSEL na Pico, připojit USB a na disk `RP2350` přetáhnout `dpi.uf2`.
+- **picotool:** `picotool load -x firmware/build/dpi.elf -f` (`-f` restartuje běžící Pico do BOOTSEL). Když je na USB
+  víc zařízení Raspberry Pi (třeba PicoROM nebo Debug Probe), přidat `--ser <sériové číslo Pico>`.
+- **`python tools/load.py firmware [--reset and|serial]`:** nahraje firmware a resetuje SAPI.
+- **Debug Probe (SWD):** úloha Flash nebo F5 ve VS Code. UART z Debug Probe použít nejde, GP0/GP1 jsou datová
+  sběrnice. Konzole je vždy na USB.
 
-## Kroky
+**Po nahrání firmwaru resetujte i SAPI.** Emulované obvody 8255 jinak nemají nastavení, které BIOS dělá jen při startu.
 
-| Krok | Obsah | Stav |
-|---|---|---|
-| 01_hello | LED (přes CYW43), `printf` přes USB (COM14), informace o čipu | běží na DPI-1L |
-| 02_pins | piny sběrnice jako vstupy, konzole, test zkratů, přerušení GPIO, reset přes /RTL | ověřeno v SAPI |
-| 03_sniffer | první PIO: odposlech I/O cyklů, test všech vstupů s testovací ROM | ověřeno v SAPI, iotest PASSED |
-| 04_port_in | první emulovaný port (čtení), Pico budí D0–D7, měření Saleae | ověřeno v SAPI, porttest PASSED |
-| 05_wait | RDY: čekací stav, odpověď z ARM v přerušení | ověřeno v SAPI, waittest PASSED |
-| 06_hold | /HOLD a /HLDA (režim BM), zatím bez buzení sběrnice | ověřeno v SAPI |
-| 07_sd | microSD přes SPI1 + FatFs (CS na GND) | ověřeno, sdtest PASSED |
-| 08_int | /INT0 a /INTA (JP1/JP2 v INT), IM 1 | ověřeno v SAPI, inttest PASSED |
-| **fáze 2** | (`docs/plan_faze2.md`, společný kód v `common/`) | |
-| 09_bm_io | první cykly bus masteru (zápis, čtení cizích karet) | ověřeno v SAPI, bmtest PASSED |
-| 10_zrd_read | záloha ZRD-1V na microSD a do PC | ověřeno, shoda s ba-ramdisk.bin |
-| 11_zrd_write | nahrávání do ZRD-1V (HEX, obraz) ze SD a z PC | ověřeno |
-| 12_wifi | Wi-Fi: scan, připojení (heslo za běhu), DHCP, DNS | ověřeno |
-| 13a_rdy_timing | termín RDY: musí být v L do 320 ns po sestupu /IOR | změřeno |
-| 13b_devio | rámec portů `common/devio`: PIO + DMA tabulka 256 portů, jádro 1 odpovídá, takt 250 MHz | ověřeno v SAPI |
-| 13c_repo_core | Repository API (Unicard) na B0h/B1h: stav, parametry, REV, REVD, RTC, INFO | ověřeno, `repotest.bin` |
-| 13d_repo_files | soubory a adresáře na microSD, jména v KOI-8čs2, skryté tajné soubory | ověřeno ze Z80 |
-| 13e (`cpm/`) | `DPI.COM` pod CP/M: INFO, DIR, CD, GET, PUT, DEL, REN, MD (později SDCARD) | ověřeno v CP/M |
-| 14_net | Wi-Fi, TCP/DNS 80–89h, NET A0–A9h (síťová hra přes relay `api.mzpico.com`) | ověřeno |
-| 15_config | `/DPI/DPI.INI`, `SECRET.INI`, `LOG.TXT`, GETCONFIG/SETCONFIG | ověřeno |
-| 16_usb | SD karta jako USB disk pro PC (`DPI SDCARD PC/SAPI`) | ověřeno |
-| 17_dpp1 | první emulovaná karta: DPP-1 s PMD32-SD (28–2Fh), disky D: a E: v CP/M | ověřeno v SAPI |
-| 18_ide1 | IDE-1: disk IDE (B:, C:) z obrazu na SD, PMD32-SD i na IDE-1 | ověřeno v SAPI |
-| 19_dsm1 | DSM-1 / DSM-1V: sériový kanál na druhém COM portu USB nebo přes telnet, kazeta `.DTP` (`tools/tape.py`) | ověřeno v SAPI |
-| 20_ramdisk | RAM disk ZRD-1V / ZRMD-1 z obrazu na SD, cache s předčítáním | ověřeno v SAPI (na 68h) |
-| 21_rtc | hodiny RTC 72421 ze ZRMD-1, systémový čas z NTP (i pro Unicard a soubory) | ověřeno v SAPI (`RTC421.COM`) |
-| 22+ | kontrola kolizí portů, další karty, pořadí v `docs/plan_faze2.md` | **další na řadě** |
+## První spuštění
+
+1. Do DPI vložte microSD kartu (FAT32 nebo exFAT).
+2. Firmware při startu vytvoří `/DPI/DPI.INI` s výchozími hodnotami a komentáři.
+3. Pro Wi-Fi vytvořte na kartě `/DPI/SECRET.INI` (v PC, ve čtečce nebo přes `sdcard pc`):
+
+   ```ini
+   [wifi]
+   ssid=MojeSit
+   password="heslo"
+   ```
+
+4. Do `DPI.INI` přidejte karty, které chcete emulovat, například:
+
+   ```ini
+   [card.dpp]              ; DPP-1 s PMD32-SD: v CP/M disky D: a E:
+   type=DPP-1
+   base=28h
+   pmd_channel=2
+
+   [pmd32]
+   card=/PMD32             ; obrazy disket
+   drive_a=1614.2MB
+   drive_b=1618_1.8SD
+
+   [card.zrd]              ; RAM disk
+   type=ZRD-1V
+   base=60h
+   image=/RAMDISK/RD.BIN   ; vytvoří se (4 MB), když chybí
+
+   [card.rtc]              ; hodiny
+   type=ZRMD-1
+   base=70h
+   ```
+
+   Všechny klíče jsou v [docs/funkce/konfigurace.md](docs/funkce/konfigurace.md) a u jednotlivých karet
+   v [docs/karty/](docs/karty/).
+5. Restartujte DPI a SAPI. `config log` v konzoli ukáže, co se zapnulo, problémy jsou i v `/DPI/LOG.TXT`.
+
+## Konzole
+
+Pico se na USB hlásí jako virtuální COM port (115200 Bd, na rychlosti nezáleží), druhý COM port je linka emulované
+DSM-1. Terminál (Tera Term, PuTTY) nebo `python tools/dpi_console.py "příkaz" …`.
+
+| Příkaz | Co dělá |
+|---|---|
+| `help` | všechny příkazy |
+| `cards` | emulované karty a jejich stav |
+| `config [file\|log]` | konfigurace, obsah `DPI.INI`, log |
+| `time [sync\|rtc]`, `time set …` | systémový čas, NTP, hodiny RTC |
+| `wifi`, `scan`, `auto` | stav Wi-Fi, sítě v dosahu, nové připojení |
+| `sdcard [pc\|sapi]` | půjčit SD kartu do PC jako USB disk, vrátit |
+| `pmd [list\|mount\|eject]` | disky PMD32-SD |
+| `tape [load\|new\|eject\|rewind]` | kazeta DSM-1 |
+| `zrd [flush]` | RAM disk: cache, čekání Z80, zápis změn na SD |
+| `ngame` | síťová hra NET: relay, spojení, místnost |
+| `repo <cmd> [p …]`, `rdir`, `rget` … | příkazy Repository API z konzole (testy) |
+| `pins`, `rtl`, `status`, `stats`, `loop` | piny sběrnice, reset SAPI, počítadla, časy hlavní smyčky |
+
+## Struktura repozitáře
+
+| Složka | Obsah |
+|---|---|
+| `firmware/` | hlavní program (`main.c`, konzole), sestavení (CMake), nastavení VS Code |
+| `common/` | moduly: sběrnice (`dpi_bus`, `devio`, PIO), Repository API (`repo`, `repo_fs`), síť (`wifi`, `net`, `netgame`, `ntp`), karty (`cards`, `dpp1`, `pmd32`, `ide1`, `dsm1`, `tape`, `ramdisk`, `rtc72421`), `config`, `usb`, `systime` |
+| `lib/no-OS-FatFS/` | knihovna FatFs pro SD kartu (git submodul) |
+| `cpm/` | `DPI.COM` pro CP/M (z88dk) |
+| `tests/z80/` | testy emulace pro CP/M (z88dk) |
+| `z80/` | testovací ROM pro oživení desky (pasmo, PicoROM) |
+| `tools/` | skripty na PC (Python): nahrání, konzole, CP/M přes sériovou linku, XMODEM, kazety, Saleae |
+| `docs/` | dokumentace: funkce, karty, rozbory, měření ([docs/README.md](docs/README.md)) |
+
+### Nástroje na PC (`tools/`)
+
+| Skript | Co dělá |
+|---|---|
+| `load.py` | nahraje firmware (picotool) a resetuje SAPI s konzolí CP/M na AND-1V nebo na sériové lince |
+| `dpi_console.py` | pošle příkazy do konzole DPI a vypíše odpověď |
+| `cpm_run.py`, `xmodem_send.py` | příkazy CP/M a přenos souborů XMODEMem přes sériovou linku SAPI |
+| `tape.py` | kazety DSM-1: nahrávka WAV ↔ `.DTP` |
+| `net_peer.py` | druhý hráč NET na PC (test síťové hry) |
+| `rom.py` | PicoROM: ECMON nebo testovací ROM do patice ROM na JPR-1V |
+| `logic_capture.py`, `*_timing.py` | záznam a vyhodnocení analyzátoru Saleae Logic |
+| `zrd.py`, `sdput.py` | ZRD-1V ↔ PC a soubor na SD (pro firmware vývojových kroků 10–12) |
+
+## Plány
+
+- Kontrola kolizí portů s fyzickými kartami v rámu (`[bench]` v `DPI.INI`).
+- Nastavení pro sestavy s DRAM, kde Z80 nesmí čekat dlouho (`[bus] dram`).
+- Bus master v hlavním firmwaru: záloha a nahrání skutečné ZRD-1V na SD a do PC (zatím jen ve vývojových krocích).
+- Další karty podle [docs/emulace_karet.md](docs/emulace_karet.md): RTC-1, DSP-1, RMD-1 …
+- Webové rozhraní pro stav, obrazy a konfiguraci.
+- Podrobný plán a otevřené otázky: [docs/plan_faze2.md](docs/plan_faze2.md).
+
+## Historie vývoje
+
+Firmware vznikl postupně, ve vývojových krocích `01_hello` až `21_rtc`. Každý krok byl samostatný projekt:
+od blikání LED přes odposlech sběrnice, WAIT, bus master a Repository API až po emulaci karet. Kroky jsou v gitu
+pod tagem **`kroky-01-21`** (`git checkout kroky-01-21`), měření z nich v [docs/mereni.md](docs/mereni.md).
 
 ## Poznámky
 
-- **Import projektu do rozšíření Pico padá na češtině v `CMakeLists.txt`** („Could not import new project“).
-  Generátor `pico_project.py` z rozšíření 0.23.0 čte soubor v kódování Windows cp1252, ne v UTF-8. Kód včetně
-  komentářů píšeme anglicky, takže se to už nemá stát. Kdyby přece, možnosti:
-  - nastavit proměnnou prostředí uživatele `PYTHONUTF8=1` a restartovat VS Code;
-  - nebo `.vscode/` zkopírovat z hotového kroku a v bloku „DO NOT EDIT“ v `CMakeLists.txt` nastavit stejné verze.
-    Takhle vznikl krok `01_hello` (SDK 2.3.1, toolchain 15_2_Rel1, picotool 2.3.1).
-  - Pozor: generátoru se cesty k `ninja` a `cmake` předávají **bez** `.exe`, na Windows si ho přidá sám
-    (jinak vznikne `ninja.exe.exe` a Compile selže).
-- **Ladění (F5) s GDB z toolchainu 15_2_Rel1 padá** na „Could not start gdb, no response from gdb“. Tento GDB
-  občas odpoví na první příkaz až po 3–10 s (změřeno 2026-10-14), Cortex-Debug čeká jen 5 s. GDB z 14_2_Rel1
-  odpovídá do 20 ms, proto má `launch.json` natvrdo `gdbPath` na 14_2_Rel1 (s programem přeloženým GCC 15 funguje).
-- `.vscode/` je v gitu: cesty v něm jsou přes `${userHome}`, takže funguje na každém počítači s `~/.pico-sdk`.
-- **IntelliSense hlásí neznámé hlavičky**, dokud neexistuje `build/compile_commands.json`. Ten vznikne prvním
-  překladem (`CMAKE_EXPORT_COMPILE_COMMANDS ON` v `CMakeLists.txt`). Pak Reload Window.
-- **Pico na první DPI-1L má RP2350 A2** (koupeno u Mouseru v říjnu 2026, i když Raspberry Pi A2 stáhlo z prodeje).
-  Erratum E9: interní pull-down nepoužívat, plovoucí vstup může zůstat na ~2,2 V. Revize A3/A4 to mají opravené,
-  `01_hello` vypíše `chip version : 3`.
-- LED na Pico 2 W není na GPIO RP2350, ale na pinu WL_GPIO0 Wi-Fi čipu CYW43. Proto `pico_cyw43_arch_none`
-  a `cyw43_arch_gpio_put(CYW43_WL_GPIO_LED_PIN, …)`. GP23–25 a GP29 jsou na Pico W obsazené rozhraním CYW43.
+- **Pico na první DPI-1L má RP2350 A2.** Erratum E9: interní pull-down nepoužívat, plovoucí vstup může zůstat na
+  asi 2,2 V. Firmware žádné pull-down nepoužívá.
+- **„Vysunout“ SD kartu ve Windows** odpojí celé USB zařízení DPI i s konzolí. Kartu proto vracejte příkazem
+  `sdcard sapi` nebo `DPI SDCARD SAPI`, jinak pomůže jen přepojení kabelu.
+- **Ladění (F5) s GDB z toolchainu 15_2_Rel1 padá** („no response from gdb“): GDB odpovídá až po 3–10 s.
+  `firmware/.vscode/launch.json` proto používá GDB z `14_2_Rel1`, který je potřeba mít také nainstalovaný.
+- **Takt 250 MHz** (VREG 1,15 V) kvůli odezvě na sběrnici. Výš se Pico nepřetaktovává.
+
+## Licence a poděkování
+
+Firmware je pod licencí **GNU GPL v3** ([LICENSE](LICENSE)), stejně jako hardware.
+
+- Repository API vychází z karty **Unicard** (NOBOMI, GPLv2+), rozšíření a síťová hra z **MZPico** (Martin Matyáš).
+- Emulace karet (8255, PMD32-SD, IDE, DSM-1, RTC 72421, KOI-8čs2) je převzatá z emulátoru **SAPIemu** (GPLv3).
+- Programy J. Bíby (BIOS CP/M, `RTC421.COM`) a monitor ECMON posloužily jako referenční software.
+- [no-OS-FatFS](https://github.com/carlk3/no-OS-FatFS-SD-SDIO-SPI-RPi-Pico) (Apache 2.0), Pico SDK, lwIP, TinyUSB.
+
+Autor: Martin Lukášek ([8bity.cz](https://8bity.cz)).

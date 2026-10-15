@@ -41,7 +41,13 @@ static const char default_ini[] =
     "[net]\r\n"
     "relay=api.mzpico.com:80 ; NET A0h-A9h, game relay (BomberNet, MZPico)\r\n"
     "transport=ws            ; ws = WebSocket (MZPico) | tcp = JSON lines (BomberNet relay.py, port 8766)\r\n"
-    "tcp_default=            ; a.b.c.d:port, TCPOPEN target until the Z80 sets one (empty: 0.0.0.0:0)\r\n";
+    "tcp_default=            ; a.b.c.d:port, TCPOPEN target until the Z80 sets one (empty: 0.0.0.0:0)\r\n"
+    "\r\n"
+    "[time]                  ; system time: RTC card, Unicard GETTIME, file times\r\n"
+    "ntp=pool.ntp.org        ; off = no NTP\r\n"
+    "tz=CET-1CEST,M3.5.0,M10.5.0/3   ; POSIX time zone (Czech time with summer time)\r\n"
+    "\r\n"
+    "; Emulated cards: [card.dpp], [card.ide], [pmd32], [card.dsm], [card.zrd], [card.rtc] (docs/karty/)\r\n";
 
 // ---- the log ----
 

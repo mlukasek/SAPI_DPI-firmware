@@ -1,5 +1,8 @@
 # Fáze 2: bus master, ZRD-1V a Repository API (návrh 2026-10-15)
 
+> Složky vývojových kroků (`01_hello` … `21_rtc`), na které se tu odkazuje, jsou od 2026-10-15 v gitu pod tagem
+> `kroky-01-21` (`git checkout kroky-01-21`). Aktuální firmware je ve složce `firmware/`.
+
 ## Stav
 
 | Krok | Stav |
@@ -27,7 +30,9 @@
 | 19_dsm1, část 19b | hotovo 2026-10-15: kazeta DSM-1 (`common/tape`, formát `.DTP` „bajty s mezerami“), `tools/tape.py` (WAV ↔ DTP, nahrávky z archivu bez chyby); přehrání TOOL 80 do Z80 30/30 bloků, nahrávání ověřeno. MIKOS zatím netestován (DSM-1V v rámu na 10h) |
 | 20_ramdisk | hotovo 2026-10-15: ZRD-1V / ZRMD-1 (`common/ramdisk`), obraz 4 MB na SD, cache 48 × 4 KB s předčítáním a zpožděným zápisem; na 68h: 4 MB součty shodné, 1 MB sekvenčně 1 chybějící blok, plná rychlost `INIR`. Na 60h po přepojení fyzické ZRD-1V (Bad Apple, boot CP/M). |
 | 21_rtc | hotovo 2026-10-15: hodiny RTC 72421 ze ZRMD-1 na 70h (`common/rtc72421`), systémový čas DPI (`common/systime`: AON timer, pásmo `[time] tz`) z NTP (`common/ntp`); stejný čas pro Unicard GETTIME a časy souborů. `RTC421.COM` J. Bíby ukazuje čas. |
-| **22+** | `[bench]` (kontrola kolizí portů), `[bus] dram`, další karty podle `emulace_karet.md` |
+| 21, opravy | hotovo 2026-10-15: Wi-Fi se po výpadku připojuje znovu samo (3× po 2 s, pak po minutě), NTP se zeptá hned po návratu sítě; test `wifi drop <s>` |
+| `firmware/` | 2026-10-15: kroky sloučené do jednoho firmwaru `firmware/` (verze 0.2, z `21_rtc`), kroky jen pod tagem `kroky-01-21` (lokálně `archiv/kroky/`), popisy funkcí a karet v `docs/funkce/` a `docs/karty/`, testy pro Z80 v `tests/z80/` |
+| **další** | `[bench]` (kontrola kolizí portů), `[bus] dram`, emulace na skutečných adresách (DSM-1 10h, RAM disk 60h), bus master (záloha ZRD-1V) v hlavním firmwaru, další karty podle `emulace_karet.md` |
 
 Rozhodnutí Martina 2026-10-15:
 - Repository API **kompatibilní s Unicardem NOBOMI** (`unicard-mk3b` včetně větve `net-bombernet`), ale **ne klon**:
@@ -142,7 +147,8 @@ s Unicardem NOBOMI. Popis je v README kroků `13a`–`16_usb`, `cpm/README.md` a
 - **Délka WAIT a DRAM:** Z80 během WAIT neobčerstvuje paměť. RAM-1V a moderní karty mají SRAM (Martin), ale
   RAM-1 a RAM-1Z mají DRAM s refreshem ze Z80 (`SAPIemu/docs/desky/RAM-1.md:23`, `RAM-1Z.md:14`). Firmware proto
   bude mít **nastavení** „DRAM v sestavě“, které omezí délku WAIT (návrh v `unicard.md` §1 a `konfigurace.md`).
-  Změřit nejdelší WAIT Repository API (OPEN, READDIR).
+  Změřit nejdelší WAIT Repository API (OPEN, READDIR). Pozor i na pokus o připojení Wi-Fi bez sítě: blokuje jádro 0
+  až 41 ms, Z80 čekající na jádro 0 (RAM disk, Repository) pak čeká o tolik déle (`karty/rtc.md`).
 
 - Používá CP/M ZRD-1V i mimo boot (disk A:), a tedy může zálohu narušit souběžný přístup? (pravděpodobně ano,
   záloha jen v klidu)

@@ -35,7 +35,8 @@ E:/SAPI_GIT/Tools/pasmo-0.5.3/pasmo.exe hello.asm hello.com         # nejmenší
 ## Jak dostat program do SAPI (XMODEM)
 
 1. Na RAM disku musí být `DOCPM10.COM`. Je na obrazu `ZRMD/SAPI_CPM_Martin_2019-10-07.bin`. Do ZRD-1V se nahraje
-   firmwarem `11_zrd_write`: `zrdload ZRMD/SAPI_CPM_Martin_2019-10-07.bin`. Bad Apple je zálohovaný v
+   firmwarem kroku `11_zrd_write` (tag `kroky-01-21`, bus master zatím není v hlavním firmwaru):
+   `zrdload ZRMD/SAPI_CPM_Martin_2019-10-07.bin`. Bad Apple je zálohovaný v
    `ZRMD/ZRD000.BIN`.
 2. Konzole CP/M na COM17: `python tools/load.py --reset serial`.
 3. `python tools/xmodem_send.py cpm/dpi.com DPI.COM [--run]`. Napíše `DOCPM10 DPI.COM` a pošle soubor

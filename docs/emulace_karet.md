@@ -1,5 +1,8 @@
 # Emulace karet SAPI-1 na DPI-1L (zpřesnění 2026-10-15)
 
+> Složky vývojových kroků (`01_hello` … `21_rtc`), na které se tu odkazuje, jsou od 2026-10-15 v gitu pod tagem
+> `kroky-01-21` (`git checkout kroky-01-21`). Aktuální firmware je ve složce `firmware/`.
+
 Navazuje na rešerši všech desek ze sapi.cz `..\SAPI_DPI-1L\docs\emulace_desek.md` (2026-10-01, kategorie A/B/C).
 Nové je posouzení **přerušení proti režimu BM**: propojky JP1/JP2 chce Martin nechat trvale v BM (/HOLD, /HLDA kvůli
 nahrávání RAM disku). Do INT by se přepínaly, jen kdyby karta přerušení opravdu potřebovala.

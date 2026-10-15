@@ -1,5 +1,8 @@
 # Měření na skutečném SAPI-1 (DPI-1L)
 
+> Složky vývojových kroků (`01_hello` … `21_rtc`), na které se tu odkazuje, jsou od 2026-10-15 v gitu pod tagem
+> `kroky-01-21` (`git checkout kroky-01-21`). Aktuální firmware je ve složce `firmware/`.
+
 Sestava (2026-10-14): JPR-1V (ECMON v PicoROM), AND-1V (konzole), DSM-1V, ZRD-1V, RAM-1V, DPI-1L s Pico 2 W
 (RP2350 **A2**), JP1/JP2 v poloze BM, DKS-1 (Saleae, reset z PicoROM na /RTL).
 

@@ -12,3 +12,5 @@ wifi.local
 # CP/M programs built by pasmo or z88dk
 *.com
 *.COM
+# development steps 01-21: only locally (git tag kroky-01-21 has them)
+archiv/

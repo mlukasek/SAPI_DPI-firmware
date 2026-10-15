@@ -115,7 +115,7 @@ target_link_libraries(dpi_cards INTERFACE
 )
 
 # NTP (from step 21): the system time from a server. The step's lwipopts.h needs SNTP_SERVER_DNS and
-# SNTP_SET_SYSTEM_TIME_US(sec, us) -> ntp_set_time(), see 21_rtc/lwipopts.h.
+# SNTP_SET_SYSTEM_TIME_US(sec, us) -> ntp_set_time(), see firmware/lwipopts.h.
 #   target_link_libraries(<step> dpi_ntp)
 add_library(dpi_ntp INTERFACE)
 target_sources(dpi_ntp INTERFACE

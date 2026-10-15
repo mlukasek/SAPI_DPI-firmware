@@ -1,0 +1,43 @@
+# Dokumentace firmwaru DPI
+
+## Funkce firmwaru
+
+| Dokument | Obsah |
+|---|---|
+| [funkce/devio.md](funkce/devio.md) | rámec emulovaných portů: PIO + DMA tabulka 256 portů, jádro 1, RDY |
+| [funkce/repository.md](funkce/repository.md) | Repository API (Unicard) na B0h/B1h: protokol, soubory na microSD, jména v KOI-8čs2 |
+| [funkce/sit.md](funkce/sit.md) | Wi-Fi, TCP/DNS (80h–89h), NET (A0h–A9h, síťová hra přes relay) |
+| [funkce/konfigurace.md](funkce/konfigurace.md) | `/DPI/DPI.INI`, `SECRET.INI`, `LOG.TXT`, GETCONFIG/SETCONFIG |
+| [funkce/usb.md](funkce/usb.md) | USB zařízení: konzole, SD karta jako USB disk pro PC, druhý COM port |
+
+## Emulované karty
+
+| Dokument | Karta | Porty |
+|---|---|---|
+| [karty/dpp1.md](karty/dpp1.md) | DPP-1 s emulátorem disket PMD32-SD | 28h–2Fh |
+| [karty/ide1.md](karty/ide1.md) | IDE-1: disk IDE z obrazu, PMD32-SD na IDE-1 | 58h–5Fh |
+| [karty/dsm1.md](karty/dsm1.md) | DSM-1 / DSM-1V: sériová linka (USB nebo telnet), kazeta `.DTP` | 10h–17h |
+| [karty/ramdisk.md](karty/ramdisk.md) | RAM disk ZRD-1V / ZRMD-1, obraz 4 MB s cache | 60h–63h |
+| [karty/rtc.md](karty/rtc.md) | hodiny RTC 72421 (ZRMD-1), systémový čas z NTP | 70h–7Fh |
+
+## Návrh a rozbory
+
+| Dokument | Obsah |
+|---|---|
+| [unicard.md](unicard.md) | specifikace Repository API podle originálu Unicardu (NOBOMI), chyby originálu a jejich opravy |
+| [unicard_mzpico.md](unicard_mzpico.md) | srovnání Unicard × větev `net-bombernet` × MZPico |
+| [net.md](net.md) | NET: protokol síťové hry, relay, WebSocket |
+| [emulace_karet.md](emulace_karet.md) | které karty SAPI-1 jde emulovat, jak je používá software, pořadí |
+| [konfigurace.md](konfigurace.md) | návrh konfigurace (`DPI.INI`, sekce karet, `[bench]`) |
+| [porty.md](porty.md) | mapa I/O portů karet SAPI-1, okno DPI |
+| [devio.md](devio.md) | rámec portů: varianty a měření ceny |
+
+## Měření a vývoj
+
+| Dokument | Obsah |
+|---|---|
+| [mereni.md](mereni.md) | deník měření na skutečném SAPI-1 (Saleae, testy ze Z80) |
+| [casovani.md](casovani.md) | souhrn časování sběrnice a odezev DPI-1L |
+| [pracoviste.md](pracoviste.md) | zkušební sestava: karty v rámu, COM porty, PicoROM, Saleae, emulátor |
+| [plan.md](plan.md) | fáze 1: oživení desky (kroky 01–08) |
+| [plan_faze2.md](plan_faze2.md) | fáze 2: bus master, Repository API, emulace karet; stav, otevřené otázky |

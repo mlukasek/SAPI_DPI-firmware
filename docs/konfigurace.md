@@ -1,8 +1,8 @@
 # Konfigurace DPI (návrh k domluvě, 2026-10-15)
 
-**Stav: návrh schválený Martinem 2026-10-15. Krok 15 (`15_config`, `common/config`) z něj udělal `[bus]`, `[repo]`,
+**Stav: návrh schválený Martinem 2026-10-15. Modul `common/config` z něj udělal `[bus]`, `[repo]`,
 `[net]`, `SECRET.INI`, `LOG.TXT` a GETCONFIG/SETCONFIG; podrobnosti a zápis hodnot v
-[15_config/README.md](../15_config/README.md).** `[bench]` a `[card.*]` přijdou s emulací karet. Navazuje na [unicard.md](unicard.md)
+[funkce/konfigurace.md](funkce/konfigurace.md).** Sekce karet `[card.*]` jsou popsané v [karty/](karty/). Navazuje na [unicard.md](unicard.md)
 a [emulace_karet.md](emulace_karet.md).
 
 ## Rozhodnutí (Martin 2026-10-15)
@@ -14,7 +14,7 @@ a [emulace_karet.md](emulace_karet.md).
 - **`SECRET.INI` Repository API nepřečte.** Návrh: ani ho nevypíše v adresáři a nejde přejmenovat ani smazat. Web a
   konzole ukážou jen „nastaveno“.
 - `DPI.INI` půjde ze SAPI číst a měnit přes GETCONFIG/SETCONFIG (92h/99h z MZPico).
-- `12_wifi` četl `[wifi]` z `/DPI.INI` v kořeni. Krok 15 soubor přesunul do `/DPI/SECRET.INI` (přejmenováním).
+- První verze firmwaru četla `[wifi]` z `/DPI.INI` v kořeni. Teď ho firmware přesune do `/DPI/SECRET.INI` (přejmenováním).
 - **DSM-1 přes USB:** Pico se na USB přihlásí jako **dvě sériová zařízení** (TinyUSB, 2× CDC): konfigurační konzole
   a emulovaný DSM-1. Backend `usb` vedle `telnet` a `raw`.
 - Připojování obrazů ze SAPI (bod 5 níže) se probere později.
@@ -22,7 +22,7 @@ a [emulace_karet.md](emulace_karet.md).
 ## Co už je (stav po kroku 16)
 
 - `/DPI/DPI.INI` se sekcemi `[bus]`, `[repo]`, `[net]`, `/DPI/SECRET.INI` s `[wifi]`, `/DPI/LOG.TXT`,
-  GETCONFIG/SETCONFIG: krok 15, [15_config/README.md](../15_config/README.md).
+  GETCONFIG/SETCONFIG: [funkce/konfigurace.md](funkce/konfigurace.md).
 - Původně (krok 12): `DPI.INI` v kořeni microSD, sekce `[wifi]` s klíči `ssid` a `password`.
 - Jednoduchý parser: `[sekce]`, `klíč=hodnota`, komentáře `;` a `#`.
 - Heslo se na SD dostane jen přes `tools/sdput.py`, a ten obsah nikde nevypisuje.
@@ -63,12 +63,12 @@ tcp_default=host:port   ; výchozí cíl TCPOPEN (jako TCPADDR/TCPPORT v Unicard
 [bench]                 ; porty obsazené fyzickými kartami v rámu (kontrola kolizí)
 ports=00-03,10-17,60-63
 
-[card.dpp]              ; DPP-1 (krok 17, klíče v 17_dpp1/README.md)
+[card.dpp]              ; DPP-1 (klíče v karty/dpp1.md)
 type=DPP-1
 base=28h
 pmd_channel=2           ; PMD32-SD na kanálu 2
 
-[card.ide]              ; IDE-1 (krok 18, 18_ide1/README.md)
+[card.ide]              ; IDE-1 (karty/ide1.md)
 type=IDE-1
 ide_base=58h
 pmd_base=5Ch
@@ -81,19 +81,19 @@ card=/PMD32
 drive_a=1614.2MB
 drive_b=1618_1.8SD
 
-[card.dsm]              ; DSM-1 / DSM-1V (krok 19, 19_dsm1/README.md)
+[card.dsm]              ; DSM-1 / DSM-1V (karty/dsm1.md)
 type=DSM-1              ; DSM-1V: dva kanály, bez kazety
 base=10h
 baud=9600
 backend=usb             ; usb (druhý COM port) | telnet:2323 | raw:2324 | none; DCD = PC připojené
 tape=/TAPE/TOOL80.DTP   ; kazeta (jen DSM-1), tape_wp=1
 
-[card.zrd]              ; ZRD-1V / ZRMD-1 (krok 20, 20_ramdisk/README.md)
+[card.zrd]              ; ZRD-1V / ZRMD-1 (karty/ramdisk.md)
 type=ZRD-1V
 base=60h
 image=/RAMDISK/RD.BIN   ; 4 MB, vytvoří se (E5h), když chybí
 
-[time]                  ; systémový čas DPI (krok 21, 21_rtc/README.md)
+[time]                  ; systémový čas DPI (karty/rtc.md)
 ntp=pool.ntp.org        ; off = bez NTP
 tz=CET-1CEST,M3.5.0,M10.5.0/3
 

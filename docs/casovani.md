@@ -1,5 +1,8 @@
 # Časování sběrnice SAPI-1 a odezvy DPI-1L (referenční údaje pro vývoj)
 
+> Složky vývojových kroků (`01_hello` … `21_rtc`), na které se tu odkazuje, jsou od 2026-10-15 v gitu pod tagem
+> `kroky-01-21` (`git checkout kroky-01-21`). Aktuální firmware je ve složce `firmware/`.
+
 Naměřeno na skutečné sestavě (JPR-1V, ECMON, TURBO 4 MHz, Saleae Logic Pro 16 na DKS-1, 125 MS/s, rozlišení 8 ns)
 a z dřívějších měření v SAPIemu (`..\SAPIemu\docs\zmeny-podle-hw.md`). Postup a surové výsledky jsou
 v `docs/mereni.md`. Údaje doplňovat s datem.

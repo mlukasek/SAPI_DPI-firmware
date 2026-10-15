@@ -1,8 +1,9 @@
 """Load firmware into the DPI Pico and optionally reset SAPI with a chosen console.
 
-    python tools/load.py 11_zrd_write                 # load only (SAPI keeps running, no reset)
-    python tools/load.py 11_zrd_write --reset and     # load, then reset SAPI, CP/M console on AND-1V
-    python tools/load.py 11_zrd_write --reset serial  # load, then reset SAPI, CP/M console on COM17 (DSM-1V)
+    python tools/load.py firmware                     # load firmware/build/dpi.elf only (SAPI keeps running)
+    python tools/load.py firmware --reset and         # load, then reset SAPI, CP/M console on AND-1V
+    python tools/load.py firmware --reset serial      # load, then reset SAPI, CP/M console on COM17 (DSM-1V)
+    python tools/load.py archiv/kroky/11_zrd_write    # another project directory with build/*.elf, or an .elf
     python tools/load.py --reset and                  # no load, only the reset
     python tools/load.py --reset serial --show        # ... and print what SAPI wrote on COM17 while booting
 
@@ -104,7 +105,7 @@ def top_port(s):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('step', nargs='?', help='step directory (e.g. 11_zrd_write) or .elf; omit to only reset')
+    ap.add_argument('step', nargs='?', help='project directory (firmware) or .elf; omit to only reset')
     ap.add_argument('--reset', choices=['none', 'and', 'serial'], default='none')
     ap.add_argument('--show', action='store_true', help="with '--reset serial': print the boot text of COM17")
     ap.add_argument('--port', default='COM14')
