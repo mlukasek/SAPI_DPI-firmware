@@ -10,6 +10,11 @@ Stav 2026-10-14. Karty v rámu se mění, před měřením ověřit.
   zálohy disku A: `/ZRMD/DPIBM.BIN`). Nově v rámu CGA-1V a MPH-1V (50h–57h).
   Nástroje proto s `--port COM18` (`cpm_run.py`, `xmodem_send.py`) a `--com COM18` (`load.py`).
   MPH-1V teď v rámu není.
+- **Pasti z 2026-10-15 večer:**
+  - Po krátkém vypnutí podpis ECMONu v RAM přežije a na 003Bh zůstane smetí (2, 4…): ECMON neukáže menu a zavede
+    jinou variantu (MFC bez karty stojí, „4“ skočí do adresáře z 8000h). Pomůže `load.py --reset serial --boot 3`.
+  - Tera Term otevřený na COM18 (nebo COM14) drží port: nástroje pak hlásí „Access is denied“.
+  - Na příkazovém řádku CP/M česká písmena nedojdou (BDOS `AND 7FH`), ani z klávesnice AND-1V.
 - **Konzole SAPI** je AND-1V s klávesnicí. Když je na COM17 (DSM-1V, 9600 Bd) otevřený terminál a SAPI se resetuje,
   ECMON spustí konzoli CP/M na COM17 místo AND-1V (ECMON se řídí signálem DCD z DSM-1V). Stačí, že port drží
   otevřený **jakýkoli program nebo skript** (DTR). Totéž udělá na asi 4 s ovladač **serenum** (horní filtr portu MOXA),
@@ -37,7 +42,8 @@ Stav 2026-10-14. Karty v rámu se mění, před měřením ověřit.
 | Pico na DPI-1L, druhý port | 2E8A:0009 MI_04 | COM18 | od kroku 19: linka emulované DSM-1 (`[card.dsm] backend=usb`) |
 | Debug Probe | 2E8A:000C | COM15 | firmware 2.3.1, UART Probe na DPI-1L nevyužijeme (GP0/GP1 = D0/D1) |
 | PicoROM `SAPI_P28-01` | 2E8A:000A | – | |
-| MOXA na DSM-1V kanál A (10h) | – | COM17 | 9600 Bd (do 2026-10-14 COM13); konzole SAPI je ale na AND-1V |
+| MOXA na DSM-1V kanál A (10h) | – | COM17 | 9600 Bd (do 2026-10-14 COM13); od 2026-10-15 večer DSM-1V venku, COM17 nikam nevede |
+| emulovaná DSM-1 na 10h (DPI, druhý USB port) | – | COM18 | 9600 Bd, DCD = port otevřený; `load.py --com COM18`, `cpm_run.py --port COM18` |
 
 ## PicoROM
 

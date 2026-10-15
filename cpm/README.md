@@ -17,8 +17,10 @@ DPI SDCARD [PC|SAPI]         kde je SD karta; do PC jako USB disk; zpět pro SAP
 - Jména na SD jsou v KOI-8čs2 (znaková sada SAPI). `DIR` je ukazuje česky.
 - **CCP převede příkazový řádek na velká písmena.** Soubory, které CP/M vytvoří na SD, mají proto velká jména.
   FAT na velikosti písmen při hledání nezáleží.
-- **Česká písmena v příkazu z COM17 nedojdou.** BIOS ECMON čte znaky z DSM-1V s `ANI 7FH`, takže ž (DAh) se změní
-  na Z. Z klávesnice AND-1V zatím nevyzkoušeno.
+- **Česká písmena na příkazovém řádku CP/M nedojdou nikdy,** ani z klávesnice AND-1V (Martin 2026-10-15): BDOS 2.2
+  při čtení řádku (funkce 10) maskuje každý znak `AND 7FH`, takže ž (DAh) je Z (5Ah). Na sériové konzoli to dělá
+  navíc i BIOS ECMONu (`DSMIN`, `ANI 7FH`). Proto DPI hledá jméno i bez diakritiky a velikosti písmen:
+  `DPI GET ZABA.TXT` najde `žába.txt` (viz [docs/funkce/repository.md](../docs/funkce/repository.md)).
 - GET zjistí velikost (SIZE) a přenese přesně tolik bajtů. CP/M soubor pak končí na hranici 128 B.
 
 ## Překlad
@@ -38,7 +40,8 @@ E:/SAPI_GIT/Tools/pasmo-0.5.3/pasmo.exe hello.asm hello.com         # nejmenší
    firmwarem kroku `11_zrd_write` (tag `kroky-01-21`, bus master zatím není v hlavním firmwaru):
    `zrdload ZRMD/SAPI_CPM_Martin_2019-10-07.bin`. Bad Apple je zálohovaný v
    `ZRMD/ZRD000.BIN`.
-2. Konzole CP/M na COM17: `python tools/load.py --reset serial`.
+2. Konzole CP/M na sériové lince: `python tools/load.py --reset serial` (fyzická DSM-1V na COM17), nebo s
+   `--com COM18` pro emulovanou DSM-1 na 10h (druhý USB port DPI). Ostatní nástroje pak s `--port COM18`.
 3. `python tools/xmodem_send.py cpm/dpi.com DPI.COM [--run]`. Napíše `DOCPM10 DPI.COM` a pošle soubor
    (součet, 128 B, 9 600 Bd, asi 1,2 KB/s).
 4. Příkazy CP/M z PC: `python tools/cpm_run.py "DPI INFO" "DPI DIR"`. Česká písmena píše jako KOI-8čs2.

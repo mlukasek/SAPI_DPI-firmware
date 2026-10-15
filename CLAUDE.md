@@ -89,6 +89,11 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
 - **2026-10-15 kolize portů:** `[bench]` v `DPI.INI` (na pracovišti JPR-1V 00-02, DSM-1V 10-17, ZRD-1V 60-63,
   RAM-1V 63 zápis), kontrola v `devio_map` (`devio_card`/`cards_port_check`), konzole `ports`. Porty v `[bench]`
   vždy hex. **Nová karta: v `cards_init` přes `card("jméno", init)`, ať se kontroluje.**
+- **2026-10-15 večer, Martin u SAPI:** DSM-1V i ZRD-1V jsou venku, přibyly CGA-1V a MPH-1V. Na 10h emulovaná DSM-1
+  (konzole COM18: nástroje s `--com COM18` / `--port COM18`), na 60h emulovaná ZRD-1V (`/RAMDISK/RD68.BIN` = Bad
+  Apple, `RD60.BIN` = záloha disku A:). Bad Apple z emulace plynule, hudba sedí. `[bench] ports=JPR-1V:00-02,
+  MPH-1V:50-57`, `write=RAM-1V:63`. Po krátkém vypnutí ECMON zavádí smetí z 003Bh: `load.py --boot 3` (nebo 1).
+  BDOS 2.2 maskuje příkazový řádek na 7 bitů: úkoly hledání bez diakritiky a texty chyb v `DPI.COM`.
 - **Další** (pořadí v `docs/plan_faze2.md`): `[bench]`, `[bus] dram`, karty na skutečných adresách, bus master
   v hlavním firmwaru. z88dk: `E:\SAPI_GIT\Tools\z88dk`, v2.4.
 - **Vyřešeno:** „zatuhnutí“ nad portem 11h po resetu = konzole CP/M na DSM-1V, když je COM17 otevřený (DCD).

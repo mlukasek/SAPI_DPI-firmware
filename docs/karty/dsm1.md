@@ -43,7 +43,9 @@ baud_b=115200
 backend_b=telnet:2323   ; USB má jen jeden kanál
 ```
 
-Na pracovišti je fyzická DSM-1V na 10h a 14h, emulace proto zatím na 18h a 1Ch. Až Martin kartu vyndá, stačí
+**2026-10-15 večer Martin fyzickou DSM-1V vyndal a emulovaná DSM-1 běží na 10h:** konzole ECMONu a CP/M na COM18
+(DCD = terminál otevřený), XMODEM přes konzoli, kazeta TOOL 80 30/30 bloků (`docs/mereni.md`). Předtím byla
+fyzická DSM-1V na 10h a 14h a emulace na 18h a 1Ch. Při změně stačí
 `base=10h` (konzole ECMON, DCD podle terminálu) a `base_b=14h`.
 
 ## Kazeta DSM-1 (19b)
@@ -87,6 +89,7 @@ Na pracovišti je fyzická DSM-1V na 10h a 14h, emulace proto zatím na 18h a 1C
 | Zkouška | Výsledek |
 |---|---|
 | Windows | nový port **COM18** (MI_04), konzole dál COM14 |
+| DSM-1 na 10h jako konzole ECMONu (DSM-1V venku), COM18 | ECMON a CP/M na COM18 („CON: … (DSM1.1)“), výpisy 3× shodné, XMODEM `TAPET.COM` 17 KB, kazeta: zápis a přehrání 3 bloků, TOOL 80 30/30 součtů MIKOS |
 | DSM-1 na 18h, 9600 Bd, USB, program `DSMT` pod CP/M | modem 10h (DCD aktivní), UART 7Fh, pozdrav došel, 224 znaků ozvěnou beze změny (asi 540 znaků/s tam i zpět) |
 | DSM-1V B na 1Ch, 115200 Bd, telnet 2323 | vyjednání `FF FB 01 FF FB 03`, 416 znaků ozvěnou beze změny (asi 3900 znaků/s) |
 | DSM-1V A (USB) a B (telnet) zároveň | oba kanály v pořádku |

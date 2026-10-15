@@ -14,7 +14,7 @@ průběžně) tak na SD kartu skoro nečeká.
 | +3 | A16–A21 (b0–5) | ZRD-1V: FFh do A16–A21 |
 
 - **ZRD-1V:** /RES nic nenuluje. Zámek zápisu rev 2.1 se neemuluje (Martin má rev 1.1).
-- **ZRMD-1:** /RES nuluje registr +3, zápis podle přepínačů S1–S4 po 1 MB (`write_enable`). RTC na 70h zatím ne.
+- **ZRMD-1:** /RES nuluje registr +3, zápis podle přepínačů S1–S4 po 1 MB (`write_enable`). Hodiny RTC ZRMD-1 na 70h jsou samostatně v `[card.rtc]` ([rtc.md](rtc.md)).
 
 ## Cache a předčítání (`common/ramdisk.c`)
 
