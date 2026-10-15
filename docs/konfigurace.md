@@ -93,13 +93,17 @@ type=ZRD-1V
 base=60h
 image=/RAMDISK/RD.BIN   ; 4 MB, vytvoří se (E5h), když chybí
 
-[card.rtc]              ; zatím jen návrh
-type=ZRMD-1-RTC
+[time]                  ; systémový čas DPI (krok 21, 21_rtc/README.md)
+ntp=pool.ntp.org        ; off = bez NTP
+tz=CET-1CEST,M3.5.0,M10.5.0/3
+
+[card.rtc]              ; hodiny RTC 72421 ze ZRMD-1 (krok 21)
+type=ZRMD-1             ; nebo RTC-72421
 base=70h
-time=ntp
 ```
 
-Skutečně hotové jsou `[card.dpp]`, `[card.ide]`, `[pmd32]`, `[card.dsm]` a `[card.zrd]` (kroky 17–20). Každá karta má pevné
+Skutečně hotové jsou `[card.dpp]`, `[card.ide]`, `[pmd32]`, `[card.dsm]`, `[card.zrd]`, `[time]` a `[card.rtc]`
+(kroky 17–21). Každá karta má pevné
 jméno sekce. `[bench]` (kontrola kolizí s fyzickými kartami) zatím není.
 
 ### Pravidla

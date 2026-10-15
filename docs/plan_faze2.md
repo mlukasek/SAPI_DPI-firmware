@@ -26,7 +26,8 @@
 | 19_dsm1, část 19a | hotovo 2026-10-15: DSM-1 / DSM-1V (`common/dsm1`), PC strana přes druhý COM port USB (COM18) nebo telnet/raw TCP po Wi-Fi (`common/tcpser`), DCD podle připojení; ozvěna ze CP/M na 18h a 1Ch bez chyby |
 | 19_dsm1, část 19b | hotovo 2026-10-15: kazeta DSM-1 (`common/tape`, formát `.DTP` „bajty s mezerami“), `tools/tape.py` (WAV ↔ DTP, nahrávky z archivu bez chyby); přehrání TOOL 80 do Z80 30/30 bloků, nahrávání ověřeno. MIKOS zatím netestován (DSM-1V v rámu na 10h) |
 | 20_ramdisk | hotovo 2026-10-15: ZRD-1V / ZRMD-1 (`common/ramdisk`), obraz 4 MB na SD, cache 48 × 4 KB s předčítáním a zpožděným zápisem; na 68h: 4 MB součty shodné, 1 MB sekvenčně 1 chybějící blok, plná rychlost `INIR`. Na 60h po přepojení fyzické ZRD-1V (Bad Apple, boot CP/M). |
-| **21+** | RTC ZRMD-1 (70–7Fh, NTP), `[bench]`, `[bus] dram` v `DPI.INI` |
+| 21_rtc | hotovo 2026-10-15: hodiny RTC 72421 ze ZRMD-1 na 70h (`common/rtc72421`), systémový čas DPI (`common/systime`: AON timer, pásmo `[time] tz`) z NTP (`common/ntp`); stejný čas pro Unicard GETTIME a časy souborů. `RTC421.COM` J. Bíby ukazuje čas. |
+| **22+** | `[bench]` (kontrola kolizí portů), `[bus] dram`, další karty podle `emulace_karet.md` |
 
 Rozhodnutí Martina 2026-10-15:
 - Repository API **kompatibilní s Unicardem NOBOMI** (`unicard-mk3b` včetně větve `net-bombernet`), ale **ne klon**:

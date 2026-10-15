@@ -15,6 +15,8 @@
 #include "dsm1.h"
 #include "tape.h"
 #include "ramdisk.h"
+#include "systime.h"
+#include "rtc72421.h"
 #include "cards.h"
 
 #define PMD_SECTION "pmd32"
@@ -112,6 +114,7 @@ void cards_init(void) {
     ide1_init();
     dsm1_init();
     ramdisk_init();
+    rtc72421_init();
 }
 
 void cards_poll(void) {
@@ -119,6 +122,8 @@ void cards_poll(void) {
     ide_disk_poll();
     dsm1_poll();
     ramdisk_poll();
+    systime_poll();             // the RTC card reads the system time
+    rtc72421_poll();
 }
 
 void cards_reset(void) {
@@ -134,6 +139,7 @@ void cards_print(void) {
     dsm1_print();
     tape_print();
     ramdisk_print();
+    rtc72421_print();
     if (pmd_on) {
         printf("PMD32-SD on %s\n", pmd_where);
         pmd32_print();

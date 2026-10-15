@@ -105,8 +105,23 @@ target_sources(dpi_cards INTERFACE
     ${CMAKE_CURRENT_LIST_DIR}/tcpser.c     # a serial line over TCP (telnet, raw) for the cards
     ${CMAKE_CURRENT_LIST_DIR}/tape.c       # DSM-1 cassette: .DTP tapes on the SD card
     ${CMAKE_CURRENT_LIST_DIR}/ramdisk.c    # ZRD-1V / ZRMD-1 RAM disk: image + 4 KB block cache, read-ahead
+    ${CMAKE_CURRENT_LIST_DIR}/systime.c    # system time: AON timer (UTC), time zone, published for core 1
+    ${CMAKE_CURRENT_LIST_DIR}/rtc72421.c   # RTC 72421 of the ZRMD-1, DPI.INI [card.rtc]
 )
 target_link_libraries(dpi_cards INTERFACE
     dpi_net
     dpi_usb                # dsm1.c: the second USB serial port
+    pico_aon_timer         # systime.c
+)
+
+# NTP (from step 21): the system time from a server. The step's lwipopts.h needs SNTP_SERVER_DNS and
+# SNTP_SET_SYSTEM_TIME_US(sec, us) -> ntp_set_time(), see 21_rtc/lwipopts.h.
+#   target_link_libraries(<step> dpi_ntp)
+add_library(dpi_ntp INTERFACE)
+target_sources(dpi_ntp INTERFACE
+    ${CMAKE_CURRENT_LIST_DIR}/ntp.c        # lwIP SNTP -> systime, DPI.INI [time] ntp
+)
+target_link_libraries(dpi_ntp INTERFACE
+    dpi_cards
+    pico_lwip_sntp
 )

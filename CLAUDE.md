@@ -67,7 +67,10 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
     MIKOS otestovat, až Martin vyndá DSM-1V (pak `[card.dsm] base=10h`).
   - `20_ramdisk`: ZRD-1V / ZRMD-1 (`common/ramdisk`, cache 48 × 4 KB, předčítání), na pracovišti 68h, obraz
     `/RAMDISK/RD68.BIN`. Test `work/zrdtest/zrdt.c`. Konzole `zrd`, `loop`. **`stats` zastaví hlavní smyčku na 1 s.**
-- **Další:** 21+ (RTC ZRMD-1, pořadí v `docs/plan_faze2.md`), `[bench]`, `[bus] dram`. z88dk: `E:\SAPI_GIT\Tools\z88dk`, v2.4.
+  - `21_rtc`: RTC 72421 ze ZRMD-1 na 70h (`common/rtc72421`), systémový čas (`common/systime`, AON timer v UTC,
+    `[time] tz`) z NTP (`common/ntp`, knihovna `dpi_ntp`, SNTP v `lwipopts.h` kroku). Konzole `time [set|sync|rtc]`.
+    Test `work/rtctest/rtct.c`, `RTC421.COM` z `SAPIemu/media/pmd32sd/b_rtc_zdp_zrmd.8sd`.
+- **Další:** 22+ (pořadí v `docs/plan_faze2.md`), `[bench]`, `[bus] dram`. z88dk: `E:\SAPI_GIT\Tools\z88dk`, v2.4.
 - **Vyřešeno:** „zatuhnutí“ nad portem 11h po resetu = konzole CP/M na DSM-1V, když je COM17 otevřený (DCD).
   Skripty musí COM17 zavřít před resetem SAPI. COM17 na asi 4 s otevře i neznámý program na PC, když se Pico
   znovu připojí k USB (ovladač serenum, po nahrání firmwaru). Nahrávat proto přes `tools/load.py`
@@ -88,8 +91,8 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
   - `dpi_net`: `ini`, `wifi`, `net` (TCP/DNS 80–89h), `netgame` (NET A0–A9h), `config` (`/DPI/DPI.INI`);
   - `dpi_usb`: `usb` (konzole + SD karta jako USB disk + reset, vlastní `usb/tusb_config.h`);
   - `dpi_cards`: emulované karty, `i8255`, `pmd32`, `dpp1`, `ide_disk`, `ide1`, `dsm1`, `tcpser`, `tape`, `ramdisk`,
-    `cards`.
-  Nejnovější krok se vším je `20_ramdisk`. Nový krok = kopie posledního.
+    `systime`, `rtc72421`, `cards`; `dpi_ntp`: `ntp`.
+  Nejnovější krok se vším je `21_rtc`. Nový krok = kopie posledního.
 - `lib/no-OS-FatFS`: git submodul (microSD, FatFs). Po klonování `git submodule update --init`.
 - `z80/`: testovací ROM (pasmo). `tools/`: skripty na PC.
 - `docs/`: `plan.md` (fáze 1), `plan_faze2.md`, `mereni.md`, `casovani.md`, `pracoviste.md`, `porty.md` (mapa portů

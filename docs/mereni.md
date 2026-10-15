@@ -658,3 +658,23 @@ nedotčený). Test `work/zrdtest/zrdt.c` (z88dk, stránky jako Bad Apple: 62h, 6
   vypadalo 10× pomalejší (13 000 čtení/s místo 157 000).
 - Test `ZRDT S` přerušený časovým limitem `cpm_run` (400 s) a pak přepsaný dalším příkazem skončil zamrznutím Z80
   a přepsanou RAM (ECMON pak ukázal menu, volba 3 přes COM17).
+
+## 2026-10-15: hodiny RTC 72421 (ZRMD-1) a čas z NTP (21_rtc)
+
+`common/systime` (AON timer v UTC, pásmo `CET-1CEST,M3.5.0,M10.5.0/3`), `common/ntp` (lwIP SNTP, `pool.ntp.org`),
+`common/rtc72421` na 70h–7Fh.
+- **NTP:** odpověď 9 s po startu DPI (Wi-Fi se připojí dřív). Konzole `time` proti hodinám PC: 18:51:08,838 proti
+  18:51:08,909 (rozdíl je zpoždění konzole a Pythonu). Pásmo UTC+2, pro 1.1.2027 UTC+1.
+- **`RTC421.COM`** J. Bíby (z `SAPIemu/media/pmd32sd/b_rtc_zdp_zrmd.8sd`, poslán XMODEMem): vypisuje čas shodný s PC,
+  den W + 1.
+- **`RTCT T`** (`work/rtctest/rtct.c`): příznak IRQ s periodou 1 s nastává každou sekundu, mezi nimi asi 13 300 čtení
+  CD (asi 75 µs na čtení v C). HOLD: sekundy 50, po dvou příznacích 50, po uvolnění 52. Nastavení postupem
+  `RTC421.COM` (RESET, 24 h, STOP, HOLD, 13 číslic, HOLD 0, STOP 0) na 26-12-31 23:59:58 W4, po 3 příznacích
+  27-01-01 00:00:01 W5. 12 h: 12:00:01 bez PM. STOP na 2 příznaky: čas stojí. 30s ADJ z :40 na celou minutu.
+- **Chyba nalezená testem:** bez NTP se do systémového času přenesla už první změna (RESET nuluje sekundy), a celé
+  nastavení pak zůstalo jen jako posun karty (+6 671 214 s). Oprava: přenos až 2 s po poslední změně, bez HOLD a
+  STOP. Pak se systémový čas nastavil na 1.1.2027.
+- **Unicard SETTIME** (`repo 61 0C 22 00`): `systime` změnu AON timeru poznal (zdroj „SAPI“), karta RTC i GETTIME
+  12:34:00; `time sync` vrátil čas z NTP do 7 s.
+- AON timer přežije nahrání firmwaru (reset Pico přes SWD): po restartu čas běžel dál.
+- Časy souborů na SD (FatFs): `DPI.INI` a `LOG.TXT` zapsané v 18:57 mají v adresáři 18:57.

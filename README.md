@@ -71,7 +71,7 @@ Licence: GPLv3 (`LICENSE`), stejně jako hardware. Kód převzatý z Unicardu (G
   `16_usb/README.md`). „Vysunout“ ve Windows odpojí celé zařízení i s konzolí, pomůže přepojení kabelu.
   **Od kroku 19** navíc druhý COM port (u autora COM18) pro linku emulované DSM-1 (`19_dsm1/README.md`).
 - **Emulované karty** (od kroku 17): DPP-1, IDE-1, PMD32-SD a DSM-1 / DSM-1V se zapínají sekcemi v `/DPI/DPI.INI`
-  (`[card.dpp]`, `[card.ide]`, `[pmd32]`, `[card.dsm]`, `[card.zrd]`), u RAM disku i ZRD-1V / ZRMD-1. **Po nahrání firmwaru resetovat i SAPI**
+  (`[card.dpp]`, `[card.ide]`, `[pmd32]`, `[card.dsm]`, `[card.zrd]`, `[card.rtc]`, `[time]`), u RAM disku i ZRD-1V / ZRMD-1. **Po nahrání firmwaru resetovat i SAPI**
   (`load.py --reset …`), jinak emulované 8255 ztratí nastavení, které BIOS dělá jen při startu.
 - **Debug Probe (SWD):** ve VS Code „Run“ nebo F5, přes OpenOCD a Cortex-Debug. UART z Debug Probe na DPI-1L použít
   nejde, protože GP0/GP1 jsou datová sběrnice D0/D1. Konzole proto běží vždy přes USB (virtuální COM port Pico).
@@ -105,7 +105,8 @@ Licence: GPLv3 (`LICENSE`), stejně jako hardware. Kód převzatý z Unicardu (G
 | 18_ide1 | IDE-1: disk IDE (B:, C:) z obrazu na SD, PMD32-SD i na IDE-1 | ověřeno v SAPI |
 | 19_dsm1 | DSM-1 / DSM-1V: sériový kanál na druhém COM portu USB nebo přes telnet, kazeta `.DTP` (`tools/tape.py`) | ověřeno v SAPI |
 | 20_ramdisk | RAM disk ZRD-1V / ZRMD-1 z obrazu na SD, cache s předčítáním | ověřeno v SAPI (na 68h) |
-| 21+ | RTC ze ZRMD-1, kontrola kolizí portů, pořadí v `docs/plan_faze2.md` | **další na řadě** |
+| 21_rtc | hodiny RTC 72421 ze ZRMD-1, systémový čas z NTP (i pro Unicard a soubory) | ověřeno v SAPI (`RTC421.COM`) |
+| 22+ | kontrola kolizí portů, další karty, pořadí v `docs/plan_faze2.md` | **další na řadě** |
 
 ## Poznámky
 
