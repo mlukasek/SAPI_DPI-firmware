@@ -33,3 +33,12 @@ target_link_libraries(dpi_devio INTERFACE
     hardware_dma
     pico_multicore
 )
+
+# Repository API, Unicard-compatible interface (from step 13c), on top of devio.
+#   target_link_libraries(<step> dpi_repo)
+add_library(dpi_repo INTERFACE)
+target_sources(dpi_repo INTERFACE ${CMAKE_CURRENT_LIST_DIR}/repo.c)
+target_link_libraries(dpi_repo INTERFACE
+    dpi_devio
+    pico_aon_timer
+)

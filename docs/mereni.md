@@ -340,3 +340,14 @@ PIO + DMA tabulka 256 portů + jádro 1, testovací zařízení IN B0h = číta�
 - **`slow 200000`** (obsluha čeká 200 ms): watchdog odpověděl 233× (FFh), špatných ozvěn 231 (= ty FFh), Z80 jede asi
   7 čtení/s. Po `slow 0`: `test 100000` opět 0 chyb.
 - **CP/M s namapovaným B0h/B1h:** 01h 12 895 čtení/s, Saleae 1 947 /IOR po 616 ns, 0 s RDY.
+
+## 2026-10-15: jádro Repository API (13c_repo_core)
+
+`common/repo` na B0h/B1h nad `devio`, bez SD.
+- **Konzole DPI (`repo`, `rin`, `rout`):** RESET `00 00 00 00`; REVD `02 06 04 00` + `00 01 44 01`; REV `DPI-1L v0.1`
+  + 0Dh; INFO 16 B (`01 01 04 01 …`); INTCALLER `00`; SHASCII a 7Fh `80 xx 01 00` (chyba 1); RTCSETD 15. 10. 2026,
+  RTCSETT 12:34:56 a čtení zpět sedí; RTCSETD 31. 2. → chyba 2; STSR jen přetočí ukazatel; 5. čtení dat po REVD
+  → 00 a chyba 4.
+- **Z80, `z80/repotest.bin` z PicoROM:** 78 bajtů zapsaných na BFh přesně podle tabulky, `status`: 78 čtení obslouženo
+  jádrem 1, 16 zápisů (10 příkazů + 6 parametrů), watchdog 0×, přetečení snifferu 0.
+- Po testu ECMON zpět, CP/M na AND-1V, 01h 12 895 čtení/s.

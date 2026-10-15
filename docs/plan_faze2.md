@@ -12,7 +12,8 @@
 | Rozbor Unicard a karet | hotovo 2026-10-15: [unicard.md](unicard.md), [unicard_mzpico.md](unicard_mzpico.md), [emulace_karet.md](emulace_karet.md), návrh [konfigurace.md](konfigurace.md) |
 | 13a_rdy_timing | hotovo 2026-10-15: RDY musí být v L do 320 ns po sestupu /IOR (v čase PIO 270 ns) |
 | 13b_devio | hotovo 2026-10-15: `common/devio`, PIO + DMA tabulka, RDY 136–160 ns po /IOR, jádro 1 odpoví do 0,66 µs, watchdog, 100 000 ozvěn bez chyby, CP/M nedotčené |
-| **13c–13e** | **další**: 13c jádro Repository API bez SD (stav, parametry, RESET, STSR, REV, REVD, INFO) + příkazy konzole DPI, 13d soubory přes jádro 0, 13e `DPI.COM` pod CP/M |
+| 13c_repo_core | hotovo 2026-10-15: `common/repo` (stav, parametry, RESET, STSR, STORNO, REV, REVD, BOOT, INTCALLER, RTC 60–63, INFO), konzole `repo`, Z80 `repotest.bin` |
+| **13d–13e** | **další**: 13d soubory a adresáře přes jádro 0 (FatFs, KOI-8čs2, skrytý `SECRET.INI`, cache), 13e `DPI.COM` pod CP/M |
 | 14_net | TCP/DNS 80–89 a NET A0–A9 (relay `tcp` nebo `ws`) |
 | 15_config | `DPI.INI` podle domluveného `konfigurace.md` |
 | 16+ | emulace karet, propojky v BM: PMD32-SD/DPP-1 (28–2Fh), IDE-1 (58–5Fh), DSM-1 telnet, RTC ZRMD-1 (70–7Fh), RAM disk 60h |
