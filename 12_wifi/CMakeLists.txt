@@ -31,9 +31,11 @@ pico_sdk_init()
 
 # shared modules of the DPI firmware (phase 2)
 add_subdirectory(${CMAKE_CURRENT_LIST_DIR}/../common common)
+add_subdirectory(${CMAKE_CURRENT_LIST_DIR}/../lib/no-OS-FatFS/src no-OS-FatFS)
 
 add_executable(wifi
     main.c
+    hw_config.c            # microSD on SPI1 (from step 07)
 )
 
 pico_set_program_name(wifi "DPI wifi")
@@ -48,6 +50,7 @@ target_link_libraries(wifi
     hardware_gpio
     dpi_common             # ../common: dpi_bus, sniffer, console, bm
     pico_cyw43_arch_lwip_threadsafe_background   # Wi-Fi with the lwIP network stack running in the background
+    no-OS-FatFS-SD-SDIO-SPI-RPi-Pico   # FatFs + SD card driver (lib/no-OS-FatFS), for DPI.INI
 )
 
 # besides .elf also produce .uf2 (drag-and-drop flashing) and .bin/.hex
