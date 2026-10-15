@@ -9,6 +9,7 @@
 | [funkce/sit.md](funkce/sit.md) | Wi-Fi, TCP/DNS (80h–89h), NET (A0h–A9h, síťová hra přes relay) |
 | [funkce/konfigurace.md](funkce/konfigurace.md) | `/DPI/DPI.INI`, `SECRET.INI`, `LOG.TXT`, GETCONFIG/SETCONFIG |
 | [funkce/usb.md](funkce/usb.md) | USB zařízení: konzole, SD karta jako USB disk pro PC, druhý COM port |
+| [funkce/zrd_bm.md](funkce/zrd_bm.md) | bus master: záloha a nahrání fyzické ZRD-1V (SD, `.bin`, `.hex`, PC) |
 
 ## Emulované karty
 

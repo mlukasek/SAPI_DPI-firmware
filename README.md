@@ -53,6 +53,13 @@ beze změny. Propojky JP1/JP2 na DPI-1L zůstávají v poloze BM (software SAPI 
 
 Porty jdou v `DPI.INI` přesunout, když v rámu sedí skutečná karta stejného typu.
 
+### Záloha skutečného RAM disku
+
+- DPI převezme sběrnici (bus master) a přečte nebo zapíše **fyzickou ZRD-1V / ZRMD-1** v rámu, zatímco CP/M
+  i emulované karty běží dál: 4 MB na SD kartu za 7 s binárně nebo za 12 s jako **Intel HEX** (záznam 04 po
+  64 KB, stejný formát jako obrazy autora), zpět s ověřením, porovnání se souborem. Do PC přes USB disk nebo po
+  konzoli (`tools/zrd.py`). Popis v [docs/funkce/zrd_bm.md](docs/funkce/zrd_bm.md).
+
 ### Další
 
 - **SD karta jako USB disk:** na pokyn z konzole nebo ze SAPI (`DPI SDCARD PC`) se microSD na chvíli „půjčí“ do
@@ -181,6 +188,8 @@ DSM-1. Terminál (Tera Term, PuTTY) nebo `python tools/dpi_console.py "příkaz"
 | `zrd [flush]` | RAM disk: cache, čekání Z80, zápis změn na SD |
 | `ngame` | síťová hra NET: relay, spojení, místnost |
 | `repo <cmd> [p …]`, `rdir`, `rget` … | příkazy Repository API z konzole (testy) |
+| `zrdhw`, `zrdsave`, `zrdload`, `zrdverify` | fyzická ZRD-1V: záloha a nahrání (`.bin`, `.hex` na SD), porovnání |
+| `bmin`, `bmout` | jeden cyklus bus masteru na portu (třeba stav fyzické karty) |
 | `pins`, `rtl`, `status`, `stats`, `loop` | piny sběrnice, reset SAPI, počítadla, časy hlavní smyčky |
 
 ## Struktura repozitáře
@@ -188,7 +197,7 @@ DSM-1. Terminál (Tera Term, PuTTY) nebo `python tools/dpi_console.py "příkaz"
 | Složka | Obsah |
 |---|---|
 | `firmware/` | hlavní program (`main.c`, konzole), sestavení (CMake), nastavení VS Code |
-| `common/` | moduly: sběrnice (`dpi_bus`, `devio`, PIO), Repository API (`repo`, `repo_fs`), síť (`wifi`, `net`, `netgame`, `ntp`), karty (`cards`, `dpp1`, `pmd32`, `ide1`, `dsm1`, `dsp1`, `tape`, `ramdisk`, `rtc72421`, `rtc1`, `rpd1`), `config`, `usb`, `systime` |
+| `common/` | moduly: sběrnice (`dpi_bus`, `devio`, PIO), Repository API (`repo`, `repo_fs`), síť (`wifi`, `net`, `netgame`, `ntp`), karty (`cards`, `dpp1`, `pmd32`, `ide1`, `dsm1`, `dsp1`, `tape`, `ramdisk`, `rtc72421`, `rtc1`, `rpd1`), `config`, `usb`, `systime`, bus master `bm`, `zrd`, `zrdhw` |
 | `lib/no-OS-FatFS/` | knihovna FatFs pro SD kartu (git submodul) |
 | `cpm/` | `DPI.COM` pro CP/M (z88dk) |
 | `tests/z80/` | testy emulace pro CP/M (z88dk) |
@@ -208,13 +217,13 @@ DSM-1. Terminál (Tera Term, PuTTY) nebo `python tools/dpi_console.py "příkaz"
 | `net_peer.py` | druhý hráč NET na PC (test síťové hry) |
 | `rom.py` | PicoROM: ECMON nebo testovací ROM do patice ROM na JPR-1V |
 | `logic_capture.py`, `*_timing.py` | záznam a vyhodnocení analyzátoru Saleae Logic |
-| `zrd.py`, `sdput.py` | ZRD-1V ↔ PC a soubor na SD (pro firmware vývojových kroků 10–12) |
+| `zrd.py` | fyzická ZRD-1V ↔ PC po konzoli (`.bin`, `.hex`), porovnání obrazů |
+| `sdput.py` | soubor na SD po konzoli (pro firmware vývojového kroku 12) |
 
 ## Plány
 
 - Kontrola kolizí portů s fyzickými kartami v rámu (`[bench]` v `DPI.INI`).
 - Nastavení pro sestavy s DRAM, kde procesor nesmí čekat dlouho (`[bus] dram`).
-- Bus master v hlavním firmwaru: záloha a nahrání skutečné ZRD-1V na SD a do PC (zatím jen ve vývojových krocích).
 - Další karty podle [docs/emulace_karet.md](docs/emulace_karet.md): RMD-1, RKD-1, tiskárna LST: … (FDC-1 a MFC-1A ne: potřebují DMA)
 - Webové rozhraní pro stav, obrazy a konfiguraci.
 - Podrobný plán a otevřené otázky: [docs/plan_faze2.md](docs/plan_faze2.md).

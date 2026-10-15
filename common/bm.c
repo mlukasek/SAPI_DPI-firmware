@@ -29,6 +29,17 @@ static uint32_t cycles_per_us, setup_c, strobe_c, hold_c, timeout_c;
 static uint32_t irq_state, t_start, t_grant, t_free;
 static bm_times_t last;
 
+void __attribute__((weak)) bm_bus_taken(void) {
+}
+
+void __attribute__((weak)) bm_bus_giving_back(void) {
+}
+
+bool __attribute__((weak)) bm_port_emulated(uint8_t port) {
+    (void)port;
+    return false;
+}
+
 static inline uint32_t cycles(void) {
     return m33_hw->dwt_cyccnt;
 }
@@ -80,6 +91,7 @@ const char *__not_in_flash_func(bm_begin)(void) {
         }
     }
     t_grant = cycles();
+    bm_bus_taken();                                  // devio: core 1 paused, D0-D7 to us
     // rule 3: first the strobes as outputs at H, then the address lines
     gpio_set_mask(STROBE_MASK);
     gpio_set_dir_out_masked(STROBE_MASK);
@@ -113,6 +125,7 @@ const char *__not_in_flash_func(bm_end)(void) {
     // rule 4: release everything we drove (pull-ups keep /IOR, /IOW high), only then /HOLD
     gpio_set_dir_in_masked(ADDR_MASK | DATA_MASK | STROBE_MASK);
     gpio_put_masked(ADDR_MASK | DATA_MASK | STROBE_MASK, 0);   // output values back to 0 as everywhere else
+    bm_bus_giving_back();                            // devio: D0-D7 back, our cycles gone, core 1 runs
     t_free = cycles();
     gpio_set_dir(DPI_PIN_INT_HOLD, GPIO_IN);
     const char *err = NULL;

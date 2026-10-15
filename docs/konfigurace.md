@@ -50,6 +50,8 @@ dram=0                  ; 1 = v sestavě je DRAM s refreshem ze Z80 (RAM-1, RAM-
                         ;     delší operace na pozadí (bit 6 IN_PROGRESS), viz unicard.md §1
                         ; 0 = jen SRAM (RAM-1V a moderní karty): WAIT do dokončení jako originál Unicard
 
+; zrd_port=60h          ; fyzická ZRD-1V pro zálohu bus masterem (funkce/zrd_bm.md)
+
 [repo]                  ; Repository API (Unicard)
 enable=1
 port=B0h                ; blok 4 portů B0-B3h

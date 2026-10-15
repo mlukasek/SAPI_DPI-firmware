@@ -731,3 +731,23 @@ kanály na raw TCP 2325 a 2326.
   byly. XMODEM je přepsal stejnými soubory a po testu jsem je smazal. Obnoveno: kopie ze SAPIemu a z diskety jsou
   bajt po bajtu shodné s originály v obrazu `SAPI_CPM_Martin_2019-10-07.bin` (adresář na 8000h). Příště nejdřív
   `DIR` a testy na disku B: (RPD-1, `RPDTEST.8SD`).
+
+## 2026-10-15: bus master v hlavním firmwaru, záloha fyzické ZRD-1V (common/zrdhw)
+
+Fyzická ZRD-1V na 60h, JP1/JP2 v BM, CP/M běží (volba 3), emulované karty zapnuté. `devio` při relaci zastaví jádro 1
+a půjčí D0–D7 (`bm_bus_taken`, `bm_bus_giving_back`).
+- `bmin 10` = F0h, `bmin 11` = 7Fh (DSM-1V, COM17 zavřený). Sledování registrů 60–63h z jádra 1 od startu: 41 858
+  přístupů Z80, 61h 80, 62h FF, 63h 00.
+- Relace 4 KB: /HOLD → /HLDA 440–1212 ns, sběrnice držená 4044–4047 µs, uvolnění 336–416 ns.
+- `zrdverify` proti `ZRMD/SAPI_CPM_Martin_2019-10-07.bin`: 45 259 rozdílů, první na 81C1h (adresář; systém
+  0000–7FFFh shodný), 7268 ms.
+- `zrdsave /ZRMD/DPIBM.BIN` 6732 ms, `DPIBM.HEX` 11 722 ms (10 093 645 B), oba CRC32 9621B625; `zrdverify` proti
+  nim 0 rozdílů (7273 ms, 13 235 ms). Na PC: HEX = BIN, 64 záznamů 04, 131 072 záznamů po 32 B, CRLF, první řádky
+  stejné jako `SAPI-karty/ZRMD-1/SW/SAPI_CPM_Martin_2019-10-07.hex`.
+- Zápis: 4 KB z 000000h na 3FE000h (4081 bajtů jinak), ověřeno, původní obsah vrácen, celý disk pak 0 rozdílů proti
+  `DPIBM.BIN`.
+- `zrdload ZRMD/DPIBM.HEX` (4 MB, stejný obsah, se zpětným čtením) 19 135 ms; CP/M potom `DIR` v pořádku.
+- `tools/zrd.py dump` 64 KB do `.bin` i `.hex` 1,2 s (53 KB/s), `load` `.hex` 1,9 s (33 KB/s), 0 opakování.
+- Výsledek úlohy se vypíše na konzoli, i když tam nikdo není: proto ho `zrdhw` ukáže znovu („last job“).
+- Na SD zůstaly soubory testu: `/ZRMD/DPIBM.BIN`, `DPIBM.HEX` (záloha disku A: z 2026-10-15 21:41), `T64.BIN`,
+  `T_A.BIN`, `T_B.BIN`.

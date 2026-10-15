@@ -82,6 +82,10 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
 - **2026-10-15 RTC-1 a DSP-1** (`common/rtc1`, `common/dsp1`, `docs/karty/rtc1.md`, `dsp1.md`): `RTCZ.COM` a XMODEM
   programy J. Bíby ověřené, `tools/xmodem_tcp.py`. Pracovní data (disk A:, obrazy na SD)
   smím při testech přepsat, Martin: „jen si řekni, obnovím to“. Vždy říct, co se změnilo.
+- **2026-10-15 bus master v hlavním firmwaru** (`common/zrdhw`, `docs/funkce/zrd_bm.md`): `zrdsave`/`zrdload`/
+  `zrdverify` `.bin` i `.hex` (04 po 64 KB), `zrddump`/`zrdput` pro `tools/zrd.py`, `bmin`/`bmout` (load.py je
+  zase používá na DCD). `devio` půjčuje D0–D7 přes slabé funkce `bm_bus_taken`/`bm_bus_giving_back`.
+  Záloha disku A: na SD `/ZRMD/DPIBM.BIN` a `.HEX` (2026-10-15).
 - **Další** (pořadí v `docs/plan_faze2.md`): `[bench]`, `[bus] dram`, karty na skutečných adresách, bus master
   v hlavním firmwaru. z88dk: `E:\SAPI_GIT\Tools\z88dk`, v2.4.
 - **Vyřešeno:** „zatuhnutí“ nad portem 11h po resetu = konzole CP/M na DSM-1V, když je COM17 otevřený (DCD).
@@ -105,7 +109,7 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
   - `dpi_net`: `ini`, `wifi`, `net` (TCP/DNS 80–89h), `netgame` (NET A0–A9h), `config` (`/DPI/DPI.INI`);
   - `dpi_usb`: `usb` (konzole + SD karta jako USB disk + reset, vlastní `usb/tusb_config.h`);
   - `dpi_cards`: emulované karty, `i8255`, `pmd32`, `dpp1`, `ide_disk`, `ide1`, `dsm1`, `tcpser`, `tape`, `ramdisk`,
-    `systime`, `rtc72421`, `rpd1`, `rtc1`, `dsp1`, `cards`; `dpi_ntp`: `ntp`.
+    `systime`, `rtc72421`, `rpd1`, `rtc1`, `dsp1`, `zrdhw`, `cards`; `dpi_ntp`: `ntp`.
   Nové funkce přímo do `firmware/` a `common/` (žádné nové složky kroků), popis do `docs/funkce/` nebo
   `docs/karty/`, testy pro Z80 do `tests/z80/`. Staré kroky: `archiv/kroky/` (lokálně) nebo tag `kroky-01-21`.
   Archivní kroky se na místě nepřeloží (`../common` ukazuje jinam): `git worktree add ../dpi-kroky kroky-01-21`.

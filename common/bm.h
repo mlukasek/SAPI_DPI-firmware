@@ -24,6 +24,14 @@ uint8_t bm_in(uint8_t port);
 // Release A0-A7, /IOR, /IOW (and D0-D7), then /HOLD, wait for /HLDA high. Returns NULL or an error text.
 const char *bm_end(void);
 
+// The port framework (devio) owns D0-D7 and core 1 answers the Z80 there. bm_begin calls bm_bus_taken() once
+// /HLDA is low (the Z80 is off the bus, no cycle of it waits), bm_end calls bm_bus_giving_back() before /HOLD
+// goes high; devio.c has the real ones (core 1 paused, D0-D7 lent, our cycles flushed from the sniffer), the
+// weak defaults here do nothing. bm_port_emulated(): the DPI answers this port itself (do not run cycles there).
+void bm_bus_taken(void);
+void bm_bus_giving_back(void);
+bool bm_port_emulated(uint8_t port);
+
 // Times of the last session in ns: /HOLD -> /HLDA, bus held, /HOLD released -> /HLDA high
 typedef struct {
     uint32_t grant_ns, held_ns, release_ns;

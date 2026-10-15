@@ -12,6 +12,8 @@
 //   zrd [flush], loop    RAM disk cache; the longest parts of the main loop
 //   tape ..., pmd ...    DSM-1 cassette; PMD32-SD drives
 //   rpd ...              RPD-1 floppy controller: drives, images, counters
+//   zrdhw, zrdsave, zrdload, zrdverify   the real ZRD-1V as bus master: SD files (.bin, .hex), compare
+//   zrddump, zrdput, echo off            tools/zrd.py (the PC over the console); bmin, bmout: one cycle
 //   sdcard [pc|sapi]     the SD card to the PC as a USB disk / back for SAPI
 //   config [file|log]    configuration in use, /DPI/DPI.INI, /DPI/LOG.TXT
 //   wifi, scan, auto     Wi-Fi state, access points, connect again; wifi drop <s>: test of a lost access point
@@ -47,6 +49,8 @@
 #include "ntp.h"
 #include "rtc72421.h"
 #include "rpd1.h"
+#include "zrd.h"
+#include "zrdhw.h"
 
 #define LOG_PORT 0xBF
 #define LOG_SIZE 4096u
@@ -58,6 +62,7 @@ static volatile uint8_t log_buf[LOG_SIZE];
 static volatile uint32_t log_n;
 
 static void __not_in_flash_func(on_cycle)(uint32_t pins) {
+    zrd_track_pins(pins);               // the real RAM disk: what the Z80 left in its registers (bus master)
     uint8_t port = (uint8_t)(pins >> DPI_PIN_A0);
     if (!((pins >> DPI_PIN_IOR) & 1u)) {
         port_r[port]++;
@@ -99,6 +104,9 @@ static void print_help(void) {
     printf("  pmd [list]          PMD32-SD: state, drives; images in the PMD32 folder\n");
     printf("  pmd mount <A-D> <image> [wp], pmd eject <A-D>\n");
     printf("  rpd [mount <A|B> <image> [wp] | eject <A|B> | flush]  RPD-1 floppy drives (8\" images)\n");
+    printf("  zrdhw [stop]        the real ZRD-1V (bus master): state, the job running\n");
+    printf("  zrdsave [file] [addr len], zrdload <file> [addr], zrdverify <file> [addr]   .bin or .hex on SD\n");
+    printf("  zrddump, zrdput, bmin, bmout, echo   PC protocol (tools/zrd.py), single bus master cycles\n");
     printf("  sdcard [pc|sapi]    SD card: where it is; to the PC as a USB disk; back for SAPI\n");
     printf("  config [file|log]   configuration in use, /DPI/DPI.INI as it is, /DPI/LOG.TXT\n");
     printf("  wifi, scan, auto    Wi-Fi state, access points, connect again\n");
@@ -566,6 +574,13 @@ static void execute(char *line) {
     }
     char *a1 = strtok_r(NULL, " ", &rest);
     char *a2 = strtok_r(NULL, " ", &rest);
+    if ((!strncmp(cmd, "zrd", 3) && cmd[3]) || !strncmp(cmd, "bm", 2)) {     // the real RAM disk, bus master
+        if (zrdhw_command(cmd, a1, a2, strtok_r(NULL, " ", &rest))) return;
+    }
+    if (strcmp(cmd, "echo") == 0) {                 // tools/zrd.py switches it off for its line protocol
+        console_set_echo(!a1 || strcmp(a1, "off") != 0);
+        return;
+    }
     if (strcmp(cmd, "help") == 0) {
         print_help();
     } else if (strcmp(cmd, "rin") == 0) {

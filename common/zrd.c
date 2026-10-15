@@ -11,37 +11,49 @@
 #include "pico/stdlib.h"
 #include "hardware/sync.h"
 #include "dpi_bus.h"
+#include "dpi_lock.h"
 #include "bm.h"
 #include "zrd.h"
 
-#define ZRD_DATA 0x60
-#define ZRD_A0   0x61
-#define ZRD_A8   0x62
-#define ZRD_A16  0x63
+static uint8_t base = 0x60;            // 60h data, 61h A0-A7, 62h A8-A15, 63h A16-A21
+#define ZRD_DATA (base)
+#define ZRD_A0   ((uint8_t)(base + 1))
+#define ZRD_A8   ((uint8_t)(base + 2))
+#define ZRD_A16  ((uint8_t)(base + 3))
 
 static volatile zrd_shadow_t shadow;
+static dpi_lock_t lock;                 // the tracker runs on core 1 in the main firmware, readers on core 0
+
+void zrd_set_base(uint8_t b) {
+    base = b & 0xFC;
+}
+
+uint8_t zrd_base(void) {
+    return base;
+}
 
 void __not_in_flash_func(zrd_track)(const io_cycle_t *c) {
     if ((c->addr & 0xFCu) != ZRD_DATA) {
         return;
     }
+    dpi_lock(&lock);
     shadow.accesses++;
     shadow.last_access_us = c->t_us;
-    switch (c->addr) {
-        case ZRD_DATA:
+    switch (c->addr - base) {
+        case 0:
             shadow.n60++;                       // read or write, the counter steps
             break;
-        case ZRD_A0:
+        case 1:
             // a write loads the counter; a read loads FFh (measured on ZRD-1V rev 1.1)
             shadow.r61 = (c->kind == 'W') ? c->data : 0xFF;
             shadow.known61 = true;
             shadow.n60 = 0;
             break;
-        case ZRD_A8:
+        case 2:
             shadow.r62 = (c->kind == 'W') ? c->data : 0xFF;
             shadow.known62 = true;
             break;
-        case ZRD_A16:
+        case 3:
             if (c->kind == 'W') {               // a read of 63h: ZRD-1V loads FFh into A16-A21 only (MAP latch
                 shadow.r63 = c->data;           // on RAM-1V is write only); keep the MAP bits we know
             } else {
@@ -50,11 +62,22 @@ void __not_in_flash_func(zrd_track)(const io_cycle_t *c) {
             shadow.known63 = true;
             break;
     }
+    dpi_unlock(&lock);
+}
+
+void __not_in_flash_func(zrd_track_pins)(uint32_t pins) {
+    uint8_t port = (uint8_t)(pins >> DPI_PIN_A0);
+    if ((port & 0xFCu) != ZRD_DATA) return;             // the quick test first: this runs for every bus cycle
+    io_cycle_t c = {.addr = port, .data = (uint8_t)(pins >> DPI_PIN_D0),
+                    .kind = ((pins >> DPI_PIN_IOW) & 1u) ? 'R' : 'W', .t_us = time_us_32()};
+    zrd_track(&c);
 }
 
 zrd_shadow_t zrd_shadow(void) {
     uint32_t s = save_and_disable_interrupts();
+    dpi_lock(&lock);
     zrd_shadow_t copy = *(zrd_shadow_t *)&shadow;
+    dpi_unlock(&lock);
     restore_interrupts(s);
     return copy;
 }
@@ -67,6 +90,11 @@ static const char *__not_in_flash_func(zrd_session)(uint32_t addr, uint8_t *buf,
     }
     if (!dpi_bus_sapi_running()) {
         return "SAPI is not running";
+    }
+    for (int p = 0; p < 4; p++) {
+        if (bm_port_emulated((uint8_t)(base + p))) {
+            return "the DPI emulates a card on these ports (DPI.INI)";
+        }
     }
     zrd_shadow_t sh = zrd_shadow();
     if (sh.accesses && (time_us_32() - sh.last_access_us) < idle_ms * 1000u) {

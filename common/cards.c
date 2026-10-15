@@ -20,6 +20,7 @@
 #include "rpd1.h"
 #include "rtc1.h"
 #include "dsp1.h"
+#include "zrdhw.h"
 #include "cards.h"
 
 #define PMD_SECTION "pmd32"
@@ -121,6 +122,7 @@ void cards_init(void) {
     rpd1_init();
     rtc1_init();
     dsp1_init();
+    zrdhw_init();               // the real RAM disk as bus master (not a card of ours)
 }
 
 void cards_poll(void) {
@@ -133,6 +135,7 @@ void cards_poll(void) {
     rpd1_poll();
     rtc1_poll();
     dsp1_poll();
+    zrdhw_poll();
 }
 
 void cards_reset(void) {
@@ -168,6 +171,7 @@ void dpi_sd_leaving(void) {
     tape_sd_leaving();
     ramdisk_sd_leaving();
     rpd1_sd_leaving();
+    zrdhw_sd_leaving();
 }
 
 void dpi_sd_back(void) {

@@ -34,6 +34,7 @@
 | `firmware/` | 2026-10-15: kroky sloučené do jednoho firmwaru `firmware/` (verze 0.2, z `21_rtc`), kroky jen pod tagem `kroky-01-21` (lokálně `archiv/kroky/`), popisy funkcí a karet v `docs/funkce/` a `docs/karty/`, testy pro Z80 v `tests/z80/` |
 | RPD-1 | hotovo 2026-10-15: řadič 8" disket (`common/rpd1`, ze SAPIemu), disketa se točí podle času Pico, ECMON volba 1 s disky B: a C:; čtení i zápis ověřené (TYPE, PIP, obraz na SD shodný), 0 přeskočených bajtů; `load.py --boot N` |
 | RTC-1, DSP-1 | hotovo 2026-10-15: `common/rtc1` (čítač dvousekund podle NTP, 8253 dopočítávaný z času, watchdog na /RTL), `common/dsp1` (2× 8251, backendy jako DSM-1, `usb_serial_claim`), `tools/xmodem_tcp.py` |
+| bus master | hotovo 2026-10-15: v hlavním firmwaru vedle `devio` (jádro 1 stojí, D0–D7 půjčené, vlastní cykly ze snifferu pryč), `common/zrdhw` (úlohy v hlavní smyčce, `.bin` a `.hex` s 04 po 64 KB), 4 MB za 6,7 s / 11,7 s, ověřené zápisem a porovnáním; `tools/zrd.py` dump/load i `.hex` |
 | **další** | `[bench]` (kontrola kolizí portů), `[bus] dram`, emulace na skutečných adresách (DSM-1 10h, RAM disk 60h), bus master (záloha ZRD-1V) v hlavním firmwaru, další karty podle `emulace_karet.md` |
 
 Rozhodnutí Martina 2026-10-15:
@@ -63,7 +64,7 @@ Dotáhnout:
   RAM disk na 60h (boot CP/M; Bad Apple chce CGA-1V);
 - **RPD-1 s MIKOS/D** (ROM `SAPIemu/roms/mikos` přes PicoROM);
 - **kontrola kolizí portů** `[bench]` v `DPI.INI` (doporučeno hned po RTC-1);
-- **bus master v hlavním firmwaru** (záloha a nahrání ZRD-1V);
+- ~~**bus master v hlavním firmwaru**~~ **hotovo 2026-10-15** (`funkce/zrd_bm.md`);
 - **web / telnet konzole** (stav, výměna obrazů, konfigurace).
 
 Čeká na Martina: test češtiny z klávesnice AND-1V (viz Otevřené otázky), vyndání DSM-1V.

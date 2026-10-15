@@ -23,8 +23,14 @@ typedef struct {
     uint32_t last_access_us;            // time_us_32() of the last one (valid if accesses > 0)
 } zrd_shadow_t;
 
-// Feed every captured I/O cycle of the Z80 here (from the sniffer callback, interrupt context).
+// The first port of the card (60h; ZRD-1V can be moved by its jumpers in steps of 4). Before any session.
+void zrd_set_base(uint8_t base);
+uint8_t zrd_base(void);
+
+// Feed every captured I/O cycle of the Z80 here: zrd_track from the sniffer callback (interrupt context), or
+// zrd_track_pins with the raw pin snapshot from the devio cycle hook (core 1).
 void zrd_track(const io_cycle_t *c);
+void zrd_track_pins(uint32_t pins);
 
 zrd_shadow_t zrd_shadow(void);
 

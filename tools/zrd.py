@@ -1,15 +1,18 @@
-"""ZRD-1V RAM disk <-> PC over the DPI console (steps 10_zrd_read and 11_zrd_write).
+"""The real ZRD-1V RAM disk <-> PC over the DPI console (firmware: zrddump, zrdput; common/zrdhw.c).
 
-    python tools/zrd.py dump OUT.bin [--addr 0] [--len 400000] [--port COM14]
-    python tools/zrd.py load IN.bin [--addr 0] [--port COM14]
+    python tools/zrd.py dump OUT.bin|OUT.hex [--addr 0] [--len 400000] [--port COM14]
+    python tools/zrd.py load IN.bin|IN.hex [--addr 0] [--port COM14]
     python tools/zrd.py hex IN.hex [--offset 0] [--port COM14]
     python tools/zrd.py compare A.bin B.bin [C.bin ...]
 
 dump: reads the RAM disk through the Pico (bus master, the Z80 keeps running) as hex lines
-      "<addr> <hex bytes> <sum mod 256>", checks every line and writes a binary file.
+      "<addr> <hex bytes> <sum mod 256>", checks every line and writes a binary file, or Intel HEX when the name
+      ends with .hex (32-byte records, an extended linear address record 04 at every 64 KB, as the DPI writes it).
 load: writes a binary file into the RAM disk from --addr (hex), 256 bytes per 'zrdput', each verified
-      by the Pico; a failed piece is sent again.
+      by the Pico; a failed piece is sent again. A .hex file goes as with 'hex' (--addr is its offset).
 hex:  the same for an Intel HEX file (records 00, 01, 02, 04); addresses + --offset (hex).
+Faster: 'zrdsave' / 'zrdload' in the DPI console with a file on the SD card, and the card to the PC as a USB disk
+('sdcard pc'): 4 MB in 7 s (binary) or 12 s (HEX) instead of about 90 s here.
 compare: byte differences between images, per 64 KB bank, and whether the CP/M system area
          (0000-7FFFh, 4 boot variants of 8 KB) and the directory (8000h-) match.
 The console port must not be open in another program (Tera Term).
@@ -82,9 +85,29 @@ def dump(port, out, addr, length):
             a += n
             if (a - addr) % 0x40000 == 0:
                 print('  %4d KB' % ((a - addr) // 1024), flush=True)
-    open(out, 'wb').write(data)
+    if out.lower().endswith('.hex'):
+        open(out, 'w', newline='').write(to_hex(addr, data))
+    else:
+        open(out, 'wb').write(data)
     dt = time.time() - t0
     print('%s: %d bytes in %.1f s (%.0f KB/s), %d chunk(s) repeated' % (out, length, dt, length / 1024 / dt, retries))
+
+
+def to_hex(addr, data):
+    """Intel HEX as the DPI writes it: 32-byte records, record 04 at every new 64 KB bank, CRLF, end record."""
+    lines = []
+    bank = -1
+    for i in range(0, len(data), 32):
+        a = addr + i
+        chunk = data[i:i + 32]
+        if a >> 16 != bank:
+            bank = a >> 16
+            rec = bytes([2, 0, 0, 4, bank >> 8, bank & 0xFF])
+            lines.append(':%s%02X' % (rec.hex().upper(), -sum(rec) & 0xFF))
+        rec = bytes([len(chunk), (a >> 8) & 0xFF, a & 0xFF, 0]) + chunk
+        lines.append(':%s%02X' % (rec.hex().upper(), -sum(rec) & 0xFF))
+    lines.append(':00000001FF')
+    return '\r\n'.join(lines) + '\r\n'
 
 
 def compare(files):
@@ -213,6 +236,12 @@ if __name__ == '__main__':
     a = ap.parse_args()
     if a.cmd == 'dump':
         dump(a.port, a.out, int(a.addr, 16), int(a.len, 16))
+    elif a.cmd == 'load' and a.file.lower().endswith('.hex'):
+        pieces = []
+        for start, data in read_hex(a.file, int(a.addr, 16)):
+            pieces += split_pages(start, data)
+        print('%s: %d bytes in %d piece(s)' % (a.file, sum(len(d) for _, d in pieces), len(pieces)))
+        write_pieces(a.port, pieces)
     elif a.cmd == 'load':
         data = open(a.file, 'rb').read()
         start = int(a.addr, 16)
