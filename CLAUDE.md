@@ -80,8 +80,8 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
   ECMON volba 1 (`tools/load.py --reset serial --boot 1`, zpět `--boot 3`). Ověřeno čtení i zápis. Na SD pracovní
   obraz `/PMD32/RPDTEST.8SD` (kopie `b_sluzebniCPM.8sd`).
 - **2026-10-15 RTC-1 a DSP-1** (`common/rtc1`, `common/dsp1`, `docs/karty/rtc1.md`, `dsp1.md`): `RTCZ.COM` a XMODEM
-  programy J. Bíby ověřené, `tools/xmodem_tcp.py`. **Na disk A: nic nepřepisovat ani nemazat cizí soubory**
-  (smazal jsem omylem `DOPCP`, `DOCPMP`, `DOPCPX3`, `RTC421`, obnoveno); testy na B: (RPD-1).
+  programy J. Bíby ověřené, `tools/xmodem_tcp.py`. Pracovní data (disk A:, obrazy na SD)
+  smím při testech přepsat, Martin: „jen si řekni, obnovím to“. Vždy říct, co se změnilo.
 - **Další** (pořadí v `docs/plan_faze2.md`): `[bench]`, `[bus] dram`, karty na skutečných adresách, bus master
   v hlavním firmwaru. z88dk: `E:\SAPI_GIT\Tools\z88dk`, v2.4.
 - **Vyřešeno:** „zatuhnutí“ nad portem 11h po resetu = konzole CP/M na DSM-1V, když je COM17 otevřený (DCD).
