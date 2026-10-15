@@ -441,3 +441,22 @@ Martin: místo zastavení Z80 v dalším cyklu (`devio_hold`) chce WAIT přímo 
   - MD, REN do podadresáře, DIR, DEL souboru i adresáře; neexistující soubor → error 6 (FatFs 4).
 - **Omezení:** BIOS ECMON čte DSM-1V s `ANI 7FH`, česká písmena z COM17 se změní (ž → Z). CCP převádí příkazový
   řádek na velká písmena.
+
+## 2026-10-15: Wi-Fi spolu s Repository API při 250 MHz (14_net, část 14a)
+
+`common/wifi` (z 12_wifi) a `common/ini`, CYW43 s `CYW43_PIO_CLOCK_DIV_INT=3` (SPI asi 42 MHz; výchozí dělič 2 by při
+250 MHz dal asi 62 MHz, čip zvládne 50).
+- Start: SD, `wifi_init()` (před `devio_init`), `devio`, Repository API, jádro 1, pak `wifi_auto()` (SSID a heslo
+  z `/DPI/SECRET.INI` nebo starého `/DPI.INI`, heslo se nevypisuje). **Připojeno:** DomaciSit, IP 192.168.1.184,
+  RSSI −64 dBm.
+- Repository API: WIFISTATUS (93h) → `03` (připojeno), INFO (95h) bajt 3 = `01` (Wi-Fi).
+- **Souběh:** CP/M `DPI INFO`, `DPI DIR`, `DPI GET big.bin` (3100 B) při pingu na Pico: vše v pořádku, watchdog 0×.
+- **Ping z PC (kabelem k routeru, router 0 ms):**
+
+| Úsporný režim CYW43 | ping na Pico |
+|---|---|
+| výchozí | 18–171 ms, průměr 71 ms, 1 ze 40 ztracen |
+| `CYW43_PERFORMANCE_PM` | 17–109 ms, průměr 66 ms |
+| **`CYW43_NONE_PM`** (nastavit znovu po připojení) | **1–22 ms, průměr 2 ms**, 0 ztrát |
+
+  Nastavení před připojením nestačí, připojení vrátí výchozí úsporný režim.

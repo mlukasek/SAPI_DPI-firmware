@@ -41,6 +41,7 @@ enum { PH_DONE, PH_PARAMRQ, PH_DOUTRQ };
 #define CMD_RTCSETT   0x61
 #define CMD_RTCGETD   0x62
 #define CMD_RTCGETT   0x63
+#define CMD_WIFISTATUS 0x93
 #define CMD_INFO      0x95
 
 // commands that core 0 runs (SD card), with their parameter formats
@@ -141,6 +142,11 @@ static void __not_in_flash_func(post)(uint8_t cmd) {
     req.len = st.len;
     memcpy(req.param, st.buf, st.len);
     busy = true;
+}
+
+// Wi-Fi state for WIFISTATUS and INFO (MZPico numbering, common/wifi.h). Without the Wi-Fi module: 6 = not supported.
+uint8_t __attribute__((weak)) repo_wifi_state(void) {
+    return 6;
 }
 
 // ---- RTC (AON timer of the RP2350) ----
@@ -309,8 +315,12 @@ static void command(uint8_t c) {
         st.buf[0] = 1;
         st.buf[1] = DPI_BOARD;
         st.buf[2] = (uint8_t)(PICO_FLASH_SIZE_BYTES >> 20);
-        st.buf[3] = 0x01;               // Wi-Fi present (NET 08h comes with step 14)
+        st.buf[3] = repo_wifi_state() != 6 ? 0x01 : 0x00;  // 01h Wi-Fi (NET 08h comes with step 14c)
         output(16);
+        break;
+    case CMD_WIFISTATUS:                // MZPico extension: 0 init .. 3 connected .. 6 not supported
+        st.buf[0] = repo_wifi_state();
+        output(1);
         break;
     default:
         fail(REPO_ERR_NOT_IMPLEMENTED);

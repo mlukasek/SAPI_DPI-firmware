@@ -1,0 +1,23 @@
+// Wi-Fi of the Pico 2 W (CYW43), core 0 (step 14). From step 12_wifi.
+//
+// The SSID and password come from the SD card: /DPI/SECRET.INI [wifi] ssid, password (docs/konfigurace.md), and
+// until the password moves there, from the old /DPI.INI of step 12. Nothing here ever prints the password.
+// At 250 MHz the CYW43 needs CYW43_PIO_CLOCK_DIV_INT=3 (SPI about 42 MHz; the chip allows 50 MHz).
+
+#pragma once
+
+#include <stdbool.h>
+#include <stdint.h>
+
+// States as MZPico (CloudWifiState), also the answer of the repository command WIFISTATUS (93h)
+enum {
+    WIFI_INIT = 0, WIFI_STARTING, WIFI_CONNECTING, WIFI_CONNECTED, WIFI_DISCONNECTED, WIFI_ERROR, WIFI_NOT_SUPPORTED
+};
+
+bool wifi_init(void);                   // CYW43 on, station mode; false = no Wi-Fi (state NOT_SUPPORTED)
+bool wifi_auto(void);                   // connect in the background with the SSID and password from the SD card
+void wifi_poll(void);                   // main loop: state, retry after a failure (3 times, 2 s apart)
+uint8_t wifi_state(void);               // safe from core 1 (one volatile byte)
+const char *wifi_ssid(void);            // SSID being used ("" = none)
+void wifi_print_status(void);           // link, IP address, gateway, RSSI
+void wifi_scan(void);                   // access points in range (blocks up to 10 s)

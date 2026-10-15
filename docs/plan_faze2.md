@@ -16,7 +16,9 @@
 | 13d_repo_files, 1. část | hotovo 2026-10-15: cesty a adresáře přes jádro 0 (FatFs), KOI-8čs2 s dohledáním, skrytý `SECRET.INI` a `/DPI.INI`; CHMOD/UTIME vrací 1 (`FF_USE_CHMOD 0`) |
 | 13d_repo_files, 2. část | hotovo 2026-10-15: soubory (OPEN, čtení, zápis, SEEK, TRUNC, SYNC, CLOSE, TELL, SIZE), stránka 4 KB, zastavení Z80 při zápisu přes hranici stránky (`devio_hold`); ze Z80 8 KB tam a zpět bez chyby, RDY nejdéle 8,1 ms |
 | 13e_dpi_com | hotovo 2026-10-15: `cpm/dpi.c` → `DPI.COM` (INFO, DIR, CD, PWD, GET, PUT, DEL, REN, MD), přenos do CP/M XMODEMem (`tools/xmodem_send.py`, `DOCPM10.COM`), ovládání z PC `tools/cpm_run.py` |
-| **další** | podle domluvy: 14_net (TCP/DNS, NET přes api.mzpico.com), 15_config (`/DPI/DPI.INI`, přesun hesla do `SECRET.INI`), 16+ emulace karet |
+| 14_net, část 14a | hotovo 2026-10-15: Wi-Fi (`common/wifi`, `common/ini`) spolu s Repository API při 250 MHz, WIFISTATUS 93h, INFO bit Wi-Fi, úsporný režim vypnutý (ping průměr 2 ms) |
+| **14b, 14c** | **další**: TCP/DNS 80–89 (originál Unicard, opravy), NET A0–A9 (relay přes WebSocket api.mzpico.com, volitelně TCP) |
+| potom | 15_config (`/DPI/DPI.INI`, přesun hesla do `SECRET.INI`), 16+ emulace karet |
 | 14_net | TCP/DNS 80–89 a NET A0–A9 (relay `tcp` nebo `ws`) |
 | 15_config | `DPI.INI` podle domluveného `konfigurace.md` |
 | 16+ | emulace karet, propojky v BM: PMD32-SD/DPP-1 (28–2Fh), IDE-1 (58–5Fh), DSM-1 telnet, RTC ZRMD-1 (70–7Fh), RAM disk 60h |

@@ -57,3 +57,17 @@ target_link_libraries(dpi_repo_fs INTERFACE
     dpi_repo
     no-OS-FatFS-SD-SDIO-SPI-RPi-Pico
 )
+
+# Network (from step 14): Wi-Fi (CYW43 + lwIP) and INI files on the SD card. The step needs its lwipopts.h
+# (as 12_wifi) and links dpi_net instead of dpi_repo_fs.
+add_library(dpi_net INTERFACE)
+target_sources(dpi_net INTERFACE
+    ${CMAKE_CURRENT_LIST_DIR}/ini.c
+    ${CMAKE_CURRENT_LIST_DIR}/wifi.c
+)
+target_link_libraries(dpi_net INTERFACE
+    dpi_repo_fs
+    pico_cyw43_arch_lwip_threadsafe_background
+)
+# at 250 MHz (dpi_clock_init) the default divider 2 would run the CYW43 SPI at about 62 MHz, the chip allows 50
+target_compile_definitions(dpi_net INTERFACE CYW43_PIO_CLOCK_DIV_INT=3)
