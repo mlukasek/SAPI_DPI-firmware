@@ -31,11 +31,14 @@ Po návratu Wi-Fi se NTP zeptá hned, pokud ještě čas nemá. Vrátí se tím 
 
 - **Pokus blokuje jádro 0** (naměřeno): čtení `SECRET.INI` 3–5 ms, `cyw43_arch_wifi_connect_async` 14 ms, po
   neúspěšném pokusu až 41 ms (ovladač čeká na odpovědi čipu), nastavení úspory energie po připojení 8–10 ms.
-  Jádro 1 (odpovědi Z80) se to netýká. Z80, který by zrovna čekal na blok RAM disku nebo sektor IDE, by ale čekal
-  také tak dlouho, a watchdog `devio` končí na 50 ms.
-- Proto **pokus počká, až SAPI 1 s nesáhne na žádný náš port** (počítadla `devio_stats`), nejdéle 5 minut. Síťová
-  hra čte port Repository pořád i ve chvíli, kdy na síť čeká. CP/M v klidu naše porty nečte.
-- Konzole `wifi` ukáže, kdy bude další pokus a kolikrát se odložil. Test `wifi drop <s>`: DPI se odpojí a s sekund
+  Jádro 1 (odpovědi Z80, DSM-1, RTC) se to netýká. Jen Z80, který zrovna čeká na jádro 0 (blok RAM disku,
+  příkaz Repository), počká o tolik déle, a to jednou za minutu, dokud není síť. Se SRAM (RAM-1V) to nevadí.
+- **Watchdog `devio` to nespustí:** jeho 50 ms se počítá od chvíle, kdy čekající cyklus uvidí jádro 0, a jádro 0 ho
+  pak ve stejném průchodu smyčkou obslouží.
+- Nejdřív jsem pokus odkládal, dokud SAPI 1 s nesáhne na naše porty. To bylo zbytečné (watchdog, viz výše) a
+  s emulovanou DSM-1 jako konzolí CP/M (čte stav pořád) by to ani nefungovalo, proto je to pryč. Se sestavou s DRAM
+  (`[bus] dram`, zatím není) by dlouhý WAIT vadil, stejně jako jiné dlouhé WAIT.
+- Konzole `wifi` ukáže, kdy bude další pokus. Test `wifi drop <s>`: DPI se odpojí a s sekund
   se připojuje k neexistujícímu SSID, jako by byl router vypnutý.
 
 ## Registry 72421 (SAPIemu `docs/desky/ZRMD-1.md`)
@@ -101,5 +104,4 @@ base=70h                           ; násobek 16, RTC421.COM čeká 70h
 - Bez NTP (`ntp=off`): nastavení karty programem se stalo systémovým časem (1.1.2027, UTC+1).
 - Soubory na SD mají správný čas zápisu (`DPI.INI`, `LOG.TXT`).
 - Wi-Fi: `wifi drop 15` (přístupový bod pryč na 15 s), DPI se samo připojilo za 73 s (pokusy po 2 s, pak po
-  minutě). Během 90 s běhu `RTC421.COM` (čte porty 70h pořád) se pokus 91× odložil, 1 s po ukončení proběhl a
-  za 5 s bylo DPI připojené.
+  minutě).

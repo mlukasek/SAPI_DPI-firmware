@@ -8,13 +8,10 @@
 #include "lwip/ip4_addr.h"
 #include "lwip/netif.h"
 #include "ini.h"
-#include "devio.h"
 #include "wifi.h"
 
 #define RETRY_FAST_MS 2000              // the first 3 retries
 #define RETRY_SLOW_MS 60000             // then once a minute, for as long as it takes
-#define QUIET_US 1000000u               // a retry waits until SAPI has left the emulated cards alone this long
-#define POSTPONE_MAX_US 300000000u      // but not longer than 5 minutes
 
 static volatile uint8_t state = WIFI_INIT;
 static char ssid[64];
@@ -24,10 +21,6 @@ static absolute_time_t retry_at;
 static int last_link = -100;
 static bool want;                       // connect by itself: the SD card had the SSID and password
 static absolute_time_t gone_until;      // test 'wifi drop': until then the access point "is not there"
-static uint32_t bus_count, bus_at;      // reads and writes of our ports, when they last changed
-static uint32_t postponed;              // retries put off because SAPI was using the cards
-static bool postponing;                 // the retry is due and waits for a quiet bus since due_at
-static uint32_t due_at;
 
 static void schedule(void) {
     retry_at = make_timeout_time_ms(tries < 3 ? RETRY_FAST_MS : RETRY_SLOW_MS);
@@ -100,26 +93,13 @@ void wifi_poll(void) {
             state = WIFI_DISCONNECTED;
         }
     }
-    devio_stats_t d = devio_stats();
-    uint32_t n = d.reads + d.writes;
-    if (n != bus_count) {
-        bus_count = n;
-        bus_at = time_us_32();
-    }
     if (retry && time_reached(retry_at)) {
-        // Joining blocks core 0: SECRET.INI 3-5 ms, cyw43_arch_wifi_connect_async 14 ms, up to 41 ms after a
-        // failed attempt (the driver waits for the chip's answers; measured 2026-10-15). A Z80 waiting for a RAM
-        // disk block or an IDE sector meanwhile would wait that long (the devio watchdog gives up at 50 ms), so
-        // the retry waits until SAPI has not touched our ports for a second; at most 5 minutes (a NET game
-        // polls the repository all the time while it waits for the network).
-        if (!postponing) due_at = time_us_32();
-        postponing = true;
-        if (time_us_32() - bus_at < QUIET_US && time_us_32() - due_at < POSTPONE_MAX_US) {
-            retry_at = make_timeout_time_ms(QUIET_US / 1000);
-            postponed++;
-            return;
-        }
-        postponing = false;
+        // A try blocks core 0: SECRET.INI 3-5 ms, cyw43_arch_wifi_connect_async 14 ms, up to 41 ms after a failed
+        // try (the driver waits for the chip's answers; measured 2026-10-15). Core 1 answers the Z80 as before;
+        // only a Z80 waiting for core 0 (a RAM disk block, a repository command) waits that much longer, once a
+        // minute while there is no network. The devio watchdog does not fire: its 50 ms count from the moment
+        // core 0 sees the waiting cycle, and core 0 serves it in the same pass. With DRAM ([bus] dram, not yet)
+        // such a long WAIT would matter, as other long WAITs do.
         retry = false;
         if (link != CYW43_LINK_UP && link != CYW43_LINK_JOIN && link != CYW43_LINK_NOIP) {
             tries++;
@@ -164,7 +144,6 @@ void wifi_print_status(void) {
     if (retry) printf(", next attempt in %lld s", absolute_time_diff_us(get_absolute_time(), retry_at) / 1000000);
     if (!time_reached(gone_until)) printf(" (test: access point gone)");
     printf("\n");
-    if (postponed) printf("  retries put off while SAPI used the cards: %lu\n", (unsigned long)postponed);
     if (link == CYW43_LINK_UP) {
         struct netif *n = &cyw43_state.netif[CYW43_ITF_STA];
         printf("IP %s", ip4addr_ntoa(netif_ip4_addr(n)));

@@ -689,3 +689,6 @@ nedotčený). Test `work/zrdtest/zrdt.c` (z88dk, stránky jako Bad Apple: 62h, 6
   73 s po výpadku (dvakrát).
 - **Odklad při provozu:** `RTC421.COM` 90 s nepřetržitě čte porty 70h; pokus se 91× odložil po 1 s, 1 s po ESC
   proběhl, připojeno o 5 s později. NTP už čas měl (z odpovědi při startu).
+- **Odklad zrušen** (Martin: s DSM-1 jako konzolí CP/M čte stav pořád, sběrnice by nebyla nikdy v klidu). Odklad
+  byl navíc zbytečný: watchdog `devio` měří 50 ms od chvíle, kdy čekající cyklus uvidí jádro 0, takže blokace jádra 0
+  ho nespustí; Z80 čekající na jádro 0 jen jednou za minutu počká o ~45 ms déle.
