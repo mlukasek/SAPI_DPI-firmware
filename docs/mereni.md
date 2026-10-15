@@ -634,3 +634,27 @@ emulace proto na 18h/1Ch.
   204 bajtů. Soubor na PC (`tape.py info`): mezery 143, 276, 276 ms, obsah přesně podle programu, rámec 11 bitů.
 - Kazeta zůstala vložená: `/TAPE/TOOL80.DTP` s ochranou proti zápisu. MIKOS se otestuje, až bude DSM-1V z rámu
   venku a emulovaná DSM-1 může na 10h.
+
+## 2026-10-15: RAM disk ZRD-1V / ZRMD-1 (20_ramdisk)
+
+`common/ramdisk.c`: obraz 4 MB na SD, cache 48 × 4 KB, předčítání 3 bloků za každým blokem, do kterého Z80 vstoupí.
+ZRD-1V na **68h** (fyzická je na 60h), obraz `/RAMDISK/RD68.BIN` = kopie zálohy `ZRMD/ZRD000.BIN` (Bad Apple, originál
+nedotčený). Test `work/zrdtest/zrdt.c` (z88dk, stránky jako Bad Apple: 62h, 63h, 61h, pak `INIR` 256 B z 60h).
+- **Součty 4 MB po 64 KB** (`ZRDT S`): všech 64 shodných s PC, 87 s.
+- **Rychlost `INIR`** (Saleae během `ZRDT T`): čtení po 5,99 µs, RDY dole 0,74 µs (medián), mezi stránkami 58 µs.
+  1 MB za asi 6,3 s.
+- **Chyba v cache, nalezená testem:** u 1 MB chyběl skoro každý šestý blok (48 chybějících na 256, čekání 0,25 s),
+  přestože se načetly dopředu. Diagnostika ukázala vyhozené bloky se stářím 4294967295: jádro 0 počítalo stáří z
+  hodnoty `tick`, kterou si překladač nechal v registru, zatímco jádro 1 už `tick` posunulo. Rozdíl bez znaménka
+  přetekl a nejnovější blok vypadal jako nejstarší. Oprava: `tick` `volatile`, stáří se znaménkem. Pak **1 chybějící
+  blok na 1 MB** (studená cache), čekání 2 ms.
+- **Dva prokládané proudy** (`ZRDT I`, 040000h a 200000h po 2048 stránkách): 3 chybějící bloky.
+- **Náhodné stránky** (`ZRDT R`, 2048): 1965 chybějících (očekávaně), čekání v průměru 2,7 ms, nejvýš 4,5 ms.
+  Načtení bloku ze SD 2–4,5 ms.
+- **Zápis** (`ZRDT W`, 64 stránek na 3F0000h): 0 chyb, původní obsah vrácen; po zapůjčení SD karty PC je obraz
+  bajtově shodný s originálem (součty). Po vrácení karty čtení dál v pořádku.
+- **Hlavní smyčka** (`loop`): běžně nejvýš asi 7–8 ms (Wi-Fi, načtení bloku). 100 ms jen při příkazech konzole
+  `sdcard pc/sapi`. Příkaz `stats` zastaví smyčku na 1 s: během prvního měření tak Z80 čekal na blok 0,92 s a čtení
+  vypadalo 10× pomalejší (13 000 čtení/s místo 157 000).
+- Test `ZRDT S` přerušený časovým limitem `cpm_run` (400 s) a pak přepsaný dalším příkazem skončil zamrznutím Z80
+  a přepsanou RAM (ECMON pak ukázal menu, volba 3 přes COM17).

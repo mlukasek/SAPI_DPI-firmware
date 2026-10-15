@@ -4,6 +4,7 @@
 //   [card.ide]  IDE-1, IDE disk + 8255 for a PMD32-SD (common/ide1.c)
 //   [pmd32]     the PMD32-SD unit: its "SD card" folder and drives A-D; connected to the DPP-1 or the IDE-1
 //   [card.dsm]  DSM-1 or DSM-1V serial card (common/dsm1.c), the PC side on the second USB serial port
+//   [card.zrd]  ZRD-1V or ZRMD-1 RAM disk (common/ramdisk.c), a 4 MB image on the SD card with a cache
 // The Z80 side of every card runs on core 1 (devio), files and protocols on core 0 (cards_poll).
 
 #pragma once

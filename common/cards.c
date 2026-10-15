@@ -14,6 +14,7 @@
 #include "ide1.h"
 #include "dsm1.h"
 #include "tape.h"
+#include "ramdisk.h"
 #include "cards.h"
 
 #define PMD_SECTION "pmd32"
@@ -110,18 +111,21 @@ void cards_init(void) {
     dpp1_init();
     ide1_init();
     dsm1_init();
+    ramdisk_init();
 }
 
 void cards_poll(void) {
     if (pmd_on) pmd32_poll();
     ide_disk_poll();
     dsm1_poll();
+    ramdisk_poll();
 }
 
 void cards_reset(void) {
     dpp1_reset();
     ide1_reset();
     dsm1_reset();
+    ramdisk_reset();
 }
 
 void cards_print(void) {
@@ -129,6 +133,7 @@ void cards_print(void) {
     ide1_print();
     dsm1_print();
     tape_print();
+    ramdisk_print();
     if (pmd_on) {
         printf("PMD32-SD on %s\n", pmd_where);
         pmd32_print();
@@ -140,10 +145,12 @@ void dpi_sd_leaving(void) {
     if (pmd_on) pmd32_sd_leaving();
     ide_disk_sd_leaving();
     tape_sd_leaving();
+    ramdisk_sd_leaving();
 }
 
 void dpi_sd_back(void) {
     if (pmd_on) pmd32_sd_back();
     ide_disk_sd_back();
     tape_sd_back();
+    ramdisk_sd_back();
 }

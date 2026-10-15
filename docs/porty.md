@@ -56,7 +56,8 @@ Doplněno 2026-10-15 ([unicard.md](unicard.md), [emulace_karet.md](emulace_karet
   IDE-1 **58–5Fh**, RTC ZRMD-1 **70–7Fh**, DSM-1 10h nebo 14h (po vypnutí kanálu DSM-1V), RAM disk 60–63h (po
   přepojení fyzické ZRD-1V).
 - **Hotovo 2026-10-15:** DPP-1 + PMD32-SD 28–2Fh (krok 17), IDE-1 58–5Fh (18), DSM-1 / DSM-1V (19, na pracovišti
-  zatím 18h a 1Ch, protože fyzická DSM-1V je na 10h a 14h).
+  zatím 18h a 1Ch, protože fyzická DSM-1V je na 10h a 14h), RAM disk ZRD-1V / ZRMD-1 (20, na pracovišti 68h,
+  fyzická ZRD-1V je na 60h).
 
 ## Doporučení (podklad pro rozhodnutí)
 
