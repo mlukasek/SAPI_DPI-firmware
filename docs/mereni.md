@@ -833,4 +833,5 @@ průchod by časovými limity SD zablokoval USB), počty chyb čtení a zápisu 
 **Chyba druhého USB portu (COM18 bez dat):** Pico naběhlo ze sběrnice a USB se připojilo až potom: DSM-1 odeslala
 535 znaků, z PC nic nepřišlo, `received 0`. TinyUSB při každém resetu sběrnice smaže `_usbd_dev` (`usbd.c`
 `configuration_reset`), tedy i zapnutý callback SOF, který přenáší druhý CDC. Oprava v `usb_poll`: po každém novém
-připojení (`tud_mounted` z 0 na 1) `tud_sof_cb_enable(true)`. Ověření přepojením kabelu: čeká na Martina.
+připojení (`tud_mounted` z 0 na 1) `tud_sof_cb_enable(true)`. **Ověřeno:** Martin přepojil USB kabel za běhu,
+  COM18 pak oběma směry (`DIR DPI.COM`, `DPI INFO` přes `cpm_run.py --port COM18`), bez chyb SD.
