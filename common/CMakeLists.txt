@@ -21,6 +21,7 @@ target_link_libraries(dpi_common INTERFACE
     pico_stdlib
     hardware_gpio
     hardware_pio
+    hardware_vreg          # dpi_clock_init: core voltage for 250 MHz
 )
 
 # Port framework (from step 13b): emulated devices on Z80 ports, PIO + DMA table + core 1.

@@ -8,8 +8,8 @@
 //   IN status     -> 4 status bytes (master, command, count or error code, FatFs result), then 00
 // Every command write and every data access rewinds the status pointer.
 //
-// Requests to core 0 (step 13d): while one is pending ('busy'), a Z80 read of our ports waits in the handler (the
-// Z80 is held by RDY anyway), Z80 writes are queued and run when the answer is in. Core 1 never touches FatFs.
+// Requests to core 0 (step 13d): while one is pending ('busy'), the next Z80 access to our ports waits in the handler
+// (reads and writes both hold the Z80 with RDY, DEVIO_WRITE_WAIT). Core 1 never touches FatFs.
 
 #include <string.h>
 #include <time.h>
@@ -18,6 +18,7 @@
 #include "pico/aon_timer.h"
 #include "pico/platform.h"
 #include "hardware/sync.h"
+#include "dpi_lock.h"
 #include "devio.h"
 #include "repo.h"
 #include "repo_fs.h"
@@ -95,12 +96,8 @@ static struct {
 static volatile bool busy;      // a request is waiting for core 0
 static repo_req_t req;
 
-#define QUEUE 64                // Z80 writes that came while busy
-static struct { uint8_t offset, value; } queue[QUEUE];
-static uint8_t q_head, q_tail;
-
 static uint8_t base;
-static spin_lock_t *lock;
+static dpi_lock_t lock;        // core 1 handlers against the console and repo_service on core 0
 static volatile bool boot_request;
 
 // ---- helpers ----
@@ -473,21 +470,11 @@ static uint8_t __not_in_flash_func(status)(void) {
     return v;
 }
 
-// false = deferred: the write must stay at the head of the queue until core 0 has answered
+// false = deferred: the byte needs a page from core 0, write it again when the request is done
 static bool __not_in_flash_func(do_write)(uint8_t offset, uint8_t value) {
     if (offset) return data_out(value);
     command(value);
     return true;
-}
-
-// writes that came while busy, in order, until one of them is a request again (called under the lock)
-static void run_queue(void) {
-    while (!busy && q_head != q_tail) {
-        if (!do_write(queue[q_tail].offset, queue[q_tail].value)) {
-            break;                      // the byte waits for its page, it stays at the head
-        }
-        q_tail = (uint8_t)((q_tail + 1) % QUEUE);
-    }
 }
 
 // ---- core 0: the request ----
@@ -503,9 +490,9 @@ void repo_service(void) {
         return;
     }
     static repo_res_t res;
-    repo_fs_execute(&req, &res);        // FatFs, without the lock: core 1 only waits or queues meanwhile
+    repo_fs_execute(&req, &res);        // FatFs, without the lock: core 1 only waits meanwhile
 
-    uint32_t save = spin_lock_blocking(lock);
+    dpi_lock(&lock);
     st.ff_res = res.ff_res;
     st.flags = res.flags;
     if (!(res.flags & REPO_ST_DIR)) {
@@ -527,28 +514,24 @@ void repo_service(void) {
         output(res.out_len);
     }
     busy = false;
-    run_queue();
-    if (!busy && q_head == q_tail) {
-        devio_hold(false);              // everything written: the Z80 may go on
-    }
-    spin_unlock(lock, save);
+    dpi_unlock(&lock);
 }
 
 // ---- access (core 1 handlers, and the console on core 0) ----
 
 uint8_t __not_in_flash_func(repo_in)(uint8_t offset) {
     while (true) {
-        uint32_t save = spin_lock_blocking(lock);
+        dpi_lock(&lock);
         if (!busy) {
             bool retry = false;
             uint8_t v = offset ? data_in(&retry) : status();
-            spin_unlock(lock, save);
+            dpi_unlock(&lock);
             if (!retry) {
                 return v;
             }
             continue;                   // a page is being loaded: wait for it, then read again
         }
-        spin_unlock(lock, save);
+        dpi_unlock(&lock);
         if (get_core_num() == 0) {
             repo_service();             // the console waits for itself
         } else {
@@ -557,27 +540,23 @@ uint8_t __not_in_flash_func(repo_in)(uint8_t offset) {
     }
 }
 
+// The Z80 waits in the OUT (DEVIO_WRITE_WAIT) until this returns: a write that needs a page waits for core 0 here.
 void __not_in_flash_func(repo_out)(uint8_t offset, uint8_t value) {
-    uint32_t save = spin_lock_blocking(lock);
-    bool queued = busy || q_head != q_tail;
-    if (!queued && !do_write(offset, value)) {
-        queued = true;                  // the byte waits for its page
-    }
-    if (queued) {
-        uint8_t next = (uint8_t)((q_head + 1) % QUEUE);
-        if (next != q_tail) {           // full: lost (cannot happen while the Z80 is held)
-            queue[q_head].offset = offset;
-            queue[q_head].value = value;
-            q_head = next;
+    while (true) {
+        dpi_lock(&lock);
+        if (!busy) {
+            bool done = do_write(offset, value);
+            dpi_unlock(&lock);
+            if (done) {
+                return;                 // a command that went to core 0 is done there while the Z80 goes on
+            }
+        } else {
+            dpi_unlock(&lock);
         }
-        // Writes are posted (no WAIT): stop the Z80 until core 0 has caught up, or an OTIR would fill the queue
-        // while a page is loaded (2-5 ms). Released in repo_service().
-        devio_hold(true);
-    }
-    spin_unlock(lock, save);
-    if (queued && get_core_num() == 0) {
-        while (busy) {                  // the console: do the work itself, like the Z80 waiting
-            repo_service();
+        if (get_core_num() == 0) {
+            repo_service();             // the console waits for itself
+        } else {
+            tight_loop_contents();      // core 1: the Z80 is held by RDY until core 0 is done
         }
     }
 }
@@ -593,8 +572,8 @@ static void __not_in_flash_func(port_write)(uint8_t port, uint8_t data) {
 void repo_debug(uint32_t out[4]) {
     out[0] = busy;
     out[1] = req.cmd;
-    out[2] = q_head;
-    out[3] = q_tail;
+    out[2] = 0;
+    out[3] = 0;
 }
 
 bool repo_take_boot_request(void) {
@@ -606,12 +585,11 @@ bool repo_take_boot_request(void) {
 }
 
 void repo_init(uint8_t base_port) {
-    lock = spin_lock_init(spin_lock_claim_unused(true));
     if (!aon_timer_is_running()) {      // no time yet (NTP comes later): 1.1.1980 00:00:00 as the Unicard
         struct tm t = {.tm_year = 80, .tm_mon = 0, .tm_mday = 1};
         aon_timer_start_calendar(&t);
     }
     memset(&st, 0, sizeof(st));
     base = base_port;
-    devio_map(base, (uint8_t)(base + 1), port_read, port_write);
+    devio_map(base, (uint8_t)(base + 1), port_read, port_write, DEVIO_WRITE_WAIT);   // OUT waits as the Unicard
 }

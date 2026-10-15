@@ -38,6 +38,13 @@
 // output value 0 (so an open-drain pin is ready to be pulled low later by changing direction only).
 void dpi_bus_init_passive(void);
 
+// System clock for the port framework (from step 13d): 250 MHz with the core voltage at 1.15 V. Core 1 then answers
+// a waiting Z80 within one wait state (step 13d, docs/mereni.md). Call first in main(), before the SD card (its SPI
+// rate is derived from this clock) and before stdio. USB has its own PLL. Wi-Fi (CYW43) and the bus master (bm)
+// were tested at 150 MHz only.
+#define DPI_SYS_KHZ_DEFAULT 250000u
+void dpi_clock_init(uint32_t khz);
+
 // Read all bus pins at once (bit n = GPn), masked to GP0..GP22.
 uint32_t dpi_bus_read(void);
 

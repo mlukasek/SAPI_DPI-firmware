@@ -51,3 +51,8 @@ target_link_libraries(devio_test
 
 # besides .elf also produce .uf2 (drag-and-drop flashing) and .bin/.hex
 pico_add_extra_outputs(devio_test)
+
+# experiment: system clock in kHz (cmake -DDPI_SYS_KHZ=250000), default 150000 (main.c)
+if(DEFINED DPI_SYS_KHZ)
+    target_compile_definitions(devio_test PRIVATE DPI_SYS_KHZ=${DPI_SYS_KHZ})
+endif()

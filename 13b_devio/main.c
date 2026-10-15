@@ -20,6 +20,7 @@
 #include <string.h>
 
 #include "pico/stdlib.h"
+#include "hardware/clocks.h"
 #include "hardware/structs/timer.h"
 #include "dpi_bus.h"
 #include "console.h"
@@ -35,6 +36,7 @@ static volatile uint8_t last_served;
 static volatile uint32_t echo_good, echo_bad;
 static volatile uint8_t bad_got, bad_want;
 static volatile uint32_t slow_us;      // 'slow': the read handler dawdles (watchdog test)
+static bool wait_echo = true;          // 'wait on|off': OUT B1h waits for the handler (DEVIO_WRITE_WAIT) or not
 
 static uint8_t __not_in_flash_func(test_read)(uint8_t port) {
     (void)port;
@@ -91,7 +93,8 @@ static void cmd_status(void) {
     printf("reads answered %lu, writes handled %lu, answered by the watchdog %lu, sniffer overflows %lu\n",
            (unsigned long)s.reads, (unsigned long)s.writes, (unsigned long)s.recoveries,
            (unsigned long)s.overflows);
-    printf("echoes good %lu, bad %lu\n", (unsigned long)echo_good, (unsigned long)echo_bad);
+    printf("echoes good %lu, bad %lu, clk_sys %lu kHz\n", (unsigned long)echo_good, (unsigned long)echo_bad,
+           (unsigned long)(clock_get_hz(clk_sys) / 1000u));
 }
 
 static void cmd_stats(void) {
@@ -107,8 +110,8 @@ static void cmd_stats(void) {
 }
 
 static void cmd_test(uint32_t n) {
-    devio_map(TEST_IN, TEST_IN, test_read, NULL);
-    devio_map(TEST_ECHO, TEST_ECHO, NULL, test_write);
+    devio_map(TEST_IN, TEST_IN, test_read, NULL, 0);
+    devio_map(TEST_ECHO, TEST_ECHO, NULL, test_write, wait_echo ? DEVIO_WRITE_WAIT : 0);
     sleep_ms(10);
     echo_good = echo_bad = 0;
     absolute_time_t start = get_absolute_time();
@@ -146,14 +149,18 @@ static void execute(char *line) {
     } else if (strcmp(cmd, "help") == 0) {
         print_help();
     } else if (strcmp(cmd, "on") == 0) {
-        devio_map(TEST_IN, TEST_IN, test_read, NULL);
-        devio_map(TEST_ECHO, TEST_ECHO, NULL, test_write);
+        devio_map(TEST_IN, TEST_IN, test_read, NULL, 0);
+        devio_map(TEST_ECHO, TEST_ECHO, NULL, test_write, wait_echo ? DEVIO_WRITE_WAIT : 0);
         printf("test device on: IN %02Xh counter, OUT %02Xh echo check\n", TEST_IN, TEST_ECHO);
     } else if (strcmp(cmd, "off") == 0) {
         devio_unmap(TEST_IN, TEST_ECHO);
         printf("test device off\n");
     } else if (strcmp(cmd, "test") == 0) {
         cmd_test(a1 ? (uint32_t)strtoul(a1, NULL, 10) : 10000u);
+    } else if (strcmp(cmd, "wait") == 0) {
+        wait_echo = !(a1 && strcmp(a1, "off") == 0);
+        devio_map(TEST_ECHO, TEST_ECHO, NULL, test_write, wait_echo ? DEVIO_WRITE_WAIT : 0);
+        printf("OUT %02Xh %s\n", TEST_ECHO, wait_echo ? "waits for the handler" : "posted (no WAIT)");
     } else if (strcmp(cmd, "slow") == 0) {
         slow_us = a1 ? (uint32_t)strtoul(a1, NULL, 10) : 0;
         printf("read handler delay %lu us\n", (unsigned long)slow_us);
@@ -171,8 +178,13 @@ static void execute(char *line) {
     }
 }
 
+#ifndef DPI_SYS_KHZ
+#define DPI_SYS_KHZ DPI_SYS_KHZ_DEFAULT   // measured with 150000, 200000, 250000 (cmake -DDPI_SYS_KHZ=...)
+#endif
+
 int main(void) {
     dpi_bus_init_passive();         // bus pins first: inputs, no pulls
+    dpi_clock_init(DPI_SYS_KHZ);    // 250 MHz: core 1 answers within one wait state
     dpi_bus_monitor_start();
     stdio_init_all();
 

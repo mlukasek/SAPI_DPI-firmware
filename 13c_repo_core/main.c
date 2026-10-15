@@ -197,6 +197,7 @@ static void execute(char *line) {
 
 int main(void) {
     dpi_bus_init_passive();         // bus pins first: inputs, no pulls
+    dpi_clock_init(DPI_SYS_KHZ_DEFAULT);   // 250 MHz: core 1 answers within one wait state (before the SD card)
     dpi_bus_monitor_start();
     stdio_init_all();
 

@@ -40,8 +40,10 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
   - `13b_devio`: rámec portů **`common/devio`** (knihovna `dpi_devio`). PIO + řetězené DMA hledá v tabulce 256 portů,
     RDY je dole 136–160 ns po /IOR, jádro 1 odpoví do 0,66 µs, watchdog na jádru 0 odpoví FFh po 50 ms.
   - `13c_repo_core`, `13d_repo_files`: **Repository API na B0h/B1h** (`common/repo` jádro 1, `common/repo_fs` jádro 0
-    s FatFs, `common/koi8`), adresáře i soubory, ověřeno ze Z80 (`z80/repotest.asm`). Zápisy do fronty zastaví Z80
-    (`devio_hold`). Testovací soubory na SD: `/DPITEST` (`fixture`).
+    s FatFs, `common/koi8`), adresáře i soubory, ověřeno ze Z80 (`z80/repotest.asm`). Testovací soubory na SD:
+    `/DPITEST` (`fixture`).
+  - `devio`: WAIT i v OUT pro porty s `DEVIO_WRITE_WAIT` (Martin, jako Unicard a MZPico), takt **250 MHz**
+    (`dpi_clock_init`), lehký zámek `dpi_lock.h`. Repository API 2 čekací takty, jednoduché zařízení 1.
 - **Další:** 13e `DPI.COM` pod CP/M v z88dk (`E:\SAPI_GIT\Tools\z88dk`, v2.4, `zcc +cpm`). Pak 14_net, 15_config (`DPI.INI`),
   16+ emulace karet (pořadí v `docs/plan_faze2.md`).
 - **Vyřešeno:** „zatuhnutí“ nad portem 11h po resetu = konzole CP/M na DSM-1V, když je COM17 otevřený (DCD).
@@ -85,7 +87,8 @@ cmake -S . -B build -G Ninja && cmake --build build
 - Konzole Pico je COM14: `python tools/dpi_console.py "cmd1" "cmd2"` (Tera Term na COM14 nesmí být připojený).
   Dlouhé příkazy spouštět s `--timeout` a raději v pozadí. Pozor: když Pico zamrzne s otevřeným COM14, Windows
   port odmítá (chyba 31) až do odpojení USB.
-- PicoROM, ECMON, kanály Saleae, COM porty: `docs/pracoviste.md`. **Po testech vrátit do PicoROM ECMON.**
+- PicoROM, ECMON, kanály Saleae, COM porty: `docs/pracoviste.md`. **Do PicoROM jen přes `tools/rom.py`** (SAPI drženo
+  v resetu), **po testech `python tools/rom.py ecmon`**. ECMON v menu (01h asi 60 000/s): volba 3 přes COM17.
   Saleae: `tools/logic_capture.py` (Logic 2 musí běžet, automation port 10430), rozbory `tools/*_timing.py`.
 - Po nahrání firmwaru s `zrd` dát `rtl`, aby Pico vidělo nastavení 61h–63h při bootu CP/M. **Ale přes `tools/load.py
   --reset and`, ne hned:** po připojení Pico k USB ovladač serenum na asi 4 s aktivuje DTR na COM17. DCD je pak aktivní a ECMON po

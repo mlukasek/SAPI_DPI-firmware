@@ -38,7 +38,7 @@ def stats(s):
 def classify(r):
     top = max(r.items(), key=lambda kv: kv[1][0])[0] if r else None
     if top == '01':
-        return 'AND-1V console'
+        return 'ECMON menu (no CP/M)' if r['01'][0] > 30000 else 'AND-1V console'
     if top in ('11', '15'):
         return 'serial console (polls %sh)' % top
     if top in ('0C', '3C'):

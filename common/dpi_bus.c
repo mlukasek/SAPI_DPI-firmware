@@ -3,7 +3,19 @@
 #include <stdio.h>
 #include "pico/stdlib.h"
 #include "hardware/gpio.h"
+#include "hardware/clocks.h"
+#include "hardware/vreg.h"
 #include "dpi_bus.h"
+
+void dpi_clock_init(uint32_t khz) {
+    if (khz > 200000u) {
+        vreg_set_voltage(VREG_VOLTAGE_1_15);    // more speed needs a little more core voltage
+        sleep_ms(2);
+    }
+    if (khz != clock_get_hz(clk_sys) / 1000u) {
+        set_sys_clock_khz(khz, true);           // also moves clk_peri (SPI) along
+    }
+}
 
 static const char *const pin_names[DPI_PIN_COUNT] = {
     "D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7",

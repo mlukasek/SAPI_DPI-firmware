@@ -19,6 +19,8 @@ Stav 2026-10-14. Karty v rámu se mění, před měřením ověřit.
   **Když `stats` po resetu ukazuje desítky tisíc čtení portu 0Ch (nebo 3Ch), ECMON visí na řadiči disket:**
   resetovat a hned stisknout na klávesnici SAPI „3“, nebo SAPI vypnout a zapnout (RAM se smaže, ECMON ukáže menu).
   Stalo se 2026-10-15 po testech přerušení (`inttest.asm` s IM 1 a zásobníkem na 0BF00h).
+- **Do PicoROM nahrávat jen se SAPI drženým v resetu** (`python tools/rom.py ecmon|porttest|repotest|…`). Nahrání za
+  běhu Z80 přepíše RAM: ECMON pak ukáže menu. Volbu 3 jde zadat i přes COM17 (otevřít port, reset, poslat „3“).
 - **DKS-1** je karta pro analyzátor: vede na ni reset z PicoROM na /RTL a je na ní připojený Saleae Logic Pro 16.
 - **DPI-1L:** Pico 2 W s RP2350 **A2** (sériové číslo USB = ID desky `A2B45BF3FCC5DE2A`), JP1/JP2 v poloze **BM** (2026-10-15 krátce INT kvůli 08_int),
   osazené RN1 100 Ω, slot microSD (SanDisk 32 GB, FAT32, složka `ZRMD` s obrazy autora), J3/J4. JP3 na ARB-1C v AEN.

@@ -1,76 +1,86 @@
-; Port framework (step 13b): answer Z80 reads (IN) of the ports that belong to emulated devices.
+; Port framework: answer Z80 I/O on the ports of emulated devices (steps 13b, 13d).
 ;
-; For every /IOR the PIO asks a TABLE of 256 words "is this port ours?" without the CPU:
-;   1. it pushes the address of the table word (table base | port << 2) to the RX FIFO;
-;   2. DMA channel A takes it and writes it to the READ_ADDR_TRIG register of DMA channel B;
-;   3. channel B copies that one table word into the TX FIFO;
-;   4. the PIO pulls it: 0 = not ours (the Z80 runs on untouched), else ours.
-; For our port: RDY low (WAIT), 'irq set 0' tells core 1, core 1 puts the byte into the TX FIFO, the PIO drives
-; D0-D7, releases RDY and lets go of D0-D7 when /IOR rises. Writes (OUT) need no WAIT, core 1 takes them from
-; the sniffer.
+; Two state machines in one PIO block, both ask a TABLE of 256 words "is this port ours?" without the CPU:
+;   1. the PIO pushes the address of the table word (table base | port << 2) to its RX FIFO;
+;   2. DMA channel A of that state machine takes it and writes it to READ_ADDR_TRIG of its DMA channel B;
+;   3. channel B copies that one table word into the TX FIFO, the PIO pulls it.
+; Table word: bit 0 = reads are ours, bit 1 = writes are ours and wait (WAIT until core 1 has handled them).
 ;
-; Deadline (step 13a): RDY must be low within ~270 ns of /IOR falling in PIO time, here it is 8 instructions
-; plus the two DMA transfers.
+; devio_read  (/IOR): ours -> RDY low and 'irq set 0' to core 1; core 1 answers a 9-bit word: bits 0-7 the byte,
+;             bit 8 = drive it (0: SAPI in reset or off, do not drive). D0-D7 out, RDY released, D0-D7 back to
+;             inputs when /IOR rises.
+; devio_write (/IOW): ours -> RDY low and 'irq set 1'; core 1 takes D0-D7 and A0-A7 from the pins (the Z80 holds
+;             them while it waits), runs the handler and puts any word as "done"; RDY released.
+; If the handler is quick, RDY is back before the Z80 samples /WAIT (~320 ns after the strobe falls, step 13a)
+; and the Z80 does not wait at all.
 ;
-; Pins: IN base = GP8 (A0): bits 0-7 A0-A7, 13 /RES. OUT base = GP0 (D0-D7), 8 pins. SET base = GP18 (RDY).
-; JMP pin = GP16 (/IOR). Y = table base >> 10 (the table is aligned to 1 KB), set by the ARM.
+; RDY is driven by side-set (pindirs, optional), so pulling and releasing it costs no extra instruction.
+; Both programs together must fit into the 32 instruction words of one PIO block (RDY can belong to one block only).
+;
+; Pins: IN base = GP8 (A0-A7). OUT base = GP0 (D0-D7), 8 pins. Side-set base = GP18 (RDY), open drain: output value
+; 0, 'side 1' = output = low. JMP pin = GP16 (/IOR) or GP17 (/IOW). Y = table base >> 10 (table aligned to 1 KB).
 
 .pio_version 1
 .program devio_read
+.side_set 1 opt pindirs
 
-.wrap_target
-idle:
-    wait 0 jmppin          ; /IOR falls
-    mov isr, y             ; table base >> 10
-    in pins, 8             ; << 8 | A0-A7
-    in null, 2             ; << 2: address of the table word for this port
-    push noblock           ; -> DMA channel A -> DMA channel B -> table word into the TX FIFO
-    pull block
-    out x, 32              ; x = table word
-    jmp !x, skip           ; 0: not our port
-    set pindirs, 1         ; RDY low: the Z80 waits
-    irq set 0              ; tell core 1 (it reads A0-A7 from the pins, the Z80 holds them)
-    pull block             ; the byte from core 1
-    out pins, 8            ; D0-D7 output values, still not driven
-    mov osr, pins
-    out null, 13
-    out x, 1               ; x = /RES
-    jmp !x, release        ; SAPI in reset or off: never drive the data bus
-    mov osr, ~null
-    out pindirs, 8         ; drive D0-D7
-    set pindirs, 0         ; release RDY: the data is already on the bus
-    wait 1 jmppin          ; until /IOR rises
-    mov osr, null
-    out pindirs, 8         ; release D0-D7
-    jmp idle
 release:
-    set pindirs, 0
+    jmp skip           side 0   ; do not drive (SAPI in reset or off): only let RDY go
 skip:
-    wait 1 jmppin
+    wait 1 jmppin               ; until /IOR rises
+.wrap_target
+    wait 0 jmppin               ; /IOR falls
+    mov isr, y                  ; table base >> 10
+    in pins, 8                  ; << 8 | A0-A7
+    in null, 2                  ; << 2: address of the table word for this port
+    push noblock                ; -> DMA A -> DMA B -> table word into the TX FIFO
+    pull block
+    out x, 1                    ; bit 0: our read port?
+    jmp !x, skip
+    irq set 0          side 1   ; RDY low, tell core 1
+    pull block                  ; 9-bit answer from core 1
+    out pins, 8                 ; D0-D7 output values (still not driven)
+    out x, 1                    ; bit 8: drive?
+    jmp !x, release
+    mov pindirs, ~null side 0   ; drive D0-D7 and release RDY in the same cycle
+    wait 1 jmppin               ; until /IOR rises (the Z80 takes the byte at the end)
+    mov pindirs, null           ; D0-D7 back to inputs
+.wrap
+
+
+.program devio_write
+.side_set 1 opt pindirs
+
+wskip:
+    wait 1 jmppin               ; until /IOW rises
+.wrap_target
+    wait 0 jmppin               ; /IOW falls
+    mov isr, y
+    in pins, 8
+    in null, 2
+    push noblock                ; table word via DMA, as devio_read
+    pull block
+    out null, 1
+    out x, 1                    ; bit 1: our write port that waits?
+    jmp !x, wskip
+    irq set 1          side 1   ; RDY low, tell core 1
+    pull block                  ; "done" from core 1
+    wait 1 jmppin      side 0   ; release RDY, then wait for /IOW to rise
 .wrap
 
 
 % c-sdk {
-static inline void devio_read_program_init(PIO pio, uint sm, uint offset, uint32_t table_base) {
-    pio_sm_config c = devio_read_program_get_default_config(offset);
-    sm_config_set_in_pins(&c, 8);                    // A0 = GP8
-    sm_config_set_in_shift(&c, false, false, 32);    // ISR shifts LEFT: base, then A0-A7, then 2 zero bits
-    sm_config_set_out_pins(&c, 0, 8);                // D0-D7 = GP0-GP7
-    sm_config_set_out_shift(&c, true, false, 32);    // OSR shifts right
-    sm_config_set_set_pins(&c, 18, 1);               // RDY = GP18
-    sm_config_set_jmp_pin(&c, 16);                   // /IOR
-    sm_config_set_clkdiv(&c, 1.0f);
-
-    // D0-D7 and RDY released (inputs); RDY output value 0 so that 'set pindirs, 1' pulls it low
-    pio_sm_set_consecutive_pindirs(pio, sm, 0, 8, false);
-    pio_sm_set_consecutive_pindirs(pio, sm, 18, 1, false);
-    pio_sm_set_pins_with_mask(pio, sm, 0, 1u << 18);
-    for (uint pin = 0; pin < 8; pin++) {
-        pio_gpio_init(pio, pin);
-    }
-    pio_gpio_init(pio, 18);
-    pio_sm_init(pio, sm, offset, &c);
-
+// c: the program's default config; start_pc: offset + wrap_target (the code before it is reached by jumps only)
+static inline void devio_sm_init(PIO pio, uint sm, pio_sm_config *c, uint start_pc, uint32_t table_base,
+                                 uint strobe_pin) {
+    sm_config_set_in_pins(c, 8);                     // A0 = GP8
+    sm_config_set_in_shift(c, false, false, 32);     // ISR shifts LEFT: base, then A0-A7, then 2 zero bits
+    sm_config_set_out_pins(c, 0, 8);                 // D0-D7 = GP0-GP7
+    sm_config_set_out_shift(c, true, false, 32);     // OSR shifts right
+    sm_config_set_sideset_pins(c, 18);               // RDY = GP18
+    sm_config_set_jmp_pin(c, strobe_pin);
+    sm_config_set_clkdiv(c, 1.0f);
+    pio_sm_init(pio, sm, start_pc, c);
     // Y = table base >> 10
     pio_sm_put(pio, sm, table_base >> 10);
     pio_sm_exec(pio, sm, pio_encode_pull(false, true));

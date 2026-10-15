@@ -93,7 +93,12 @@ def reset(s, has_rtl):
 
 def top_port(s):
     rates = re.findall(r'^\s+([0-9A-F]{2})\s+(\d+)\s+\d+', command(s, 'stats'), re.M)
-    return max(rates, key=lambda r: int(r[1]))[0] if rates else None
+    if not rates:
+        return None
+    port, n = max(rates, key=lambda r: int(r[1]))
+    if port == '01' and int(n) > 30000:     # ECMON menu polls the keyboard about 60000x/s, CP/M about 12900x/s
+        return 'menu'
+    return port
 
 
 def main():
@@ -126,7 +131,8 @@ def main():
         reset(s, has_rtl)
         time.sleep(3.5)
         top = top_port(s) if has_stats else None
-        print('SAPI reset, console: %s' % {'01': 'AND-1V (OK)', '11': 'COM17 (NOT what we wanted)'}.get(top, top or '?'))
+        print('SAPI reset, console: %s' % {'01': 'AND-1V (OK)', '11': 'COM17 (NOT what we wanted)',
+                                            'menu': 'ECMON MENU, no CP/M (choose 3, see tools/rom.py)'}.get(top, top or '?'))
     else:
         with serial.Serial(a.com, 9600, timeout=0.5) as c:     # open = DTR on = DCD active on DSM-1V
             time.sleep(0.2)

@@ -391,3 +391,36 @@ Stránka 4 KB sdílená jádry (`repo_file`): jádro 1 čte a zapisuje bajty bez
   přetečení snifferu 0.
 - **Saleae (1,5 s celého testu, 50 MS/s):** 9 259 pulzů RDY, medián 1,34 µs; 35 delších než 20 µs, nejdelší
   1,3–8,1 ms (OPEN, zápis stránky, CLOSE, UNLINK na kartě). Pro DRAM (refresh 2 ms) je proto potřeba volba `dram`.
+
+## 2026-10-15: WAIT i v OUT (DEVIO_WRITE_WAIT), 250 MHz, lehký zámek
+
+Martin: místo zastavení Z80 v dalším cyklu (`devio_hold`) chce WAIT přímo v OUT, jako Unicard a MZPico
+(`MZPico-firmware/src/device.cpp`, `listen_loop`: `set_exwait()`, obsluha, `release_exwait()` pro zařízení s `exwait`).
+- **`devio.pio` přepsáno:** dva automaty v jednom bloku PIO (`devio_read` 18 + `devio_write` 13 = 31 instrukcí),
+  RDY přes side-set (pindirs), D0–D7 přes `mov pindirs` (PIO v1), kontrola /RES v 9. bitu odpovědi jádra 1.
+  Tabulka portů: bit 0 čtení naše, bit 1 zápis náš a čeká. Každý automat má svůj pár DMA.
+- `porttest` + testovací zařízení 13b (100 000 ozvěn vždy bez chyby), délka strobe a RDY v L (Saleae):
+
+| | 150 MHz | 200 MHz | 250 MHz |
+|---|---|---|---|
+| IN B0h, /IOR medián | 1 368 ns (3 takty) | 1 120 ns (2) | **864 ns (1)** |
+| OUT B1h s WAIT, /IOW medián | 1 368 ns (3) | 1 112 ns (2) | **864 ns (1)** |
+| RDY v L (čtení / zápis), medián | 800 / 728 ns | 592 / 560 ns | 464 / 416 ns |
+| ozvěn za sekundu | 72 100 | 74 100 | 76 100 |
+
+  Bez WAIT v OUT (posted): /IOW 616 ns, 75 600 ozvěn/s při 150 MHz.
+- **Proč ne 0 taktů:** Z80 vzorkuje WAIT asi 320 ns po strobe, RDY je dole za 140 ns. Jádro 1 by muselo odpovědět
+  do asi 170 ns (40 instrukcí při 250 MHz); obsluha s tabulkou, zámkem a odpovědí to nestihne.
+- **Stará verze 13b (`5ea8348`) přeměřená teď:** RDY v L 616–824 ns (medián 664). Proti prvnímu měření 13b (544)
+  ji zpomalil spinlock v `answer()` (asi 120 ns).
+- **Repository API (13d) při 250 MHz s `porttest`** (stav B0h, zápis dat B1h): s `spin_lock_blocking` RDY 720/704 ns;
+  s lehkým zámkem `dpi_lock.h` (LDREXB/STREXB, bez zákazu přerušení) 664/576; bez `drain()` před odpovědí, když
+  žádné zařízení nemá zápisy bez čekání, 592/520; zpracování jen 1 položky snifferu za průchod 608/512.
+  **Výsledek: Repository API 2 čekací takty (IN i OUT 1 120 ns), jednoduché zařízení 1 takt (864 ns).**
+- **250 MHz** (`dpi_clock_init`, VREG 1,15 V): `rbig 256` 256 KB zapsáno 242 ms, přečteno 258 ms, vše PASSED;
+  `repotest` ze Z80 1 091 B na BFh správně, watchdog 0×. SD (SPI) jede, rychlost se odvozuje od clk_peri.
+- **Chyba v postupu:** testovací ROM jsem nahrával do PicoROM za běhu Z80. Z80 chvíli vykonával napůl
+  nahraný program a přepsal RAM: ECMON pak po resetu ukázal menu (podpis AA 55 00 na F792h zmizel), 01h
+  60 600 čtení/s místo 12 900. Oprava: menu přes COM17 (DCD), volba 3, CP/M nabootovalo (hlásí „Inic PMD32-SD…
+  nenalezen“, „INIT HDD YXYX…“). **Pravidlo: do PicoROM nahrávat jen při resetu SAPI, `tools/rom.py`.**
+  `load.py` a `reset_series.py` teď poznají menu ECMON (01h nad 30 000/s).
