@@ -210,12 +210,14 @@ table.t th { text-align: left; color: var(--muted); font-weight: 500; font-size:
 table.t td { padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: middle; }
 table.t tr:last-child td { border-bottom: 0; }
 table.t td.m { font-family: var(--mono); font-size: 13px; }
-.drive { display: grid; grid-template-columns: 34px 1fr auto; align-items: center; gap: 12px; padding: 10px 0;
+/* the name keeps at least 170 px (not broken in the middle); the buttons wrap when they do not fit */
+.drive { display: grid; grid-template-columns: 34px minmax(170px, 1fr) minmax(0, max-content); align-items: center; gap: 12px; padding: 10px 0;
          border-bottom: 1px solid var(--line); }
 .drive:last-of-type { border-bottom: 0; }
 .letter { width: 34px; height: 34px; border-radius: 8px; display: grid; place-items: center; font: 700 15px var(--mono);
           background: var(--panel2); border: 1px solid var(--line2); }
-.drive .img { font-family: var(--mono); font-size: 13px; overflow-wrap: anywhere; }
+.drive .img { font-family: var(--mono); font-size: 13px; overflow-wrap: break-word; }
+.drive .img .badge { white-space: nowrap; display: inline-block; }
 .drive .meta { color: var(--muted); font-size: 12px; }
 .drive .acts { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
 .badge { font-size: 11px; padding: 1px 6px; border-radius: 5px; border: 1px solid var(--line2); color: var(--muted); margin-left: 6px; font-family: var(--sans); }
@@ -264,6 +266,8 @@ input.f:focus { outline: 2px solid color-mix(in srgb, var(--accent) 50%, transpa
 .offline { position: fixed; inset: 0 0 auto 0; background: var(--bad); color: #fff; text-align: center; padding: 6px; font-weight: 600; z-index: 25; }
 
 @media (max-width: 860px) {
+  .drive { grid-template-columns: 34px 1fr; }
+  .drive .acts { grid-column: 1 / -1; justify-content: flex-start; }
   #xfer { left: 16px; bottom: 80px; }
   .app { grid-template-columns: 1fr; }
   .side { position: static; height: auto; flex-direction: row; overflow-x: auto; padding: 10px 12px; gap: 2px; border-right: 0; border-bottom: 1px solid var(--line); }
