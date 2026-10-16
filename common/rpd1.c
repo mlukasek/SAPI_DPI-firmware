@@ -20,6 +20,7 @@
 #include "dpi_lock.h"
 #include "config.h"
 #include "rpd1.h"
+#include "sdhealth.h"
 
 #define SECTION "card.rpd"
 #define TRACKS 77
@@ -465,6 +466,7 @@ static void write_back(drive_t *d) {
     FRESULT fr = f_lseek(&d->fil, (FSIZE_t)d->loaded * TRACK_BYTES);
     if (fr == FR_OK) fr = f_write(&d->fil, d->data, TRACK_BYTES, &n);
     if (fr == FR_OK) fr = f_sync(&d->fil);
+    if (fr != FR_OK) sd_health_error("RPD-1 write", fr);
     if (fr == FR_OK && n == TRACK_BYTES) {
         d->saved = g;
         st_writebacks++;
@@ -480,7 +482,10 @@ static void load_track(drive_t *d, int t) {
     dpi_unlock(&lock);
     if (d->loaded >= 0 && d->gen != d->saved) write_back(d);
     UINT n = 0;
-    if (f_lseek(&d->fil, (FSIZE_t)t * TRACK_BYTES) != FR_OK || f_read(&d->fil, d->data, TRACK_BYTES, &n) != FR_OK) n = 0;
+    if (f_lseek(&d->fil, (FSIZE_t)t * TRACK_BYTES) != FR_OK || f_read(&d->fil, d->data, TRACK_BYTES, &n) != FR_OK) {
+        n = 0;
+        sd_health_error("RPD-1 read", (FRESULT)d->fil.err);
+    }
     if (n < TRACK_BYTES) memset(d->data + n, 0xE5, TRACK_BYTES - n);
     for (int s = 0; s < SECTORS; s++) d->dcrc[s] = data_crc(d->data + s * SECSIZE);
     st_loads++;
@@ -530,6 +535,7 @@ static const char *mount(int i, const char *name, bool wp) {
     char p[80];
     full_path(name, p, sizeof(p));
     if (f_open(&d->fil, p, wp ? FA_READ : (FA_READ | FA_WRITE)) != FR_OK) return "cannot open";
+    sd_health_track(&d->fil);
     if (f_size(&d->fil) != IMAGE_SIZE) {
         f_close(&d->fil);
         return "not an 8\" SS SD image (256256 bytes)";

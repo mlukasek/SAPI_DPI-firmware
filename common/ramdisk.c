@@ -17,6 +17,7 @@
 #include "dpi_lock.h"
 #include "config.h"
 #include "ramdisk.h"
+#include "sdhealth.h"
 
 #define SECTION "card.zrd"
 #define BLK_SHIFT 12
@@ -176,6 +177,7 @@ static bool write_back(int s) {
     if (fr != FR_OK || bw != BLK) {
         write_errors++;
         last_error = fr;
+        sd_health_error("RAM disk write", fr);
         return false;
     }
     slot_saved[s] = gen;                // a write meanwhile leaves it changed: written again later
@@ -218,6 +220,7 @@ static bool load(int b, bool ahead) {
     if (fr != FR_OK) {
         load_errors++;
         last_error = fr;
+        sd_health_error("RAM disk read", fr);
         return false;
     }
     if (br < BLK) memset(data[s] + br, 0xFF, BLK - br);
@@ -256,6 +259,10 @@ void ramdisk_poll(void) {
         else miss_cold++;
         load(m, false);
         load_failed = map[m] < 0;
+        if (load_failed && sd_health_recover_now()) {   // the card restarted: at once, the Z80 is in WAIT and
+            load(m, false);                             // the devio watchdog answers FFh after 50 ms
+            load_failed = map[m] < 0;
+        }
         if (load_failed) retry_at = now_us + 100000u;   // it stays asked for, tried again in 100 ms
         else if (miss == m) miss = -1;
     }
@@ -380,6 +387,7 @@ bool ramdisk_init(void) {
                    (unsigned long)(to_ms_since_boot(get_absolute_time()) - t), fr);
     }
     open_ = f_open(&fil, path_, readonly ? FA_READ : (FA_READ | FA_WRITE)) == FR_OK;
+    sd_health_track(&fil);              // after a recovery of the card the image goes on (sdhealth.h)
     if (!open_) {
         config_log("RAM disk: no image %s, card off", path_);
         return false;

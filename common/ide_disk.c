@@ -8,6 +8,7 @@
 #include "ff.h"
 #include "config.h"
 #include "ide_disk.h"
+#include "sdhealth.h"
 
 enum { ST_ERR = 0x01, ST_DRQ = 0x08, ST_DSC = 0x10, ST_DRDY = 0x40, ST_BSY = 0x80 };
 enum { ER_ABRT = 0x04, ER_IDNF = 0x10, ER_UNC = 0x40 };
@@ -274,6 +275,7 @@ static bool open_image(void) {
     FRESULT fr = f_open(&fil, path_, readonly ? FA_READ : (FA_READ | FA_WRITE));
     if (fr != FR_OK) return false;
     open_ = true;
+    sd_health_track(&fil);
     return true;
 }
 
@@ -318,6 +320,7 @@ void ide_disk_poll(void) {
     UINT n;
     if (j == JOB_LOAD) {
         ok = open_ && f_lseek(&fil, (FSIZE_t)lba * 512) == FR_OK && f_read(&fil, tmp, 512, &n) == FR_OK && n == 512;
+        if (!ok && open_) sd_health_error("IDE read", (FRESULT)fil.err);
         t = time_us_32() - t;
         loads++;
         if (t > load_us_max) load_us_max = t;
@@ -340,6 +343,7 @@ void ide_disk_poll(void) {
         // whole aligned sectors go to the card at once (FatFs writes them directly, the file size stays)
         ok = readonly || (open_ && f_lseek(&fil, (FSIZE_t)lba * 512) == FR_OK &&
                           f_write(&fil, tmp, 512, &n) == FR_OK && n == 512);
+        if (!ok && open_) sd_health_error("IDE write", (FRESULT)fil.err);
         t = time_us_32() - t;
         stores++;
         if (t > store_us_max) store_us_max = t;

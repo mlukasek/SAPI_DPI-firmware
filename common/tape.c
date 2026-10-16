@@ -7,6 +7,7 @@
 #include "ff.h"
 #include "config.h"
 #include "tape.h"
+#include "sdhealth.h"
 
 #define HDR 8                           // "DPITAPE\x01"
 #define REC_MAX 1024                    // a longer recording block goes out in parts (gap 0 = back to back)
@@ -52,6 +53,7 @@ static void rewind_state(void) {
 
 static bool open_file(void) {
     if (f_open(&f, path_, wp ? FA_READ : (FA_READ | FA_WRITE)) != FR_OK) return false;
+    sd_health_track(&f);
     char magic[HDR];
     UINT br;
     if (f_read(&f, magic, HDR, &br) != FR_OK || br != HDR || memcmp(magic, "DPITAPE\x01", HDR)) {

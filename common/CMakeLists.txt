@@ -52,6 +52,7 @@ add_library(dpi_repo_fs INTERFACE)
 target_sources(dpi_repo_fs INTERFACE
     ${CMAKE_CURRENT_LIST_DIR}/repo_fs.c
     ${CMAKE_CURRENT_LIST_DIR}/koi8.c
+    ${CMAKE_CURRENT_LIST_DIR}/sdhealth.c   # SD card errors and a recovery while running (2026-10-16)
 )
 target_link_libraries(dpi_repo_fs INTERFACE
     dpi_repo

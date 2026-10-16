@@ -40,6 +40,7 @@
 #include "koi8.h"
 #include "wifi.h"
 #include "netgame.h"
+#include "sdhealth.h"
 #include "net.h"
 #include "config.h"
 #include "usb.h"
@@ -126,6 +127,8 @@ static void print_help(void) {
     printf("  status, stats       framework counters, reads and writes per port during one second\n");
     printf("  ngame               NET state (relay, room, frames)\n");
     printf("  ngame relay <host> [port] [ws|tcp]  another relay (tcp = JSON lines, relay.py 8766)\n");
+    printf("  usb [reconnect]     USB, second COM port counters; reconnect = a new enumeration\n");
+    printf("  sd [spi <MHz> | reinit | test]  SD card errors, recoveries, SPI clock\n");
     printf("  pins, rtl           bus pins, reset SAPI over /RTL\n");
 }
 
@@ -659,6 +662,15 @@ static void execute(char *line) {
             }
         }
         usb_print();
+    } else if (strcmp(cmd, "sd") == 0) {
+        if (a1 && strcmp(a1, "spi") == 0 && a2) sd_health_spi_mhz(strtof(a2, NULL));
+        if (a1 && strcmp(a1, "reinit") == 0) printf("restart: %s\n", sd_health_restart() ? "the card answers" : "FAILED");
+        if (a1 && strcmp(a1, "test") == 0) sd_health_test();
+        if (a1 && strcmp(a1, "probe") == 0) sd_health_probe();
+        sd_health_print();
+    } else if (strcmp(cmd, "usb") == 0) {
+        if (a1 && strcmp(a1, "reconnect") == 0) usb_reconnect();
+        usb_print();
     } else if (strcmp(cmd, "config") == 0) {
         if (a1 && (strcmp(a1, "log") == 0 || strcmp(a1, "file") == 0)) config_print_file(a1[0] == 'l');
         else config_print();
@@ -699,6 +711,11 @@ int main(void) {
 
     bool sd = sd_mount();           // core 0 owns FatFs from now on
     config_load(sd);                // /DPI/DPI.INI into dpi_config (defaults without the SD card)
+    if (sd) {
+        char v[16];
+        if (config_get("sd", "spi_mhz", v, sizeof(v))) sd_health_spi_mhz(strtof(v, NULL));
+        sd_health_init();           // SD errors count from now on (sdhealth.h)
+    }
     systime_init();                 // the AON timer and the time zone of [time], before the Repository API
     netgame_config(dpi_config.relay_host, dpi_config.relay_port, dpi_config.relay_ws);
     net_set_default(dpi_config.tcp_ip, dpi_config.tcp_port);
@@ -727,6 +744,7 @@ int main(void) {
         netgame_poll();             // NET: ends a pending CREATE/JOIN, 10 s timeout
         t = loop_mark(2, t);
         usb_poll();                 // USB disk: the card comes back after Eject or when USB is unplugged
+        sd_health_service();        // SD card: a recovery after errors
         t = loop_mark(3, t);
         cards_poll();               // PMD32-SD protocol (timeouts in ms), IDE sectors, RAM disk
         t = loop_mark(4, t);

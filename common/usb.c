@@ -174,14 +174,47 @@ uint8_t usb_disk_state(void) {
 
 static volatile bool serial_on;
 
+// second CDC diagnostics (2026-10-16: COM18 stopped after hours without a replug; usb_print shows these)
+static volatile uint32_t sof_count, suspends, resumes, rx_bytes, tx_bytes;
+static volatile bool resumed;
+static uint32_t sof_restarts;
+
+void tud_suspend_cb(bool remote_wakeup_en) {
+    (void)remote_wakeup_en;
+    suspends++;
+}
+
+void tud_resume_cb(void) {
+    resumes++;
+    resumed = true;
+}
+
+#define SOF_SILENT_MS 100
+
 void usb_poll(void) {
     // A bus reset (USB plugged in after the start, Eject in Windows, a new enumeration) clears the whole state of
     // TinyUSB (usbd.c configuration_reset), the SOF callback that moves the second CDC included: switch it on again
     // whenever the device is mounted anew. (2026-10-15: the Pico started from the bus, USB came later, COM18 dead.)
+    // Also after a resume, and whenever the SOFs stop although the device is mounted and not suspended: the host
+    // sends one every millisecond, so a silence means the callback is off, whatever switched it off.
     static bool was_mounted;
+    static uint32_t last_sof, last_change_ms;
     bool mounted = tud_mounted();
+    uint32_t now = to_ms_since_boot(get_absolute_time());
     if (mounted && !was_mounted && serial_on) tud_sof_cb_enable(true);
     was_mounted = mounted;
+    if (resumed) {
+        resumed = false;
+        if (serial_on) tud_sof_cb_enable(true);
+    }
+    if (sof_count != last_sof) {
+        last_sof = sof_count;
+        last_change_ms = now;
+    } else if (serial_on && mounted && !tud_suspended() && now - last_change_ms > SOF_SILENT_MS) {
+        tud_sof_cb_enable(true);
+        sof_restarts++;
+        last_change_ms = now;
+    }
     if (!lent) return;
     // last_cmd_ms first: the USB interrupt may set a newer time meanwhile, and "now - newer" would wrap to a huge
     // number (that returned the card in the middle of a copy, 2026-10-15)
@@ -205,6 +238,18 @@ void usb_print(void) {
                (long)(int32_t)(to_ms_since_boot(get_absolute_time()) - last_cmd_ms));
     }
     printf("\n");
+    printf("second COM port: %s, DTR %u, %s, SOF %lu (restarted %lu), suspends %lu, resumes %lu, "
+           "bytes from the PC %lu, to the PC %lu\n", usb_serial_owner() ? usb_serial_owner() : "not used",
+           tud_cdc_n_connected(1) ? 1 : 0, tud_suspended() ? "suspended" : "awake", (unsigned long)sof_count,
+           (unsigned long)sof_restarts, (unsigned long)suspends, (unsigned long)resumes, (unsigned long)rx_bytes,
+           (unsigned long)tx_bytes);
+}
+
+// A new enumeration without a reset of the Pico: both COM ports go away for a moment (the console too) and come back.
+void usb_reconnect(void) {
+    tud_disconnect();
+    sleep_ms(300);
+    tud_connect();
 }
 
 // ---- MSC callbacks (TinyUSB, low-priority USB interrupt on core 0) ----
@@ -330,18 +375,21 @@ static volatile uint16_t rx_head, rx_tail, tx_head, tx_tail;   // head: written 
 
 void tud_sof_cb(uint32_t frame_count) {
     (void)frame_count;
+    sof_count++;
     while (tud_cdc_n_available(1) && (uint16_t)(rx_head - rx_tail) < RING) {
         uint8_t b;
         if (tud_cdc_n_read(1, &b, 1) != 1) break;
         rx_ring[rx_head % RING] = b;
         __compiler_memory_barrier();
         rx_head++;
+        rx_bytes++;
     }
     bool wrote = false;
     while (tx_tail != tx_head && tud_cdc_n_write_available(1)) {
         uint8_t b = tx_ring[tx_tail % RING];
         if (tud_cdc_n_write(1, &b, 1) != 1) break;
         tx_tail++;
+        tx_bytes++;
         wrote = true;
     }
     if (wrote) tud_cdc_n_write_flush(1);

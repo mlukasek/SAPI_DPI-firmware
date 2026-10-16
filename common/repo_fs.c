@@ -20,6 +20,7 @@
 #include "koi8.h"
 #include "repo.h"
 #include "repo_fs.h"
+#include "sdhealth.h"
 
 #define PATH_MAX_UTF8 512
 #define SECRET_PATH "0:/DPI/SECRET.INI"
@@ -202,6 +203,7 @@ static FRESULT flush_page(void) {
     UINT bw;
     FRESULT fr = f_lseek(&fil, repo_file.page_pos);
     if (fr == FR_OK) fr = f_write(&fil, repo_file.page, repo_file.page_len, &bw);
+    sd_health_error("Repository write", fr);
     if (fr == FR_OK && bw != repo_file.page_len) fr = FR_DENIED;    // card full
     repo_file.dirty = false;
     return fr;
@@ -216,6 +218,7 @@ static FRESULT load_page(uint32_t pos) {
     UINT br = 0;
     fr = f_lseek(&fil, repo_file.page_pos);
     if (fr == FR_OK && repo_file.page_pos < f_size(&fil)) fr = f_read(&fil, repo_file.page, REPO_PAGE, &br);
+    sd_health_error("Repository read", fr);
     if (fr != FR_OK) return fr;
     memset(repo_file.page + br, 0, REPO_PAGE - br);
     repo_file.page_len = br;
@@ -458,6 +461,7 @@ void repo_fs_execute(const repo_req_t *r, repo_res_t *res) {
         BYTE fa = mode & 0x1F;
         if (fa & FA_WRITE) fa |= FA_READ;               // pages are read before they are written (Unicard Q7)
         fr = f_open(&fil, path, fa);
+        sd_health_track(&fil);
         fatfs(res, fr);
         if (fr == FR_OK) {
             repo_file.open = true;
