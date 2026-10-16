@@ -874,3 +874,12 @@ Konzole DPI (`rout`, `rin`, `repo`) proti `ws://api.mzpico.com/net`, firmware s 
   ne dokázaná.
 - **Zápas skutečné SAPI (host, klávesnice) × SAPIemu 0.6.0 (joystick) přes `ws://api.mzpico.com/net`:** běží,
   asi 76 snímků za 4,5 s (59 ms, tempo sítě), HASH bez desynchronizace. Martin: „teď to hraje“.
+
+## 2026-10-16 dopoledne: druhý USB port (COM18) znovu bez dat
+
+Po několika hodinách provozu (bez přepojení USB a bez restartu DPI) přestal COM18 přenášet: DSM-1 `received`
+stálo (77 900), DCD neaktivní i s otevřeným portem, `sent` rostlo. SAPI v CP/M četl stav DSM-1 (port 11h,
+153 tisíc čtení/s) a čekal na znak. `status`: watchdog 0, jádro 1 běží, SD bez chyb. Pomohl restart DPI (nahrání
+stejného firmwaru, nová enumerace USB). Příčina neznámá. Oprava SOF z 2026-10-15 platí jen pro nové připojení
+(`tud_mounted` 0 → 1). Podezření: uspání a probuzení USB ve Windows (suspend/resume) bez nového připojení.
+Úkol: v `usb_poll` zapnout SOF i po `tud_resume_cb`, případně kontrolovat, že SOF chodí, a počítadlo v `status`.
