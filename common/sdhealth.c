@@ -241,6 +241,111 @@ void sd_health_probe(void) {
     sd_unlock(sd);
 }
 
+// Console stress test: /SDSTRESS.BIN of 4 MB, then for 'seconds' random 4 KB writes and reads as the RAM disk does,
+// every block checked against its pattern (block number and a write count per block). The main loop stands
+// meanwhile (SAPI should be idle); Wi-Fi goes on in the background.
+#define STRESS_PATH   "0:/SDSTRESS.BIN"
+#define STRESS_BLOCKS 1024
+#define STRESS_BLK    4096
+
+static void stress_fill(uint8_t *b, uint32_t blk, uint8_t gen) {
+    uint32_t x = blk * 2654435761u ^ (uint32_t)gen * 40503u ^ 0x5A5A5A5Au;
+    for (int i = 0; i < STRESS_BLK; i += 4) {
+        x ^= x << 13;
+        x ^= x >> 17;
+        x ^= x << 5;
+        memcpy(b + i, &x, 4);
+    }
+}
+
+void sd_health_stress(unsigned seconds) {
+    static FIL f;
+    static uint8_t buf[STRESS_BLK], chk[STRESS_BLK], gen[STRESS_BLOCKS];
+    UINT n;
+    uint32_t t0 = now_ms();
+    FRESULT fr = f_open(&f, STRESS_PATH, FA_READ | FA_WRITE | FA_OPEN_ALWAYS);
+    if (fr != FR_OK) {
+        printf("stress: open %d\n", fr);
+        return;
+    }
+    {                                   // every run: the blocks of an earlier run hold later writes
+        printf("stress: writing 4 MB ...\n");
+        for (uint32_t b = 0; b < STRESS_BLOCKS && fr == FR_OK; b++) {
+            stress_fill(buf, b, 0);
+            fr = f_write(&f, buf, STRESS_BLK, &n);
+        }
+        if (fr == FR_OK) fr = f_sync(&f);
+        printf("stress: 4 MB in %lu ms, FatFs %d\n", (unsigned long)(now_ms() - t0), fr);
+    }
+    memset(gen, 0, sizeof(gen));
+    uint32_t ops = 0, writes = 0, bad = 0, fails = 0, max_us = 0, rnd = time_us_32(), next_print = now_ms() + 5000;
+    uint32_t err0 = errors;
+    uint32_t end = now_ms() + seconds * 1000u;
+    while ((int32_t)(now_ms() - end) < 0) {
+        rnd ^= rnd << 13;
+        rnd ^= rnd >> 17;
+        rnd ^= rnd << 5;
+        uint32_t b = rnd % STRESS_BLOCKS;
+        bool wr = (rnd >> 16) & 1;
+        uint32_t t = time_us_32();
+        fr = f_lseek(&f, (FSIZE_t)b * STRESS_BLK);
+        if (wr) {
+            gen[b]++;
+            stress_fill(buf, b, gen[b]);
+            if (fr == FR_OK) fr = f_write(&f, buf, STRESS_BLK, &n);
+            if (fr == FR_OK && (ops & 15) == 15) fr = f_sync(&f);
+            writes++;
+        } else {
+            if (fr == FR_OK) fr = f_read(&f, chk, STRESS_BLK, &n);
+            stress_fill(buf, b, gen[b]);
+            if (fr == FR_OK && memcmp(buf, chk, STRESS_BLK)) {
+                bad++;
+                if (bad <= 8) {             // what is there instead: where, how much, an older write, another block
+                    int first = -1, diff = 0;
+                    for (int i = 0; i < STRESS_BLK; i++) {
+                        if (buf[i] != chk[i]) {
+                            if (first < 0) first = i;
+                            diff++;
+                        }
+                    }
+                    int older = -1;
+                    for (int g = 1; g <= 4 && older < 0 && g <= gen[b]; g++) {
+                        stress_fill(buf, b, (uint8_t)(gen[b] - g));
+                        if (!memcmp(buf, chk, STRESS_BLK)) older = g;
+                    }
+                    printf("stress: block %lu (write %u) wrong from byte %d, %d bytes differ%s", (unsigned long)b,
+                           gen[b], first, diff, older > 0 ? "" : "\n");
+                    if (older > 0) printf(", it holds the write %d before\n", older);
+                    printf("  read %02X %02X %02X %02X %02X %02X %02X %02X at the first difference\n",
+                           chk[first], chk[first + 1], chk[first + 2], chk[first + 3], chk[first + 4],
+                           chk[first + 5], chk[first + 6], chk[first + 7]);
+                }
+            }
+        }
+        t = time_us_32() - t;
+        if (t > max_us) max_us = t;
+        ops++;
+        if (fr != FR_OK) {
+            fails++;
+            sd_health_error(wr ? "stress write" : "stress read", fr);
+            printf("stress: %s of block %lu failed, FatFs %d after %lu operations\n", wr ? "write" : "read",
+                   (unsigned long)b, fr, (unsigned long)ops);
+            f.err = 0;
+            if (fails > 3) break;
+        }
+        if ((int32_t)(now_ms() - next_print) >= 0) {
+            next_print += 5000;
+            printf("stress: %lu operations (%lu writes), %lu wrong blocks, %lu failures, longest %lu us\n",
+                   (unsigned long)ops, (unsigned long)writes, (unsigned long)bad, (unsigned long)fails,
+                   (unsigned long)max_us);
+        }
+    }
+    f_close(&f);
+    printf("stress done: %lu operations (%lu writes, %lu MB), %lu wrong blocks, %lu failures, longest %lu us, "
+           "SD errors %lu\n", (unsigned long)ops, (unsigned long)writes, (unsigned long)(ops * STRESS_BLK >> 20),
+           (unsigned long)bad, (unsigned long)fails, (unsigned long)max_us, (unsigned long)(errors - err0));
+}
+
 void sd_health_test(void) {
     for (uint8_t i = 0; i < n_tracked; i++) {
         if (tracked[i]->obj.fs) tracked[i]->err = FR_DISK_ERR;

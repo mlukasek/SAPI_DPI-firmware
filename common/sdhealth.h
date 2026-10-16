@@ -24,4 +24,5 @@ bool sd_health_restart(void);                   // console: restart the card now
 void sd_health_spi_mhz(float mhz);              // SPI clock after the card init (default 25 MHz)
 void sd_health_print(void);
 void sd_health_probe(void);                     // console: the raw answers of the card (CMD0, CMD12)
+void sd_health_stress(unsigned seconds);         // console: random 4 KB writes and reads of /SDSTRESS.BIN
 void sd_health_test(void);                      // console test: a FatFs disk error in the tracked FILs

@@ -1,0 +1,52 @@
+# SD karta: chyby, zotavení, zátěžové testy (2026-10-16)
+
+microSD je na DPI-1L na SPI1 (GP26–GP28) a **CS (DAT3) je trvale na GND**. Volný GPIO na CS není: GP0–22 má
+sběrnice, GP23–25 a GP29 CYW43 a GP26–28 SD karta. Karta za běhu dvakrát přestala odpovídat. Šlo o stovky tisíc
+chyb FatFs 1 a pomohlo jen úplné vypnutí ([mereni.md](../mereni.md), 2026-10-15 a 16).
+
+## `common/sdhealth` (firmware od `7767ed2`)
+
+- **Hlášky ovladače** (`EMSG_PRINTF` knihovny no-OS-FatFS, dřív nikam) jdou do kruhového záznamu.
+- **První a poslední chyba** (kdy, kde, kód FatFs) a počty chyb. Hlásí je RAM disk, IDE, RPD-1 a Repository
+  (`sd_health_error`).
+- **Otevřené soubory, které FatFs „otráví“:** chyba disku zůstane v `FIL.err` a každá další operace s tím souborem
+  pak selže. Moduly svůj dlouho otevřený soubor zaregistrují (`sd_health_track`). Jsou to RAM disk, IDE, obě
+  mechaniky RPD-1, kazeta a soubor Repository.
+- **Zotavení** (hlavní smyčka, RAM disk hned po chybě: Z80 je ve WAIT a watchdog `devio` po 50 ms odpoví FFh):
+  1. karta se zeptá na stav (CMD13). Když odpoví, jen se smaže chyba ve sledovaných souborech;
+  2. jinak ukončovací token zápisu FDh, 768 bajtů FFh, čekání, až karta uvolní DO, `deinit` + `init`, zkušební
+     čtení sektoru 0;
+  3. další pokus po 0,5 s, s každým neúspěchem dvojnásobek, nejvýš 8 s.
+- **Co zotavení nespraví:** karta, která **vůbec nedrží DO** (na CMD0, CMD12 i na datový blok se špatným CRC odpoví
+  jen FFh, `sd probe`). Vrátí ji jen vypnutí napájení, a to jde na DPI-1L jen s celou kartou.
+- **Rychlost SPI:** `[sd] spi_mhz` v `DPI.INI` (výchozí 25, skutečně 24 MHz), za běhu `sd spi <MHz>`.
+
+## Konzole
+
+| Příkaz | Co dělá |
+|---|---|
+| `sd` | SPI, stav, chyby (první, poslední), hlášky ovladače, zotavení |
+| `sd reinit` | zotavení teď |
+| `sd test` | do sledovaných souborů vloží chybu disku (zkouška cesty zotavení) |
+| `sd probe` | syrové odpovědi karty na CMD0, CMD12 a datový blok se špatným CRC |
+| `sd stress <s>` | `/SDSTRESS.BIN` 4 MB, pak náhodné zápisy a čtení po 4 KB s kontrolou obsahu (hlavní smyčka mezitím stojí, SAPI má být v klidu) |
+| `sd spi <MHz>` | takt SPI |
+
+Na PC: `tools/sd_soak.py SOUBOR [--rounds N]` posílá soubor XMODEMem na disk A: (emulovaný RAM disk) dokola
+a po každém kole kontroluje `sd`.
+
+## Výsledky (2026-10-16)
+
+| Zkouška | Výsledek |
+|---|---|
+| `sd test` + čtení RAM disku z CP/M | první verze: zotavení po 3 s, Z80 mezitím dostával FFh z watchdogu, CP/M spadl; pak zápis na kartu selhal skutečně a karta přestala odpovídat (jen vypnutí) |
+| `sd probe` na zaseknuté kartě | CMD0, CMD12, datový blok: vše FFh, karta nedrží DO |
+| `sd stress 60`, 24 MHz | 15 967 operací (8 098 zápisů), 0 chyb, nejdelší 10 ms |
+| `sd stress 300`, 24 MHz, ping 1400 B na DPI | 80 531 operací (40 251 zápisů, 157 MB), 0 chyb, 0 špatných bloků, nejdelší 20 ms |
+| `sd_soak.py`, 10× XMODEM 37 KB na A: | 0 chyb SD, soubor vždy celý |
+| `sd stress 30` při 12 MHz | 4 981 operací proti 8 021 při 24 MHz (−38 %), 4 MB zápis 3,5 s proti 1,8 s |
+
+**Závěr zatím:** poruchu se nepodařilo vyvolat, ani zátěží SD, ani zatíženou Wi-Fi, ani skutečným přenosem. Nižší
+takt nic nedokazuje a zpomaluje, výchozí zůstává 25 MHz. Při příští poruše `sd` ukáže první chybu a hlášku
+ovladače, `sd probe` stav karty. Další možnost: Saleae na lištách DPI-1L, analogově 3,3 V Pica a digitálně
+SCK, MOSI a MISO. Ukázalo by, jestli při zápisu nebo vysílání Wi-Fi neklesá napájení karty.

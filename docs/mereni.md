@@ -883,3 +883,14 @@ stálo (77 900), DCD neaktivní i s otevřeným portem, `sent` rostlo. SAPI v CP
 stejného firmwaru, nová enumerace USB). Příčina neznámá. Oprava SOF z 2026-10-15 platí jen pro nové připojení
 (`tud_mounted` 0 → 1). Podezření: uspání a probuzení USB ve Windows (suspend/resume) bez nového připojení.
 Úkol: v `usb_poll` zapnout SOF i po `tud_resume_cb`, případně kontrolovat, že SOF chodí, a počítadlo v `status`.
+
+## 2026-10-16: SD karta, diagnostika a zátěžové testy
+
+Podrobně v [funkce/sd.md](funkce/sd.md). Firmware `7767ed2` a dál (diagnostika `sd`, zotavení, `sd stress`).
+- Zkouška zotavení (`sd test`, čtení RAM disku z CP/M) kartu zasekla: po prvním zotavení selhal skutečný zápis
+  a karta pak na CMD0, CMD12 i datový blok se špatným CRC odpovídala jen FFh (`sd probe`). Pomohlo jen vypnutí.
+  Zotavení teď kartu, která odpovídá na CMD13, neinicializuje znovu.
+- `sd stress` 60 s a 300 s s pingem 1400 B na DPI, `tools/sd_soak.py` 10× XMODEM na A:: 0 chyb, 0 špatných bloků.
+- 12 MHz proti 24 MHz: o 38 % méně operací, 4 MB zápis 3,5 s proti 1,8 s. Výchozí zůstává 25 MHz (`[sd] spi_mhz`).
+- USB: `usb` ukazuje SOF, uspání a probuzení, DTR a bajty druhého CDC. SOF se zapne znovu po probuzení a když 100 ms
+  nechodí (`restarted`), `usb reconnect` = nové vyjmenování bez restartu Pica.

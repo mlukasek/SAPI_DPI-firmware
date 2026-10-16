@@ -128,7 +128,7 @@ static void print_help(void) {
     printf("  ngame               NET state (relay, room, frames)\n");
     printf("  ngame relay <host> [port] [ws|tcp]  another relay (tcp = JSON lines, relay.py 8766)\n");
     printf("  usb [reconnect]     USB, second COM port counters; reconnect = a new enumeration\n");
-    printf("  sd [spi <MHz> | reinit | test]  SD card errors, recoveries, SPI clock\n");
+    printf("  sd [spi <MHz> | reinit | test | probe | stress <s>]  SD card errors, recovery, SPI clock, tests\n");
     printf("  pins, rtl           bus pins, reset SAPI over /RTL\n");
 }
 
@@ -667,6 +667,7 @@ static void execute(char *line) {
         if (a1 && strcmp(a1, "reinit") == 0) printf("restart: %s\n", sd_health_restart() ? "the card answers" : "FAILED");
         if (a1 && strcmp(a1, "test") == 0) sd_health_test();
         if (a1 && strcmp(a1, "probe") == 0) sd_health_probe();
+        if (a1 && strcmp(a1, "stress") == 0) sd_health_stress(a2 ? (unsigned)strtoul(a2, NULL, 10) : 30);
         sd_health_print();
     } else if (strcmp(cmd, "usb") == 0) {
         if (a1 && strcmp(a1, "reconnect") == 0) usb_reconnect();
