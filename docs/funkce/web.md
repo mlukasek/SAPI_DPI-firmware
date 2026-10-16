@@ -23,7 +23,7 @@ i tmavý vzhled podle systému (přepínač vpravo nahoře). Nahoře stav SAPI, 
 | Network | `wifi` a `net`, hledání sítí, nové připojení |
 | SD card & USB | `sd` a `usb`, půjčit kartu do PC a vrátit |
 | Configuration | hodnoty v použití, `DPI.INI`, log |
-| Console | příkazová řádka v prohlížeči s historií (šipky), rychlá tlačítka |
+| Console | příkazová řádka v prohlížeči s historií (šipky), rychlá tlačítka, barvy jako v terminálu |
 
 Inspirace (rešerše 2026-10-16): FujiNet (web na zařízení pro nastavení a vkládání obrazů disků), Ultimate 64 /
 Ultimate II+ (REST API `/v1/...` v JSON, heslo v hlavičce `X-Password`), ESPHome v3 (karty seskupené podle
@@ -38,7 +38,7 @@ zařízení), Minnow Server (celá aplikace v čistém HTML/CSS/JS do 40 KB).
 | `GET /api/v1/view?cmd=X[&detail=1]` | bloky čtecího příkazu konzole jako JSON (`status`, `cards`, `ports`, `bench`, `disk`, `tape`, `ramdisk`, `time`, `wifi`, `net`, `sd`, `config`, `usb`, `sapi`, `dpi`) |
 | `GET /api/v1/ports` | mapa portů: rozsahy s emulovanou kartou pro čtení a zápis a fyzickou kartou |
 | `GET /api/v1/files?dir=/X` | adresář SD karty (`SECRET.INI` a staré `/DPI.INI` nikdy) |
-| `POST /api/v1/cmd[?expert=1]` | jeden řádek příkazu v těle, odpověď je text výstupu (bez barev) |
+| `POST /api/v1/cmd[?expert=1][&color=1]` | jeden řádek příkazu v těle, odpověď je text výstupu; s `color=1` s ANSI barvami konzole (stránka Console je převádí na barevný text, `cls` ji smaže) |
 
 Bloky `view` vznikají z `sh_head` a `sh_line` (`common/shell.c`, `shell_capture`): `[{"name","info","s","lines":
 [{"l","v","s"}]}]`, `s` 1 = v pořádku (konzole zeleně), 2 = problém (červeně). Výstup přes obyčejný `printf` se do

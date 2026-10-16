@@ -54,9 +54,10 @@ typedef struct sh_term sh_term_t;
 sh_term_t *shell_term(const sh_io_t *io);   // NULL = no room
 void shell_term_poll(sh_term_t *t);         // main loop
 
-// The web: one command line, its output into buf (no colours, no prompt). json: only the sh_head/sh_line blocks,
-// as [{"name","info","s","lines":[{"l","v","s"}]}], s 1 = good (green), 2 = bad (red). Returns the length.
-size_t shell_capture(const char *line, bool expert, bool json, char *buf, size_t size);
+// The web: one command line, its output into buf (no prompt; ANSI colours when color). json: only the
+// sh_head/sh_line blocks, as [{"name","info","s","lines":[{"l","v","s"}]}], s 1 = good (green), 2 = bad (red).
+// Returns the length.
+size_t shell_capture(const char *line, bool expert, bool json, bool color, char *buf, size_t size);
 
 bool shell_expert(void);
 void shell_set_expert(bool on);

@@ -580,7 +580,7 @@ void shell_execute(char *ln) {
     if (T->echo && n == depth && !(c->flags & SH_ALIAS)) hint_more(c, tok, depth);
 }
 
-size_t shell_capture(const char *ln, bool expert, bool json, char *buf, size_t size) {
+size_t shell_capture(const char *ln, bool expert, bool json, bool color, char *buf, size_t size) {
     static char copy[LINE_MAX];
     sh_term_t *prev = T;
     bool was_busy = busy;
@@ -588,7 +588,8 @@ size_t shell_capture(const char *ln, bool expert, bool json, char *buf, size_t s
     busy = true;
     web.expert = expert;
     web.json = json;
-    web.echo = web.color = false;
+    web.echo = false;
+    web.color = color && !json;
     cap = buf;
     cap_size = size;
     cap_n = 0;

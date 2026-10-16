@@ -328,7 +328,8 @@ async function getJSON(p) {
 }
 const view = (cmd, detail) => getJSON('/api/v1/view?cmd=' + encodeURIComponent(cmd) + (detail ? '&detail=1' : ''));
 async function cmd(line, opt = {}) {
-  const r = await api('/api/v1/cmd' + ((opt.expert ?? expert) ? '?expert=1' : ''), { method: 'POST', body: line });
+  const q = [(opt.expert ?? expert) && 'expert=1', opt.color && 'color=1'].filter(Boolean).join('&');
+  const r = await api('/api/v1/cmd' + (q ? '?' + q : ''), { method: 'POST', body: line });
   const text = await r.text();
   if (!opt.quiet) {
     const t = text.trim();
@@ -749,6 +750,42 @@ function pageConfig(root) {
 }
 
 // ---- console
+// The console's ANSI colours (SGR) as spans; the other escapes go away.
+const ANSI = { 30: '#6e7681', 31: '#ff7b72', 32: '#7ee787', 33: '#e3b341', 34: '#79c0ff', 35: '#d2a8ff', 36: '#67e8f9',
+  37: '#e6edf3', 90: '#8b96a5', 91: '#ffa198', 92: '#aff5b4', 93: '#f8e3a1', 94: '#a5d6ff', 95: '#e2c5ff', 96: '#b3f0ff', 97: '#ffffff' };
+function ansi(t) {
+  const out = document.createDocumentFragment(), re = /\x1b\[([0-9;]*)([A-Za-z])/g;
+  let fg = '', bold = false, last = 0, m;
+  const put = s => {
+    if (!s) return;
+    const st = (fg ? 'color:' + fg + ';' : '') + (bold ? 'font-weight:700;' : '');
+    out.append(st ? h('span', { style: st }, s) : s);
+  };
+  while ((m = re.exec(t))) {
+    put(t.slice(last, m.index));
+    last = re.lastIndex;
+    if (m[2] !== 'm') continue;
+    const p = m[1] ? m[1].split(';').map(Number) : [0];
+    for (let i = 0; i < p.length; i++) {
+      const n = p[i];
+      if (n === 0) { fg = ''; bold = false; }
+      else if (n === 1) bold = true;
+      else if (n === 22) bold = false;
+      else if (n === 39) fg = '';
+      else if (ANSI[n]) fg = ANSI[n];
+      else if (n === 38 && p[i + 1] === 5) {              // 256 colours: the greys, the first 16, the rest as is
+        const c = p[i + 2];
+        i += 2;
+        if (c >= 232) { const g = (8 + 10 * (c - 232)).toString(16).padStart(2, '0'); fg = '#' + g + g + g; }
+        else if (c < 8) fg = ANSI[30 + c];
+        else if (c < 16) fg = ANSI[82 + c];
+      }
+    }
+  }
+  put(t.slice(last));
+  return out;
+}
+
 function pageConsole(root) {
   const scr = h('div', { class: 'scr' }), inp = h('input', { placeholder: 'a command, e.g. help', autocomplete: 'off', spellcheck: 'false' });
   const prompt = h('span', {});
@@ -770,7 +807,13 @@ function pageConsole(root) {
     if (/^\s*(user|exit|disable)\s*$/.test(line)) { setExpert(false); return; }
     if (/^\s*dpi\s+restart\s*$/.test(line)) { write('', 'restarting the DPI …'); cmd(line, { quiet: true }).catch(() => {}); return; }
     current.busy = true;
-    try { write('', (await cmd(line, { quiet: true })).replace(/\n$/, '') || '(nothing)'); }
+    try {
+      let t = await cmd(line, { quiet: true, color: true });
+      const cls = t.lastIndexOf('\x1b[2J');                // cls: the screen starts again
+      if (cls >= 0) { scr.innerHTML = ''; t = t.slice(cls + 4); }
+      t = t.replace(/\n$/, '');
+      if (cls < 0 || t.replace(/\x1b\[[0-9;]*[A-Za-z]/g, '')) write('', t ? ansi(t) : '(nothing)');
+    }
     catch (e) { write('cmd x', 'the DPI does not answer: ' + e.message); }
     current.busy = false;
   }

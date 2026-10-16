@@ -8,7 +8,8 @@
 //   GET  /api/v1/view?cmd=X      blocks of a read-only console command (detail=1: as after 'expert')
 //   GET  /api/v1/ports           the port map
 //   GET  /api/v1/files?dir=/X    a directory of the SD card (never SECRET.INI)
-//   POST /api/v1/cmd             a command line (body), the output as text (expert=1: as after 'expert')
+//   POST /api/v1/cmd             a command line (body), the output as text (expert=1: as after 'expert',
+//                                color=1: with the ANSI colours of the console)
 //
 // Every /api call needs the header X-DPI: 1 (a page of another site can not send it without asking first, so it
 // can not reset SAPI through the browser of somebody in the network) and, when /DPI/SECRET.INI has [web] password,
@@ -234,7 +235,7 @@ static void handler(const web_req_t *q, web_resp_t *r, char *buf, size_t size) {
         }
         char d[4];
         bool detail = web_query(q->query, "detail", d, sizeof(d)) && d[0] == '1';
-        json(r, 200, buf, shell_capture(arg, detail, true, buf, size));
+        json(r, 200, buf, shell_capture(arg, detail, true, false, buf, size));
     } else if (get && !strcmp(q->path, "/api/v1/ports")) {
         json(r, 200, buf, devio_ports_json(buf, size));
     } else if (get && !strcmp(q->path, "/api/v1/files")) {
@@ -255,10 +256,11 @@ static void handler(const web_req_t *q, web_resp_t *r, char *buf, size_t size) {
         if (nl) *nl = 0;
         char e[4];
         bool expert = web_query(q->query, "expert", e, sizeof(e)) && e[0] == '1';
+        bool color = web_query(q->query, "color", e, sizeof(e)) && e[0] == '1';
         r->status = 200;
         r->type = "text/plain; charset=utf-8";
         r->body = buf;
-        r->len = shell_capture(line, expert, false, buf, size);
+        r->len = shell_capture(line, expert, false, color, buf, size);
     } else {
         jb_raw(&j, "{\"error\":\"unknown\"}");
         json(r, 404, buf, j.n);
