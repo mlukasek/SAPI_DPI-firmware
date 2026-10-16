@@ -273,7 +273,12 @@ Další kroky:
 - zvážit větší zásobník jádra 0 (teď 2 KB, `PICO_STACK_SIZE`) a ochranu zásobníku (`PICO_USE_STACK_GUARDS`);
 - USB po restartu PC zase v pořádku (2026-10-16 večer, verze s barevnou konzolí webu): `load.py`, editor řádku
   na COM14 (Tab, `?`, historie, šipky, UTF-8), CP/M na COM18 (reset SAPI s `--reset serial --com COM18`, ECMON
-  volba 3, `DIR`, `DPI INFO`), USB disk ve Windows vidět. Zbývá: půjčení SD do PC a hláška na pozadí na USB
-  (`bg_test` potřebuje první odpověď NTP po startu);
+  volba 3, `DIR`, `DPI INFO`), půjčení SD do PC (`sd pc`: disk F: SAPI_DPI-1L, čtení souboru, `sd sapi` bez chyb;
+  Windows při připojení zapíše 8 sektorů). Zbývá hláška na pozadí na USB (`bg_test` potřebuje první odpověď NTP
+  po startu);
+- **restart DPI za běhu SAPI (nahrání firmwaru, `dpi restart`) smaže stav emulovaných karet.** Zjištěno
+  2026-10-16: 8255 karty IDE-1 se vrátil do výchozího stavu (CW 9B), BIOS CP/M ho nastavuje jen při startu, takže
+  `DIR B:` zůstal viset ve smyčce na 58h/5Ah. Pomohl reset SAPI. Nápad: stav karet (8255, řadiče) držet přes
+  restart v neinicializované RAM, nebo po restartu DPI resetovat SAPI (/RTL), volbou v `DPI.INI`;
 - prověřit vzácné zavření spojení bez odpovědi (1 z 296 dotazů za 10 minut);
 - sledovat, jak rychle se DPI po startu připojí k Wi-Fi.

@@ -797,22 +797,25 @@ function pageConsole(root) {
   current.expert = setPrompt;
   const write = (cls, t) => { scr.append(h('div', { class: cls }, t)); scr.scrollTop = scr.scrollHeight; };
   write('dim', 'The same commands as on the USB console and over telnet. "help" lists them, "help <command>" explains one.\n');
-  async function run(line) {
+  // One command at a time, in the order typed: each output comes under its own line.
+  let queue = Promise.resolve();
+  const clear = () => { scr.innerHTML = ''; };
+  function run(line) {
     if (!line.trim()) return;
     hist = [line, ...hist.filter(x => x !== line)].slice(0, 30);
     store.set('hist', JSON.stringify(hist));
     hp = -1;
+    queue = queue.then(() => /^\s*(cls|clear)\s*$/.test(line) ? clear() : exec(line));
+  }
+  async function exec(line) {
     write('cmd' + (expert ? ' x' : ''), (expert ? 'DPI# ' : 'DPI> ') + line);
     if (/^\s*(expert|enable)\s*$/.test(line)) { setExpert(true); return; }
     if (/^\s*(user|exit|disable)\s*$/.test(line)) { setExpert(false); return; }
     if (/^\s*dpi\s+restart\s*$/.test(line)) { write('', 'restarting the DPI …'); cmd(line, { quiet: true }).catch(() => {}); return; }
     current.busy = true;
     try {
-      let t = await cmd(line, { quiet: true, color: true });
-      const cls = t.lastIndexOf('\x1b[2J');                // cls: the screen starts again
-      if (cls >= 0) { scr.innerHTML = ''; t = t.slice(cls + 4); }
-      t = t.replace(/\n$/, '');
-      if (cls < 0 || t.replace(/\x1b\[[0-9;]*[A-Za-z]/g, '')) write('', t ? ansi(t) : '(nothing)');
+      const t = (await cmd(line, { quiet: true, color: true })).replace(/\n$/, '');
+      write('', t ? ansi(t) : '(nothing)');
     }
     catch (e) { write('cmd x', 'the DPI does not answer: ' + e.message); }
     current.busy = false;
@@ -821,6 +824,7 @@ function pageConsole(root) {
     if (e.key === 'Enter') { const v = inp.value; inp.value = ''; run(v); }
     else if (e.key === 'ArrowUp') { if (hp < hist.length - 1) inp.value = hist[++hp]; e.preventDefault(); }
     else if (e.key === 'ArrowDown') { hp = Math.max(-1, hp - 1); inp.value = hp < 0 ? '' : hist[hp]; e.preventDefault(); }
+    else if (e.ctrlKey && e.key.toLowerCase() === 'l') { queue = queue.then(clear); e.preventDefault(); }   // as in the terminal
   });
   root.append(h('div', { class: 'term', onclick: () => inp.focus() }, scr, h('div', { class: 'in' }, prompt, inp)),
     h('div', { class: 'chips' }, ['status', 'cards', 'disk', 'time', 'bench', 'help'].map(c => h('button', { class: 'btn sm', onclick: () => run(c) }, c))));
