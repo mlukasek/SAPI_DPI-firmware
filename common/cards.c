@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
+#include <strings.h>
 
 #include "pico/stdlib.h"
 #include "ff.h"
@@ -126,7 +127,9 @@ void cards_pmd_command(char *args) {
 
 // [bench] ports=JPR-1V:00-02,DSM-1V:10-17,ZRD-1V:60-63   cards that answer reads (and take writes)
 //         write=RAM-1V:63                                  cards that only take writes there
+//         other=CGA-1V                                     cards without I/O ports: only listed ('bench')
 // A range is "a-b" or "a" (hex, an 'h' may follow); "name:" in front names the card in the messages.
+// Read once at the start; the console 'bench add|remove' edits DPI.INI and 'dpi restart' applies it.
 // a port as hex, always (10 = 10h), an 'h' may follow
 static bool port_hex(const char *s, uint32_t *out) {
     char *e;
@@ -136,8 +139,12 @@ static bool port_hex(const char *s, uint32_t *out) {
     return true;
 }
 
+static const char *const bench_keys[3] = {"ports", "write", "other"};
+static char bench_start[3][256];        // [bench] as it was read at the start
+// buffers here are static: core 0 has 2 KB of stack
+
 static void bench_list(const char *key, bool read) {
-    static char v[160], names[160];
+    static char v[256], names[256];
     static size_t used;
     if (!config_get("bench", key, v, sizeof(v)) || !v[0]) return;
     char *rest = NULL;
@@ -169,8 +176,135 @@ void cards_bench(void) {
     static bool done;
     if (done) return;
     done = true;
+    for (int k = 0; k < 3; k++) config_get("bench", bench_keys[k], bench_start[k], sizeof(bench_start[k]));
     bench_list("ports", true);
     bench_list("write", false);
+}
+
+// ---- console: bench, bench add, bench remove ----
+
+typedef struct {
+    char name[20];
+    char ports[60];         // "00-02h, 10h", or "" for 'other'
+    int key;                // 0 ports, 1 write, 2 other
+} bench_card_t;
+
+// the cards of DPI.INI as they are now (maybe edited since the start), one entry per name and key
+static int bench_read(bench_card_t *c, int max) {
+    int n = 0;
+    static char v[256];
+    for (int k = 0; k < 3; k++) {
+        if (!config_get("bench", bench_keys[k], v, sizeof(v))) continue;
+        char *rest = NULL;
+        for (char *item = strtok_r(v, ", ", &rest); item; item = strtok_r(NULL, ", ", &rest)) {
+            char *colon = k < 2 ? strchr(item, ':') : NULL;
+            const char *name = k == 2 ? item : colon ? item : "?";
+            const char *range = k == 2 ? "" : colon ? colon + 1 : item;
+            if (colon) *colon = 0;
+            int i;
+            for (i = 0; i < n && !(c[i].key == k && !strcasecmp(c[i].name, name)); i++) {}
+            if (i == n) {
+                if (n == max) break;
+                snprintf(c[n].name, sizeof(c[n].name), "%s", name);
+                c[n].ports[0] = 0;
+                c[n].key = k;
+                n++;
+            }
+            if (!range[0]) continue;
+            size_t l = strlen(c[i].ports);
+            char r[12];
+            snprintf(r, sizeof(r), "%s", range);
+            size_t rl = strlen(r);
+            if (rl && (r[rl - 1] == 'h' || r[rl - 1] == 'H')) r[--rl] = 0;
+            snprintf(c[i].ports + l, sizeof(c[i].ports) - l, "%s%sh", l ? ", " : "", r);
+        }
+    }
+    return n;
+}
+
+void cards_bench_print(void) {
+    static bench_card_t c[16];
+    int n = bench_read(c, 16);
+    sh_head("bench", "physical cards in the rack (DPI.INI [bench])");
+    if (!n) sh_line("none", "the DPI does not check collisions with physical cards ('bench add')");
+    for (int i = 0; i < n; i++) {
+        if (c[i].key == 2) sh_line(c[i].name, "no I/O ports");
+        else sh_line(c[i].name, "%s%s", c[i].ports, c[i].key == 1 ? ", writes only" : "");
+    }
+    bool changed = false;
+    for (int k = 0; k < 3; k++) {
+        static char v[256];
+        v[0] = 0;
+        config_get("bench", bench_keys[k], v, sizeof(v));
+        if (strcmp(v, bench_start[k])) changed = true;
+    }
+    if (changed) printf("  %schanged since the start: 'dpi restart' applies it%s\n", sh_red(), sh_off());
+    sh_hint("'cards' shows the emulated cards, 'ports' the map of the ports");
+}
+
+// the items of one key without the card 'name'
+static bool bench_drop(int k, const char *name, char *out, size_t size) {
+    static char v[256];
+    out[0] = 0;
+    if (!config_get("bench", bench_keys[k], v, sizeof(v))) return false;
+    bool dropped = false;
+    size_t o = 0, nl = strlen(name);
+    char *rest = NULL;
+    for (char *item = strtok_r(v, ", ", &rest); item; item = strtok_r(NULL, ", ", &rest)) {
+        size_t il = strlen(item);
+        if (!strncasecmp(item, name, nl) && (il == nl || item[nl] == ':')) {
+            dropped = true;
+            continue;
+        }
+        o += (size_t)snprintf(out + o, o < size ? size - o : 0, "%s%s", o ? "," : "", item);
+    }
+    return dropped;
+}
+
+// bench remove <name>: true if it was there
+bool cards_bench_remove(const char *name) {
+    bool found = false;
+    static char v[256];
+    for (int k = 0; k < 3; k++) {
+        if (bench_drop(k, name, v, sizeof(v))) {
+            found = true;
+            if (ini_set(CONFIG_PATH, "bench", bench_keys[k], v) != FR_OK) {
+                printf("DPI.INI could not be written\n");
+                return true;
+            }
+        }
+    }
+    return found;
+}
+
+// bench add <name> [ports] [writes]: ports "50-57" or "60-63,68" (hex); none = a card without I/O ports
+const char *cards_bench_add(const char *name, const char *ports, bool writes) {
+    if (!name[0] || strpbrk(name, ":,; =[]") || strlen(name) > 16) return "a name of up to 16 characters, no : , ; =";
+    static char items[256], p[80], v[256], nv[320];
+    items[0] = 0;
+    size_t o = 0;
+    if (ports) {
+        snprintf(p, sizeof(p), "%s", ports);
+        char *rest = NULL;
+        for (char *r = strtok_r(p, ",", &rest); r; r = strtok_r(NULL, ",", &rest)) {
+            char a_[12];
+            snprintf(a_, sizeof(a_), "%s", r);
+            char *dash = strchr(a_, '-');
+            if (dash) *dash = 0;
+            uint32_t a, b;
+            if (!port_hex(a_, &a) || !port_hex(dash ? dash + 1 : a_, &b) || b < a) return "ports: hex, e.g. 50-57 or 60-63,68";
+            o += (size_t)snprintf(items + o, sizeof(items) - o, "%s%s:%s", o ? "," : "", name, r);
+        }
+    }
+    cards_bench_remove(name);                  // add = set: the card gets just these ports
+    int k = !ports ? 2 : writes ? 1 : 0;
+    v[0] = 0;
+    config_get("bench", bench_keys[k], v, sizeof(v));
+    if (ports) snprintf(nv, sizeof(nv), "%s%s%s", v, v[0] ? "," : "", items);
+    else snprintf(nv, sizeof(nv), "%s%s%s", v, v[0] ? "," : "", name);
+    if (strlen(nv) > 250) return "[bench] would be too long";
+    if (ini_set(CONFIG_PATH, "bench", bench_keys[k], nv) != FR_OK) return "DPI.INI could not be written";
+    return NULL;
 }
 
 void cards_port_check(const char *name) {

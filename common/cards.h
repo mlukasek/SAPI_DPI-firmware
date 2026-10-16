@@ -20,6 +20,9 @@ void cards_poll(void);                  // main loop
 void cards_reset(void);                 // SAPI reset (/RES)
 void cards_print(void);                 // console 'cards'
 void cards_pmd_command(char *args);     // console 'pmd [list | mount <A-D> <image> [wp] | eject <A-D>]'
+void cards_bench_print(void);           // console 'bench': the physical cards of DPI.INI [bench]
+const char *cards_bench_add(const char *name, const char *ports, bool writes);  // NULL = done (DPI.INI)
+bool cards_bench_remove(const char *name);  // false = not there
 
 // The PMD32-SD unit (one, like the real one with one cable): the card whose 8255 it is connected to calls this.
 // Reads [pmd32]. false if it is connected to another card already.

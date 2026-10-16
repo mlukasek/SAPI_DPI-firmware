@@ -185,6 +185,7 @@ přehled. Výzva `DPI>` je běžný režim, po `expert` je `DPI#` a přibudou v�
 |---|---|
 | `status` | přehled: SAPI, čas, Wi-Fi, SD karta, karty |
 | `cards`, `ports` | emulované karty a jejich stav; mapa portů, i fyzické karty z `[bench]` |
+| `bench [add\|remove]` | fyzické karty v rámu: seznam, přidat (`bench add MPH-1V 50-57`, `bench add CGA-1V`), odebrat |
 | `disk [list\|mount\|eject\|flush]` | disky PMD32-SD a diskety RPD-1: `disk mount pmd A CPM.PMD`, `disk eject rpd B` |
 | `tape [load\|new\|eject\|rewind\|wp]` | kazeta DSM-1 |
 | `ramdisk [flush\|save\|load\|verify\|stop]` | RAM disk: emulovaný (cache, zápis změn na SD); fyzická ZRD-1V jako bus master: záloha a nahrání (`.bin`, `.hex` na SD) |
@@ -194,6 +195,7 @@ přehled. Výzva `DPI>` je běžný režim, po `expert` je `DPI#` a přibudou v�
 | `sd [pc\|sapi]` | SD karta: chyby, hlášky ovladače; půjčit do PC jako USB disk, vrátit ([docs/funkce/sd.md](docs/funkce/sd.md)) |
 | `config [file\|log]` | konfigurace, obsah `DPI.INI`, log |
 | `sapi [reset]` | běží SAPI, reset přes /RTL |
+| `dpi [restart]` | verze, doba běhu; restart jen DPI (SAPI běží dál) |
 | `usb` | oba COM porty (k čemu je druhý, např. DSM-1 10h), SD karta jako USB disk |
 | `help`, `expert`, `user`, `color on\|off` | nápověda, vývojářské příkazy zapnout a vypnout, barvy |
 

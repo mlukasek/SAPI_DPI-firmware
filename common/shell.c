@@ -383,7 +383,7 @@ static void cmd_help(int argc, char **argv, char *raw) {
 
 // after a command typed alone ("ramdisk", "time"): a grey line with what else it has ("ramdisk flush, save, ...")
 static void hint_more(const sh_cmd_t *cmd, char **tok, int k) {
-    char b[200];
+    static char b[200];             // static: core 0 has 2 KB of stack
     size_t m = 0;
     for (size_t i = 0; i < n_cmds(); i++) {
         const sh_cmd_t *c = cmd_at(i);

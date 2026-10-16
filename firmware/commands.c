@@ -11,6 +11,8 @@
 #include <string.h>
 
 #include "pico/stdlib.h"
+#include "hardware/clocks.h"
+#include "hardware/watchdog.h"
 #include "ff.h"
 #include "f_util.h"
 #include "dpi_bus.h"
@@ -603,7 +605,59 @@ static void c_cards(int argc, char **argv, char *raw) {
         sh_head("Repository", "%02Xh-%02Xh", dpi_config.repo_port, dpi_config.repo_port + 1);
         sh_line("for SAPI", "files on the SD card, time, Wi-Fi, TCP and DNS, NET (DPI.COM, games)");
     }
-    if (!sh_detail()) sh_hint("'expert' adds the registers and counters of the cards");
+    sh_hint("'bench' shows the physical cards in the rack%s", sh_detail() ? "" : ", 'expert' adds registers and counters");
+}
+
+// bench: the physical cards in the rack (DPI.INI [bench]), applied by 'dpi restart'
+static void c_bench(int argc, char **argv, char *raw) { UNUSED; cards_bench_print(); }
+static void c_bench_add(int argc, char **argv, char *raw) {     // bench add <name> [ports] [writes]
+    (void)raw;
+    bool writes = argc > 1 && sh_is(argv[argc - 1], "writes");
+    int n = argc - (writes ? 1 : 0);
+    if (n < 1 || n > 2 || (writes && n < 2)) {
+        sh_usage("bench add");
+        return;
+    }
+    const char *e = cards_bench_add(argv[0], n > 1 ? argv[1] : NULL, writes);
+    if (e) {
+        printf("%s\n", e);
+        return;
+    }
+    cards_bench_print();
+}
+static void c_bench_remove(int argc, char **argv, char *raw) {
+    (void)raw;
+    if (argc != 1) {
+        sh_usage("bench remove");
+        return;
+    }
+    if (!cards_bench_remove(argv[0])) printf("no '%s' in [bench]\n", argv[0]);
+    cards_bench_print();
+}
+
+// dpi: the DPI itself
+static void c_dpi(int argc, char **argv, char *raw) {
+    UNUSED;
+    uint32_t up = to_ms_since_boot(get_absolute_time()) / 1000;
+    sh_head("DPI-1L", "firmware v%d.%d", DPI_VERSION_MAJOR, DPI_VERSION_MINOR);
+    sh_line("built", "%s %s", __DATE__, __TIME__);
+    sh_line("up", "%lu h %02lu min %02lu s", (unsigned long)(up / 3600), (unsigned long)(up / 60 % 60),
+            (unsigned long)(up % 60));
+    sh_line("CPU", "RP2350, %lu MHz", (unsigned long)(clock_get_hz(clk_sys) / 1000000));
+}
+static void c_dpi_restart(int argc, char **argv, char *raw) {
+    UNUSED;
+    if (usb_disk_state() == USB_DISK_PC) {
+        printf("the SD card is on the PC: 'sd sapi' first\n");
+        return;
+    }
+    printf("restarting the DPI: the files go to the SD card first; SAPI keeps running, the emulated cards are\n"
+           "away for about 2 s, both COM ports come back (the terminal may need to connect again)\n");
+    dpi_sd_leaving();                   // RAM disk, diskettes, tape, disks: written and closed
+    stdio_flush();
+    sleep_ms(200);
+    watchdog_reboot(0, 0, 10);
+    while (true) tight_loop_contents();
 }
 static void c_ports(int argc, char **argv, char *raw) { UNUSED; devio_print_ports(); }
 
@@ -885,6 +939,10 @@ static const sh_cmd_t cmds[] = {
     {"status", NULL, "overview: SAPI, time, Wi-Fi, SD card, cards", U, c_status, NULL},
     {"cards", NULL, "the emulated cards and their state", U, c_cards, NULL},
     {"ports", NULL, "who answers on which port (emulated, [bench])", U, c_ports, NULL},
+    {"bench", NULL, "the physical cards in the rack (DPI.INI [bench])", U, c_bench, NULL},
+    {"bench add", "<name> [ports] [writes]", "a physical card (no ports: CGA-1V)", U, c_bench_add,
+     "bench add MPH-1V 50-57"},
+    {"bench remove", "<name>", "take a physical card off the list", U, c_bench_remove, "bench remove MPH-1V"},
 
     {"disk", NULL, "drives of PMD32-SD and RPD-1", U, c_disk, NULL},
     {"disk list", NULL, "images in the PMD32 folder", U, c_disk_list, NULL},
@@ -948,6 +1006,8 @@ static const sh_cmd_t cmds[] = {
     {"sapi", NULL, "is SAPI running", U, c_sapi, NULL},
     {"sapi reset", NULL, "reset SAPI (/RTL for 100 ms)", U, c_sapi_reset, NULL},
     {"rtl", NULL, "= sapi reset", U | A, c_sapi_reset, NULL},
+    {"dpi", NULL, "the DPI: firmware, up time, CPU", U, c_dpi, NULL},
+    {"dpi restart", NULL, "restart the DPI (SAPI keeps running)", U, c_dpi_restart, NULL},
 
     {"repo", "<cmd> [hex | \"text\" ...]", "a command as from the Z80: status, output", E, c_repo,
      "repo 42 \"/DPI\""},
@@ -1004,6 +1064,7 @@ static const sh_group_t groups[] = {
     {"status", "overview: SAPI, time, Wi-Fi, SD card, cards"},
     {"cards", "the emulated cards and their state"},
     {"ports", "who answers on which port"},
+    {"bench", "the physical cards in the rack: list, add, remove"},
     {"disk", "floppy drives: PMD32-SD, RPD-1 (images on the SD card)"},
     {"tape", "DSM-1 cassette (.DTP)"},
     {"ramdisk", "RAM disk: emulated (image on the SD card), the real card: backup"},
@@ -1013,6 +1074,7 @@ static const sh_group_t groups[] = {
     {"sd", "SD card: errors, lend it to the PC"},
     {"config", "configuration: DPI.INI, LOG.TXT"},
     {"sapi", "SAPI: running, reset"},
+    {"dpi", "the DPI: firmware, up time, restart"},
     {"usb", "USB: the two COM ports, the SD card as a USB disk"},
     {"repo", "Repository API as from the Z80, tests"},
     {"bus", "bus pins, port counters, BFh log, bus master cycles"},

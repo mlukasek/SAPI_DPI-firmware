@@ -25,7 +25,7 @@ Každé nové připojení začíná v běžném režimu, se zapnutým echem a s 
 
 | Výzva | Režim | Příkazy |
 |---|---|---|
-| `DPI>` | běžný | `status`, `cards`, `ports`, `disk`, `tape`, `ramdisk`, `time`, `wifi`, `net`, `sd`, `config`, `sapi`, `usb`, `help`, `expert`, `color` |
+| `DPI>` | běžný | `status`, `cards`, `ports`, `bench`, `disk`, `tape`, `ramdisk`, `time`, `wifi`, `net`, `sd`, `config`, `sapi`, `dpi`, `usb`, `help`, `expert`, `color` |
 | `DPI#` | expert (po `expert`, zpět `user`) | navíc `repo`, `bus`, `sd spi\|reinit\|test\|probe\|stress`, `wifi drop`, `net relay\|get`, `usb reconnect`; ve výpisech registry a čítače |
 
 Jako u Cisco IOS: `enable` = `expert`, `exit` a `disable` = `user`. Vývojářský příkaz v běžném režimu skončí hláškou
@@ -63,6 +63,7 @@ color=0
 |---|---|---|
 | `status` | | přehled: SAPI, čas, Wi-Fi, SD karta, karty |
 | `cards`, `ports` | | stav emulovaných karet, mapa portů ([bench]) |
+| `bench` | `add <jméno> [porty] [writes]`, `remove <jméno>` | fyzické karty v rámu (`DPI.INI [bench]`, platí po `dpi restart`) ([konfigurace.md](konfigurace.md)) |
 | `disk` | `list`, `mount pmd\|rpd <mechanika> <obraz> [wp]`, `eject pmd\|rpd <mechanika>`, `flush` | PMD32-SD a RPD-1 |
 | `tape` | `load <soubor> [wp]`, `new`, `eject`, `rewind`, `wp on\|off` | kazeta DSM-1 |
 | `ramdisk` | `flush`; `save [soubor] [addr len]`, `load <soubor> [addr]`, `verify <soubor> [addr]`, `stop` | emulovaný RAM disk ZRD-1V / ZRMD-1; fyzická ZRD-1V jako bus master ([zrd_bm.md](zrd_bm.md)) |
@@ -72,6 +73,7 @@ color=0
 | `sd` | `pc`, `sapi`; expert `spi`, `reinit`, `test`, `probe`, `stress` | SD karta ([sd.md](sd.md)) |
 | `config` | `file`, `log` | konfigurace, `DPI.INI`, `LOG.TXT` |
 | `sapi` | `reset` | běží SAPI, reset přes /RTL |
+| `dpi` | `restart` | verze, doba běhu, takt; restart jen DPI (soubory se nejdřív zapíšou, SAPI běží dál, COM porty na chvíli zmizí) |
 | `repo` (expert) | `<cmd> [hex \| "text" …]`, `dir`, `list`, `get`, `put`, `big`, `in`, `out`, `fixture` | Repository API jako ze Z80 |
 | `usb` | expert `reconnect` | oba COM porty (k čemu je druhý), SD karta jako USB disk |
 | `bus` (expert) | `pins`, `stats`, `counters`, `loop`, `log [clear]`, `in <port>`, `out <port> <hodnota>` | piny, porty za 1 s, čítače, hlavní smyčka, port BFh, jeden cyklus bus masteru |

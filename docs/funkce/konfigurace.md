@@ -77,6 +77,7 @@ Komentář za hodnotou (`;` nebo `#` po mezeře) se ignoruje.
 [bench]                 ; karty, které v rámu fyzicky jsou
 ports=JPR-1V:00-02,DSM-1V:10-17,ZRD-1V:60-63   ; odpovídají na čtení (a berou zápisy)
 write=RAM-1V:63                                ; jen berou zápisy (MAP na RAM-1V)
+other=CGA-1V                                   ; bez I/O portů (jen v paměti): jen do seznamu
 ```
 
 - Rozsah je `a-b` nebo `a`, **vždy šestnáctkově** (10 = 10h), smí následovat `h`. `jméno:` před rozsahem je jen
@@ -90,3 +91,10 @@ write=RAM-1V:63                                ; jen berou zápisy (MAP na RAM-1
 - Konzole `ports`: mapa všech portů, kdo na nich odpovídá (emulovaná karta pro čtení / zápis) a které fyzické karty
   na nich jsou.
 - Bez `[bench]` DPI o fyzických kartách neví a hlídá jen kolize emulovaných karet mezi sebou.
+- `[bench]` se čte jednou při startu. Z konzole (od 2026-10-16):
+  - `bench`: seznam fyzických karet podle `DPI.INI`, s upozorněním, když se od startu změnil;
+  - `bench add <jméno> [porty] [writes]`: karta a její porty (`bench add MPH-1V 50-57`, víc rozsahů
+    `60-63,68`, `writes` = jen bere zápisy, bez portů = `other`, třeba `bench add CGA-1V`). Karta, která už
+    v seznamu je, dostane jen nové porty;
+  - `bench remove <jméno>`;
+  - zapisuje do `DPI.INI` (komentáře zůstanou), platí po `dpi restart` (restart jen DPI, SAPI běží dál).
