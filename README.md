@@ -33,7 +33,7 @@ JPR-1), desky se Z80 přišly později. Karta pracuje jen s I/O cykly sběrnice,
 - **TCP/DNS** (příkazy 80h–89h): spojení ze SAPI kamkoli na internet.
 - **NET** (A0h–A9h): síťová hra přes relay `api.mzpico.com` (WebSocket, hraní napříč platformami s MZPico
   a emulátory), nebo přes vlastní relay BomberNet (TCP). **Ověřeno hrou:** síťový BomberNet pro SAPI
-  (repo SAPI-BomberNet, připravuje se ke zveřejnění) hraje na skutečném SAPI s DPI-1L proti SAPIemu
+  ([SAPI-BomberNet](https://github.com/mlukasek/SAPI-BomberNet)) hraje na skutečném SAPI s DPI-1L proti SAPIemu
   přes produkční relay. Emulátor SAPIemu (od 0.6.0) umí síťovou část DPI-1L podle
   [docs/sapiemu_dpi.md](docs/sapiemu_dpi.md).
 - **Systémový čas z NTP** s českým časovým pásmem. Používají ho hodiny RTC, Unicard GETTIME a časy souborů na SD.
