@@ -208,3 +208,30 @@ s Unicardem NOBOMI. Popis je v README kroků `13a`–`16_usb`, `cpm/README.md` a
 - Používá CP/M ZRD-1V i mimo boot (disk A:), a tedy může zálohu narušit souběžný přístup? (pravděpodobně ano,
   záloha jen v klidu)
 - Formát záznamu ZRMD na SD: shodný s obrazy autora (lineární 4 MB, jako SAPIemu).
+
+## Další postup: SD karta, COM18, analyzátor (rozhodnuto 2026-10-16)
+
+Martin je do večera jen vzdáleně, na hardwaru se nic nedělá. Až bude u SAPI:
+
+1. **Saleae Logic Pro 16 na lišty J3/J4 DPI-1L** (odpojit z DKS-1). Zapojení:
+
+   | Kanál | Signál | Pin Pica | Režim |
+   |---|---|---|---|
+   | 0 | GP26 SCK | 31 | digitálně |
+   | 1 | GP27 MOSI (data do karty) | 32 | digitálně |
+   | 2 | GP28 MISO (data z karty) | 34 | digitálně |
+   | 3 | 3V3 (napájení karty) | 36 | analogově |
+   | 4 | VSYS | 39 | analogově (volitelně) |
+   | GND | zem | 33 nebo 38 | |
+
+2. **Měření napájení:** `sd stress 300` s pingem 1400 B na DPI (Wi-Fi vysílá) a pak se zápisy RAM disku z CP/M
+   (`tools/sd_soak.py`). Analogově 3V3 a VSYS: nejnižší hodnota a zvlnění při zápisu karty a vysílání CYW43.
+   SD karta potřebuje 2,7–3,6 V. Má-li 3V3 rezervu, pokles napájení jako příčinu vyloučíme.
+3. **Zachycení poruchy, kdyby přišla:** záznam SPI ukáže poslední příkaz a odpověď karty. Trigger: MISO dlouho
+   v 1 (karta nedrží DO), nebo dlouhý záznam s nižší vzorkovací frekvencí digitálně (24 MHz SPI chce aspoň
+   100 MS/s).
+4. **COM18:** nic nového nezkoušet, při dalším výpadku `usb` (SOF, `restarted`, uspání, probuzení, DTR, bajty)
+   a teprve pak `usb reconnect`. Zapsat do `mereni.md`.
+5. **Při poruše SD:** nevypínat hned. Nejdřív `sd` (první chyba, hlášky ovladače) a `sd probe`, zapsat, pak vypnout.
+
+Bez hardwaru (vzdáleně) jdou dělat jen „bezpečné“ úpravy: dokumentace, nástroje na PC, kód bez nahrání.

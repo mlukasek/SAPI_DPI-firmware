@@ -90,6 +90,10 @@ Kanály (od autora 2026-10-15, všechny sondy na DKS-1, tedy na sběrnici):
 Postupy a skripty z dřívějších měření jsou v `E:\SAPI_GIT\SAPIemu\tools\hwbench\` (`bench.py`). Před měřením
 ověřit, jestli se zapojení nezměnilo. Sondy jdou připojit i přímo na lišty J3/J4 na DPI-1L.
 
+**Plánované zapojení pro SD kartu** (2026-10-16, ještě nezapojeno, [plan_faze2.md](plan_faze2.md) konec): kanály 0–2
+digitálně SCK (GP26, pin 31), MOSI (GP27, pin 32), MISO (GP28, pin 34), kanál 3 analogově 3V3 (pin 36), volitelně
+kanál 4 analogově VSYS (pin 39), zem pin 33 nebo 38. Před tím sondy z DKS-1 odpojit.
+
 ## Emulátor
 
 Na ověřování chování SAPI se spouští release **SAPIemu alpha 0.5.0** z `E:\SAPI_GIT\SAPIemu-release\`. Pracovní
