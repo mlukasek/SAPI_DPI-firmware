@@ -9,6 +9,7 @@
 //   GET  /api/v1/ports           the port map
 //   GET  /api/v1/files?dir=/X    a directory of the SD card (never SECRET.INI); "u":1 = in use (open for writing)
 //   GET  /api/v1/file?path=/X/Y  download a file (not one an emulated card has open for writing: 409)
+//   PUT  /api/v1/file?path=/X/Y  upload a file, the body is the file (overwrite=1: replace one that is there)
 //   POST /api/v1/cmd             a command line (body), the output as text (expert=1: as after 'expert',
 //                                color=1: with the ANSI colours of the console)
 //
@@ -341,6 +342,105 @@ static int download(const char *rpath, web_resp_t *r, const char **msg) {
     return 0;
 }
 
+// ---- PUT /api/v1/file: an upload, written while it comes (web.c upload) ----
+// Into a temporary file in the same folder, renamed to the name at the end: an upload that breaks off leaves
+// the old file as it was. Not SECRET.INI nor /DPI.INI (also not by another way of writing the path), not a file
+// an emulated card has open, an existing one only with overwrite=1.
+
+#define UP_TMP "~DPIUPL.TMP"
+static void json(web_resp_t *r, int status, char *buf, size_t n);
+static FIL up;
+static bool up_open;
+static char up_path[100], up_tmp[100], up_name[64];
+static uint32_t up_got, up_t0;
+static FRESULT up_err;
+
+static int up_put(const void *buf, uint32_t n) {
+    UINT bw = 0;
+    if (usb_disk_state() == USB_DISK_PC) up_err = FR_NOT_READY;
+    else up_err = f_write(&up, buf, n, &bw);
+    if (up_err == FR_OK && bw < n) up_err = FR_DENIED;          // the card is full
+    if (up_err != FR_OK) return -1;
+    up_got += bw;
+    return 0;
+}
+
+static void up_end(bool ok, web_resp_t *r, char *buf, size_t size) {
+    FRESULT fr = up_open ? f_close(&up) : FR_OK;
+    up_open = false;
+    if (ok && fr == FR_OK) {
+        f_unlink(up_path);                                      // the old one (overwrite was asked for)
+        fr = f_rename(up_tmp, up_path);
+    }
+    if (!ok || fr != FR_OK) f_unlink(up_tmp);
+    if (!r) {                                                   // the client went away
+        config_log("web: upload of %s broke off after %lu B", up_name, (unsigned long)up_got);
+        return;
+    }
+    jb_t j = {buf, 0, size};
+    if (ok && fr == FR_OK) {
+        uint32_t ms = to_ms_since_boot(get_absolute_time()) - up_t0;
+        config_log("web: %s uploaded, %lu B in %lu ms", up_path + 2, (unsigned long)up_got, (unsigned long)ms);
+        jb_raw(&j, "{\"ok\":true,");
+        jb_kv(&j, "path", up_path + 2);
+        jb_fmt(&j, ",\"size\":%lu,\"ms\":%lu}", (unsigned long)up_got, (unsigned long)ms);
+        json(r, 200, buf, j.n);
+        return;
+    }
+    if (ok) up_err = fr;
+    bool full = up_err == FR_DENIED;
+    jb_fmt(&j, "{\"error\":\"%s (FatFs %d)\"}", full ? "the SD card is full" : "writing failed", (int)up_err);
+    json(r, full ? 507 : 500, buf, j.n);
+}
+
+// 0 = taken (r has put), else the HTTP status (msg: why)
+static int upload(const web_req_t *q, const char *rpath, bool overwrite, web_resp_t *r, const char **msg) {
+    static char path[96], dir[96];
+    *msg = "bad path";
+    if (!clean_path(rpath, path, sizeof(path))) return 400;
+    const char *slash = strrchr(path, '/');
+    if (!slash[1] || !strcasecmp(slash + 1, UP_TMP)) return 400;
+    snprintf(dir, sizeof(dir), "%.*s", (int)(slash - path), path);
+    *msg = "this file can not be written from the web";
+    if (hidden(dir[0] ? dir : "/", slash + 1)) return 403;
+    *msg = "the SD card is on the PC";
+    if (usb_disk_state() == USB_DISK_PC) return 503;
+    *msg = "another upload is running";
+    if (up_open) return 503;
+    snprintf(up_path, sizeof(up_path), "0:%s", path);
+    snprintf(up_tmp, sizeof(up_tmp), "0:%s/" UP_TMP, dir);
+    static FILINFO fi;
+    if (f_stat(up_path, &fi) == FR_OK) {
+        *msg = "a folder has this name";
+        if (fi.fattrib & AM_DIR) return 409;
+        FRESULT fr = f_open(&up, up_path, FA_READ);             // in use, or SECRET.INI under another name
+        if (fr == FR_OK) {
+            bool secret = secret_file(&up);
+            f_close(&up);
+            *msg = "this file can not be written from the web";
+            if (secret) return 403;
+        }
+        *msg = "in use: an emulated card has it open (eject it first)";
+        if (fr == FR_LOCKED) return 409;
+        *msg = "exists";
+        if (!overwrite) return 409;
+    }
+    *msg = "no such folder";
+    FRESULT fr = f_open(&up, up_tmp, FA_WRITE | FA_CREATE_ALWAYS);
+    if (fr == FR_NO_PATH) return 404;
+    *msg = "the file can not be created";
+    if (fr != FR_OK) return 500;
+    up_open = true;
+    up_got = 0;
+    up_err = FR_OK;
+    up_t0 = to_ms_since_boot(get_absolute_time());
+    snprintf(up_name, sizeof(up_name), "%s", slash + 1);
+    (void)q;
+    r->put = up_put;
+    r->put_end = up_end;
+    return 0;
+}
+
 // ---- the requests ----
 
 // console commands a GET may run: they only show
@@ -364,7 +464,7 @@ static void json(web_resp_t *r, int status, char *buf, size_t n) {
 static void handler(const web_req_t *q, web_resp_t *r, char *buf, size_t size) {
     jb_t j = {buf, 0, size};
     buf[0] = 0;
-    bool get = !strcmp(q->method, "GET"), post = !strcmp(q->method, "POST");
+    bool get = !strcmp(q->method, "GET"), post = !strcmp(q->method, "POST"), put = q->upload;
     if (get && (!strcmp(q->path, "/") || !strcmp(q->path, "/index.html"))) {
         r->status = 200;
         r->type = "text/html; charset=utf-8";
@@ -413,6 +513,18 @@ static void handler(const web_req_t *q, web_resp_t *r, char *buf, size_t size) {
         web_query(q->query, "path", arg, sizeof(arg));
         const char *msg;
         int st = download(arg, r, &msg);
+        if (st) {
+            jb_raw(&j, "{");
+            jb_kv(&j, "error", msg);
+            jb_raw(&j, "}");
+            json(r, st, buf, j.n);
+        }
+    } else if (put && !strcmp(q->path, "/api/v1/file")) {
+        web_query(q->query, "path", arg, sizeof(arg));
+        char o[4];
+        bool overwrite = web_query(q->query, "overwrite", o, sizeof(o)) && o[0] == '1';
+        const char *msg;
+        int st = upload(q, arg, overwrite, r, &msg);
         if (st) {
             jb_raw(&j, "{");
             jb_kv(&j, "error", msg);

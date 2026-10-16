@@ -19,7 +19,7 @@ i tmavý vzhled podle systému (přepínač vpravo nahoře). Logo je karta DPI-1
 | Overview | dlaždice SAPI (reset), DPI (verze, doba běhu, restart), čas (NTP), Wi-Fi (signál), SD karta (jmenovka, obsazení, půjčit do PC), USB; **rám SAPI** jako čelní panely karet jako v sestavě Libora Lasoty (a v SAPIemu): zprava zdroj ZDR (kontrolka, tlačítko RESET), fyzické karty z `[bench]` (JPR první), DPI-1L, pak karty, které DPI emuluje (tyrkysový štítek, klik otevře detail). DPI nezná pozice v rámu, pod panely jsou proto porty |
 | Cards | výpis `cards` jako karty, s `expert` i registry |
 | Disks & tape | mechaniky PMD32-SD A–D a RPD-1 A–B: vložit (výběr ze souborů na SD, ochrana proti zápisu), vyměnit, vysunout; kazeta DSM-1: nahrát, převinout, chránit, vysunout, nová; RAM disk: zapsat změny, u fyzické ZRD-1V záloha, nahrání, porovnání |
-| Files | soubory na SD kartě: procházení složek (adresa `#files/DPI/...`, funguje Zpět), velikost a datum, stažení s průběhem a zrušením. Soubor, který má emulovaná karta otevřený pro zápis (vložená disketa, disk IDE, RAM disk, kazeta), má místo tlačítka značku „in use“ (nejdřív vysunout; obraz s ochranou proti zápisu stáhnout jde). Nahrávání je další krok |
+| Files | soubory na SD kartě: procházení složek (adresa `#files/DPI/...`, funguje Zpět), velikost a datum, stažení s průběhem a zrušením. Soubor, který má emulovaná karta otevřený pro zápis (vložená disketa, disk IDE, RAM disk, kazeta), má místo tlačítka značku „in use“ (nejdřív vysunout; obraz s ochranou proti zápisu stáhnout jde). **Nahrání** tlačítkem Upload (i víc souborů) nebo přetažením na seznam, s průběhem a zrušením; existující soubor jen po potvrzení „Replace“ |
 | Ports | mapa všech 256 portů 16 × 16: emulované, fyzické, jen zápis, kolize; pod ní rozsahy |
 | Rack | fyzické karty (`bench`): přidat, změnit, odebrat, restart DPI pro použití |
 | Network | `wifi` a `net`, hledání sítí, nové připojení |
@@ -40,6 +40,7 @@ zařízení), Minnow Server (celá aplikace v čistém HTML/CSS/JS do 40 KB).
 | `GET /api/v1/view?cmd=X[&detail=1]` | bloky čtecího příkazu konzole jako JSON (`status`, `cards`, `ports`, `bench`, `disk`, `tape`, `ramdisk`, `time`, `wifi`, `net`, `sd`, `config`, `usb`, `sapi`, `dpi`) |
 | `GET /api/v1/ports` | mapa portů: rozsahy s emulovanou kartou pro čtení a zápis a fyzickou kartou |
 | `GET /api/v1/files?dir=/X` | adresář SD karty: `n` jméno, `s` velikost, `d` složka, `t` datum, `u` 1 = otevřený emulovanou kartou pro zápis (FatFs ho podruhé neotevře; zkouší se jen u jmen, která mají karty otevřená: otevřít všech 22 souborů `/PMD32` drželo hlavní smyčku 46 ms) (`SECRET.INI` a staré `/DPI.INI` nikdy) |
+| `PUT /api/v1/file?path=/X/Y[&overwrite=1]` | nahrání: tělo je soubor. 409 = existuje (bez `overwrite`), otevřený kartou, nebo je to složka; 403 = `SECRET.INI`, `/DPI.INI`; 404 = složka není; 503 = běží jiné nahrávání nebo je karta v PC; 507 = plná karta. Odpověď `{"ok","path","size","ms"}` |
 | `GET /api/v1/file?path=/X/Y` | stažení souboru (`Content-Disposition: attachment`); 409 = má ho otevřený emulovaná karta, 503 = karta je v PC nebo běží jiné stažení |
 | `POST /api/v1/cmd[?expert=1][&color=1]` | jeden řádek příkazu v těle, odpověď je text výstupu; s `color=1` s ANSI barvami konzole (stránka Console je převádí na barevný text) |
 
@@ -79,6 +80,14 @@ name=dpi           ; jméno v síti: mDNS http://dpi.local, DHCP http://dpi (kdy
 - Cesta z dotazu se čistí (`clean_path`): žádné prázdné části, `.`, `..`, jméno končící tečkou nebo mezerou ani
   znaky `\:*?"<>|`. FatFs by jinak otevřel i `/DPI/./SECRET.INI` nebo `//DPI/SECRET.INI` (2026-10-17 se tak
   `SECRET.INI` dal stáhnout). Navíc se otevřený soubor porovná s `SECRET.INI` jako položka adresáře.
+- Nahrání (`PUT`, 2026-10-17): `web.c` předá obsluze hned hlavičky (stav `C_HEAD`), tělo pak teče kruhem 16 KB
+  (`WEB_UPLOAD_BUF`, víc než okno TCP 11,7 KB) a hlavní smyčka ho po 2 KB zapisuje (`put`). Okno TCP se otevře
+  (`tcp_recved`) až po zápisu, takže pomalá karta odesílatele přibrzdí. Zápis jde do `~DPIUPL.TMP` ve stejné
+  složce a přejmenuje se až po celém těle; přerušené nahrání ho smaže a starý soubor zůstane. Jedno nahrání
+  naráz. Naměřeno: 4 MB za 5,5 s (760 KB/s), z prohlížeče 3 MB asi 970 KB/s, obsah ověřený stažením; hlavní
+  smyčka při zápisu nejvýš 24 ms. Záznam do logu (nahráno, přerušeno).
+- Záložka Log stránky Configuration čte `LOG.TXT` přes `GET /api/v1/file` (celý, nejnovější dole): výpis
+  příkazu `config log` se do 16 KB odpovědi nevešel a ukazoval jen začátek.
 - mDNS (`dpi.local`, služba `_http._tcp`) z lwIP, spustí se po prvním připojení k Wi-Fi (`common/wifi.c`).
 - `firmware/web_api.c`: cesty a JSON. Stránka se při překladu zabalí: `tools/web_embed.py` (gzip, C pole,
   `build/web_assets.c`), CMake ho spustí při každé změně `index.html`.

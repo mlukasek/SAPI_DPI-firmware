@@ -272,8 +272,8 @@ logo a ikona záložky = karta DPI-1L; rám na Overview jako čelní panely kare
 DPI-1L, emulované karty, pod nimi porty). Ověřeno v Chrome, 3 minuty dotazů 89/89.
 
 Další kroky:
-- správce souborů: krok 1 (výpis, stažení) hotový 2026-10-17; další krok 2 nahrání (dočasný soubor a přejmenování,
-  zámek na otevřené obrazy), krok 3 smazat, přejmenovat, nová složka a editor `DPI.INI`;
+- správce souborů: krok 1 (výpis, stažení) a krok 2 (nahrání přes dočasný soubor, zámek na otevřené obrazy)
+  hotové 2026-10-17; další krok 3 smazat, přejmenovat, nová složka a editor `DPI.INI`;
 - mDNS `dpi.local` zpět (2026-10-17); zásobník jádra 0 má 6 KB (jádro 1 ve spodních 2 KB scratch X), hloubka
   v `dpi` (expert). Ochrana zásobníku (`PICO_USE_STACK_GUARDS`) zatím ne: hlídá jen 2 KB podle SDK;
 - USB po restartu PC zase v pořádku (2026-10-16 večer, verze s barevnou konzolí webu): `load.py`, editor řádku

@@ -12,11 +12,13 @@
 #include "lwip/tcp.h"
 #include "web.h"
 
-typedef enum { C_FREE, C_READ, C_READY, C_SEND } cstate_t;
+// C_HEAD: the headers of a PUT are here, the handler has not seen them yet; C_BODY: its body goes to put
+typedef enum { C_FREE, C_READ, C_READY, C_HEAD, C_BODY, C_SEND } cstate_t;
 
 typedef struct {
     struct tcp_pcb *pcb;
     cstate_t st;
+    bool busy;                          // a PUT while another upload runs: answered 503, its body dropped
     char rx[WEB_REQ_MAX + 1];
     uint16_t rx_n;
     bool overflow;
@@ -42,6 +44,16 @@ static int s_conn = -1;
 static uint32_t s_gen, s_read;
 static int (*s_readfn)(void *buf, uint32_t n);
 static void (*s_done)(void);
+
+// the upload: bytes [u_out, u_in) of the body wait in the ring; u_owed of them were not given back to the TCP
+// window yet (tcp_recved), which happens once they are put
+static uint8_t u_ring[WEB_UPLOAD_BUF];
+static volatile uint32_t u_in, u_out, u_owed;
+static int u_conn = -1;
+static uint32_t u_gen, u_len, u_done;
+static bool u_failed, u_lost;
+static int (*u_put)(const void *buf, uint32_t n);
+static void (*u_end)(bool ok, web_resp_t *resp, char *buf, size_t size);
 
 static uint32_t now_ms(void) {
     return to_ms_since_boot(get_absolute_time());
@@ -81,12 +93,52 @@ static bool complete(conn_t *c) {
     return c->rx_n >= head + cl;
 }
 
+// into the upload ring; the TCP window keeps it from overflowing, u_lost if it ever did
+static void ring_put(const uint8_t *p, uint32_t n) {
+    while (n) {
+        uint32_t i = u_in % WEB_UPLOAD_BUF, k = WEB_UPLOAD_BUF - i;
+        if (k > n) k = n;
+        if (u_in - u_out + k > WEB_UPLOAD_BUF) {
+            u_lost = true;
+            return;
+        }
+        memcpy(u_ring + i, p, k);
+        u_in += k;
+        p += k;
+        n -= k;
+    }
+}
+
+// the headers of a PUT are complete: its body from now on goes to the upload ring (one upload at a time)
+static void put_headers(conn_t *c, size_t head) {
+    if (u_conn >= 0) {
+        c->busy = true;
+        c->st = C_READY;
+        return;
+    }
+    u_conn = (int)(c - conns);
+    u_gen = c->gen;
+    u_in = u_out = u_owed = 0;
+    u_lost = false;
+    ring_put((const uint8_t *)c->rx + head, c->rx_n - head);    // what came with the headers (window given back)
+    c->rx_n = (uint16_t)head;
+    c->rx[head] = 0;
+    c->st = C_HEAD;
+}
+
 static err_t on_recv(void *arg, struct tcp_pcb *pcb, struct pbuf *p, err_t err) {
     conn_t *c = arg;
     (void)err;
     if (!p) {                           // the client closed
         if (c) close_conn(c);
         else tcp_close(pcb);
+        return ERR_OK;
+    }
+    if (c && (c->st == C_HEAD || c->st == C_BODY) && c - conns == u_conn) {
+        for (struct pbuf *q = p; q; q = q->next) ring_put(q->payload, q->len);
+        u_owed += p->tot_len;           // the window opens again when put (upload_poll)
+        c->t0 = now_ms();
+        pbuf_free(p);
         return ERR_OK;
     }
     if (c && c->st == C_READ) {
@@ -100,7 +152,9 @@ static err_t on_recv(void *arg, struct tcp_pcb *pcb, struct pbuf *p, err_t err) 
             c->rx_n += n;
         }
         c->rx[c->rx_n] = 0;
-        if (c->overflow || complete(c)) c->st = C_READY;
+        char *end = strstr(c->rx, "\r\n\r\n");
+        if (end && !strncmp(c->rx, "PUT ", 4)) put_headers(c, (size_t)(end + 4 - c->rx));
+        else if (c->overflow || complete(c)) c->st = C_READY;
     }
     tcp_recved(pcb, p->tot_len);
     pbuf_free(p);
@@ -170,6 +224,10 @@ bool web_streaming(void) {
     return s_conn >= 0;
 }
 
+bool web_uploading(void) {
+    return u_conn >= 0;
+}
+
 // ---- the main loop ----
 
 static int hex(int c) {
@@ -222,6 +280,8 @@ static bool parse(conn_t *c, web_req_t *r) {
             snprintf(r->password, sizeof(r->password), "%.*s", (int)(e - v), v);
         } else if (!strncasecmp(p, "X-DPI:", 6)) {
             r->x_dpi = true;
+        } else if (!strncasecmp(p, "Content-Length:", 15)) {
+            r->content_length = strtoul(p + 15, NULL, 10);
         }
     }
     r->body = end + 4;
@@ -238,19 +298,59 @@ static const char *reason(int status) {
     case 404: return "Not Found";
     case 405: return "Method Not Allowed";
     case 409: return "Conflict";
+    case 411: return "Length Required";
     case 413: return "Payload Too Large";
+    case 500: return "Internal Server Error";
     case 503: return "Service Unavailable";
+    case 507: return "Insufficient Storage";
     default: return "Error";
     }
 }
 
-// a complete request: the handler (outside the lwIP lock: it may use the SD card), then the answer is queued
+static void answer(conn_t *c, web_resp_t resp);
+
+static void upload_free(void) {         // the ring is free again; what is still owed opens the window
+    cyw43_arch_lwip_begin();
+    conn_t *c = &conns[u_conn];
+    if (c->gen == u_gen && c->pcb && u_owed) tcp_recved(c->pcb, (u16_t)(u_owed > 0xFFFF ? 0xFFFF : u_owed));
+    u_owed = 0;
+    u_conn = -1;
+    cyw43_arch_lwip_end();
+}
+
+// a complete request (or the headers of a PUT): the handler (outside the lwIP lock: it may use the SD card), then
+// the answer is queued, or the upload goes on
 static void serve(conn_t *c) {
     static web_req_t req;
+    bool up = c->st == C_HEAD;
     web_resp_t resp = {404, "text/plain; charset=utf-8", "not found\n", 10};
-    if (c->overflow) resp = (web_resp_t){413, "text/plain; charset=utf-8", "too large\n", 10};
+    if (c->busy) resp = (web_resp_t){503, "text/plain; charset=utf-8", "an upload is running\n", 21};
+    else if (c->overflow) resp = (web_resp_t){413, "text/plain; charset=utf-8", "too large\n", 10};
     else if (!parse(c, &req)) resp = (web_resp_t){400, "text/plain; charset=utf-8", "bad request\n", 12};
-    else if (handler_) handler_(&req, &resp, resp_buf, sizeof(resp_buf));
+    else if (handler_) {
+        req.upload = up;
+        handler_(&req, &resp, resp_buf, sizeof(resp_buf));
+    }
+    if (up && resp.put) {                                       // taken: the body goes to put (upload_poll)
+        u_put = resp.put;
+        u_end = resp.put_end;
+        u_len = req.content_length;
+        u_done = 0;
+        u_failed = false;
+        cyw43_arch_lwip_begin();
+        if (c->pcb && c->gen == u_gen && c->st == C_HEAD) {
+            c->st = C_BODY;
+            c->t0 = now_ms();
+        }
+        cyw43_arch_lwip_end();
+        return;
+    }
+    if (up) upload_free();                                      // refused: the answer now, the body is dropped
+    answer(c, resp);
+}
+
+// the answer: headers and body (or stream) queued for send_more
+static void answer(conn_t *c, web_resp_t resp) {
     static char disp[128];
     disp[0] = 0;
     if (resp.filename) snprintf(disp, sizeof(disp), "Content-Disposition: attachment; filename=\"%s\"\r\n", resp.filename);
@@ -261,7 +361,7 @@ static void serve(conn_t *c) {
                      resp.gzip ? "Content-Encoding: gzip\r\n" : "", disp, resp.cache ? "max-age=300" : "no-store");
     bool streaming = false;
     cyw43_arch_lwip_begin();
-    if (c->pcb && c->st == C_READY) {
+    if (c->pcb && (c->st == C_READY || c->st == C_HEAD || c->st == C_BODY)) {
         c->hdr_len = (uint16_t)n;
         c->body = resp.read ? NULL : resp.body;
         if (resp.read) {
@@ -283,6 +383,43 @@ static void serve(conn_t *c) {
     }
     cyw43_arch_lwip_end();
     if (resp.read && !streaming && resp.done) resp.done();      // the client went away meanwhile
+}
+
+// the upload: the next piece of the ring to put (main loop, outside the lwIP lock: put writes the SD card), the
+// TCP window opened by as much, and at the end of the body the answer of put_end
+static void upload_poll(void) {
+    if (u_conn < 0) return;
+    conn_t *c = &conns[u_conn];
+    if (c->gen == u_gen && c->st == C_HEAD) return;             // serve() first
+    if (c->gen != u_gen || c->st != C_BODY) {                   // the client went away
+        if (u_end) u_end(false, NULL, NULL, 0);
+        u_end = NULL;
+        upload_free();
+        return;
+    }
+    uint32_t avail = u_in - u_out;
+    if (avail) {
+        uint32_t i = u_out % WEB_UPLOAD_BUF, n = WEB_UPLOAD_BUF - i;
+        if (n > avail) n = avail;
+        if (n > 2048) n = 2048;                                 // a little at a time: the emulated disks share the card
+        uint32_t want = u_done < u_len ? u_len - u_done : 0;    // more than Content-Length is dropped
+        uint32_t k = n < want ? n : want;
+        if (k && !u_failed && u_put(u_ring + i, k) < 0) u_failed = true;
+        u_out += n;
+        u_done += k;
+        cyw43_arch_lwip_begin();
+        uint32_t g = n < u_owed ? n : u_owed;
+        if (c->gen == u_gen && c->pcb && g) tcp_recved(c->pcb, (u16_t)g);
+        u_owed -= g;
+        cyw43_arch_lwip_end();
+    }
+    if (u_done >= u_len && resp_owner < 0) {                    // all of it: the answer
+        web_resp_t resp = {500, "text/plain; charset=utf-8", "upload failed\n", 14};
+        if (u_end) u_end(!u_failed && !u_lost, &resp, resp_buf, sizeof(resp_buf));
+        u_end = NULL;
+        upload_free();
+        answer(c, resp);
+    }
 }
 
 // the stream: more of the body into the ring (main loop, outside the lwIP lock: the read may use the SD card),
@@ -350,6 +487,7 @@ static void send_more(conn_t *c) {
 void web_poll(void) {
     if (!listener) return;
     stream_poll();
+    upload_poll();
     uint32_t now = now_ms();
     for (int i = 0; i < WEB_CONNS; i++) {
         conn_t *c = &conns[i];
@@ -358,7 +496,7 @@ void web_poll(void) {
         // signed: the lwIP callbacks set t0 meanwhile, it may be later than now (2026-10-17: unsigned, that closed
         // a download in the middle, and maybe the 1 in 300 requests that got no answer)
         int32_t idle = (int32_t)(now - c->t0);
-        if (st == C_READ && idle > 10000) {                     // a client that does not finish its request
+        if ((st == C_READ && idle > 10000) || (st == C_BODY && idle > 30000)) {   // a client that stopped sending
             close_conn(c);
             st = C_FREE;
         } else if (st == C_SEND) {
@@ -370,6 +508,6 @@ void web_poll(void) {
             }
         }
         cyw43_arch_lwip_end();
-        if (st == C_READY && resp_owner < 0) serve(c);
+        if ((st == C_READY || st == C_HEAD) && resp_owner < 0) serve(c);
     }
 }

@@ -112,7 +112,11 @@ h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .9px; color: va
 #page > h2:first-child { margin-top: 0; }
 .empty { color: var(--faint); font-style: italic; }
 /* ---- files ---- */
-.crumbs { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 0 12px; font-weight: 600; }
+.ftools { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 0 0 12px; }
+.ftools .btn { display: inline-flex; align-items: center; gap: 6px; }
+.ftools .btn svg { width: 16px; height: 16px; }
+.card.drop { outline: 2px dashed var(--accent); outline-offset: -6px; }
+.crumbs { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-weight: 600; }
 .crumbs a { color: var(--accent); text-decoration: none; }
 .crumbs span { color: var(--faint); }
 table.files td { padding: 6px 12px; }
@@ -336,6 +340,7 @@ const ICON = {
   files: 'M3 7a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z',
   file: 'M6 3h8l4 4v14H6zM14 3v4h4',
   down: 'M12 4v11M7 10l5 5 5-5M5 20h14',
+  upl: 'M12 16V5M7 10l5-5 5 5M5 20h14',
   up: 'M12 19V6M7 11l5-5 5 5',
 };
 function icon(n) {
@@ -854,12 +859,31 @@ function pageFiles(root) {
     parts.map((p, i) => [h('span', {}, '/'), h('a', { href: at('/' + parts.slice(0, i + 1).join('/')) }, p)]));
   const box = h('div', { class: 'card', style: 'padding:0;overflow:auto' }, h('p', { class: 'empty', style: 'padding:14px 16px;margin:0' }, 'reading …'));
   const foot = h('p', { class: 'note' });
-  root.append(crumbs, box, foot, h('p', { class: 'note' },
-    'Files in use are open in an emulated drive (a diskette, the IDE disk, the RAM disk, the tape); eject one to download it. ' +
-    'Uploading comes next.'));
+  const path = n => (dir === '/' ? '' : dir) + '/' + n;
+  let have = new Map();                                       // the names here (upper case) -> the file
+  const pick = h('input', { type: 'file', multiple: true, style: 'display:none', onchange: () => { put([...pick.files]); pick.value = ''; } });
+  async function put(list) {                                  // one after the other; asks before replacing
+    let done = 0;
+    for (const f of list) {
+      const old = have.get(f.name.toUpperCase());
+      if (old && old.d) { toast(f.name + ': a folder has this name', 'bad'); continue; }
+      if (old && old.u) { toast(f.name + ': in use by an emulated drive, eject it first', 'bad'); continue; }
+      if (old && !await dialog('Replace ' + old.n + '?', h('p', {}, old.n + ' (' + size(old.s) + ') is here already. Replace it with the new one (' + size(f.size) + ')?'),
+        [{ label: 'Skip', value: false }, { label: 'Replace', value: true, cls: 'danger' }])) continue;
+      if (await upload(f, path(old ? old.n : f.name), !!old)) done++;
+    }
+    if (done && current.id === 'files') go();                  // the list again
+  }
+  box.addEventListener('dragover', e => { e.preventDefault(); box.classList.add('drop'); });
+  box.addEventListener('dragleave', () => box.classList.remove('drop'));
+  box.addEventListener('drop', e => { e.preventDefault(); box.classList.remove('drop'); put([...e.dataTransfer.files]); });
+  root.append(h('div', { class: 'ftools' }, crumbs, h('button', { class: 'btn primary', onclick: () => pick.click() }, icon('upl'), 'Upload')), pick, box, foot,
+    h('p', { class: 'note' }, 'Upload: the button, or drop files on the list. A file that is here already is replaced only when you say so; ' +
+      'until an upload has all come, the old file stays as it was. Files in use are open in an emulated drive (a diskette, the IDE disk, ' +
+      'the RAM disk, the tape): eject one to download or replace it.'));
   getJSON('/api/v1/files?dir=' + encodeURIComponent(dir)).then(list => {
     const files = list.files.sort((a, b) => b.d - a.d || a.n.localeCompare(b.n, undefined, { numeric: true }));
-    const path = n => (dir === '/' ? '' : dir) + '/' + n;
+    have = new Map(files.map(f => [f.n.toUpperCase(), f]));
     const rows = files.map(f => h('tr', {},
       h('td', {}, f.d ? h('a', { class: 'fn', href: at(path(f.n)) }, icon('files'), f.n) : h('span', { class: 'fn' }, icon('file'), f.n)),
       h('td', { class: 'm r' }, f.d ? '' : size(f.s)), h('td', { class: 'm dim' }, f.t && !f.t.startsWith('1980-00') ? f.t : ''),   // 1980-00-00: no date
@@ -877,13 +901,46 @@ function pageFiles(root) {
 }
 const size = b => b < 1024 ? b + ' B' : b < 2 ** 20 ? (b / 1024).toFixed(1) + ' KB' : b < 2 ** 30 ? (b / 2 ** 20).toFixed(1) + ' MB' : (b / 2 ** 30).toFixed(2) + ' GB';
 
-async function download(path, name, total) {
+// a box at the bottom left for a transfer: its name, a bar, a line of text, Cancel
+function xferBox(name, cancel) {
   let xf = $('#xfer');
   if (!xf) { xf = h('div', { id: 'xfer' }); document.body.append(xf); }
-  const ctl = new AbortController(), bar = h('i', { style: 'width:0' }), info = h('span', { class: 'sub' }, 'starting …');
+  const bar = h('i', { style: 'width:0' }), info = h('span', { class: 'sub' }, 'starting …');
   const item = h('div', { class: 'xf' }, h('div', { class: 'xh' }, h('b', {}, name),
-    h('button', { class: 'btn sm', onclick: () => ctl.abort() }, 'Cancel')), h('div', { class: 'bar' }, bar), info);
+    h('button', { class: 'btn sm', onclick: cancel }, 'Cancel')), h('div', { class: 'bar' }, bar), info);
   xf.append(item);
+  return { bar, info, end() { item.remove(); if (!xf.children.length) xf.remove(); } };
+}
+
+// an upload: XMLHttpRequest, as fetch does not tell how much of the body went out; true = done
+function upload(file, path, overwrite) {
+  return new Promise(res => {
+    const x = new XMLHttpRequest(), t0 = performance.now();
+    const b = xferBox('↑ ' + file.name, () => x.abort());
+    const end = (ok, msg) => { b.end(); toast(file.name + ': ' + msg, ok ? 'ok' : msg === 'cancelled' ? '' : 'bad'); res(ok); };
+    x.open('PUT', '/api/v1/file?path=' + encodeURIComponent(path) + (overwrite ? '&overwrite=1' : ''));
+    x.setRequestHeader('X-DPI', '1');
+    x.setRequestHeader('X-Password', password);
+    x.upload.onprogress = e => {
+      const s = (performance.now() - t0) / 1000;
+      b.bar.style.width = (e.total ? e.loaded / e.total * 100 : 0).toFixed(1) + '%';
+      b.info.textContent = size(e.loaded) + ' of ' + size(file.size) + ' · ' + size(e.loaded / Math.max(.001, s)) + '/s';
+    };
+    x.onload = async () => {
+      if (x.status === 401) { b.end(); await askPassword(); res(await upload(file, path, overwrite)); return; }
+      let j = {};
+      try { j = JSON.parse(x.responseText); } catch (e) {}
+      if (x.status === 200) end(true, size(file.size) + ' in ' + ((performance.now() - t0) / 1000).toFixed(1) + ' s');
+      else end(false, j.error || x.responseText.trim() || 'HTTP ' + x.status);
+    };
+    x.onerror = () => end(false, 'the connection broke');
+    x.onabort = () => end(false, 'cancelled');
+    x.send(file);
+  });
+}
+
+async function download(path, name, total) {
+  const ctl = new AbortController(), xb = xferBox(name, () => ctl.abort()), bar = xb.bar, info = xb.info;
   const t0 = performance.now();
   try {
     const r = await api('/api/v1/file?path=' + encodeURIComponent(path), { signal: ctl.signal });
@@ -914,8 +971,7 @@ async function download(path, name, total) {
   } catch (e) {
     toast(name + ': ' + (e.name === 'AbortError' ? 'cancelled' : e.message), e.name === 'AbortError' ? '' : 'bad');
   }
-  item.remove();
-  if (!xf.children.length) xf.remove();
+  xb.end();
 }
 
 // ---- configuration
@@ -929,6 +985,12 @@ function pageConfig(root) {
     tabs.forEach((t, i) => bar.append(h('button', { class: i === tab ? 'on' : '', onclick: () => { tab = i; draw(); } }, t[1])));
     out.innerHTML = '';
     if (tab === 0) { const v = await view('config').catch(() => []); out.append(h('div', { class: 'grid wide' }, v.map(b => blockCard(b)))); }
+    else if (tab === 2) {                                     // the whole log, the newest at the bottom
+      const r = await api('/api/v1/file?path=' + encodeURIComponent('/DPI/LOG.TXT')).catch(() => null);
+      const pre = h('pre', { class: 'out' }, r && r.ok ? await r.text() : await cmd('config log', { quiet: true }));
+      out.append(pre);
+      pre.scrollTop = pre.scrollHeight;
+    }
     else out.append(h('pre', { class: 'out' }, await cmd(tabs[tab][0], { quiet: true })));
   }
   draw();
