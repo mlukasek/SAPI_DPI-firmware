@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DPI-1L</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='3' y='5' width='26' height='22' rx='3' fill='%230e7490'/%3E%3Cpath d='M8 27v3M12 27v3M16 27v3M20 27v3M24 27v3' stroke='%23d97706' stroke-width='2'/%3E%3Ctext x='16' y='20' font-family='monospace' font-size='10' fill='white' text-anchor='middle'%3EDPI%3C/text%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 140 156'%3E%3Crect x='6' y='8' width='128' height='128' rx='5' fill='%234c5137' stroke='%23363b26' stroke-width='3'/%3E%3Cpath d='M52 80v14l14 14v12M58 80v12l14 14v14M64 80v10l14 14v16M95 26v10l-6 6v78M99 26v12l-4 4v78' fill='none' stroke='%233a3f29' stroke-width='3.2'/%3E%3Crect x='33' y='8' width='7' height='72' fill='%23232323'/%3E%3Crect x='72' y='8' width='7' height='72' fill='%23232323'/%3E%3Crect x='39' y='8' width='34' height='74' rx='2.5' fill='%2322a052'/%3E%3Crect x='49' y='34' width='14' height='14' rx='1' fill='%232e2e2e'/%3E%3Crect x='49' y='70' width='14' height='12' rx='1' fill='%23e9e9e9'/%3E%3Crect x='84' y='1' width='20' height='9' rx='1' fill='%23e5484d'/%3E%3Crect x='83' y='8' width='22' height='20' rx='1.5' fill='%23c3c6cc'/%3E%3Crect x='110' y='14' width='16' height='10' rx='1' fill='%23161616'/%3E%3Crect x='115.5' y='4' width='5' height='10' fill='%236a6d73'/%3E%3Crect x='82' y='96' width='28' height='13' rx='1' fill='%231d1d1d'/%3E%3Crect x='22' y='118' width='96' height='12' fill='%23e2d9ad'/%3E%3Cpath d='M27 118v12M33 118v12M39 118v12M45 118v12M51 118v12M57 118v12M63 118v12M69 118v12M75 118v12M81 118v12M87 118v12M93 118v12M99 118v12M105 118v12M111 118v12' stroke='%234c5137' stroke-width='2.6'/%3E%3Crect x='12' y='129' width='116' height='15' rx='2' fill='%232f8655'/%3E%3Crect x='24' y='144' width='92' height='10' rx='1' fill='%2322603e'/%3E%3Crect x='16.5' y='133' width='7' height='7' rx='1' fill='%239a9da3'/%3E%3Crect x='116.5' y='133' width='7' height='7' rx='1' fill='%239a9da3'/%3E%3C/svg%3E">
 <!--
   The web page of the DPI-1L (firmware/web_api.c serves it, tools/web_embed.py packs it into the firmware).
   No libraries, no fonts from the internet: the DPI may be in a network without one. All data comes from the JSON
@@ -47,11 +47,7 @@ button, input, select { font: inherit; color: inherit; }
 .side { background: var(--bg2); border-right: 1px solid var(--line); padding: 18px 12px; position: sticky; top: 0;
         height: 100vh; display: flex; flex-direction: column; gap: 4px; }
 .brand { display: flex; align-items: center; gap: 10px; padding: 4px 8px 16px; }
-.logo { width: 38px; height: 38px; border-radius: 9px; background: linear-gradient(145deg, var(--accent), var(--accent2));
-        display: grid; place-items: center; color: #fff; font: 700 12px var(--mono); letter-spacing: .5px;
-        box-shadow: 0 0 0 1px rgba(255,255,255,.08) inset; position: relative; flex: none; }
-.logo::after { content: ""; position: absolute; left: 6px; right: 6px; bottom: -4px; height: 4px;
-               background: repeating-linear-gradient(90deg, var(--amber) 0 3px, transparent 3px 6px); border-radius: 0 0 2px 2px; }
+.logo { width: 36px; height: 40px; flex: none; }   /* the card itself, FRB connector down (SAPI_DPI-1L/docs/DPI-1L_ikona.svg) */
 .brand b { display: block; font-size: 16px; letter-spacing: .3px; }
 .brand span { color: var(--muted); font-size: 12px; }
 .nav a { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 8px; color: var(--muted);
@@ -243,7 +239,7 @@ input.f:focus { outline: 2px solid color-mix(in srgb, var(--accent) 50%, transpa
 <body>
 <div class="app">
   <aside class="side">
-    <div class="brand"><div class="logo">DPI</div><div><b>DPI-1L</b><span>for the SAPI-1</span></div></div>
+    <div class="brand"><svg class="logo" viewBox="0 0 140 156" role="img" aria-label="DPI-1L"><rect x="6" y="8" width="128" height="128" rx="5" fill="#4c5137" stroke="#363b26" stroke-width="3"/><path d="M52 80v14l14 14v12M58 80v12l14 14v14M64 80v10l14 14v16M95 26v10l-6 6v78M99 26v12l-4 4v78" fill="none" stroke="#3a3f29" stroke-width="3.2"/><rect x="33" y="8" width="7" height="72" fill="#232323"/><rect x="72" y="8" width="7" height="72" fill="#232323"/><rect x="39" y="8" width="34" height="74" rx="2.5" fill="#22a052"/><rect x="49" y="34" width="14" height="14" rx="1" fill="#2e2e2e"/><rect x="49" y="70" width="14" height="12" rx="1" fill="#e9e9e9"/><rect x="84" y="1" width="20" height="9" rx="1" fill="#e5484d"/><rect x="83" y="8" width="22" height="20" rx="1.5" fill="#c3c6cc"/><rect x="110" y="14" width="16" height="10" rx="1" fill="#161616"/><rect x="115.5" y="4" width="5" height="10" fill="#6a6d73"/><rect x="82" y="96" width="28" height="13" rx="1" fill="#1d1d1d"/><rect x="22" y="118" width="96" height="12" fill="#e2d9ad"/><path d="M27 118v12M33 118v12M39 118v12M45 118v12M51 118v12M57 118v12M63 118v12M69 118v12M75 118v12M81 118v12M87 118v12M93 118v12M99 118v12M105 118v12M111 118v12" stroke="#4c5137" stroke-width="2.6"/><rect x="12" y="129" width="116" height="15" rx="2" fill="#2f8655"/><rect x="24" y="144" width="92" height="10" rx="1" fill="#22603e"/><rect x="16.5" y="133" width="7" height="7" rx="1" fill="#9a9da3"/><rect x="116.5" y="133" width="7" height="7" rx="1" fill="#9a9da3"/></svg><div><b>DPI-1L</b><span>for the SAPI-1</span></div></div>
     <nav class="nav" id="nav"></nav>
     <div class="grow"></div>
     <div class="foot" id="foot"></div>
