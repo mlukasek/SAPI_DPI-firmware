@@ -381,6 +381,25 @@ static void cmd_help(int argc, char **argv, char *raw) {
 
 // ---- running a line ----
 
+// after a command typed alone ("ramdisk", "time"): a grey line with what else it has ("ramdisk flush, save, ...")
+static void hint_more(const sh_cmd_t *cmd, char **tok, int k) {
+    char b[200];
+    size_t m = 0;
+    for (size_t i = 0; i < n_cmds(); i++) {
+        const sh_cmd_t *c = cmd_at(i);
+        if (!listed(c) || !under(c, tok, k) || n_words(c->path) != k + 1) continue;
+        size_t wn;
+        const char *w = word(c->path, k, &wn);
+        int r = snprintf(b + m, sizeof(b) - m, "%s%.*s", m ? ", " : "", (int)wn, w);
+        if (r < 0 || (size_t)r >= sizeof(b) - m) break;
+        m += (size_t)r;
+    }
+    if (!m) return;
+    size_t pl = strlen(cmd->path);
+    if (2 + 6 + pl + 1 + m + 9 + pl + 2 <= 80) sh_hint("  also: %s %s  ('help %s')", cmd->path, b, cmd->path);
+    else sh_hint("  also: %s %s", cmd->path, b);
+}
+
 void shell_execute(char *ln) {
     static char copy[LINE_MAX];
     snprintf(copy, sizeof(copy), "%s", ln);
@@ -414,6 +433,7 @@ void shell_execute(char *ln) {
     }
     while (*raw == ' ' || *raw == '\t') raw++;
     c->fn(n - depth, tok + depth, raw);
+    if (echo && n == depth && !(c->flags & SH_ALIAS)) hint_more(c, tok, depth);
 }
 
 // ---- line editing ----

@@ -35,6 +35,8 @@ Jako u Cisco IOS: `enable` = `expert`, `exit` a `disable` = `user`. Vývojářsk
 
 - `help`: skupiny příkazů. `help disk` nebo `disk ?` (s Enter): příkazy skupiny. `help disk mount`: syntaxe,
   popis a příklad.
+- Příkaz skupiny napsaný samotný (`ramdisk`, `time`, `sd` …) vypíše stav a na posledním šedém řádku, co
+  ještě má: `also: time sync, set, rtc  ('help time')`. Vývojářské jen v režimu expert.
 - **`?` při psaní** (bez Enter, mimo `"text"`): co může na tomto místě následovat. Řádek zůstane rozepsaný.
 - **Tab** doplní slovo příkazu. Když se hodí víc slov, doplní společný začátek, napodruhé je vypíše.
 - **↑ ↓** (Ctrl+P, Ctrl+N): posledních 10 příkazů. **← →** (Ctrl+B, Ctrl+F), **Home End** (Ctrl+A, Ctrl+E):
