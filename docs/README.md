@@ -32,6 +32,7 @@
 | [unicard_mzpico.md](unicard_mzpico.md) | srovnání Unicard × větev `net-bombernet` × MZPico |
 | [net.md](net.md) | NET: protokol síťové hry, relay, WebSocket |
 | [sapiemu_dpi.md](sapiemu_dpi.md) | zadání pro SAPIemu: síťová část DPI-1L (Repository API + NET), záznamy ze skutečné karty |
+| [sapiemu_dpi_repo.md](sapiemu_dpi_repo.md) | referenční záznamy zbytku Repository API (soubory, nastavení, RTC, TCP/DNS) ze skutečné karty pro SAPIemu |
 | [emulace_karet.md](emulace_karet.md) | které karty SAPI-1 jde emulovat, jak je používá software, pořadí |
 | [konfigurace.md](konfigurace.md) | návrh konfigurace (`DPI.INI`, sekce karet, `[bench]`) |
 | [porty.md](porty.md) | mapa I/O portů karet SAPI-1, okno DPI |

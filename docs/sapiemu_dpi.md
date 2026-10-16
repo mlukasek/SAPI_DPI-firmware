@@ -312,3 +312,9 @@ firmware je opravený (`common/netgame.c`, ověřeno na skutečné DPI-1L, `mere
 3. **JOIN s kódem delším než 7 znaků = chyba 10.** Na kartě: `"ABCDEFGH"` → `80 A2 0A`.
 4. **RTC 60–63h a BOOT 07h** smí emulátor nechat jako ERROR 1. BomberNet je nepotřebuje. RTC patří k volitelné
    části se soubory (§7), BOOT by v emulátoru znamenal reset stroje (`reset` přes MCP), až bude potřeba.
+
+## 10. Zbytek Repository API (2026-10-16)
+
+Druhé zadání SAPIemu (soubory nad složkou PC, GETCONFIG/SETCONFIG, RTC, BOOT, SDCARD, TCP a DNS): referenční
+záznamy, odpovědi a nálezy jsou v [sapiemu_dpi_repo.md](sapiemu_dpi_repo.md). Firmware cestou opravený
+(`f3e583b`): RESET zavře TCP, DNSRES po chybě bez staré IP, odmítnuté parametry si nechají svou chybu.
