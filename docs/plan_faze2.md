@@ -267,6 +267,9 @@ Telnet a web (2026-10-16, [funkce/web.md](funkce/web.md)): shell s více termin�
 `http://dpi/` s JSON API (pohledy = výpisy příkazů přes `shell_capture`), heslo `[web] password` v SECRET.INI,
 ochrana `X-DPI` proti CSRF. Ověřeno: telnet (přivítání, příkazy, Tab, `?`, historie), API, stránky v Chrome,
 10 minut dotazů jako otevřená stránka. Verze s mDNS spadla po připojení k Wi-Fi (zásobník 2 KB), mDNS vyhozeno.
+Večer: konzole webu barevná (ANSI z `shell_capture` s `color`), příkazy po jednom v pořadí, `cls`/`clear`/Ctrl+L;
+logo a ikona záložky = karta DPI-1L; rám na Overview jako čelní panely karet (zdroj ZDR s RESET, fyzické karty,
+DPI-1L, emulované karty, pod nimi porty). Ověřeno v Chrome, 3 minuty dotazů 89/89.
 
 Další kroky:
 - web: úprava `DPI.INI` a nahrání souborů (obrazů) na SD ze stránky;

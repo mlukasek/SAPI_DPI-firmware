@@ -33,6 +33,11 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
   `common/web.c`). Heslo `[web] password` v SECRET.INI, hlavička `X-DPI` proti CSRF. **mDNS ve firmwaru není:**
   verze s ním spadla po připojení k Wi-Fi (2KB zásobník jádra 0). Po pádu Windows drží USB port v chybě
   („Device Descriptor Request Failed“): nahrávat přes Debug Probe, USB kabel znovu připojit.
+  Noc: konzole webu barevně (`POST /api/v1/cmd?color=1`, převod ANSI na stránce), příkazy po jednom, `cls`/Ctrl+L;
+  logo = karta DPI-1L (`SAPI_DPI-1L/docs/DPI-1L_ikona.svg`); Overview kreslí rám jako čelní panely (jako SAPIemu,
+  `rackPanels` v `index.html`). Náhled stránky bez nahrání firmwaru: lokální server, který `/api` přeposílá do DPI.
+  **Restart DPI za běhu SAPI smaže stav emulovaných karet** (8255 IDE-1 → CP/M visí): po `load.py` resetovat SAPI
+  (`tools/load.py --reset serial --com COM18 --boot 3`).
 
 - **2026-10-16, BomberNet na SAPI** (`docs/plan_faze2.md` nahoře): **skutečné SAPI s DPI-1L hraje proti SAPIemu
   přes `ws://api.mzpico.com/net`**. Zadání pro SAPIemu `docs/sapiemu_dpi.md` (SAPIemu 0.6.0 ho má, odpovědi na jeho
