@@ -74,7 +74,7 @@ color=0
 | `sd` | `pc`, `sapi`; expert `spi`, `reinit`, `test`, `probe`, `stress` | SD karta ([sd.md](sd.md)) |
 | `config` | `file`, `log` | konfigurace, `DPI.INI`, `LOG.TXT` |
 | `sapi` | `reset` | běží SAPI, reset přes /RTL |
-| `dpi` | `restart` | verze, doba běhu, takt; restart jen DPI (soubory se nejdřív zapíšou, SAPI běží dál, COM porty na chvíli zmizí) |
+| `dpi` | `restart` | verze, doba běhu, takt, po `expert` nejhlubší místo zásobníků obou jader (`common/stackmon.c`); restart jen DPI (soubory se nejdřív zapíšou, SAPI běží dál, COM porty na chvíli zmizí; emulované karty začnou od nuly, CP/M pak potřebuje reset SAPI) |
 | `repo` (expert) | `<cmd> [hex \| "text" …]`, `dir`, `list`, `get`, `put`, `big`, `in`, `out`, `fixture` | Repository API jako ze Z80 |
 | `usb` | expert `reconnect` | oba COM porty (k čemu je druhý), SD karta jako USB disk |
 | `bus` (expert) | `pins`, `stats`, `counters`, `loop`, `log [clear]`, `in <port>`, `out <port> <hodnota>` | piny, porty za 1 s, čítače, hlavní smyčka, port BFh, jeden cyklus bus masteru |

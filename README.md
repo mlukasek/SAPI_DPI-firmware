@@ -11,6 +11,15 @@ do sběrnice ARB-1C, bez dalších logických obvodů. Firmware z něj dělá:
 
 Hardware karty je v repu [SAPI_DPI-1L](https://github.com/mlukasek/SAPI_DPI-1L) (KiCad, výrobní data).
 
+Kartu jde ovládat konzolí na USB, telnetem i z **webu** v prohlížeči (`http://dpi.local/`): stav, rám SAPI, výměna
+disket, správce souborů na SD, konfigurace.
+
+<p align="center">
+  <img src="docs/img/DPI-1L_karta.png" alt="DPI-1L" width="300">
+  &nbsp;&nbsp;
+  <img src="docs/img/web_overview.jpg" alt="Web DPI-1L: přehled" width="520">
+</p>
+
 **Stav:** verze 0.2, vývoj. Všechny funkce níže jsou ověřené na skutečném SAPI-1 s procesorovou deskou JPR-1V (Z80),
 monitorem ECMON a CP/M, podrobnosti v [docs/mereni.md](docs/mereni.md). SAPI-1 měl původně procesor 8080 (deska
 JPR-1), desky se Z80 přišly později. Karta pracuje jen s I/O cykly sběrnice, s 8080 ale zatím vyzkoušená není.
@@ -64,6 +73,44 @@ Porty jdou v `DPI.INI` přesunout, když v rámu sedí skutečná karta stejnéh
   64 KB, stejný formát jako obrazy autora), zpět s ověřením, porovnání se souborem. Do PC přes USB disk nebo po
   konzoli (`tools/zrd.py`). Popis v [docs/funkce/zrd_bm.md](docs/funkce/zrd_bm.md).
 
+### Web a telnet
+
+Stránka v prohlížeči na `http://dpi.local/` (mDNS; `http://dpi/`, když router zná jména svých klientů, nebo IP
+adresa). Jeden soubor bez knihoven a bez písem z internetu (64 KB, ve firmwaru 19 KB gzip), světlý i tmavý vzhled,
+funguje i na telefonu. Pohledy jsou výpisy příkazů konzole, které firmware posílá jako JSON, akce jsou příkazy
+konzole: web, telnet i USB tak říkají vždy totéž. Popis, API a poučení z vývoje v
+[docs/funkce/web.md](docs/funkce/web.md).
+
+| Stránka | Co na ní je |
+|---|---|
+| **Overview** | SAPI (reset), DPI (verze, restart), čas z NTP, Wi-Fi se signálem, SD karta, USB; **rám SAPI** jako čelní panely karet: zdroj ZDR s tlačítkem RESET, fyzické karty z `[bench]`, DPI-1L a karty, které emuluje (klik otevře detail) |
+| **Cards** | stav emulovaných karet, po přepnutí *expert* i registry a čítače |
+| **Disks & tape** | diskety PMD32-SD a RPD-1, kazeta DSM-1, RAM disk: vložit (výběr ze souborů na SD), vysunout, ochrana proti zápisu, zápis změn |
+| **Files** | **správce souborů na SD**: procházení složek, stažení a nahrání (tlačítko i přetažení myší, s průběhem), přejmenování, smazání, nová složka. Soubory, které má emulovaná karta otevřené, jsou označené *in use* |
+| **Ports** | mapa všech 256 portů: emulované karty, fyzické karty, kolize |
+| **Rack** | fyzické karty v rámu (`bench`) |
+| **Network**, **SD card & USB** | Wi-Fi, síťová hra, SD karta, půjčení karty do PC |
+| **Configuration** | hodnoty v použití, **editor `DPI.INI`** (stará verze zůstane jako `DPI.BAK`), celý log |
+| **Console** | příkazová řádka v prohlížeči s barvami a historií |
+
+<p align="center"><img src="docs/img/web_rack.png" alt="Rám SAPI na webu DPI-1L" width="820"></p>
+
+<p align="center">
+  <img src="docs/img/web_files.png" alt="Správce souborů" width="410">
+  <img src="docs/img/web_disks.png" alt="Diskety a kazeta" width="410">
+</p>
+<p align="center"><img src="docs/img/web_console.jpg" alt="Konzole v prohlížeči" width="620"></p>
+
+- **Soubory bezpečně:** nahrávaný soubor jde do dočasného souboru a na své jméno se přejmenuje až celý, takže
+  přerušený přenos starý soubor nepoškodí. Existující soubor se přepíše jen po potvrzení. Obraz, který má emulovaná
+  karta otevřený, nejde stáhnout, přepsat ani smazat. Nahrání asi 0,8–1 MB/s, stažení asi 0,9 MB/s.
+- **Jméno v síti** `[web] name` v `DPI.INI` (výchozí `dpi`). Když jsou v síti dvě DPI-1L se stejným jménem, druhé
+  si samo vezme `dpi-2`, `dpi-3` …, zapíše to do logu a ukáže na webu.
+- **Telnet** `telnet dpi.local`: stejná konzole jako na USB, s nápovědou, Tabem, historií a barvami.
+- **Zabezpečení:** volitelné heslo pro web i telnet (`[web] password` v `/DPI/SECRET.INI`). Každý dotaz na API
+  musí mít hlavičku `X-DPI`, takže cizí stránka otevřená v prohlížeči nemůže DPI ovládat (CSRF). `SECRET.INI` web
+  nikdy neukáže, nestáhne ani nezmění. HTTP je bez šifrování: na domácí síť, ne do internetu.
+
 ### Další
 
 - **SD karta jako USB disk:** na pokyn z konzole nebo ze SAPI (`DPI SDCARD PC`) se microSD na chvíli „půjčí“ do
@@ -72,10 +119,6 @@ Porty jdou v `DPI.INI` přesunout, když v rámu sedí skutečná karta stejnéh
   příkazy, nápověda (`help`, `?` při psaní), doplňování Tabem, historie, barvy. Stav DPI a SAPI, karty (emulované
   `cards`, fyzické v rámu `bench`), obrazy disků, RAM disk, Wi-Fi, čas, SD karta, restart DPI
   ([docs/funkce/konzole.md](docs/funkce/konzole.md)).
-- **Web** `http://dpi.local/`: přehled se stavem a rámem SAPI (čelní panely karet), správce souborů na SD (stažení, nahrání, mazání, přejmenování, složky), editor `DPI.INI`, karty, výměna disket a kazet výběrem ze souborů na SD,
-  mapa portů, fyzické karty v rámu, síť, SD karta, konfigurace a barevná konzole v prohlížeči. Bez knihoven, světlý
-  i tmavý vzhled, JSON API `/api/v1` ([docs/funkce/web.md](docs/funkce/web.md)).
-- **Telnet** `telnet dpi`: stejná konzole jako na USB. Volitelné heslo pro web i telnet v `/DPI/SECRET.INI`.
 - **Konfigurace** v `/DPI/DPI.INI`, log v `/DPI/LOG.TXT`. Ze SAPI jde číst i měnit (GETCONFIG/SETCONFIG).
 
 ## Jak to funguje
@@ -139,7 +182,8 @@ a ladění přes Debug Probe (F5).
 - **Debug Probe (SWD):** úloha Flash nebo F5 ve VS Code. UART z Debug Probe použít nejde, GP0/GP1 jsou datová
   sběrnice. Konzole je vždy na USB.
 
-**Po nahrání firmwaru resetujte i SAPI.** Emulované obvody 8255 jinak nemají nastavení, které BIOS dělá jen při startu.
+**Po nahrání firmwaru nebo restartu DPI resetujte i SAPI** (na webu tlačítko RESET, v konzoli `sapi reset`).
+Emulované obvody 8255 jinak nemají nastavení, které BIOS dělá jen při startu.
 
 ## První spuštění
 
@@ -202,7 +246,7 @@ přehled. Výzva `DPI>` je běžný režim, po `expert` je `DPI#` a přibudou v�
 | `sd [pc\|sapi]` | SD karta: chyby, hlášky ovladače; půjčit do PC jako USB disk, vrátit ([docs/funkce/sd.md](docs/funkce/sd.md)) |
 | `config [file\|log]` | konfigurace, obsah `DPI.INI`, log |
 | `sapi [reset]` | běží SAPI, reset přes /RTL |
-| `dpi [restart]` | verze, doba běhu; restart jen DPI (SAPI běží dál) |
+| `dpi [restart]` | verze, doba běhu (po `expert` i hloubka zásobníků obou jader); restart jen DPI (SAPI běží dál) |
 | `usb` | oba COM porty (k čemu je druhý, např. DSM-1 10h), SD karta jako USB disk |
 | `help`, `expert`, `user`, `color on\|off` | nápověda, vývojářské příkazy zapnout a vypnout, barvy |
 
@@ -225,7 +269,7 @@ nápověda neukazuje.
 | Složka | Obsah |
 |---|---|
 | `firmware/` | hlavní program (`main.c`, příkazy konzole `commands.c`, API webu `web_api.c`, stránka `web/index.html`), sestavení (CMake), nastavení VS Code |
-| `common/` | moduly: sběrnice (`dpi_bus`, `devio`, PIO), Repository API (`repo`, `repo_fs`), síť (`wifi`, `net`, `netgame`, `ntp`), karty (`cards`, `dpp1`, `pmd32`, `ide1`, `dsm1`, `dsp1`, `tape`, `ramdisk`, `rtc72421`, `rtc1`, `rpd1`), `config`, `usb`, `systime`, bus master `bm`, `zrd`, `zrdhw`, konzole `shell`, `telnet`, web server `web` |
+| `common/` | moduly: sběrnice (`dpi_bus`, `devio`, PIO), Repository API (`repo`, `repo_fs`), síť (`wifi`, `net`, `netgame`, `ntp`), karty (`cards`, `dpp1`, `pmd32`, `ide1`, `dsm1`, `dsp1`, `tape`, `ramdisk`, `rtc72421`, `rtc1`, `rpd1`), `config`, `usb`, `systime`, bus master `bm`, `zrd`, `zrdhw`, konzole `shell`, `telnet`, web server `web`, hloubka zásobníků `stackmon` |
 | `lib/no-OS-FatFS/` | knihovna FatFs pro SD kartu (git submodul) |
 | `cpm/` | `DPI.COM` pro CP/M (z88dk) |
 | `tests/z80/` | testy emulace pro CP/M (z88dk) |
@@ -261,7 +305,9 @@ nápověda neukazuje.
   obnoví po probuzení USB a když se zastaví SOF; `usb` ukáže čítače.
 - Nastavení pro sestavy s DRAM, kde procesor nesmí čekat dlouho (`[bus] dram`).
 - Další karty podle [docs/emulace_karet.md](docs/emulace_karet.md): RMD-1, RKD-1, tiskárna LST: … (FDC-1 a MFC-1A ne: potřebují DMA)
-- Web: úprava `DPI.INI` a nahrávání souborů na SD přímo ze stránky.
+- **Stav emulovaných karet přes restart DPI:** po nahrání firmwaru nebo `dpi restart` začnou emulované karty
+  od nuly a CP/M, které je už nastavilo, se zasekne (8255 karty IDE-1). Teď pomůže reset SAPI; nápad je stav
+  držet v paměti, která restart přežije, nebo SAPI resetovat samo.
 - Podrobný plán a otevřené otázky: [docs/plan_faze2.md](docs/plan_faze2.md).
 
 ## Historie vývoje

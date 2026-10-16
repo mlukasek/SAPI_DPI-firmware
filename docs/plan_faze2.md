@@ -274,7 +274,7 @@ DPI-1L, emulované karty, pod nimi porty). Ověřeno v Chrome, 3 minuty dotazů 
 Další kroky:
 - správce souborů hotový 2026-10-17: výpis a stažení, nahrání (dočasný soubor, zámek na otevřené obrazy),
   smazání, přejmenování, nová složka a editor `DPI.INI` (záloha `DPI.BAK`);
-- mDNS `dpi.local` zpět (2026-10-17); zásobník jádra 0 má 6 KB (jádro 1 ve spodních 2 KB scratch X), hloubka
+- mDNS `dpi.local` zpět (2026-10-17), obsazené jméno → `dpi-2`, `dpi-3` … (`tools/mdns_claim.py`); zásobník jádra 0 má 6 KB (jádro 1 ve spodních 2 KB scratch X), hloubka
   v `dpi` (expert). Ochrana zásobníku (`PICO_USE_STACK_GUARDS`) zatím ne: hlídá jen 2 KB podle SDK;
 - USB po restartu PC zase v pořádku (2026-10-16 večer, verze s barevnou konzolí webu): `load.py`, editor řádku
   na COM14 (Tab, `?`, historie, šipky, UTF-8), CP/M na COM18 (reset SAPI s `--reset serial --com COM18`, ECMON
