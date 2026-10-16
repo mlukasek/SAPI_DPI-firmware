@@ -538,9 +538,10 @@ const PART = {
     <path d="M5 13H17L16 ${n - 13}H6Z" fill="#7b8189" stroke="#15181b" stroke-width="1.2"/><path d="M7.5 16H14.5L14 ${n - 16}H8Z" fill="#2b2f34"/></svg>`),
   led: (c, on) => SV(`<svg width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.3" fill="#222"/>
     <circle cx="8" cy="8" r="5" fill="${c}" opacity="${on ? 1 : .35}"/><circle cx="6.2" cy="6.2" r="1.6" fill="#fff" opacity="${on ? .6 : .2}"/></svg>`),
-  hdr: n => {                                                    // the green connectors of JPR (pins in two rows)
+  hdr: (n, rows) => {                                            // a green FRB connector, pins in two rows
     let d = '';
-    for (let y = 5; y < n - 3; y += 4.4) d += `<circle cx="5" cy="${y.toFixed(1)}" r="1.2"/><circle cx="11" cy="${y.toFixed(1)}" r="1.2"/>`;
+    const step = rows ? (n - 10) / (rows - 1) : 4.4;
+    for (let y = 5; y < n - 4.9; y += step) d += `<circle cx="5" cy="${y.toFixed(1)}" r="1.2"/><circle cx="11" cy="${y.toFixed(1)}" r="1.2"/>`;
     return SV(`<svg width="16" height="${n}" viewBox="0 0 16 ${n}"><rect x=".5" y=".5" width="15" height="${n - 1}" rx="1.5" fill="#1d6a45" stroke="#0e3a25"/><g fill="#d9b24c">${d}</g></svg>`);
   },
   idc: n => {                                                    // a flat cable header (HDD, floppy)
@@ -549,6 +550,7 @@ const PART = {
     return SV(`<svg width="18" height="${n}" viewBox="0 0 18 ${n}"><rect x=".5" y=".5" width="17" height="${n - 1}" rx="1" fill="#17191c" stroke="#000"/>
       <rect x="3" y="3" width="12" height="${n - 6}" fill="#2a2d31"/><rect x="0" y="${n / 2 - 5}" width="3" height="10" fill="#17191c"/><g fill="#e8c547">${d}</g></svg>`);
   },
+  frb30: () => PART.hdr(62, 15),
   jack: () => SV('<svg width="20" height="20" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8.3" fill="#c9cdd2" stroke="#2b2f34" stroke-width="2.6"/><circle cx="10" cy="10" r="3.4" fill="#15181b"/></svg>'),
   sd: () => SV('<svg width="30" height="9" viewBox="0 0 30 9"><rect x="1" y="1" width="28" height="7" rx="1.5" fill="#9ca1a8" stroke="#5b6168"/><rect x="3" y="3" width="24" height="3" fill="#15181b"/></svg>'),
   btn: () => SV('<svg width="14" height="14" viewBox="0 0 14 14"><rect x="1" y="1" width="12" height="12" rx="2" fill="#2b2f34"/><circle cx="7" cy="7" r="3.4" fill="#6a6d73"/></svg>'),
@@ -557,13 +559,15 @@ function panelFace(type, badge, port) {
   const l = (...t) => h('div', { class: 'pl' }, t.map((x, i) => [i ? h('br') : null, x])), B = h('div', { class: 'badge' }, badge), P = PART;
   switch (type) {
     case 'JPR': return [l('K3'), P.hdr(84), h('div', { class: 'pr' }, P.led('#e5484d'), B), P.hdr(84), l('K2')];
-    case 'DSM': return [l('#' + hex2(port), 'K3', '"A"'), P.dsub(56), B, P.dsub(56), l('K2', '"B"')];
+    case 'DSM': {                                                 // DSM-1V has D-sub connectors, DSM-1 FRB30
+      const k = () => /V$/i.test(badge) ? P.dsub(56) : P.frb30();
+      return [l('#' + hex2(port), 'K3', '"A"'), k(), B, k(), l('K2', '"B"')];
+    }
     case 'DSP': return [l('X2'), P.dsub(52), B, P.dsub(52), l('X3')];
     case 'AND': case 'CGA': return [l('K2'), P.dsub(52), l('VGA'), B];
     case 'MPH': return [l('K4', 'OVL'), P.dsub(44), l('K3'), P.jack(), l('ZVUK'), P.dsub(44), l('K2', 'MYŠ'), B];
     case 'IDE': return [l('HDD'), P.idc(78), h('div', { class: 'pr' }, P.led('#e5484d'), B), P.dsub(66), l('PMD32')];
-    case 'RPD': return [l('K1'), P.idc(88), P.led('#e5484d'), B];
-    case 'DPP': return [l('K2'), P.dsub(72), l('PMD32'), B];
+    case 'RPD': case 'DPP': return [P.frb30(), B, P.frb30()];   // two FRB30 each
     case 'ZRD': return [B, l('ZAM'), P.led('#e5484d'), l('DSK'), P.led('#3fb950', true)];
     case 'RTC': return [B, P.led('#3fb950', true)];
     case 'DPI': return [P.sd(), l('SD'), P.btn(), B, l('Wi-Fi'), P.led('#3fb950', S.wifi.state === 'connected')];
