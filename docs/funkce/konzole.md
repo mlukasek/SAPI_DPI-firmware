@@ -122,7 +122,11 @@ ukáže jmenovku, systém souborů, velikost a volné místo, u USB, k čemu je 
   `read_until_prompt`, `at_prompt`, používají je i `load.py`, `reset_series.py` a `repo_record.py`).
 - `tools/zrd.py` přepne `echo off`: bez echa, výzvy a editoru, řádek se bere bajt po bajtu jako dřív. Jeho příkazy
   `zrddump` a `zrdput` jsou povolené vždy a v nápovědě nejsou.
-- Hlášky na pozadí (`[config] NTP …`) se zatím vypíšou doprostřed rozepsaného řádku. Řádek pak obnoví Ctrl+L.
+- **Hlášky na pozadí** (`[config] NTP …`, `[sd] …`, `[zrd] …`) rozepsaný řádek nerozbijí: výstup konzole jde
+  přes vlastní ovladač stdio před `stdio_usb` (`common/shell.c`). Výstup mimo `shell_poll()` nejdřív smaže řádek
+  s výzvou (`\r ESC[K`), vypíše se hláška a další `shell_poll()` vykreslí výzvu a rozepsaný řádek znovu, kurzor
+  na stejném místě. Při `echo off` (nástroje) se nic nemaže. Ověřeno 2026-10-16: první NTP po startu při
+  rozepsaném `sta`, pak dopsané `tus` a Enter spustilo `status`.
 
 ## Jak přidat příkaz
 

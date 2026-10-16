@@ -27,7 +27,8 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
   `usb`: k čemu je druhý COM port. `bm` zrušeno: `ramdisk save|load|verify|stop` (běžné) a `bus in|out`
   (expert). Nové `bench [add|remove]` (fyzické karty, `DPI.INI [bench]`, klíč `other=` pro karty bez portů,
   u autora CGA-1V) a `dpi [restart]` (soubory zavře, watchdog reboot jen DPI, SAPI běží, CP/M po něm ověřené).
-  Další: hlášky na pozadí bez rozbití řádku, pak telnet a web.
+  Hlášky na pozadí rozepsaný řádek nerozbijí (vlastní ovladač stdio před `stdio_usb` v `common/shell.c`).
+  Další: konzole přes telnet a web.
 
 - **2026-10-16, BomberNet na SAPI** (`docs/plan_faze2.md` nahoře): **skutečné SAPI s DPI-1L hraje proti SAPIemu
   přes `ws://api.mzpico.com/net`**. Zadání pro SAPIemu `docs/sapiemu_dpi.md` (SAPIemu 0.6.0 ho má, odpovědi na jeho

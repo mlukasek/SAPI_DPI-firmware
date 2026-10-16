@@ -260,7 +260,9 @@ Večer podle připomínek autora:
 - `dpi`, `dpi restart`: `dpi_sd_leaving()` a watchdog reboot, SAPI běží dál (ověřeno: CP/M `DIR` po restartu);
 - buffery v nových funkcích `static`: zásobník jádra 0 má 2 KB.
 
+- hlášky na pozadí rozepsaný řádek nerozbijí (ovladač stdio před `stdio_usb`: smaže řádek, hláška, výzva
+  a řádek znovu); ověřeno s první hláškou NTP.
+
 Další kroky:
-- hlášky na pozadí bez rozbití rozepsaného řádku (smazat řádek, vypsat, obnovit);
 - telnet: stejná tabulka přes druhý vstup a výstup (stdio driver nebo vlastní `sh_io`);
 - web: příkazy přes HTTP, výstup do stránky.

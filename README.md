@@ -253,8 +253,7 @@ nápověda neukazuje.
   zátěžové testy poruchu nevyvolaly. Další krok: analyzátor na napájení a SPI karty.
 - **Druhý COM port USB** (linka DSM-1) jednou po hodinách přestal přenášet, pomohl restart DPI. Firmware ho teď
   obnoví po probuzení USB a když se zastaví SOF; `usb` ukáže čítače.
-- **Konzole:** hlášky na pozadí (třeba NTP) zatím rozbijí rozepsaný řádek; potom stejná konzole přes telnet
-  a web.
+- **Konzole přes telnet a web** se stejnými příkazy jako na USB.
 - Nastavení pro sestavy s DRAM, kde procesor nesmí čekat dlouho (`[bus] dram`).
 - Další karty podle [docs/emulace_karet.md](docs/emulace_karet.md): RMD-1, RKD-1, tiskárna LST: … (FDC-1 a MFC-1A ne: potřebují DMA)
 - Webové rozhraní pro stav, obrazy a konfiguraci.

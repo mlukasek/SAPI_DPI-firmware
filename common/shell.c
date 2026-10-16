@@ -6,6 +6,8 @@
 #include <string.h>
 #include <strings.h>
 #include "pico/stdlib.h"
+#include "pico/stdio/driver.h"
+#include "pico/stdio_usb.h"
 #include "shell.h"
 
 #define LINE_MAX 640        // zrdput from the PC carries 256 bytes as 512 hex digits
@@ -23,6 +25,7 @@ static size_t n_user_groups;
 static void (*banner_fn)(void);
 
 static bool expert, echo = true, color = true, color_default = true;
+static stdio_driver_t shell_stdio;     // the console output, below at the background messages
 
 static char line[LINE_MAX];
 static size_t len, cur;                 // bytes; the cursor is always at the start of a UTF-8 character
@@ -162,6 +165,8 @@ void shell_init(const sh_cmd_t *cmds, size_t n, const sh_group_t *groups, size_t
     user_groups = groups;
     n_user_groups = ng;
     banner_fn = banner;
+    stdio_set_driver_enabled(&stdio_usb, false);     // the console output through out_chars() above
+    stdio_set_driver_enabled(&shell_stdio, true);
 }
 
 // ---- the table ----
@@ -438,8 +443,55 @@ void shell_execute(char *ln) {
 
 // ---- line editing ----
 
+// ---- messages in the background ----
+//
+// The modules print whenever something happens ("[config] NTP: ...", "[zrd] ..."), mostly from the main loop
+// while the prompt waits with a half-typed line. All console output therefore goes through this filter driver
+// (in front of stdio_usb): output from outside shell_poll() first erases the prompt line, and the next
+// shell_poll() draws the prompt and the line again below the message.
+
+static bool busy;                       // inside shell_poll(): our own output (echo, a command)
+static bool prompt_shown;               // the prompt and the line are on the screen
+static bool hidden;                     // a background message erased them
+static bool skip_nl, ended_nl;          // the message's own leading newline is not needed; did it end with one
+
+static void out_chars(const char *buf, int len) {
+    if (!busy && prompt_shown && !hidden && echo) {
+        stdio_usb.out_chars("\r\x1b[K", 4);
+        hidden = skip_nl = true;
+    }
+    if (hidden && skip_nl) {
+        while (len && (*buf == '\r' || *buf == '\n')) {
+            buf++;
+            len--;
+        }
+        if (len) skip_nl = false;
+    }
+    if (len <= 0) return;
+    if (hidden) ended_nl = buf[len - 1] == '\n';
+    stdio_usb.out_chars(buf, len);
+}
+
+static void out_flush(void) {
+    if (stdio_usb.out_flush) stdio_usb.out_flush();
+}
+
+static int in_chars(char *buf, int len) {
+    return stdio_usb.in_chars(buf, len);
+}
+
+static stdio_driver_t shell_stdio = {
+    .out_chars = out_chars,
+    .out_flush = out_flush,
+    .in_chars = in_chars,
+#if PICO_STDIO_ENABLE_CRLF_SUPPORT
+    .crlf_enabled = PICO_STDIO_DEFAULT_CRLF,
+#endif
+};
+
 static void prompt(void) {
     printf("%s%sDPI%c%s ", sh_bold(), expert ? sh_red() : sh_cyan(), expert ? '#' : '>', sh_off());
+    prompt_shown = true;
 }
 
 static bool cont(char c) {                      // a UTF-8 continuation byte
@@ -642,6 +694,7 @@ static void escape(char kind, const char *par, char fin) {
 }
 
 static void enter(void) {
+    prompt_shown = false;
     if (echo) printf("\n");
     line[len] = '\0';
     if (echo) history_add();
@@ -652,12 +705,26 @@ static void enter(void) {
     if (echo) prompt();
 }
 
+static void poll(void);
+
 void shell_poll(void) {
+    busy = true;
+    if (hidden) {                       // a message came in the background: the prompt and the line again below it
+        hidden = false;
+        if (!ended_nl) printf("\n");
+        redraw_all();
+    }
+    poll();
+    busy = false;
+}
+
+static void poll(void) {
     static int last_c;
     static bool was_connected;
 
     // a terminal has just been opened: greet it, everyday mode, echo on for a human
     bool connected = stdio_usb_connected();
+    if (!connected) prompt_shown = false;
     if (connected && !was_connected) {
         echo = true;
         expert = false;
