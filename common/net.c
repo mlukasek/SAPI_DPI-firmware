@@ -142,6 +142,17 @@ static void tcp_open(repo_res_t *res) {
     }
 }
 
+// RESET 00h: the TCP connection goes as well (as a NET room), DNS forgets its answer
+void repo_net_reset(void) {
+    cyw43_arch_lwip_begin();
+    tcp_drop();
+    tstate = T_IDLE;
+    rx_head = rx_tail = 0;
+    dstate = D_IDLE;
+    memset(dns_ip, 0, sizeof(dns_ip));
+    cyw43_arch_lwip_end();
+}
+
 void repo_net_execute(const repo_req_t *r, repo_res_t *res) {
     const uint8_t *p = r->param;
     cyw43_arch_lwip_begin();
@@ -214,6 +225,7 @@ void repo_net_execute(const repo_req_t *r, repo_res_t *res) {
         }
         dstate = D_RESOLVING;
         dns_started = time_us_32();
+        memset(dns_ip, 0, sizeof(dns_ip));      // a failed request must not show the IP of an older one
         err_t e = dns_gethostbyname((const char *)p, &a, on_dns, NULL);
         if (e == ERR_OK) {              // a number or already in the cache
             uint32_t v = ip4_addr_get_u32(ip_2_ip4(&a));

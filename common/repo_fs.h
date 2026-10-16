@@ -57,6 +57,7 @@ void repo_net_execute(const repo_req_t *req, repo_res_t *res);
 // Core 0: NET commands A0h-A9h (common/netgame.c); the default answers NOT_IMPLEMENTED.
 void repo_netgame_execute(const repo_req_t *req, repo_res_t *res);
 void repo_netgame_reset(void);          // RESET 00h: leave the room (core 0)
+void repo_net_reset(void);              // RESET 00h: close the TCP connection, forget the DNS answer (core 0)
 
 // Core 0: GETCONFIG 92h / SETCONFIG 99h on /DPI/DPI.INI (common/config.c, step 15); the defaults answer
 // "no section" / NOT_IMPLEMENTED. repo_config_set returns a FatFs result (FRESULT).

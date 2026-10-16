@@ -401,7 +401,9 @@ static bool __not_in_flash_func(data_out)(uint8_t v) {
         if (repo_file.open) {
             return file_putc(v);
         }
-        fail(REPO_ERR_NO_FILE);
+        // nothing takes the byte. After refused parameters (TCPSEND over 252 bytes) the rest of them would overwrite
+        // the error with 4 here: the first error stays (2026-10-16, SAPIemu records)
+        if (!st.err) fail(REPO_ERR_NO_FILE);
         return true;
     }
     char f = st.fmt[st.fmt_pos];
