@@ -44,7 +44,9 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
   v režimu expert (`common/stackmon.c`). Opraveno: čas spojení bez znaménka zavíral stažení (a asi 1/300 dotazů),
   `SECRET.INI` šel stáhnout přes `/DPI/./SECRET.INI` (teď `clean_path` a porovnání položky adresáře).
   Pak značka „in use“ (zkouší se jen jména, která mají karty otevřená: otevřít 22 souborů drželo smyčku 46 ms)
-  a nahrávání `PUT /api/v1/file` (tělo kruhem 16 KB, okno TCP až po zápisu, dočasný `~DPIUPL.TMP`).
+  a nahrávání `PUT /api/v1/file` (tělo kruhem 16 KB, okno TCP až po zápisu, dočasný `~DPIUPL.TMP`). Pak
+  mazání, přejmenování, nová složka a editor `DPI.INI` (záloha `DPI.BAK`). **`PICO_MALLOC_PANIC=0`:** FatFs
+  `f_mkdir` chce 32 KB a čeká NULL, SDK místo toho volalo `panic("Out of memory")` a DPI stálo.
 
 - **2026-10-16, BomberNet na SAPI** (`docs/plan_faze2.md` nahoře): **skutečné SAPI s DPI-1L hraje proti SAPIemu
   přes `ws://api.mzpico.com/net`**. Zadání pro SAPIemu `docs/sapiemu_dpi.md` (SAPIemu 0.6.0 ho má, odpovědi na jeho

@@ -63,6 +63,11 @@ pico_set_program_version(dpi "${DPI_VERSION}")
 pico_enable_stdio_usb(dpi 1)
 pico_enable_stdio_uart(dpi 0)
 
+# malloc returns NULL when there is no memory, instead of panic(): FatFs asks for big buffers and takes a smaller
+# one when that fails (f_mkdir: 32 KB to clear the new folder). With the SDK default the first new folder from the
+# web stopped the DPI with "Out of memory" (2026-10-17).
+target_compile_definitions(dpi PRIVATE PICO_MALLOC_PANIC=0)
+
 target_link_libraries(dpi
     pico_stdlib
     hardware_gpio

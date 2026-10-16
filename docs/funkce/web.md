@@ -19,12 +19,12 @@ i tmavý vzhled podle systému (přepínač vpravo nahoře). Logo je karta DPI-1
 | Overview | dlaždice SAPI (reset), DPI (verze, doba běhu, restart), čas (NTP), Wi-Fi (signál), SD karta (jmenovka, obsazení, půjčit do PC), USB; **rám SAPI** jako čelní panely karet jako v sestavě Libora Lasoty (a v SAPIemu): zprava zdroj ZDR (kontrolka, tlačítko RESET), fyzické karty z `[bench]` (JPR první), DPI-1L, pak karty, které DPI emuluje (tyrkysový štítek, klik otevře detail). DPI nezná pozice v rámu, pod panely jsou proto porty |
 | Cards | výpis `cards` jako karty, s `expert` i registry |
 | Disks & tape | mechaniky PMD32-SD A–D a RPD-1 A–B: vložit (výběr ze souborů na SD, ochrana proti zápisu), vyměnit, vysunout; kazeta DSM-1: nahrát, převinout, chránit, vysunout, nová; RAM disk: zapsat změny, u fyzické ZRD-1V záloha, nahrání, porovnání |
-| Files | soubory na SD kartě: procházení složek (adresa `#files/DPI/...`, funguje Zpět), velikost a datum, stažení s průběhem a zrušením. Soubor, který má emulovaná karta otevřený pro zápis (vložená disketa, disk IDE, RAM disk, kazeta), má místo tlačítka značku „in use“ (nejdřív vysunout; obraz s ochranou proti zápisu stáhnout jde). **Nahrání** tlačítkem Upload (i víc souborů) nebo přetažením na seznam, s průběhem a zrušením; existující soubor jen po potvrzení „Replace“ |
+| Files | soubory na SD kartě: procházení složek (adresa `#files/DPI/...`, funguje Zpět), velikost a datum, stažení s průběhem a zrušením. Soubor, který má emulovaná karta otevřený pro zápis (vložená disketa, disk IDE, RAM disk, kazeta), má místo tlačítka značku „in use“ (nejdřív vysunout; obraz s ochranou proti zápisu stáhnout jde). **Nahrání** tlačítkem Upload (i víc souborů) nebo přetažením na seznam, s průběhem a zrušením; existující soubor jen po potvrzení „Replace“. U každé položky přejmenování (tužka) a smazání (koš, s potvrzením; složka jen prázdná), nahoře New folder. Složka `/DPI` tlačítka nemá |
 | Ports | mapa všech 256 portů 16 × 16: emulované, fyzické, jen zápis, kolize; pod ní rozsahy |
 | Rack | fyzické karty (`bench`): přidat, změnit, odebrat, restart DPI pro použití |
 | Network | `wifi` a `net`, hledání sítí, nové připojení |
 | SD card & USB | `sd` a `usb`, půjčit kartu do PC a vrátit |
-| Configuration | hodnoty v použití, `DPI.INI`, log |
+| Configuration | hodnoty v použití; **editor `DPI.INI`** (Save uloží starou verzi jako `/DPI/DPI.BAK`, konce řádků CRLF zachová; změna platí po Restart DPI); celý log |
 | Console | příkazová řádka v prohlížeči s historií (šipky), rychlá tlačítka, barvy jako v terminálu; příkazy jdou po jednom v pořadí zadání, `cls`, `clear` nebo Ctrl+L smaže výpis (jen na stránce) |
 
 Inspirace (rešerše 2026-10-16): FujiNet (web na zařízení pro nastavení a vkládání obrazů disků), Ultimate 64 /
@@ -41,6 +41,9 @@ zařízení), Minnow Server (celá aplikace v čistém HTML/CSS/JS do 40 KB).
 | `GET /api/v1/ports` | mapa portů: rozsahy s emulovanou kartou pro čtení a zápis a fyzickou kartou |
 | `GET /api/v1/files?dir=/X` | adresář SD karty: `n` jméno, `s` velikost, `d` složka, `t` datum, `u` 1 = otevřený emulovanou kartou pro zápis (FatFs ho podruhé neotevře; zkouší se jen u jmen, která mají karty otevřená: otevřít všech 22 souborů `/PMD32` drželo hlavní smyčku 46 ms) (`SECRET.INI` a staré `/DPI.INI` nikdy) |
 | `PUT /api/v1/file?path=/X/Y[&overwrite=1]` | nahrání: tělo je soubor. 409 = existuje (bez `overwrite`), otevřený kartou, nebo je to složka; 403 = `SECRET.INI`, `/DPI.INI`; 404 = složka není; 503 = běží jiné nahrávání nebo je karta v PC; 507 = plná karta. Odpověď `{"ok","path","size","ms"}` |
+| `DELETE /api/v1/file?path=/X` | smazání souboru nebo prázdné složky (409 = složka není prázdná nebo soubor otevřený kartou) |
+| `POST /api/v1/rename?from=/X&to=/Y` | přejmenování nebo přesun souboru či složky (409 = cíl existuje nebo je otevřený) |
+| `POST /api/v1/mkdir?path=/X` | nová složka (409 = existuje) |
 | `GET /api/v1/file?path=/X/Y` | stažení souboru (`Content-Disposition: attachment`); 409 = má ho otevřený emulovaná karta, 503 = karta je v PC nebo běží jiné stažení |
 | `POST /api/v1/cmd[?expert=1][&color=1]` | jeden řádek příkazu v těle, odpověď je text výstupu; s `color=1` s ANSI barvami konzole (stránka Console je převádí na barevný text) |
 
@@ -86,6 +89,14 @@ name=dpi           ; jméno v síti: mDNS http://dpi.local, DHCP http://dpi (kdy
   složce a přejmenuje se až po celém těle; přerušené nahrání ho smaže a starý soubor zůstane. Jedno nahrání
   naráz. Naměřeno: 4 MB za 5,5 s (760 KB/s), z prohlížeče 3 MB asi 970 KB/s, obsah ověřený stažením; hlavní
   smyčka při zápisu nejvýš 24 ms. Záznam do logu (nahráno, přerušeno).
+- Mazání, přejmenování a nová složka (2026-10-17) hlídají totéž co nahrání (`changeable`): čistá cesta, nikdy
+  `SECRET.INI` ani `/DPI.INI` (ani jako nové jméno, ani pod jiným zápisem), ne složka `/DPI`, ne `~DPIUPL.TMP`;
+  soubor otevřený kartou odmítne zámek FatFs (`FR_LOCKED`). Každá změna jde do logu.
+- **`PICO_MALLOC_PANIC=0`** (`firmware/CMakeLists.txt`): FatFs si u `f_mkdir` (`dir_clear`) říká o 32 KB a při
+  neúspěchu zkusí menší kus. SDK ale při nedostatku paměti volá `panic("Out of memory")`: první nová složka
+  z webu DPI zastavila (jádro na `bkpt`, nalezeno přes Debug Probe: registry, text `panic` ze zásobníku). Teď
+  `malloc` vrátí NULL a FatFs si poradí.
+- Nahrání bez `Content-Length` (chunked, např. `curl -T -`) odmítne 411: dřív by se uložil prázdný soubor.
 - Záložka Log stránky Configuration čte `LOG.TXT` přes `GET /api/v1/file` (celý, nejnovější dole): výpis
   příkazu `config log` se do 16 KB odpovědi nevešel a ukazoval jen začátek.
 - mDNS (`dpi.local`, služba `_http._tcp`) z lwIP, spustí se po prvním připojení k Wi-Fi (`common/wifi.c`).

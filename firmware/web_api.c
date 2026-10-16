@@ -10,6 +10,9 @@
 //   GET  /api/v1/files?dir=/X    a directory of the SD card (never SECRET.INI); "u":1 = in use (open for writing)
 //   GET  /api/v1/file?path=/X/Y  download a file (not one an emulated card has open for writing: 409)
 //   PUT  /api/v1/file?path=/X/Y  upload a file, the body is the file (overwrite=1: replace one that is there)
+//   DELETE /api/v1/file?path=/X  delete a file or an empty folder
+//   POST /api/v1/rename?from=/X&to=/Y   rename or move a file or a folder
+//   POST /api/v1/mkdir?path=/X   a new folder
 //   POST /api/v1/cmd             a command line (body), the output as text (expert=1: as after 'expert',
 //                                color=1: with the ANSI colours of the console)
 //
@@ -396,6 +399,8 @@ static void up_end(bool ok, web_resp_t *r, char *buf, size_t size) {
 // 0 = taken (r has put), else the HTTP status (msg: why)
 static int upload(const web_req_t *q, const char *rpath, bool overwrite, web_resp_t *r, const char **msg) {
     static char path[96], dir[96];
+    *msg = "Content-Length needed (a chunked body is not taken)";
+    if (!q->has_length) return 411;
     *msg = "bad path";
     if (!clean_path(rpath, path, sizeof(path))) return 400;
     const char *slash = strrchr(path, '/');
@@ -435,10 +440,90 @@ static int upload(const web_req_t *q, const char *rpath, bool overwrite, web_res
     up_err = FR_OK;
     up_t0 = to_ms_since_boot(get_absolute_time());
     snprintf(up_name, sizeof(up_name), "%s", slash + 1);
-    (void)q;
     r->put = up_put;
     r->put_end = up_end;
     return 0;
+}
+
+// ---- delete, rename, a new folder (2026-10-17) ----
+// The same guards as the upload: clean paths, never SECRET.INI or /DPI.INI (nor under another name, nor as the
+// new name), not the folder /DPI (its files are the configuration), not the temporary file of an upload. A file
+// an emulated card has open: FatFs refuses it (FR_LOCKED).
+
+static int fresult_status(FRESULT fr, const char **msg) {
+    switch (fr) {
+    case FR_OK: return 0;
+    case FR_LOCKED: *msg = "in use: an emulated card has it open (eject it first)"; return 409;
+    case FR_EXIST: *msg = "exists"; return 409;
+    case FR_DENIED: *msg = "the folder is not empty, or the card is full"; return 409;
+    case FR_NO_FILE: *msg = "no such file"; return 404;
+    case FR_NO_PATH: *msg = "no such folder"; return 404;
+    default: *msg = "the SD card failed"; return 500;
+    }
+}
+
+// a path from the request that may be changed: "0:/..." into fpath; 0 or the HTTP status
+static int changeable(const char *rpath, char *fpath, size_t size, const char **msg) {
+    static char path[96], dir[96];
+    *msg = "bad path";
+    if (!clean_path(rpath, path, sizeof(path))) return 400;
+    const char *slash = strrchr(path, '/');
+    if (!slash[1] || !strcasecmp(slash + 1, UP_TMP)) return 400;
+    snprintf(dir, sizeof(dir), "%.*s", (int)(slash - path), path);
+    *msg = "this can not be changed from the web";
+    if (hidden(dir[0] ? dir : "/", slash + 1) || !strcasecmp(path, "/DPI")) return 403;
+    *msg = "the SD card is on the PC";
+    if (usb_disk_state() == USB_DISK_PC) return 503;
+    *msg = "an upload is running";
+    if (up_open) return 503;
+    snprintf(fpath, size, "0:%s", path);
+    static FIL f;
+    if (f_open(&f, fpath, FA_READ) == FR_OK) {                  // SECRET.INI by another name
+        bool secret = secret_file(&f);
+        f_close(&f);
+        *msg = "this can not be changed from the web";
+        if (secret) return 403;
+    }
+    return 0;
+}
+
+static int file_delete(const char *rpath, const char **msg) {
+    static char p[100];
+    int st = changeable(rpath, p, sizeof(p), msg);
+    if (st) return st;
+    st = fresult_status(f_unlink(p), msg);
+    if (!st) config_log("web: %s deleted", p + 2);
+    return st;
+}
+
+static int file_rename(const char *rfrom, const char *rto, const char **msg) {
+    static char from[100], to[100];
+    int st = changeable(rfrom, from, sizeof(from), msg);
+    if (!st) st = changeable(rto, to, sizeof(to), msg);
+    if (st) return st;
+    st = fresult_status(f_rename(from, to), msg);
+    if (!st) config_log("web: %s renamed to %s", from + 2, to + 2);
+    return st;
+}
+
+static int folder_new(const char *rpath, const char **msg) {
+    static char p[100];
+    int st = changeable(rpath, p, sizeof(p), msg);
+    if (st) return st;
+    st = fresult_status(f_mkdir(p), msg);
+    if (!st) config_log("web: folder %s made", p + 2);
+    return st;
+}
+
+static void done_json(jb_t *j, web_resp_t *r, char *buf, int st, const char *msg) {
+    if (st) {
+        jb_raw(j, "{");
+        jb_kv(j, "error", msg);
+        jb_raw(j, "}");
+    } else {
+        jb_raw(j, "{\"ok\":true}");
+    }
+    json(r, st ? st : 200, buf, j->n);
 }
 
 // ---- the requests ----
@@ -465,6 +550,7 @@ static void handler(const web_req_t *q, web_resp_t *r, char *buf, size_t size) {
     jb_t j = {buf, 0, size};
     buf[0] = 0;
     bool get = !strcmp(q->method, "GET"), post = !strcmp(q->method, "POST"), put = q->upload;
+    bool del = !strcmp(q->method, "DELETE");
     if (get && (!strcmp(q->path, "/") || !strcmp(q->path, "/index.html"))) {
         r->status = 200;
         r->type = "text/html; charset=utf-8";
@@ -531,6 +617,20 @@ static void handler(const web_req_t *q, web_resp_t *r, char *buf, size_t size) {
             jb_raw(&j, "}");
             json(r, st, buf, j.n);
         }
+    } else if (del && !strcmp(q->path, "/api/v1/file")) {
+        web_query(q->query, "path", arg, sizeof(arg));
+        const char *msg;
+        done_json(&j, r, buf, file_delete(arg, &msg), msg);
+    } else if (post && !strcmp(q->path, "/api/v1/rename")) {
+        static char to[160];
+        web_query(q->query, "from", arg, sizeof(arg));
+        web_query(q->query, "to", to, sizeof(to));
+        const char *msg;
+        done_json(&j, r, buf, file_rename(arg, to, &msg), msg);
+    } else if (post && !strcmp(q->path, "/api/v1/mkdir")) {
+        web_query(q->query, "path", arg, sizeof(arg));
+        const char *msg;
+        done_json(&j, r, buf, folder_new(arg, &msg), msg);
     } else if (post && !strcmp(q->path, "/api/v1/cmd")) {
         static char line[256];
         size_t n = q->body_len < sizeof(line) - 1 ? q->body_len : sizeof(line) - 1;

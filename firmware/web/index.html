@@ -126,6 +126,11 @@ table.files .fn { display: inline-flex; align-items: center; gap: 8px; color: in
 table.files a.fn { color: var(--accent); }
 table.files .fn svg, table.files .btn svg { width: 16px; height: 16px; flex: none; }
 table.files .btn { display: inline-flex; align-items: center; gap: 5px; }
+table.files td.acts { white-space: nowrap; }
+table.files td.acts .btn { margin-left: 4px; }
+table.files .btn.ic { padding: 3px 6px; }
+textarea.ini { width: 100%; min-height: 62vh; font: 12.5px/1.5 var(--mono); background: var(--bg2); color: var(--text);
+               border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; resize: vertical; tab-size: 8; }
 table.files tr:hover td { background: var(--panel2); }
 #xfer { position: fixed; left: 236px; bottom: 16px; width: min(360px, calc(100vw - 32px));   /* left: the toasts are right */ display: flex; flex-direction: column;
         gap: 8px; z-index: 30; }
@@ -341,6 +346,8 @@ const ICON = {
   file: 'M6 3h8l4 4v14H6zM14 3v4h4',
   down: 'M12 4v11M7 10l5 5 5-5M5 20h14',
   upl: 'M12 16V5M7 10l5-5 5 5M5 20h14',
+  edit: 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4',
+  trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6',
   up: 'M12 19V6M7 11l5-5 5 5',
 };
 function icon(n) {
@@ -644,7 +651,7 @@ function sdTile(tile) {
 const lendSD = () => confirmDo('Lend the SD card to the PC', 'The card becomes a USB disk of the PC. The emulated disks of SAPI are away until it comes back ("Eject" in Windows, or "Take it back" here).', 'Lend', 'sd pc');
 
 async function restartDPI() {
-  const yes = await dialog('Restart the DPI', h('p', {}, 'The DPI writes its files to the SD card and starts again. SAPI keeps running; the emulated cards are away for a few seconds.'),
+  const yes = await dialog('Restart the DPI', h('p', {}, 'The DPI writes its files to the SD card and starts again. SAPI keeps running; the emulated cards are away for a few seconds and start afresh, so a program using them (CP/M with its disks) may need Reset SAPI then.'),
     [{ label: 'Cancel', value: false }, { label: 'Restart', value: true, cls: 'danger' }]);
   if (!yes) return;
   cmd('dpi restart', { quiet: true }).catch(() => {});
@@ -877,7 +884,30 @@ function pageFiles(root) {
   box.addEventListener('dragover', e => { e.preventDefault(); box.classList.add('drop'); });
   box.addEventListener('dragleave', () => box.classList.remove('drop'));
   box.addEventListener('drop', e => { e.preventDefault(); box.classList.remove('drop'); put([...e.dataTransfer.files]); });
-  root.append(h('div', { class: 'ftools' }, crumbs, h('button', { class: 'btn primary', onclick: () => pick.click() }, icon('upl'), 'Upload')), pick, box, foot,
+  // the folder /DPI keeps the configuration: it stays where it is
+  const fixed = f => dir === '/' && f.d && f.n.toUpperCase() === 'DPI';
+  const op = async (method, url) => {
+    const r = await api(url, { method });
+    if (r.ok) return true;
+    toast((await r.json().catch(() => ({}))).error || 'HTTP ' + r.status, 'bad');
+    return false;
+  };
+  async function renameIt(f) {
+    const n = await ask('Rename', f.d ? 'the folder ' + f.n : f.n, f.n, 'Rename');
+    if (n && n !== f.n && await op('POST', '/api/v1/rename?from=' + encodeURIComponent(path(f.n)) + '&to=' + encodeURIComponent(path(n)))) go();
+  }
+  async function deleteIt(f) {
+    const yes = await dialog('Delete ' + f.n + '?', h('p', {}, f.d ? 'The folder ' + f.n + ' goes away; it has to be empty.' : f.n + ' (' + size(f.s) + ') goes away from the SD card; this can not be undone.'),
+      [{ label: 'Cancel', value: false }, { label: 'Delete', value: true, cls: 'danger' }]);
+    if (yes && await op('DELETE', '/api/v1/file?path=' + encodeURIComponent(path(f.n)))) go();
+  }
+  async function newFolder() {
+    const n = await ask('New folder', 'in ' + dir, '', 'Create');
+    if (n && await op('POST', '/api/v1/mkdir?path=' + encodeURIComponent(path(n)))) go();
+  }
+  root.append(h('div', { class: 'ftools' }, crumbs, h('div', { class: 'row' },
+    h('button', { class: 'btn', onclick: newFolder }, icon('files'), 'New folder'),
+    h('button', { class: 'btn primary', onclick: () => pick.click() }, icon('upl'), 'Upload'))), pick, box, foot,
     h('p', { class: 'note' }, 'Upload: the button, or drop files on the list. A file that is here already is replaced only when you say so; ' +
       'until an upload has all come, the old file stays as it was. Files in use are open in an emulated drive (a diskette, the IDE disk, ' +
       'the RAM disk, the tape): eject one to download or replace it.'));
@@ -887,8 +917,10 @@ function pageFiles(root) {
     const rows = files.map(f => h('tr', {},
       h('td', {}, f.d ? h('a', { class: 'fn', href: at(path(f.n)) }, icon('files'), f.n) : h('span', { class: 'fn' }, icon('file'), f.n)),
       h('td', { class: 'm r' }, f.d ? '' : size(f.s)), h('td', { class: 'm dim' }, f.t && !f.t.startsWith('1980-00') ? f.t : ''),   // 1980-00-00: no date
-      h('td', { class: 'r' }, f.d ? null : f.u ? h('span', { class: 'chip use', title: 'open in an emulated drive: eject it (Disks & tape) to download it' }, 'in use')
-        : h('button', { class: 'btn sm', title: 'Download ' + f.n, onclick: () => download(path(f.n), f.n, f.s) }, icon('down'), 'Download'))));
+      h('td', { class: 'r acts' }, f.u ? h('span', { class: 'chip use', title: 'open in an emulated drive: eject it (Disks & tape) to download or change it' }, 'in use') : [
+        f.d ? null : h('button', { class: 'btn sm', title: 'Download ' + f.n, onclick: () => download(path(f.n), f.n, f.s) }, icon('down'), 'Download'),
+        fixed(f) ? null : h('button', { class: 'btn sm ic', title: 'Rename ' + f.n, onclick: () => renameIt(f) }, icon('edit')),
+        fixed(f) ? null : h('button', { class: 'btn sm ic danger', title: 'Delete ' + f.n, onclick: () => deleteIt(f) }, icon('trash'))])));
     box.innerHTML = '';
     box.append(h('table', { class: 't files' },
       h('tr', {}, h('th', {}, 'name'), h('th', { class: 'r' }, 'size'), h('th', {}, 'changed'), h('th', {})),
@@ -979,7 +1011,7 @@ function pageConfig(root) {
   const tabs = [['config', 'In use'], ['config file', 'DPI.INI'], ['config log', 'Log']];
   let tab = 0;
   const bar = h('div', { class: 'tabs' }), out = h('div', {});
-  root.append(bar, out, h('p', { class: 'note' }, 'DPI.INI is edited on the PC (lend the SD card) or from SAPI with DPI.COM. The passwords are in /DPI/SECRET.INI, which the DPI never shows.'));
+  root.append(bar, out, h('p', { class: 'note' }, 'The DPI reads DPI.INI at the start: a change applies after Restart DPI. Saving keeps the old file as DPI.BAK. The passwords are not in DPI.INI.'));
   async function draw() {
     bar.innerHTML = '';
     tabs.forEach((t, i) => bar.append(h('button', { class: i === tab ? 'on' : '', onclick: () => { tab = i; draw(); } }, t[1])));
@@ -990,6 +1022,24 @@ function pageConfig(root) {
       const pre = h('pre', { class: 'out' }, r && r.ok ? await r.text() : await cmd('config log', { quiet: true }));
       out.append(pre);
       pre.scrollTop = pre.scrollHeight;
+    }
+    else if (tab === 1) {                                     // DPI.INI to edit
+      const r = await api('/api/v1/file?path=' + encodeURIComponent('/DPI/DPI.INI')).catch(() => null);
+      if (!r || !r.ok) { out.append(h('pre', { class: 'out' }, await cmd('config file', { quiet: true }))); return; }
+      const text = await r.text(), crlf = text.includes('\r\n');
+      const ta = h('textarea', { class: 'ini', spellcheck: 'false' });
+      ta.value = text.replace(/\r\n/g, '\n');
+      const put = (p, body) => api('/api/v1/file?path=' + encodeURIComponent(p) + '&overwrite=1', { method: 'PUT', body });
+      async function save() {
+        if (ta.value === text.replace(/\r\n/g, '\n')) { toast('DPI.INI: no change'); return; }
+        let w = await put('/DPI/DPI.BAK', text);               // the old one first
+        if (w.ok) w = await put('/DPI/DPI.INI', crlf ? ta.value.replace(/\n/g, '\r\n') : ta.value);
+        if (!w.ok) { toast('DPI.INI: ' + ((await w.json().catch(() => ({}))).error || 'HTTP ' + w.status), 'bad'); return; }
+        toast('DPI.INI saved, the old one is DPI.BAK. Restart the DPI to use it.', 'ok');
+        draw();
+      }
+      out.append(ta, h('div', { class: 'row', style: 'margin-top:10px' }, h('button', { class: 'btn primary', onclick: save }, 'Save'),
+        h('button', { class: 'btn', onclick: draw }, 'Revert'), h('button', { class: 'btn', onclick: restartDPI }, 'Restart DPI')));
     }
     else out.append(h('pre', { class: 'out' }, await cmd(tabs[tab][0], { quiet: true })));
   }

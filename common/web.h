@@ -22,13 +22,14 @@
 typedef struct {
     char method[8];             // GET, POST, PUT
     char path[96];              // decoded, without the query
-    char query[192];            // as it came ("cmd=disk&detail=1")
+    char query[512];            // as it came ("cmd=disk&detail=1"); a rename has two encoded paths
     char password[64];          // X-Password header
     bool x_dpi;                 // X-DPI header: only our page sends it (a page of another site can not)
     const char *body;           // POST body (not 0-terminated past body_len... it is: a 0 follows)
     size_t body_len;
     bool upload;                // PUT: the body is not here, it comes to put (see web_resp_t)
     uint32_t content_length;
+    bool has_length;            // Content-Length came (a chunked body has none: not supported)
 } web_req_t;
 
 typedef struct web_resp {

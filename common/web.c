@@ -282,6 +282,7 @@ static bool parse(conn_t *c, web_req_t *r) {
             r->x_dpi = true;
         } else if (!strncasecmp(p, "Content-Length:", 15)) {
             r->content_length = strtoul(p + 15, NULL, 10);
+            r->has_length = true;
         }
     }
     r->body = end + 4;
