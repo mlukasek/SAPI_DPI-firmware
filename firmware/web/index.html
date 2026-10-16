@@ -91,6 +91,7 @@ main { padding: 22px 28px 40px; min-width: 0; }
         padding: 2px 8px; border-radius: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 65%; }
 .chip.emu { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 35%, var(--line)); }
 .chip.phys { color: var(--amber); border-color: color-mix(in srgb, var(--amber) 35%, var(--line)); }
+.chip.use { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 40%, var(--line)); }
 dl.kv { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0; }
 dl.kv dt { color: var(--muted); }
 dl.kv dd { margin: 0; font-family: var(--mono); font-size: 13px; overflow-wrap: anywhere; }
@@ -850,15 +851,16 @@ function pageFiles(root) {
   const box = h('div', { class: 'card', style: 'padding:0;overflow:auto' }, h('p', { class: 'empty', style: 'padding:14px 16px;margin:0' }, 'reading …'));
   const foot = h('p', { class: 'note' });
   root.append(crumbs, box, foot, h('p', { class: 'note' },
-    'A file that an emulated card has open (a mounted diskette, the IDE disk, the RAM disk, the tape) can not be downloaded; eject it first. ' +
-    'SECRET.INI is never shown. Uploading comes next.'));
+    'Files in use are open in an emulated drive (a diskette, the IDE disk, the RAM disk, the tape); eject one to download it. ' +
+    'Uploading comes next.'));
   getJSON('/api/v1/files?dir=' + encodeURIComponent(dir)).then(list => {
     const files = list.files.sort((a, b) => b.d - a.d || a.n.localeCompare(b.n, undefined, { numeric: true }));
     const path = n => (dir === '/' ? '' : dir) + '/' + n;
     const rows = files.map(f => h('tr', {},
       h('td', {}, f.d ? h('a', { class: 'fn', href: at(path(f.n)) }, icon('files'), f.n) : h('span', { class: 'fn' }, icon('file'), f.n)),
       h('td', { class: 'm r' }, f.d ? '' : size(f.s)), h('td', { class: 'm dim' }, f.t && !f.t.startsWith('1980-00') ? f.t : ''),   // 1980-00-00: no date
-      h('td', { class: 'r' }, f.d ? null : h('button', { class: 'btn sm', title: 'Download ' + f.n, onclick: () => download(path(f.n), f.n, f.s) }, icon('down'), 'Download'))));
+      h('td', { class: 'r' }, f.d ? null : f.u ? h('span', { class: 'chip use', title: 'open in an emulated drive: eject it (Disks & tape) to download it' }, 'in use')
+        : h('button', { class: 'btn sm', title: 'Download ' + f.n, onclick: () => download(path(f.n), f.n, f.s) }, icon('down'), 'Download'))));
     box.innerHTML = '';
     box.append(h('table', { class: 't files' },
       h('tr', {}, h('th', {}, 'name'), h('th', { class: 'r' }, 'size'), h('th', {}, 'changed'), h('th', {})),

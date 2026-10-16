@@ -7,7 +7,7 @@
 //   GET  /api/v1/status          the overview: SAPI, DPI, time, Wi-Fi, SD card, USB, the cards
 //   GET  /api/v1/view?cmd=X      blocks of a read-only console command (detail=1: as after 'expert')
 //   GET  /api/v1/ports           the port map
-//   GET  /api/v1/files?dir=/X    a directory of the SD card (never SECRET.INI)
+//   GET  /api/v1/files?dir=/X    a directory of the SD card (never SECRET.INI); "u":1 = in use (open for writing)
 //   GET  /api/v1/file?path=/X/Y  download a file (not one an emulated card has open for writing: 409)
 //   POST /api/v1/cmd             a command line (body), the output as text (expert=1: as after 'expert',
 //                                color=1: with the ANSI colours of the console)
@@ -211,14 +211,25 @@ static int files(jb_t *j, const char *rdir) {
     jb_kv(j, "dir", dir);
     jb_raw(j, ",\"files\":[");
     bool first = true;
+    static FIL probe;
+    static char fpath[100 + FF_LFN_BUF];
     while (f_readdir(&dp, &fi) == FR_OK && fi.fname[0] && j->n + 200 < j->size) {
         if (fi.fattrib & (AM_HID | AM_SYS) || hidden(dir, fi.fname)) continue;
+        // in use: an emulated card has it open for writing (a mounted image), FatFs (FF_FS_LOCK) refuses to open it
+        // again, so it can not be downloaded; one open is cheap next to the listing itself
+        bool in_use = false;
+        if (!(fi.fattrib & AM_DIR)) {
+            snprintf(fpath, sizeof(fpath), "0:%s/%s", strcmp(dir, "/") ? dir : "", fi.fname);
+            FRESULT fr = f_open(&probe, fpath, FA_READ);
+            if (fr == FR_OK) f_close(&probe);
+            in_use = fr == FR_LOCKED;
+        }
         jb_raw(j, first ? "{" : ",{");
         first = false;
         jb_kv(j, "n", fi.fname);
-        jb_fmt(j, ",\"s\":%lu,\"d\":%d,\"t\":\"%04d-%02d-%02d %02d:%02d\"}", (unsigned long)fi.fsize,
+        jb_fmt(j, ",\"s\":%lu,\"d\":%d,\"t\":\"%04d-%02d-%02d %02d:%02d\"%s}", (unsigned long)fi.fsize,
                (fi.fattrib & AM_DIR) ? 1 : 0, 1980 + (fi.fdate >> 9), fi.fdate >> 5 & 15, fi.fdate & 31, fi.ftime >> 11,
-               fi.ftime >> 5 & 63);
+               fi.ftime >> 5 & 63, in_use ? ",\"u\":1" : "");
     }
     f_closedir(&dp);
     jb_raw(j, "]}");
