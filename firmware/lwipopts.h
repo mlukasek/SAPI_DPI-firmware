@@ -21,7 +21,8 @@
 #endif
 #define MEM_ALIGNMENT               4
 #ifndef MEM_SIZE
-#define MEM_SIZE                    4000
+#define MEM_SIZE                    16384   // tcp_write copies into this heap until the data is acknowledged:
+                                            // 4000 may run out while a NET lobby sends many small lines
 #endif
 #define MEMP_NUM_TCP_SEG            32
 #define MEMP_NUM_ARP_QUEUE          10

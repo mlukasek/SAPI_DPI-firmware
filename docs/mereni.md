@@ -857,3 +857,20 @@ Konzole DPI (`rout`, `rin`, `repo`) proti `ws://api.mzpico.com/net`, firmware s 
   `01 FF 00…`, `ngame`: link 0, nolink. Dřív by karta po příchodu `room` zůstala v místnosti.
 - CREATE, stav `40 A1 00 00`, `rtl` (reset SAPI) → po 2 s `00 A1 00 00` (dřív zůstávalo 40h), `ngame` nolink.
 - SAPI pak znovu do CP/M (`load.py --reset serial --boot 3`).
+
+## 2026-10-16 ráno: BomberNet na skutečném SAPI proti SAPIemu
+
+- **Selhání SD karty podruhé:** po přenosu `BOMBNET.COM` (XMODEM na A:, pak `DPI PUT`) se CP/M zasekl, jádro 1
+  čekalo na blok RAM disku, watchdog odpovídal FFh. `zrd`: 1960 čtení a 649 164 zápisů na SD selhalo, poslední
+  FatFs 1 (FR_DISK_ERR); 5 změněných bloků RD60.BIN se nezapsalo (na A: pak `BOMBNET.COM` jen 16 KB). Pomohlo jen
+  úplné vypnutí. Karta v PC bez chyb. Podezření: **CS karty na DPI-1L trvale na zemi** (`ss_gpio = -1`), takže
+  ovladač kartu po chybě neumí srovnat, a SPI 25 MHz. Plán: SPI 12,5 MHz a zotavení po chybě (token, FFh, znovu
+  inicializace, opakování), zápis první chyby.
+- **Lobby: hostitel (SAPI) nedal READY.** Hra READY posílat měla (SEATS 2 OF 2, zpoždění změřené, protihráč
+  připravený), relay ale ukazovala jen připraveného protihráče. Firmware posílal rámec WebSocketu dvěma
+  `tcp_write` bez kontroly výsledku a halda lwIP měla jen 4000 B (`MEM_SIZE`). Oprava: celá zpráva jedním
+  zápisem (bez místa neodejde nic), `MEM_SIZE` 16 KB, počítadla v `ngame` (odeslané a neodeslané řádky, příkazy
+  A0–A9). Potom zápas začal hned. Neodeslaných řádků 0. Starý firmware počítadla neměl, příčina je pravděpodobná,
+  ne dokázaná.
+- **Zápas skutečné SAPI (host, klávesnice) × SAPIemu 0.6.0 (joystick) přes `ws://api.mzpico.com/net`:** běží,
+  asi 76 snímků za 4,5 s (59 ms, tempo sítě), HASH bez desynchronizace. Martin: „teď to hraje“.

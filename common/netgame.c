@@ -182,41 +182,47 @@ static void pend_finish(uint8_t err, const uint8_t *out, uint16_t len) {
 
 static void link_lost(void);
 
+static uint32_t sent_lines, send_fails;         // diagnostics (ngame)
+static uint32_t cmd_count[10];                  // NET commands A0h-A9h from the Z80
+
+// The whole message in one tcp_write: two writes could send the WebSocket header without its payload when the
+// second one finds no memory, and the relay would read the rest of the stream wrong.
 static bool send_raw(const void *d, uint16_t n) {
-    if (!pcb || tcp_sndbuf(pcb) < n) return false;
+    if (!pcb || tcp_sndbuf(pcb) < n || tcp_sndqueuelen(pcb) >= TCP_SND_QUEUELEN) return false;
     if (tcp_write(pcb, d, n, TCP_WRITE_FLAG_COPY) != ERR_OK) return false;
     return true;
 }
 
-// one line of JSON to the relay; false if it does not fit now
+// one line of JSON to the relay; false if it does not fit now (nothing is sent then)
 static bool send_line(const char *l) {
-    uint16_t n = (uint16_t)strlen(l);
+    static uint8_t buf[8 + 256];
+    uint16_t n = (uint16_t)strlen(l), len = 0;
     if (link != L_OPEN || !pcb) return false;
+    if (n > 255) n = 255;
     if (!relay_ws) {
-        if (tcp_sndbuf(pcb) < n + 1) return false;
-        send_raw(l, n);
-        send_raw("\n", 1);
+        memcpy(buf, l, n);
+        buf[n] = '\n';
+        len = (uint16_t)(n + 1);
     } else {
-        uint8_t h[8];
-        uint8_t hl = 0;
-        h[hl++] = 0x81;                         // FIN, text
+        buf[len++] = 0x81;                      // FIN, text
         if (n < 126) {
-            h[hl++] = (uint8_t)(0x80 | n);
+            buf[len++] = (uint8_t)(0x80 | n);
         } else {
-            h[hl++] = 0x80 | 126;
-            h[hl++] = (uint8_t)(n >> 8);
-            h[hl++] = (uint8_t)n;
+            buf[len++] = 0x80 | 126;
+            buf[len++] = (uint8_t)(n >> 8);
+            buf[len++] = (uint8_t)n;
         }
         uint32_t m = get_rand_32();
         uint8_t mk[4] = {(uint8_t)m, (uint8_t)(m >> 8), (uint8_t)(m >> 16), (uint8_t)(m >> 24)};
-        memcpy(h + hl, mk, 4);
-        hl += 4;
-        if (tcp_sndbuf(pcb) < hl + n) return false;
-        static uint8_t masked[256];
-        for (uint16_t i = 0; i < n && i < sizeof(masked); i++) masked[i] = (uint8_t)l[i] ^ mk[i & 3];
-        send_raw(h, hl);
-        send_raw(masked, n);
+        memcpy(buf + len, mk, 4);
+        len += 4;
+        for (uint16_t i = 0; i < n; i++) buf[len++] = (uint8_t)l[i] ^ mk[i & 3];
     }
+    if (!send_raw(buf, len)) {
+        send_fails++;
+        return false;
+    }
+    sent_lines++;
     tcp_output(pcb);
     return true;
 }
@@ -563,6 +569,7 @@ void repo_netgame_execute(const repo_req_t *r, repo_res_t *res) {
     if (repo_take_cancel() && (pend_cmd || pend_done)) leave();
     pend_cmd = 0;
     pend_done = false;
+    if (r->cmd >= 0xA0 && r->cmd <= 0xA9) cmd_count[r->cmd - 0xA0]++;
     switch (r->cmd) {
     case 0xA0: {                                // STATUS
         uint16_t av = (gstate == S_RUNNING || gstate == S_SPECTATOR) ? avail_frame() : 0xFFFF;
@@ -752,4 +759,8 @@ void netgame_print(void) {
            "seed %u, avail %u, last error %u\n", relay_host, relay_port, relay_ws ? "WebSocket" : "TCP lines", link,
            gstate <= S_SPECTATOR ? names[gstate] : "?", code[0] ? code : "-", slot, slots, nbytes, members, ready_mask,
            seed, avail_frame(), last_error);
+    printf("  lines sent %lu, not sent (no room) %lu; commands A0-A9:", (unsigned long)sent_lines,
+           (unsigned long)send_fails);
+    for (int i = 0; i < 10; i++) printf(" %lu", (unsigned long)cmd_count[i]);
+    printf("\n");
 }
