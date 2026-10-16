@@ -559,17 +559,15 @@ function panelFace(type, badge, port) {
   const l = (...t) => h('div', { class: 'pl' }, t.map((x, i) => [i ? h('br') : null, x])), B = h('div', { class: 'badge' }, badge), P = PART;
   switch (type) {
     case 'JPR': return [l('K3'), P.hdr(84), h('div', { class: 'pr' }, P.led('#e5484d'), B), P.hdr(84), l('K2')];
-    case 'DSM': {                                                 // DSM-1V has D-sub connectors, DSM-1 FRB30
-      const k = () => /V$/i.test(badge) ? P.dsub(56) : P.frb30();
-      return [l('#' + hex2(port), 'K3', '"A"'), k(), B, k(), l('K2', '"B"')];
-    }
-    case 'DSP': return [l('X2'), P.dsub(52), B, P.dsub(52), l('X3')];
+    case 'DSM': return /V$/i.test(badge)                          // DSM-1V has D-sub connectors, DSM-1 two FRB30
+      ? [l('#' + hex2(port), 'K3', '"A"'), P.dsub(56), B, P.dsub(56), l('K2', '"B"')] : [P.frb30(), B, P.frb30()];
     case 'AND': case 'CGA': return [l('K2'), P.dsub(52), l('VGA'), B];
     case 'MPH': return [l('K4', 'OVL'), P.dsub(44), l('K3'), P.jack(), l('ZVUK'), P.dsub(44), l('K2', 'MYŠ'), B];
     case 'IDE': return [l('HDD'), P.idc(78), h('div', { class: 'pr' }, P.led('#e5484d'), B), P.dsub(66), l('PMD32')];
-    case 'RPD': case 'DPP': return [P.frb30(), B, P.frb30()];   // two FRB30 each
+    case 'RPD': case 'DPP': case 'DSP': return [P.frb30(), B, P.frb30()];   // two FRB30 each
     case 'ZRD': return [B, l('ZAM'), P.led('#e5484d'), l('DSK'), P.led('#3fb950', true)];
-    case 'RTC': return [B, P.led('#3fb950', true)];
+    case 'RTC': return /^RTC-1/i.test(badge)                     // RTC-1: one FRB30, as high as the upper one of the others
+      ? [P.frb30(), B, h('div', { style: 'width:16px;height:62px' })] : [B, P.led('#3fb950', true)];
     case 'DPI': return [P.sd(), l('SD'), P.btn(), B, l('Wi-Fi'), P.led('#3fb950', S.wifi.state === 'connected')];
     default: return [B];
   }
