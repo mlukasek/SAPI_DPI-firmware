@@ -23,3 +23,4 @@ void ide_disk_poll(void);               // core 0, main loop: loads and stores s
 void ide_disk_sd_leaving(void);         // the SD card goes to the PC: close the image
 void ide_disk_sd_back(void);
 void ide_disk_print(void);
+const char *ide_disk_image(void);       // the open image, NULL = none

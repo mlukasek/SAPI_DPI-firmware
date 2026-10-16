@@ -39,7 +39,7 @@ zařízení), Minnow Server (celá aplikace v čistém HTML/CSS/JS do 40 KB).
 | `GET /api/v1/status` | JSON: verze, doba běhu, SAPI, čas, Wi-Fi (stav, SSID, IP, jméno, RSSI), SD (jmenovka, systém, velikost, volno, chyby), USB (k čemu je druhý COM port), telnet, heslo, karty s porty |
 | `GET /api/v1/view?cmd=X[&detail=1]` | bloky čtecího příkazu konzole jako JSON (`status`, `cards`, `ports`, `bench`, `disk`, `tape`, `ramdisk`, `time`, `wifi`, `net`, `sd`, `config`, `usb`, `sapi`, `dpi`) |
 | `GET /api/v1/ports` | mapa portů: rozsahy s emulovanou kartou pro čtení a zápis a fyzickou kartou |
-| `GET /api/v1/files?dir=/X` | adresář SD karty: `n` jméno, `s` velikost, `d` složka, `t` datum, `u` 1 = otevřený emulovanou kartou pro zápis (FatFs ho podruhé neotevře, zkouší se při výpisu) (`SECRET.INI` a staré `/DPI.INI` nikdy) |
+| `GET /api/v1/files?dir=/X` | adresář SD karty: `n` jméno, `s` velikost, `d` složka, `t` datum, `u` 1 = otevřený emulovanou kartou pro zápis (FatFs ho podruhé neotevře; zkouší se jen u jmen, která mají karty otevřená: otevřít všech 22 souborů `/PMD32` drželo hlavní smyčku 46 ms) (`SECRET.INI` a staré `/DPI.INI` nikdy) |
 | `GET /api/v1/file?path=/X/Y` | stažení souboru (`Content-Disposition: attachment`); 409 = má ho otevřený emulovaná karta, 503 = karta je v PC nebo běží jiné stažení |
 | `POST /api/v1/cmd[?expert=1][&color=1]` | jeden řádek příkazu v těle, odpověď je text výstupu; s `color=1` s ANSI barvami konzole (stránka Console je převádí na barevný text) |
 

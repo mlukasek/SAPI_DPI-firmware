@@ -391,3 +391,8 @@ void ide_disk_print(void) {
                 (unsigned long)load_us_max, (unsigned long)stores, (unsigned long)store_us_max);
     }
 }
+
+// the image open in it (as given when mounted), NULL = none; the web marks it "in use" (firmware/web_api.c)
+const char *ide_disk_image(void) {
+    return open_ ? path_ : NULL;
+}

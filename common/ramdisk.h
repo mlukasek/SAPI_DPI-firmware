@@ -28,3 +28,4 @@ uint8_t ramdisk_base(void);             // its first port
 void ramdisk_flush(void);               // all changed blocks to the SD card now
 void ramdisk_sd_leaving(void);
 void ramdisk_sd_back(void);
+const char *ramdisk_image(void);        // the open image, NULL = none

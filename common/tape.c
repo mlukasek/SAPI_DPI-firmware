@@ -265,3 +265,8 @@ void tape_print(void) {
             (unsigned long)(pos / 1000000), (unsigned long)(pos / 100000 % 10), recording ? ", recording" : "");
     if (sh_detail()) sh_line("bytes", "%lu played, %lu recorded", (unsigned long)played, (unsigned long)recorded);
 }
+
+// the image open in it (as given when mounted), NULL = none; the web marks it "in use" (firmware/web_api.c)
+const char *tape_image(void) {
+    return open_ ? path_ : NULL;
+}

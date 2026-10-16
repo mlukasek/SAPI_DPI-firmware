@@ -28,3 +28,4 @@ void tape_stop(void);                           // the motor stopped or the mode
 void tape_sd_leaving(void);                     // the SD card goes to the PC
 void tape_sd_back(void);
 void tape_print(void);
+const char *tape_image(void);           // the open tape, NULL = none

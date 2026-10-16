@@ -438,3 +438,8 @@ void ramdisk_print(void) {
         sh_line("main loop", "the longest pass %lu us", (unsigned long)poll_gap_max);
     }
 }
+
+// the image open in it (as given when mounted), NULL = none; the web marks it "in use" (firmware/web_api.c)
+const char *ramdisk_image(void) {
+    return open_ ? path_ : NULL;
+}

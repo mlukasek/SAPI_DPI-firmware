@@ -37,6 +37,11 @@
 #include "commands.h"
 #include "repo.h"
 #include "web_api.h"
+#include "pmd32.h"
+#include "rpd1.h"
+#include "ide_disk.h"
+#include "ramdisk.h"
+#include "tape.h"
 
 extern const unsigned char web_index_gz[];
 extern const unsigned int web_index_gz_len;
@@ -198,6 +203,27 @@ static bool secret_file(FIL *f) {
     return false;
 }
 
+// the file names (without the folder) of the images the emulated cards have open
+static int open_images(const char **out, int max) {
+    const char *p[] = {pmd32_image(0), pmd32_image(1), pmd32_image(2), pmd32_image(3), rpd1_image(0), rpd1_image(1),
+                       ide_disk_image(), ramdisk_image(), tape_image()};
+    int n = 0;
+    for (size_t i = 0; i < sizeof(p) / sizeof(p[0]) && n < max; i++) {
+        if (!p[i] || !p[i][0]) continue;
+        const char *b = strrchr(p[i], '/');
+        if (!b) b = strrchr(p[i], ':');
+        out[n++] = b ? b + 1 : p[i];
+    }
+    return n;
+}
+
+static bool name_in(const char *name, const char **names, int n) {
+    for (int i = 0; i < n; i++) {
+        if (!strcasecmp(name, names[i])) return true;
+    }
+    return false;
+}
+
 static int files(jb_t *j, const char *rdir) {
     static char dir[96];
     if (!clean_path(rdir, dir, sizeof(dir))) return 400;
@@ -213,12 +239,16 @@ static int files(jb_t *j, const char *rdir) {
     bool first = true;
     static FIL probe;
     static char fpath[100 + FF_LFN_BUF];
+    // in use: an emulated card has it open for writing (a mounted image), FatFs (FF_FS_LOCK) refuses to open it
+    // again, so it can not be downloaded. An open costs about 2 ms (the path from the root again) and the main
+    // loop, which also serves the emulated disks, waits meanwhile: trying all 22 files of /PMD32 took 46 ms,
+    // close to the 50 ms after which core 1 gives up on core 0. So only the names the cards have open are tried.
+    const char *imgs[8];
+    int n_imgs = open_images(imgs, 8);
     while (f_readdir(&dp, &fi) == FR_OK && fi.fname[0] && j->n + 200 < j->size) {
         if (fi.fattrib & (AM_HID | AM_SYS) || hidden(dir, fi.fname)) continue;
-        // in use: an emulated card has it open for writing (a mounted image), FatFs (FF_FS_LOCK) refuses to open it
-        // again, so it can not be downloaded; one open is cheap next to the listing itself
         bool in_use = false;
-        if (!(fi.fattrib & AM_DIR)) {
+        if (!(fi.fattrib & AM_DIR) && name_in(fi.fname, imgs, n_imgs)) {
             snprintf(fpath, sizeof(fpath), "0:%s/%s", strcmp(dir, "/") ? dir : "", fi.fname);
             FRESULT fr = f_open(&probe, fpath, FA_READ);
             if (fr == FR_OK) f_close(&probe);

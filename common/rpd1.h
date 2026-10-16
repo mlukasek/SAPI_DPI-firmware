@@ -31,3 +31,4 @@ void rpd1_print(void);
 void rpd1_command(char *args);          // console: rpd [mount <A|B> <image> [wp] | eject <A|B> | flush]
 void rpd1_sd_leaving(void);
 void rpd1_sd_back(void);
+const char *rpd1_image(int drive);      // the open image of drive 0/1, NULL = none

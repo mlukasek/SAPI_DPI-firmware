@@ -681,3 +681,8 @@ void rpd1_sd_back(void) {
         if (e) printf("\n[rpd] drive %c: %s: %s\n", 'A' + i, name, e);
     }
 }
+
+// the image open in it (as given when mounted), NULL = none; the web marks it "in use" (firmware/web_api.c)
+const char *rpd1_image(int drive) {
+    return drive >= 0 && drive < DRIVES && drv[drive].open ? drv[drive].path : NULL;
+}
