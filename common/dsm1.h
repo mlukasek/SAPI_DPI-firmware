@@ -27,4 +27,5 @@ bool dsm1_init(void);
 void dsm1_poll(void);                   // main loop: characters on their time, the PC side
 void dsm1_reset(void);                  // SAPI reset: modem control 0, UART reset
 void dsm1_print(void);
+bool dsm1_has_tape(void);              // a DSM-1 with the cassette (not DSM-1V)
 void dsm1_tape_command(char *args);     // console 'tape ...' (DSM-1 only)

@@ -11,7 +11,8 @@ Po otevření portu DPI vypíše krátký přehled a výzvu:
 
 ```
 DPI-1L firmware v0.2   SAPI running   SD card OK
-Wi-Fi 192.168.1.184 ('…')
+Wi-Fi 192.168.1.184, …
+
 cards DSM-1 10h, RPD-1 20h, DPP-1 28h, DSP-1 48h, IDE-1 58h, RAM disk 60h,
       RTC 72421 70h, RTC-1 A0h, Repository B0h
 Type help or ? for the commands.
@@ -24,8 +25,8 @@ Každé nové připojení začíná v běžném režimu, se zapnutým echem a s 
 
 | Výzva | Režim | Příkazy |
 |---|---|---|
-| `DPI>` | běžný | `status`, `cards`, `ports`, `disk`, `tape`, `ramdisk`, `time`, `wifi`, `net`, `sd`, `config`, `sapi`, `help`, `expert`, `color` |
-| `DPI#` | expert (po `expert`, zpět `user`) | navíc `repo`, `bus`, `bm`, `usb`, `sd spi\|reinit\|test\|probe\|stress`, `wifi drop`, `net relay\|get` |
+| `DPI>` | běžný | `status`, `cards`, `ports`, `disk`, `tape`, `ramdisk`, `time`, `wifi`, `net`, `sd`, `config`, `sapi`, `usb`, `help`, `expert`, `color` |
+| `DPI#` | expert (po `expert`, zpět `user`) | navíc `repo`, `bus`, `sd spi\|reinit\|test\|probe\|stress`, `wifi drop`, `net relay\|get`, `usb reconnect`; ve výpisech registry a čítače |
 
 Jako u Cisco IOS: `enable` = `expert`, `exit` a `disable` = `user`. Vývojářský příkaz v běžném režimu skončí hláškou
 „is a developer command: type 'expert' first“.
@@ -44,8 +45,8 @@ Jako u Cisco IOS: `enable` = `expert`, `exit` a `disable` = `user`. Vývojářsk
 
 ## Barvy
 
-Decentní ANSI barvy: tučná jména, šedé popisy, zeleně v pořádku, červeně problém. Výzva je modrozelená, v režimu
-expert červená. Vypnout pro jedno připojení: `color off`. Natrvalo v `DPI.INI`:
+Decentní ANSI barvy: tučná jména, zeleně v pořádku, červeně problém, světle šedé jen nápovědy, co napsat dál
+(256barevná šedá 247, dřív tmavá 90). Výzva je modrozelená, v režimu expert červená. Vypnout pro jedno připojení: `color off`. Natrvalo v `DPI.INI`:
 
 ```ini
 [console]
@@ -62,7 +63,7 @@ color=0
 | `cards`, `ports` | | stav emulovaných karet, mapa portů ([bench]) |
 | `disk` | `list`, `mount pmd\|rpd <mechanika> <obraz> [wp]`, `eject pmd\|rpd <mechanika>`, `flush` | PMD32-SD a RPD-1 |
 | `tape` | `load <soubor> [wp]`, `new`, `eject`, `rewind`, `wp on\|off` | kazeta DSM-1 |
-| `ramdisk` | `flush` | RAM disk ZRD-1V / ZRMD-1 |
+| `ramdisk` | `flush`; `save [soubor] [addr len]`, `load <soubor> [addr]`, `verify <soubor> [addr]`, `stop` | emulovaný RAM disk ZRD-1V / ZRMD-1; fyzická ZRD-1V jako bus master ([zrd_bm.md](zrd_bm.md)) |
 | `time` | `sync`, `set YYYY-MM-DD HH:MM[:SS]`, `rtc` | systémový čas, NTP, karta RTC |
 | `wifi` | `scan`, `connect`; expert `drop <s>` | Wi-Fi |
 | `net` | expert `relay <host> [port] [ws\|tcp]`, `get <host> [cesta]` | síťová hra NET, HTTP GET přes TCP Repository |
@@ -70,9 +71,8 @@ color=0
 | `config` | `file`, `log` | konfigurace, `DPI.INI`, `LOG.TXT` |
 | `sapi` | `reset` | běží SAPI, reset přes /RTL |
 | `repo` (expert) | `<cmd> [hex \| "text" …]`, `dir`, `list`, `get`, `put`, `big`, `in`, `out`, `fixture` | Repository API jako ze Z80 |
-| `bus` (expert) | `pins`, `stats`, `counters`, `loop`, `log [clear]` | piny, porty za 1 s, čítače, hlavní smyčka, port BFh |
-| `bm` (expert) | `stop`, `save`, `load`, `verify`, `in`, `out` | fyzická ZRD-1V jako bus master ([zrd_bm.md](zrd_bm.md)) |
-| `usb` (expert) | `reconnect` | USB, druhý COM port |
+| `usb` | expert `reconnect` | oba COM porty (k čemu je druhý), SD karta jako USB disk |
+| `bus` (expert) | `pins`, `stats`, `counters`, `loop`, `log [clear]`, `in <port>`, `out <port> <hodnota>` | piny, porty za 1 s, čítače, hlavní smyčka, port BFh, jeden cyklus bus masteru |
 
 ## Stará jména
 
@@ -90,7 +90,26 @@ Fungují dál, jen je `help` neukazuje (vývojářská jen v režimu expert):
 | `tget` | `net get` |
 | `pins`, `stats`, `loop`, `log` | `bus pins`, `bus stats`, … |
 | `status` (čítače rámce) | `bus counters` (`status` je teď přehled) |
-| `zrdhw`, `zrdsave`, `zrdload`, `zrdverify`, `bmin`, `bmout` | `bm`, `bm save`, `bm load`, `bm verify`, `bm in`, `bm out` |
+| `zrdhw`, `zrdsave`, `zrdload`, `zrdverify`, `bm …` | `ramdisk`, `ramdisk save`, `ramdisk load`, `ramdisk verify`, `ramdisk stop` |
+| `bmin`, `bmout`, `bm in`, `bm out` | `bus in`, `bus out` |
+
+## Vzhled výpisů
+
+Všechny výpisy (`status`, `cards`, `disk`, `wifi`, `sd` …) mají stejný tvar: tučný název (karta s porty, `Wi-Fi`,
+`SD card`) a pod ním odsazené řádky „popisek, hodnota“, hodnoty v jednom sloupci:
+
+```
+DSM-1 10h-13h
+  line A     9600 Bd 8N1 to the second USB COM port, 550 B sent, 3 B received
+  tape       /TAPE/TOOL80.DTP, write protected, at 0.0 s
+RPD-1 20h-25h, 3Ch-3Fh
+  drive A    /PMD32/RPDTEST.8SD (selected)
+  drive B    /PMD32/b_rtc_zdp_zrmd.8sd, write protected
+```
+
+Registry a čítače pro ladění (8255, 8250, časy SD, cache RAM disku) jsou jen v režimu expert. `status` u SD karty
+ukáže jmenovku, systém souborů, velikost a volné místo, u USB, k čemu je druhý COM port. V kódu: `sh_head`,
+`sh_line`, `sh_hint`, `sh_path` a `sh_detail` v `common/shell.h`.
 
 ## Nástroje na PC
 

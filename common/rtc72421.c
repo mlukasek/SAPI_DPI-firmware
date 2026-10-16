@@ -11,6 +11,7 @@
 #include "config.h"
 #include "systime.h"
 #include "rtc72421.h"
+#include "shell.h"
 
 #define SECTION "card.rtc"
 
@@ -215,10 +216,7 @@ void rtc72421_follow_system(void) {
 }
 
 void rtc72421_print(void) {
-    if (!on) {
-        printf("RTC 72421: off\n");
-        return;
-    }
+    if (!on) return;
     static const char *const wd[] = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
     uint8_t r[13], c[3];
     bool h, s, m24;
@@ -234,9 +232,15 @@ void rtc72421_print(void) {
     m24 = mode24;
     off = (int32_t)offset;
     dpi_unlock(&lock);
-    printf("RTC 72421 on %02Xh-%02Xh: %d%d.%d%d.%d%d %d%d:%d%d:%d%d%s %s (W=%d), card - system time %+ld s\n", base,
-           base + 15, r[7], r[6], r[9], r[8], r[11], r[10], m24 ? r[5] : r[5] & 1, r[4], r[3], r[2], r[1], r[0],
-           m24 ? "" : (r[5] & 4 ? " PM" : " AM"), wd[r[12] % 7], r[12], (long)off);
-    printf("  CD %X CE %X CF %X: HOLD %d, STOP %d, %s, IRQ period %s\n", c[0], c[1], c[2], h, s, m24 ? "24 h" : "12 h",
-           (const char *const[]){"1/64 s", "1 s", "1 min", "1 h"}[(c[1] >> 2) & 3]);
+    sh_head("RTC 72421", "%02Xh-%02Xh", base, base + 15);
+    char diff[40];
+    if (off) snprintf(diff, sizeof(diff), "%+ld s against the system time", (long)off);
+    else snprintf(diff, sizeof(diff), "as the system time");
+    sh_line("time", "%d%d.%d%d.%d%d %d%d:%d%d:%d%d%s %s, %s", r[7], r[6], r[9], r[8], r[11], r[10],
+            m24 ? r[5] : r[5] & 1, r[4], r[3], r[2], r[1], r[0], m24 ? "" : (r[5] & 4 ? " PM" : " AM"), wd[r[12] % 7],
+            diff);
+    if (sh_detail()) {
+        sh_line("registers", "CD %X CE %X CF %X: HOLD %d, STOP %d, %s, IRQ period %s, W=%d", c[0], c[1], c[2], h, s,
+                m24 ? "24 h" : "12 h", (const char *const[]){"1/64 s", "1 s", "1 min", "1 h"}[(c[1] >> 2) & 3], r[12]);
+    }
 }

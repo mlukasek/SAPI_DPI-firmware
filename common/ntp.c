@@ -12,6 +12,7 @@
 #include "wifi.h"
 #include "systime.h"
 #include "ntp.h"
+#include "shell.h"
 
 static char server[64] = "pool.ntp.org";
 static bool configured, off, started;
@@ -76,13 +77,13 @@ void ntp_sync(void) {
 
 void ntp_print(void) {
     if (off) {
-        printf("NTP: off ([time] ntp=off)\n");
+        sh_line("NTP", "off ([time] ntp=off)");
     } else if (!started) {
-        printf("NTP: %s, waiting for Wi-Fi\n", server);
+        sh_line("NTP", "%s, waiting for Wi-Fi", server);
     } else if (!answers) {
-        printf("NTP: %s, no answer yet\n", server);
+        sh_line("NTP", "%s, no answer yet", server);
     } else {
-        printf("NTP: %s, %lu answers, the last %lu s ago (next one an hour after it)\n", server,
-               (unsigned long)answers, (unsigned long)((to_ms_since_boot(get_absolute_time()) - last_ms) / 1000));
+        sh_line("NTP", "%s, %lu answer%s, the last %lu s ago (the next an hour after it)", server,
+                (unsigned long)answers, answers == 1 ? "" : "s", (unsigned long)((to_ms_since_boot(get_absolute_time()) - last_ms) / 1000));
     }
 }

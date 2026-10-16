@@ -9,6 +9,7 @@
 #include "config.h"
 #include "ide_disk.h"
 #include "sdhealth.h"
+#include "shell.h"
 
 enum { ST_ERR = 0x01, ST_DRQ = 0x08, ST_DSC = 0x10, ST_DRDY = 0x40, ST_BSY = 0x80 };
 enum { ER_ABRT = 0x04, ER_IDNF = 0x10, ER_UNC = 0x40 };
@@ -379,11 +380,14 @@ void ide_disk_sd_back(void) {
 
 void ide_disk_print(void) {
     if (!present) {
-        printf("IDE disk: none\n");
+        sh_line("disk", "none");
         return;
     }
-    printf("IDE disk: %s, %lu sectors (%lu MB)%s%s, status %02X, %lu loads (max %lu us), %lu stores (max %lu us), "
-           "%lu failures\n", path_, (unsigned long)sectors, (unsigned long)(sectors / 2048),
-           readonly ? ", read only" : "", card_away ? ", SD card lent to the PC" : "", status, (unsigned long)loads,
-           (unsigned long)load_us_max, (unsigned long)stores, (unsigned long)store_us_max, (unsigned long)failures);
+    sh_line("disk", "%s, %lu MB%s%s", sh_path(path_), (unsigned long)(sectors / 2048), readonly ? ", read only" : "",
+            card_away ? ", the SD card is on the PC" : "");
+    if (failures) sh_line("errors", "%s%lu failed SD card accesses%s", sh_red(), (unsigned long)failures, sh_off());
+    if (sh_detail()) {
+        sh_line("IDE", "status %02X, %lu loads (max %lu us), %lu stores (max %lu us)", status, (unsigned long)loads,
+                (unsigned long)load_us_max, (unsigned long)stores, (unsigned long)store_us_max);
+    }
 }

@@ -10,6 +10,7 @@
 #include "ff.h"
 #include "koi8.h"
 #include "pmd32.h"
+#include "shell.h"
 
 #define PRESENTATION 0xAA
 #define ACK 0x33
@@ -731,20 +732,25 @@ void pmd32_mount_default(void) {
 }
 
 void pmd32_print(void) {
-    printf("PMD32-SD: card %s%s, directory /%s, %lu commands, %lu sectors read, %lu written, %lu errors\n", root,
-           card_away ? " (lent to the PC)" : "", cur_dir, (unsigned long)commands, (unsigned long)sectors_read,
-           (unsigned long)sectors_written, (unsigned long)errors);
-    printf("  SD time per sector: read %lu us (max %lu), write %lu us (max %lu)\n",
-           (unsigned long)(sectors_read ? read_us / sectors_read : 0), (unsigned long)read_max_us,
-           (unsigned long)(sectors_written ? write_us / sectors_written : 0), (unsigned long)write_max_us);
+    sh_line("folder", "%s%s", sh_path(root), card_away ? ", the SD card is on the PC" : "");
     for (int i = 0; i < PMD32_DRIVES; i++) {
         drive_t *d = &drives[i];
+        char label[12];
+        snprintf(label, sizeof(label), "drive %c", 'A' + i);
         if (d->path[0]) {
-            printf("  %c: %s%s, %u tracks x %u sectors%s\n", 'A' + i, d->path, d->wp ? " (wp)" : "",
-                   d->tracks ? d->tracks : 256, d->sectors, d->open ? "" : ", not open");
+            sh_line(label, "%s, %u tracks x %u sectors%s%s", d->path, d->tracks ? d->tracks : 256, d->sectors,
+                    d->wp ? ", write protected" : "", d->open ? "" : ", not open");
         } else {
-            printf("  %c: -\n", 'A' + i);
+            sh_line(label, "empty");
         }
+    }
+    if (errors) sh_line("errors", "%s%lu%s", sh_red(), (unsigned long)errors, sh_off());
+    if (sh_detail()) {
+        sh_line("commands", "%lu, directory /%s, %lu sectors read, %lu written", (unsigned long)commands, cur_dir,
+                (unsigned long)sectors_read, (unsigned long)sectors_written);
+        sh_line("SD time", "per sector: read %lu us (max %lu), write %lu us (max %lu)",
+                (unsigned long)(sectors_read ? read_us / sectors_read : 0), (unsigned long)read_max_us,
+                (unsigned long)(sectors_written ? write_us / sectors_written : 0), (unsigned long)write_max_us);
     }
 }
 

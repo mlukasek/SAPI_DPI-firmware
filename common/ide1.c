@@ -16,6 +16,7 @@
 #include "cards.h"
 #include "ide_disk.h"
 #include "ide1.h"
+#include "shell.h"
 
 #define SECTION "card.ide"
 
@@ -134,14 +135,12 @@ bool ide1_init(void) {
 }
 
 void ide1_print(void) {
-    if (!on) {
-        printf("IDE-1: off\n");
-        return;
-    }
+    if (!on) return;
     dpi_lock(&lock);
     uint8_t cw = ppi_ide.ctrl, pc = last_pc;
     dpi_unlock(&lock);
-    printf("IDE-1: IDE on %02Xh-%02Xh (CW %02X, PC %02X, %lu strobes), PMD32-SD 8255 on %02Xh-%02Xh%s\n", ide_base,
-           ide_base + 3, cw, pc, (unsigned long)strobes, pmd_base, pmd_base + 3, pmd ? " (connected)" : "");
+    sh_head("IDE-1", "%02Xh-%02Xh", ide_base, pmd_base + 3);
     ide_disk_print();
+    if (pmd) sh_line("PMD32-SD", "8255 on %02Xh-%02Xh", pmd_base, pmd_base + 3);
+    if (sh_detail()) sh_line("8255", "CW %02X, PC %02X, %lu strobes", cw, pc, (unsigned long)strobes);
 }

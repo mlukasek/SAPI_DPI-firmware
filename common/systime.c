@@ -10,6 +10,7 @@
 #include "hardware/sync.h"
 #include "config.h"
 #include "systime.h"
+#include "shell.h"
 
 #define SECTION "time"
 #define DEFAULT_TZ "CET-1CEST,M3.5.0,M10.5.0/3"
@@ -186,13 +187,15 @@ void systime_print(void) {
     systime_civil_from_days((int32_t)(sec / 86400), &y, &m, &d);
     uint32_t s = sec % 86400;
     int32_t off = pub_off;
-    printf("time %04d-%02d-%02d %02lu:%02lu:%02lu.%03lu, UTC%c%ld:%02ld (TZ %s)\n", y, m, d,
-           (unsigned long)(s / 3600), (unsigned long)(s / 60 % 60), (unsigned long)(s % 60),
-           (unsigned long)(us / 1000), off < 0 ? '-' : '+', (long)(labs(off) / 3600), (long)(labs(off) / 60 % 60), tz);
+    sh_head("time", "%04d-%02d-%02d %02lu:%02lu:%02lu.%03lu", y, m, d, (unsigned long)(s / 3600),
+            (unsigned long)(s / 60 % 60), (unsigned long)(s % 60), (unsigned long)(us / 1000));
+    sh_line("zone", "UTC%c%ld:%02ld (TZ %s)", off < 0 ? '-' : '+', (long)(labs(off) / 3600), (long)(labs(off) / 60 % 60),
+            tz);
     if (source == SYSTIME_NONE) {
-        printf("  not set: counting from 1.1.1980 (NTP, 'time set', Unicard SETTIME or the RTC card set it)\n");
+        sh_line("set by", "%snobody yet%s: counting from 1.1.1980 (NTP, 'time set', Unicard SETTIME or the RTC card)",
+                sh_red(), sh_off());
     } else {
-        printf("  set by %s %lu s ago\n", systime_source_name(source),
-               (unsigned long)((to_ms_since_boot(get_absolute_time()) - set_ms) / 1000));
+        sh_line("set by", "%s, %lu s ago", systime_source_name(source),
+                (unsigned long)((to_ms_since_boot(get_absolute_time()) - set_ms) / 1000));
     }
 }

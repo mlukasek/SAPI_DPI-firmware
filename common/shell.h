@@ -58,5 +58,15 @@ const char *sh_green(void);
 const char *sh_cyan(void);
 const char *sh_off(void);
 void sh_usage(const char *path);        // "usage: <path> <args>" of a command
+
+// The look of the outputs (status, cards, ...): a heading with the name in bold, then indented lines with a label
+// and a value, values in one column. Developer details (registers, counters) only when sh_detail().
+#define SH_LABEL 10
+void sh_head(const char *name, const char *fmt, ...);  // "NAME rest"
+void sh_line(const char *label, const char *fmt, ...); // "  label      value"
+void sh_hint(const char *fmt, ...);     // a grey line: what to type next
+const char *sh_path(const char *path);  // "0:/TAPE/X.DTP" -> "/TAPE/X.DTP"
+bool sh_detail(void);                   // expert mode: show the developer details too
+
 bool sh_is(const char *arg, const char *word);   // arg (may be NULL) is the word, any case
 bool shell_key_pressed(void);           // a key was pressed (thrown away); for "any key stops" loops

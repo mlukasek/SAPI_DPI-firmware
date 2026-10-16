@@ -27,6 +27,8 @@ void dpi_sd_back(void);
 // Second CDC (a COM port of its own on the PC): the serial line of one emulated card (DSM-1, DSP-1). Core 0.
 bool usb_serial_claim(const char *who);  // the port for this card; false = another card has it
 const char *usb_serial_owner(void);     // the card that has it, or NULL
+void usb_serial_describe(const char *what);    // what it is for the console ("DSM-1 line A, 10h")
+const char *usb_serial_what(void);      // that, or the owner, or NULL
 void usb_serial_start(void);            // start moving bytes (SOF callback every 1 ms)
 int usb_serial_read(void);              // a byte from the PC, -1 = none
 bool usb_serial_write(uint8_t b);       // a byte to the PC, false = the ring is full

@@ -12,6 +12,7 @@
 #include "zrd.h"
 #include "config.h"
 #include "zrdhw.h"
+#include "shell.h"
 
 #define CHUNK 4096u                     // one bus master session (about 4.6 ms)
 #define IDLE_MS 200u                    // the Z80 has not touched the RAM disk for this long
@@ -42,7 +43,7 @@ static struct {
 } job;
 
 static uint8_t buf[CHUNK], back[CHUNK];
-static char last[200];                  // the result of the last job (zrdhw)
+static char last[200];                  // the result of the last job ('ramdisk')
 static char text[CHUNK * 3];            // HEX lines of one chunk (32 bytes = 77 characters)
 
 static uint32_t crc32_update(uint32_t crc, const uint8_t *p, uint32_t n) {
@@ -86,7 +87,7 @@ static void finish(const char *err) {
                  job.kind == J_SAVE ? "saved to" : "loaded from", job.name, (unsigned long)job.bytes, (unsigned long)ms,
                  (unsigned long)job.crc, job.kind == J_LOAD ? ", every 4 KB read back (reset SAPI if CP/M had another image)" : "");
     }
-    printf("\n[zrd] %s\n", last);       // nobody may be listening: 'zrdhw' shows it again
+    printf("\n[zrd] %s\n", last);       // nobody may be listening: 'ramdisk' shows it again
     job.kind = J_NONE;
 }
 
@@ -333,7 +334,7 @@ void zrdhw_poll(void) {
 
 static bool start(kind_t kind, const char *name, uint32_t addr, uint32_t len) {
     if (job.kind != J_NONE) {
-        printf("a job is running (zrdhw, zrdhw stop)\n");
+        printf("a job is running ('ramdisk' shows it, 'ramdisk stop' stops it)\n");
         return false;
     }
     char path[90];
@@ -376,32 +377,45 @@ static bool start(kind_t kind, const char *name, uint32_t addr, uint32_t len) {
         job.start = job.addr = addr;
         job.end = addr + size;
     }
-    printf("%s %s %s, the job runs in the background (zrdhw: progress)\n",
+    printf("%s %s %s, the job runs in the background ('ramdisk' shows the progress)\n",
            kind == J_SAVE ? "saving the RAM disk to" : kind == J_LOAD ? "loading the RAM disk from" : "comparing with",
            job.hex ? "Intel HEX" : "binary", job.name);
     return true;
 }
 
-static void status(void) {
+bool zrdhw_busy(void) {
+    return job.kind != J_NONE || last[0];
+}
+
+void zrdhw_print(void) {
     zrd_shadow_t s = zrd_shadow();
-    printf("ZRD-1V / ZRMD-1 on %02Xh-%02Xh (bus master, JP1/JP2 in BM)", zrd_base(), zrd_base() + 3);
-    if (s.accesses) {
-        printf(", the Z80: %lu accesses, the last %lu ms ago", (unsigned long)s.accesses,
-               (unsigned long)((time_us_32() - s.last_access_us) / 1000u));
-    }
-    printf("\n  registers as the Z80 left them: 61h %s%02X, 62h %s%02X, 63h %s%02X (+%u accesses to 60h)\n",
-           s.known61 ? "" : "?", s.r61, s.known62 ? "" : "?", s.r62, s.known63 ? "" : "?", s.r63, s.n60);
-    bm_times_t t = bm_last_times();
-    printf("  last session: /HOLD -> /HLDA %lu ns, bus held %lu us, released in %lu ns\n", (unsigned long)t.grant_ns,
-           (unsigned long)(t.held_ns / 1000u), (unsigned long)t.release_ns);
+    sh_head("ZRD-1V", "%02Xh-%02Xh, the real card (bus master, JP1/JP2 in BM)", zrd_base(), zrd_base() + 3);
     if (job.kind != J_NONE) {
-        printf("  job: %s %s, %lu bytes done", job.kind == J_SAVE ? "save" : job.kind == J_LOAD ? "load" : "verify",
-               job.name, (unsigned long)job.bytes);
-        if (job.end) printf(" of %lu", (unsigned long)(job.end - job.start));
-        printf(", %lu s%s\n", (unsigned long)((time_us_32() - job.t0) / 1000000u),
-               job.busy_since ? ", waiting: the Z80 uses the RAM disk" : "");
+        char of[24] = "";
+        if (job.end) snprintf(of, sizeof(of), " of %lu", (unsigned long)(job.end - job.start));
+        sh_line("job", "%s %s, %lu%s B, %lu s%s", job.kind == J_SAVE ? "saving to" : job.kind == J_LOAD ?
+                "loading" : "comparing with", job.name, (unsigned long)job.bytes, of,
+                (unsigned long)((time_us_32() - job.t0) / 1000000u),
+                job.busy_since ? ", waiting: the Z80 uses the RAM disk" : "");
+    } else {
+        sh_line("job", "none");
     }
-    if (last[0]) printf("  last job: %s\n", last);
+    if (last[0]) sh_line("last job", "%s", last);
+    if (s.accesses) {
+        sh_line("Z80", "%lu accesses, the last %lu ms ago", (unsigned long)s.accesses,
+                (unsigned long)((time_us_32() - s.last_access_us) / 1000u));
+    }
+    if (sh_detail()) {
+        char r[3][4];
+        snprintf(r[0], sizeof(r[0]), s.known61 ? "%02X" : "?", s.r61);
+        snprintf(r[1], sizeof(r[1]), s.known62 ? "%02X" : "?", s.r62);
+        snprintf(r[2], sizeof(r[2]), s.known63 ? "%02X" : "?", s.r63);
+        sh_line("registers", "61h %s, 62h %s, 63h %s as the Z80 left them (+%u accesses to 60h)", r[0], r[1], r[2],
+                s.n60);
+        bm_times_t t = bm_last_times();
+        sh_line("bus", "/HOLD -> /HLDA %lu ns, held %lu us, released in %lu ns", (unsigned long)t.grant_ns,
+                (unsigned long)(t.held_ns / 1000u), (unsigned long)t.release_ns);
+    }
 }
 
 static uint32_t hexnum(const char *s, bool *ok) {
@@ -503,7 +517,7 @@ static void cycle(bool out, const char *a1, const char *a2) {
     bool ok1 = false, ok2 = !out;
     uint32_t port = a1 ? hexnum(a1, &ok1) : 0, v = out && a2 ? hexnum(a2, &ok2) : 0;
     if (!ok1 || !ok2 || port > 0xFF || v > 0xFF) {
-        printf("usage: bmin <port>, bmout <port> <value>  (hex)\n");
+        printf("usage: bus in <port>, bus out <port> <value>  (hex)\n");
         return;
     }
     if (bm_port_emulated((uint8_t)port)) {
@@ -526,7 +540,7 @@ bool zrdhw_command(const char *cmd, char *a1, char *a2, char *a3) {
     bool ok1 = false, ok2 = false;
     if (!strcmp(cmd, "zrdhw")) {
         if (a1 && !strcmp(a1, "stop") && job.kind != J_NONE) finish("stopped from the console");
-        status();
+        zrdhw_print();
     } else if (!strcmp(cmd, "zrdsave")) {
         static char name[64];
         uint32_t addr = 0, len = ZRD_SIZE;
@@ -534,7 +548,7 @@ bool zrdhw_command(const char *cmd, char *a1, char *a2, char *a3) {
             addr = hexnum(a2, &ok1);
             len = a3 ? hexnum(a3, &ok2) : 0;
             if (!ok1 || !ok2 || !len || addr >= ZRD_SIZE || len > ZRD_SIZE - addr) {
-                printf("usage: zrdsave [file] [addr len]  (hex, within 4 MB)\n");
+                printf("usage: ramdisk save [file] [addr len]  (hex, within 4 MB)\n");
                 return true;
             }
         }
@@ -552,7 +566,7 @@ bool zrdhw_command(const char *cmd, char *a1, char *a2, char *a3) {
     } else if (!strcmp(cmd, "zrdload") || !strcmp(cmd, "zrdverify")) {
         uint32_t addr = a2 ? hexnum(a2, &ok1) : 0;
         if (!a1 || (a2 && (!ok1 || addr >= ZRD_SIZE))) {
-            printf("usage: %s <file> [addr]  (.hex: added to its addresses)\n", cmd);
+            printf("usage: ramdisk %s <file> [addr]  (.hex: added to its addresses)\n", cmd + 3);
             return true;
         }
         start(cmd[3] == 'l' ? J_LOAD : J_VERIFY, a1, addr, 0);

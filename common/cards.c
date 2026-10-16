@@ -21,6 +21,7 @@
 #include "rpd1.h"
 #include "rtc1.h"
 #include "dsp1.h"
+#include "shell.h"
 #include "zrdhw.h"
 #include "devio.h"
 #include "cards.h"
@@ -71,7 +72,13 @@ void pmd32_drive_changed(int drive, const char *path, bool wp) {
                fr == FR_OK ? "" : ", DPI.INI not written");
 }
 
+static void pmd_print(void) {
+    sh_head("PMD32-SD", "on %s", pmd_where);
+    pmd32_print();
+}
+
 void cards_pmd_command(char *args) {
+
     char *rest = NULL;
     char *cmd = args ? strtok_r(args, " ", &rest) : NULL;
     if (!pmd_on) {
@@ -79,10 +86,10 @@ void cards_pmd_command(char *args) {
         return;
     }
     if (!cmd) {
-        printf("PMD32-SD on %s\n", pmd_where);
-        pmd32_print();
+        pmd_print();
         return;
     }
+
     if (!strcmp(cmd, "list")) {
         pmd32_list();
         return;
@@ -90,7 +97,7 @@ void cards_pmd_command(char *args) {
     char *drv = strtok_r(NULL, " ", &rest);
     int d = drv ? toupper((unsigned char)drv[0]) - 'A' : -1;
     if (d < 0 || d >= PMD32_DRIVES || drv[1]) {
-        printf("usage: pmd [list | mount <A-D> <image> [wp] | eject <A-D>]\n");
+        printf("usage: disk mount pmd <A-D> <image> [wp], disk eject pmd <A-D>\n");
         return;
     }
     if (!strcmp(cmd, "eject")) {
@@ -107,7 +114,7 @@ void cards_pmd_command(char *args) {
         if (r) printf("%c: %s: %s\n", 'A' + d, rest, pmd32_result_text(r));
         else pmd32_drive_changed(d, rest, wp);
     } else {
-        printf("usage: pmd [list | mount <A-D> <image> [wp] | eject <A-D>]\n");
+        printf("usage: disk mount pmd <A-D> <image> [wp], disk eject pmd <A-D>\n");
         return;
     }
     pmd32_print();
@@ -215,20 +222,19 @@ void cards_reset(void) {
     dsp1_reset();
 }
 
+// in the order of their ports
 void cards_print(void) {
-    dpp1_print();
-    ide1_print();
     dsm1_print();
-    tape_print();
+    if (dsm1_has_tape()) tape_print();
+    rpd1_print();
+    dpp1_print();
+    if (pmd_on && !strncmp(pmd_where, "DPP", 3)) pmd_print();
+    dsp1_print();
+    ide1_print();
+    if (pmd_on && strncmp(pmd_where, "DPP", 3)) pmd_print();
     ramdisk_print();
     rtc72421_print();
-    rpd1_print();
     rtc1_print();
-    dsp1_print();
-    if (pmd_on) {
-        printf("PMD32-SD on %s\n", pmd_where);
-        pmd32_print();
-    }
 }
 
 // the SD card goes to the PC as a USB disk and comes back (common/usb.c)

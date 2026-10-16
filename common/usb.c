@@ -15,6 +15,7 @@
 #include "sd_card.h"
 #include "usb.h"
 #include "config.h"
+#include "shell.h"
 
 // ---- descriptors ----
 
@@ -227,22 +228,25 @@ void usb_poll(void) {
 }
 
 void usb_print(void) {
-    printf("up %lu s, USB: %s, SD card: %s", (unsigned long)(to_ms_since_boot(get_absolute_time()) / 1000),
-           tud_mounted() ? "connected to a PC" : "no PC",
-           lent ? "on the PC (USB disk)" : "with SAPI");
+    sh_head("USB", "%s", tud_mounted() ? "connected to a PC" : "no PC");
+    sh_line("1st COM", "this console");
+    sh_line("2nd COM", "%s%s", usb_serial_what() ? usb_serial_what() : "not used",
+            usb_serial_what() ? (tud_cdc_n_connected(1) ? ", open on the PC" : ", not open on the PC") : "");
+    sh_line("SD card", "%s", lent ? "on the PC as a USB disk ('sd sapi' takes it back)" : "with SAPI ('sd pc' lends it)");
     if (lent) {
-        printf(", %lu sectors (%lu MB), read %lu, written %lu, errors %lu", (unsigned long)sectors,
-               (unsigned long)(sectors / 2048), (unsigned long)sectors_read, (unsigned long)sectors_written,
-               (unsigned long)errors);
-        printf(", TEST UNIT READY %lu, last command %ld ms ago", (unsigned long)tur_count,
-               (long)(int32_t)(to_ms_since_boot(get_absolute_time()) - last_cmd_ms));
+        sh_line("USB disk", "%lu MB, %lu sectors read, %lu written, %lu errors", (unsigned long)(sectors / 2048),
+                (unsigned long)sectors_read, (unsigned long)sectors_written, (unsigned long)errors);
     }
-    printf("\n");
-    printf("second COM port: %s, DTR %u, %s, SOF %lu (restarted %lu), suspends %lu, resumes %lu, "
-           "bytes from the PC %lu, to the PC %lu\n", usb_serial_owner() ? usb_serial_owner() : "not used",
-           tud_cdc_n_connected(1) ? 1 : 0, tud_suspended() ? "suspended" : "awake", (unsigned long)sof_count,
-           (unsigned long)sof_restarts, (unsigned long)suspends, (unsigned long)resumes, (unsigned long)rx_bytes,
-           (unsigned long)tx_bytes);
+    if (sh_detail()) {
+        if (lent) {
+            sh_line("SCSI", "TEST UNIT READY %lu, the last command %ld ms ago", (unsigned long)tur_count,
+                    (long)(int32_t)(to_ms_since_boot(get_absolute_time()) - last_cmd_ms));
+        }
+        sh_line("2nd COM", "DTR %u, %s, SOF %lu (restarted %lu), suspends %lu, resumes %lu",
+                tud_cdc_n_connected(1) ? 1 : 0, tud_suspended() ? "suspended" : "awake", (unsigned long)sof_count,
+                (unsigned long)sof_restarts, (unsigned long)suspends, (unsigned long)resumes);
+        sh_line("bytes", "%lu from the PC, %lu to the PC", (unsigned long)rx_bytes, (unsigned long)tx_bytes);
+    }
 }
 
 // A new enumeration without a reset of the Pico: both COM ports go away for a moment (the console too) and come back.
@@ -405,6 +409,16 @@ bool usb_serial_claim(const char *who) {
 
 const char *usb_serial_owner(void) {
     return serial_owner;
+}
+
+static const char *serial_what;
+
+void usb_serial_describe(const char *what) {
+    serial_what = what;
+}
+
+const char *usb_serial_what(void) {
+    return serial_what ? serial_what : serial_owner;
 }
 
 void usb_serial_start(void) {

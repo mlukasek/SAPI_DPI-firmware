@@ -167,7 +167,9 @@ cmake -S . -B build -G Ninja && cmake --build build
 - Konzole Pico je COM14: `python tools/dpi_console.py "cmd1" "cmd2"` (Tera Term na COM14 nesmí být připojený).
   Od 2026-10-16 výzva `DPI>` / `DPI#`, vývojářské příkazy jen po `expert` (`dpi_console.py` ho posílá sám),
   stará jména jako skryté aliasy, tabulka příkazů ve `firmware/commands.c` ([docs/funkce/konzole.md](docs/funkce/konzole.md)).
-  Nový příkaz = řádek v `cmds[]`. Na Picu nepoužívat `fwrite` na stdout (zůstane v bufferu newlibu), jen `printf`.
+  Nový příkaz = řádek v `cmds[]`. Výpisy přes `sh_head`/`sh_line` (název, pod ním „popisek hodnota“), registry
+  a čítače jen při `sh_detail()` (režim expert).
+ Na Picu nepoužívat `fwrite` na stdout (zůstane v bufferu newlibu), jen `printf`.
   Dlouhé příkazy spouštět s `--timeout` a raději v pozadí. Pozor: když Pico zamrzne s otevřeným COM14, Windows
   port odmítá (chyba 31) až do odpojení USB.
 - PicoROM, ECMON, kanály Saleae, COM porty: `docs/pracoviste.md`. **Do PicoROM jen přes `tools/rom.py`** (SAPI drženo

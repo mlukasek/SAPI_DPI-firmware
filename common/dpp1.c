@@ -12,6 +12,7 @@
 #include "config.h"
 #include "cards.h"
 #include "dpp1.h"
+#include "shell.h"
 
 #define SECTION "card.dpp"
 
@@ -74,17 +75,24 @@ bool dpp1_init(void) {
 }
 
 void dpp1_print(void) {
-    if (!on) {
-        printf("DPP-1: off\n");
-        return;
-    }
-    printf("DPP-1 on %02Xh-%02Xh", base, base + 7);
+    if (!on) return;
+    sh_head("DPP-1", "%02Xh-%02Xh", base, base + 7);
+    i8255_t c[2];
+    dpi_lock(&lock);
+    c[0] = ppi[0];
+    c[1] = ppi[1];
+    dpi_unlock(&lock);
     for (int ch = 0; ch < 2; ch++) {
-        dpi_lock(&lock);
-        i8255_t c = ppi[ch];
-        dpi_unlock(&lock);
-        printf(", channel %d: CW %02X%s", ch + 1, c.ctrl, pmd_channel == ch + 1 ? " (PMD32-SD)" : "");
-        if (pmd_channel == ch + 1) printf(" /OBF %d IBF %d INTE1 %d INTE2 %d", !c.obf_a, c.ibf_a, c.inte1, c.inte2);
+        char label[12];
+        snprintf(label, sizeof(label), "channel %d", ch + 1);
+        if (pmd_channel == ch + 1) sh_line(label, "PMD32-SD (%02Xh)", base + 4 * ch);
+        else sh_line(label, "free");
     }
-    printf("\n");
+    if (sh_detail()) {
+        sh_line("8255", "channel 1 CW %02X, channel 2 CW %02X", c[0].ctrl, c[1].ctrl);
+        if (pmd_channel) {
+            i8255_t p = c[pmd_channel - 1];
+            sh_line("PMD32-SD", "/OBF %d IBF %d INTE1 %d INTE2 %d", !p.obf_a, p.ibf_a, p.inte1, p.inte2);
+        }
+    }
 }

@@ -8,6 +8,7 @@
 #include "config.h"
 #include "tape.h"
 #include "sdhealth.h"
+#include "shell.h"
 
 #define HDR 8                           // "DPITAPE\x01"
 #define REC_MAX 1024                    // a longer recording block goes out in parts (gap 0 = back to back)
@@ -257,10 +258,10 @@ void tape_sd_back(void) {
 
 void tape_print(void) {
     if (!loaded) {
-        printf("tape: none\n");
+        sh_line("tape", "none");
         return;
     }
-    printf("tape: %s%s, at %lu.%03lu s%s, %lu bytes played, %lu recorded\n", path_, wp ? " (wp)" : "",
-           (unsigned long)(pos / 1000000), (unsigned long)(pos / 1000 % 1000), recording ? ", recording" : "",
-           (unsigned long)played, (unsigned long)recorded);
+    sh_line("tape", "%s%s, at %lu.%lu s%s", sh_path(path_), wp ? ", write protected" : "",
+            (unsigned long)(pos / 1000000), (unsigned long)(pos / 100000 % 10), recording ? ", recording" : "");
+    if (sh_detail()) sh_line("bytes", "%lu played, %lu recorded", (unsigned long)played, (unsigned long)recorded);
 }

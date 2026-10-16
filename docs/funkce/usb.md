@@ -56,8 +56,9 @@ předběžné.
 ## Konzole
 
 - `sd`: kde je karta (SAPI nebo PC), chyby SD.
-- `usb` (po `expert`): doba od startu, stav USB a karty, při zápůjčce sektory, chyby, počet TEST UNIT READY a doba
-  od posledního příkazu PC, čítače druhého COM portu.
+- `usb`: oba COM porty (k čemu je druhý, např. „DSM-1 line A, 10h“, a jestli ho má PC otevřený), kde je SD karta,
+  při zápůjčce sektory a chyby. Po `expert` navíc počet TEST UNIT READY, doba od posledního příkazu PC a čítače
+  druhého COM portu (DTR, SOF, uspání, bajty).
 - `sd pc`, `sd sapi`: přes Repository API (B0h), stejně jako `DPI.COM`.
 
 ## Zajímavá místa v kódu

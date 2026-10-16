@@ -17,6 +17,7 @@
 #include "config.h"
 #include "systime.h"
 #include "rtc1.h"
+#include "shell.h"
 
 #define SECTION "card.rtc1"
 #define MASK 0xFFFFFu                   // 20 bits
@@ -289,10 +290,7 @@ bool rtc1_init(void) {
 }
 
 void rtc1_print(void) {
-    if (!on) {
-        printf("RTC-1: off\n");
-        return;
-    }
+    if (!on) return;
     static const char *const day[] = {"Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"};
     dpi_lock(&lock);
     uint32_t c = value();
@@ -306,10 +304,13 @@ void rtc1_print(void) {
     }
     dpi_unlock(&lock);
     uint32_t s = (c % (WEEK / 2)) * 2;
-    printf("RTC-1 on %02Xh-%02Xh: counter %05lXh = %s %02lu:%02lu:%02lu (week from Monday), 8255 CW %02X, PC7 %d\n",
-           base, base + 15, (unsigned long)c, day[s / 86400 % 7], (unsigned long)(s / 3600 % 24),
-           (unsigned long)(s / 60 % 60), (unsigned long)(s % 60), ctrl, pc7);
-    printf("  system 8253: counter 0 mode %u n %lu, 1 mode %u n %lu, 2 mode %u n %lu; watchdog %s, /RTL pulled %lu times\n",
-           mode[0], (unsigned long)n[0], mode[1], (unsigned long)n[1], mode[2], (unsigned long)n[2],
-           watchdog ? "on" : "off", (unsigned long)rtl_count);
+    sh_head("RTC-1", "%02Xh-%02Xh", base, base + 15);
+    sh_line("time", "%s %02lu:%02lu:%02lu (a week from Monday)", day[s / 86400 % 7], (unsigned long)(s / 3600 % 24),
+            (unsigned long)(s / 60 % 60), (unsigned long)(s % 60));
+    sh_line("watchdog", "%s, /RTL pulled %lu times", watchdog ? "on" : "off", (unsigned long)rtl_count);
+    if (sh_detail()) {
+        sh_line("counter", "%05lXh, 8255 CW %02X, PC7 %d", (unsigned long)c, ctrl, pc7);
+        sh_line("8253", "counter 0 mode %u n %lu, 1 mode %u n %lu, 2 mode %u n %lu", mode[0], (unsigned long)n[0],
+                mode[1], (unsigned long)n[1], mode[2], (unsigned long)n[2]);
+    }
 }

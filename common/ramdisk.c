@@ -18,6 +18,7 @@
 #include "config.h"
 #include "ramdisk.h"
 #include "sdhealth.h"
+#include "shell.h"
 
 #define SECTION "card.zrd"
 #define BLK_SHIFT 12
@@ -403,27 +404,37 @@ bool ramdisk_init(void) {
     return true;
 }
 
+bool ramdisk_on(void) {
+    return on;
+}
+
+uint8_t ramdisk_base(void) {
+    return base;
+}
+
 void ramdisk_print(void) {
-    if (!on) {
-        printf("RAM disk: off\n");
-        return;
-    }
+    if (!on) return;
     int used = 0, dirty = 0;
     for (int s = 0; s < SLOTS; s++) {
         if (slot_blk[s] >= 0) used++;
         if (slot_blk[s] >= 0 && slot_gen[s] != slot_saved[s]) dirty++;
     }
-    printf("%s on %02Xh: %s%s, address %06lX, cache %d/%d blocks (%d changed)\n", zrmd ? "ZRMD-1" : "ZRD-1V", base,
-           path_, away ? " (SD card lent)" : "", (unsigned long)addr, used, SLOTS, dirty);
-    printf("  %lu reads, %lu writes, %lu misses (Z80 waited %lu us in all, at most %lu us), %lu loads (%lu ahead, "
-           "max %lu us), %lu written back\n", (unsigned long)reads, (unsigned long)writes, (unsigned long)misses,
-           (unsigned long)stall_us_total, (unsigned long)stall_us_max, (unsigned long)loads,
-           (unsigned long)ahead_loads, (unsigned long)load_us_max, (unsigned long)writebacks);
-    printf("  misses: %lu still in the read-ahead queue, %lu loaded before and evicted, %lu never loaded; "
-           "longest main loop pass %lu us\n", (unsigned long)miss_queued, (unsigned long)miss_evicted,
-           (unsigned long)miss_cold, (unsigned long)poll_gap_max);
+    sh_head(zrmd ? "ZRMD-1" : "ZRD-1V", "%02Xh-%02Xh, emulated", base, base + 3);
+    sh_line("image", "%s%s", sh_path(path_), away ? ", the SD card is on the PC" : "");
+    if (dirty) sh_line("cache", "%d of %d blocks, %d changed (not on the SD card yet)", used, SLOTS, dirty);
+    else sh_line("cache", "%d of %d blocks, nothing to write", used, SLOTS);
+    sh_line("Z80", "%lu reads, %lu writes, waited %lu times (%lu ms in all)", (unsigned long)reads,
+            (unsigned long)writes, (unsigned long)misses, (unsigned long)(stall_us_total / 1000));
     if (load_errors || write_errors) {
-        printf("  SD card errors: %lu reads, %lu writes failed, the last FatFs %d\n", (unsigned long)load_errors,
-               (unsigned long)write_errors, last_error);
+        sh_line("errors", "%s%lu reads, %lu writes failed, the last FatFs %d%s", sh_red(), (unsigned long)load_errors,
+                (unsigned long)write_errors, last_error, sh_off());
+    }
+    if (sh_detail()) {
+        sh_line("address", "%06lX (registers 61h-63h)", (unsigned long)addr);
+        sh_line("loads", "%lu (%lu ahead, max %lu us), %lu written back", (unsigned long)loads,
+                (unsigned long)ahead_loads, (unsigned long)load_us_max, (unsigned long)writebacks);
+        sh_line("misses", "%lu queued, %lu evicted, %lu never loaded; the longest wait %lu us", (unsigned long)miss_queued,
+                (unsigned long)miss_evicted, (unsigned long)miss_cold, (unsigned long)stall_us_max);
+        sh_line("main loop", "the longest pass %lu us", (unsigned long)poll_gap_max);
     }
 }

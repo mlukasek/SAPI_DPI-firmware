@@ -10,6 +10,7 @@
 #include "ff.h"
 #include "ini.h"
 #include "config.h"
+#include "shell.h"
 
 #define OLD_SECRET  "0:/DPI.INI"            // step 12 kept the Wi-Fi password here
 #define LOG_OLD     "0:/DPI/LOG.OLD"
@@ -247,13 +248,14 @@ bool config_load(bool sd) {
 void config_print(void) {
     const dpi_config_t *c = &dpi_config;
     FILINFO fi;
-    printf("%s\n", have_sd ? CONFIG_PATH : "no SD card: defaults");
-    printf("  [bus]  dram=%u\n", c->dram);
-    printf("  [repo] enable=%u port=%02Xh\n", c->repo_enable, c->repo_port);
-    printf("  [net]  relay=%s:%u transport=%s tcp_default=%u.%u.%u.%u:%u\n", c->relay_host, c->relay_port,
-           c->relay_ws ? "ws" : "tcp", c->tcp_ip[0], c->tcp_ip[1], c->tcp_ip[2], c->tcp_ip[3], c->tcp_port);
-    printf("  /DPI/SECRET.INI: %s", have_sd && f_stat(SECRET_INI, &fi) == FR_OK ? "present" : "missing");
-    printf(", old /DPI.INI: %s\n", have_sd && f_stat(OLD_SECRET, &fi) == FR_OK ? "still there" : "gone");
+    sh_head("configuration", "%s", have_sd ? CONFIG_PATH + 2 : "no SD card: the defaults");
+    sh_line("[bus]", "dram=%u", c->dram);
+    sh_line("[repo]", "enable=%u port=%02Xh", c->repo_enable, c->repo_port);
+    sh_line("[net]", "relay=%s:%u transport=%s tcp_default=%u.%u.%u.%u:%u", c->relay_host, c->relay_port,
+            c->relay_ws ? "ws" : "tcp", c->tcp_ip[0], c->tcp_ip[1], c->tcp_ip[2], c->tcp_ip[3], c->tcp_port);
+    sh_line("secrets", "/DPI/SECRET.INI %s%s", have_sd && f_stat(SECRET_INI, &fi) == FR_OK ? "present" : "missing",
+            have_sd && f_stat(OLD_SECRET, &fi) == FR_OK ? ", the old /DPI.INI still there" : "");
+    sh_hint("  'config file' shows DPI.INI, 'config log' the log; the cards: 'cards'");
 }
 
 // ---- Repository API: GETCONFIG 92h, SETCONFIG 99h (MZPico extensions), called by repo_fs on core 0 ----

@@ -1,6 +1,7 @@
 // Command shell of the DPI console (shell.h): command table, help, two modes, line editing, colours.
 // Replaces common/console.c (2026-10-16).
 
+#include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
 #include <strings.h>
@@ -12,7 +13,8 @@
 #define HIST_LEN 160
 #define ARGV_MAX 16
 #define CANDS_MAX 40
-#define HELP_COL 30         // help text after the syntax; lines up to 80 characters
+#define HELP_COL 32         // the help column at most here (just after the longest name); lines up to 80 characters
+
 
 static const sh_cmd_t *user_cmds;
 static size_t n_user_cmds;
@@ -39,7 +41,7 @@ static const char *col(const char *c) {
     return color ? c : "";
 }
 const char *sh_bold(void)  { return col("\x1b[1m"); }
-const char *sh_dim(void)   { return col("\x1b[90m"); }
+const char *sh_dim(void)   { return col("\x1b[38;5;247m"); }   // grey that reads on black (90 was too dark)
 const char *sh_red(void)   { return col("\x1b[31m"); }
 const char *sh_green(void) { return col("\x1b[32m"); }
 const char *sh_cyan(void)  { return col("\x1b[36m"); }
@@ -58,6 +60,46 @@ bool sh_is(const char *arg, const char *word) {
 
 bool shell_key_pressed(void) {
     return getchar_timeout_us(0) != PICO_ERROR_TIMEOUT;
+}
+
+// ---- the look of the outputs: a heading, then "  label      value" lines ----
+
+void sh_head(const char *name, const char *fmt, ...) {
+    printf("%s%s%s", sh_bold(), name, sh_off());
+    if (fmt && fmt[0]) {
+        printf(" ");
+        va_list ap;
+        va_start(ap, fmt);
+        vprintf(fmt, ap);
+        va_end(ap);
+    }
+    printf("\n");
+}
+
+void sh_line(const char *label, const char *fmt, ...) {
+    printf("  %-*s ", SH_LABEL, label);
+    va_list ap;
+    va_start(ap, fmt);
+    vprintf(fmt, ap);
+    va_end(ap);
+    printf("\n");
+}
+
+void sh_hint(const char *fmt, ...) {
+    printf("%s", sh_dim());
+    va_list ap;
+    va_start(ap, fmt);
+    vprintf(fmt, ap);
+    va_end(ap);
+    printf("%s\n", sh_off());
+}
+
+const char *sh_path(const char *p) {
+    return p && p[0] && p[1] == ':' ? p + 2 : (p ? p : "");
+}
+
+bool sh_detail(void) {
+    return expert;
 }
 
 // ---- built-in commands ----
@@ -219,14 +261,26 @@ static int tokenize(char *s, char **argv, int max) {
 
 // ---- help ----
 
+// a list: "  name args   help", the help column just after the longest name (at most HELP_COL)
+static int help_col;
+
+static int entry_w(const char *left1, const char *left2) {
+    return 2 + (int)strlen(left1) + (left2[0] ? 1 + (int)strlen(left2) : 0);
+}
+
+static void col_fit(const char *left1, const char *left2) {     // call for every entry, then print them
+    int w = entry_w(left1, left2) + 3;
+    if (w > help_col) help_col = w < HELP_COL ? w : HELP_COL;
+}
+
 static void print_entry(const char *left1, const char *left2, const char *help) {
-    int w = printf("  %s%s%s%s%s", sh_bold(), left1, sh_off(), left2[0] ? " " : "", left2) -
-            (int)(strlen(sh_bold()) + strlen(sh_off()));
-    if (w > HELP_COL - 1) {
+    int w = entry_w(left1, left2);
+    printf("  %s%s%s%s%s", sh_bold(), left1, sh_off(), left2[0] ? " " : "", left2);
+    if (w > help_col - 2) {                     // too long: the help on the next line
         printf("\n");
         w = 0;
     }
-    printf("%*s%s%s%s\n", HELP_COL - w, "", sh_dim(), help, sh_off());
+    printf("%*s%s\n", help_col - w, "", help);
 }
 
 static void print_cmd(const sh_cmd_t *c) {
@@ -258,6 +312,10 @@ static bool group_shown(const sh_group_t *g, bool user_only) {
 }
 
 static void help_groups(void) {
+    help_col = 0;
+    for (size_t i = 0; i < n_groups(); i++) {
+        if (group_shown(group_at(i), !expert)) col_fit(group_at(i)->name, "");
+    }
     printf("Commands:\n");
     for (size_t i = 0; i < n_groups(); i++) {
         if (group_shown(group_at(i), true)) print_entry(group_at(i)->name, "", group_at(i)->help);
@@ -304,6 +362,11 @@ static void help_for(char **tok, int n) {
     } else if (n == 1) {
         const sh_group_t *g = group(tok[0], strlen(tok[0]));
         if (g) printf("%s\n", g->help);
+    }
+    help_col = 0;
+    for (size_t i = 0; i < n_cmds(); i++) {
+        const sh_cmd_t *c = cmd_at(i);
+        if (listed(c) && under(c, tok, n)) col_fit(c->path, c->args ? c->args : "");
     }
     for (size_t i = 0; i < n_cmds(); i++) {
         const sh_cmd_t *c = cmd_at(i);
@@ -495,6 +558,13 @@ static void collect(void) {
 static void key_help(void) {                    // '?': what fits here
     printf("?\n");
     collect();
+    help_col = 0;
+    for (int i = 0; i < n_cands; i++) {
+        char w[24];
+        snprintf(w, sizeof(w), "%.*s", (int)cands[i].n, cands[i].w);
+        col_fit(w, "");
+    }
+    if (cand_exact && !cand_partial[0]) col_fit(cand_exact->args ? cand_exact->args : "<Enter>", "");
     for (int i = 0; i < n_cands; i++) {
         char w[24];
         snprintf(w, sizeof(w), "%.*s", (int)cands[i].n, cands[i].w);

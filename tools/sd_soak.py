@@ -33,11 +33,13 @@ for r in range(1, a.rounds + 1):
     x = run(['tools/xmodem_send.py', a.file, a.name, '--port', 'COM18'], timeout=600)
     st = run(['tools/cpm_run.py', '--port', 'COM18', 'STAT ' + a.name])
     sd = run(['tools/dpi_console.py', '--port', 'COM14', 'sd', 'zrd'])
-    m = re.search(r'(\d+) errors, (\d+) recovery attempts, (\d+) recovered', sd)
+    # 'sd' since 2026-10-16: "errors     none" or "errors     3, 2 recovery attempts, 2 recovered"
+    m = re.search(r'errors\s+(?:none|(\d+), (\d+) recovery attempts, (\d+) recovered)', sd)
+    res = tuple(g or '0' for g in m.groups()) if m else None
     recs = re.search(r'(\d+)\s+\d+K\s+\d+\s+R/W A:' + re.escape(a.name.split('.')[0]), st)
     print(f'{time.time() - t0:6.0f} s  round {r}: xmodem {"ok" if "bytes" in x else "FAILED"}, '
-          f'{recs.group(1) if recs else "?"} records, SD {m.groups() if m else "?"}', flush=True)
-    if not m or m.group(1) != '0' or 'bytes' not in x:
+          f'{recs.group(1) if recs else "?"} records, SD {res if res else "?"}', flush=True)
+    if not res or res[0] != '0' or 'bytes' not in x:
         print(sd)
         break
 run(['tools/cpm_run.py', '--port', 'COM18', 'ERA ' + a.name])

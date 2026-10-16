@@ -21,6 +21,7 @@
 #include "config.h"
 #include "rpd1.h"
 #include "sdhealth.h"
+#include "shell.h"
 
 #define SECTION "card.rpd"
 #define TRACKS 77
@@ -584,21 +585,25 @@ bool rpd1_init(void) {
 }
 
 void rpd1_print(void) {
-    if (!on) {
-        printf("RPD-1: off\n");
-        return;
-    }
+    if (!on) return;
+    sh_head("RPD-1", "20h-25h, 3Ch-3Fh");
     for (int i = 0; i < DRIVES; i++) {
         drive_t *d = &drv[i];
-        printf("RPD-1 drive %c%s: %s%s, head on track %d, loaded %d%s\n", 'A' + i, i == sel ? " (selected)" : "",
-               d->open ? d->path : "empty", d->wp ? " (wp)" : "", d->track, d->loaded,
-               d->gen != d->saved ? ", changes not on the SD card yet" : "");
+        char label[12];
+        snprintf(label, sizeof(label), "drive %c", 'A' + i);
+        sh_line(label, "%s%s%s%s", d->open ? sh_path(d->path) : "empty", d->wp ? ", write protected" : "",
+                d->gen != d->saved ? ", changes not on the SD card yet" : "", i == sel ? " (selected)" : "");
     }
-    printf("  %lu ID marks, %lu sectors read, %lu written; %lu bytes skipped (Z80 late), %lu writes late (WF)\n",
-           (unsigned long)st_ids, (unsigned long)st_reads, (unsigned long)st_writes, (unsigned long)st_overruns,
-           (unsigned long)st_late);
-    printf("  %lu tracks loaded, %lu written back; the Z80 waited for a track %lu times (at most %lu us)\n",
-           (unsigned long)st_loads, (unsigned long)st_writebacks, (unsigned long)st_waits, (unsigned long)st_wait_max);
+    if (sh_detail()) {
+        sh_line("heads", "A on track %d (loaded %d), B on track %d (loaded %d)", drv[0].track, drv[0].loaded,
+                drv[1].track, drv[1].loaded);
+        sh_line("sectors", "%lu ID marks, %lu read, %lu written; %lu bytes skipped (Z80 late), %lu writes late",
+                (unsigned long)st_ids, (unsigned long)st_reads, (unsigned long)st_writes, (unsigned long)st_overruns,
+                (unsigned long)st_late);
+        sh_line("tracks", "%lu loaded, %lu written back; the Z80 waited %lu times (at most %lu us)",
+                (unsigned long)st_loads, (unsigned long)st_writebacks, (unsigned long)st_waits,
+                (unsigned long)st_wait_max);
+    }
 }
 
 static void save_drive(int i) {
@@ -633,7 +638,7 @@ void rpd1_command(char *args) {
         int i = dv ? (dv[0] | 0x20) - 'a' : -1;
         if (i < 0 || i >= DRIVES || dv[1] || (strcmp(cmd, "eject") && strcmp(cmd, "mount")) ||
             (!strcmp(cmd, "mount") && !(rest && *rest))) {
-            printf("usage: rpd [mount <A|B> <image> [wp] | eject <A|B> | flush]\n");
+            printf("usage: disk mount rpd <A|B> <image> [wp], disk eject rpd <A|B>, disk flush\n");
             return;
         }
         bool wp = false;

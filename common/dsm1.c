@@ -15,6 +15,7 @@
 #include "tcpser.h"
 #include "tape.h"
 #include "dsm1.h"
+#include "shell.h"
 
 #define SECTION "card.dsm"
 
@@ -254,6 +255,10 @@ static bool config_channel(chan_t *c, const char *base_key, const char *baud_key
             config_log("DPI.INI [" SECTION "] %s=usb: the USB serial port is taken (%s)", backend_key,
                        usb_taken ? "channel A" : usb_serial_owner());
         } else {
+            static char what[32];
+            snprintf(what, sizeof(what), "%s line %c, %02Xh", cassette_card ? "DSM-1" : "DSM-1V",
+                     c == &ch[0] ? 'A' : 'B', c->base);
+            usb_serial_describe(what);
             c->backend = BK_USB;
         }
     } else if (has && (!strncasecmp(v, "telnet:", 7) || !strncasecmp(v, "raw:", 4))) {
@@ -314,19 +319,37 @@ bool dsm1_init(void) {
     return true;
 }
 
+// what is on the other end of the line
+static void side(const chan_t *c, char *b, size_t n) {
+    if (c->backend == BK_USB) snprintf(b, n, "to the second USB COM port%s", connected(c) ? " (open)" : "");
+    else if (c->backend == BK_TCP) snprintf(b, n, "to %s port %u%s", c->telnet ? "telnet" : "TCP", c->tcp_port,
+                                            connected(c) ? " (connected)" : "");
+    else snprintf(b, n, "not connected");
+}
+
+bool dsm1_has_tape(void) {
+    return on && cassette_card;
+}
+
 void dsm1_print(void) {
-    if (!on) {
-        printf("DSM-1: off\n");
-        return;
-    }
+    if (!on) return;
+    const char *name = cassette_card ? "DSM-1" : "DSM-1V";
+    if (ch[1].on) sh_head(name, "%02Xh-%02Xh, %02Xh-%02Xh", ch[0].base, ch[0].base + 3, ch[1].base, ch[1].base + 3);
+    else sh_head(name, "%02Xh-%02Xh", ch[0].base, ch[0].base + 3);
     for (int i = 0; i < 2; i++) {
         chan_t *c = &ch[i];
         if (!c->on) continue;
-        printf("%s %c on %02Xh: %lu Bd %d%c%d, modem %02X, DR %d TBRE %d, DCD %s, PC side %s, sent %lu, received %lu\n",
-               cassette_card ? "DSM-1" : "DSM-1V", 'A' + i, c->base, (unsigned long)c->baud, c->word_bits,
-               c->no_parity ? 'N' : (c->even ? 'E' : 'O'), c->two_stop ? 2 : 1, c->modem_ctrl, c->dr, c->tbre,
-               dcd[i] ? "active" : "inactive", c->backend == BK_USB ? "USB" : c->backend == BK_TCP ? (c->telnet ? "telnet" : "raw TCP") : "none", (unsigned long)c->sent,
-               (unsigned long)c->received);
+        char label[12], s[64];
+        snprintf(label, sizeof(label), "line %c", 'A' + i);
+        side(c, s, sizeof(s));
+        sh_line(label, "%lu Bd %d%c%d %s, %lu B sent, %lu B received", (unsigned long)c->baud, c->word_bits,
+                c->no_parity ? 'N' : (c->even ? 'E' : 'O'), c->two_stop ? 2 : 1, s, (unsigned long)c->sent,
+                (unsigned long)c->received);
+        if (sh_detail()) {
+            snprintf(label, sizeof(label), "8250 %c", 'A' + i);
+            sh_line(label, "modem %02X, DR %d TBRE %d, DCD %s", c->modem_ctrl, c->dr, c->tbre,
+                    dcd[i] ? "active" : "inactive");
+        }
     }
 }
 
@@ -339,6 +362,7 @@ void dsm1_tape_command(char *args) {
         return;
     }
     if (!cmd) {
+        sh_head("DSM-1", "%02Xh-%02Xh, cassette", ch[0].base, ch[0].base + 3);
     } else if (!strcmp(cmd, "load") && rest && *rest) {
         bool wp = false;
         size_t n = strlen(rest);

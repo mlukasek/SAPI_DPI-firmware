@@ -9,6 +9,7 @@
 #include "lwip/netif.h"
 #include "ini.h"
 #include "wifi.h"
+#include "shell.h"
 
 #define RETRY_FAST_MS 2000              // the first 3 retries
 #define RETRY_SLOW_MS 60000             // then once a minute, for as long as it takes
@@ -138,28 +139,27 @@ const char *wifi_ip(void) {
 }
 
 void wifi_print_status(void) {
-    static const char *const names[] = {"init", "starting", "connecting", "connected", "disconnected", "error",
+    static const char *const names[] = {"starting", "starting", "connecting", "connected", "not connected", "error",
                                         "not supported"};
-    printf("wifi: %s", state <= WIFI_NOT_SUPPORTED ? names[state] : "?");
-    if (ssid[0]) printf(", SSID '%s'", ssid);
-    if (state == WIFI_NOT_SUPPORTED) {
-        printf("\n");
-        return;
-    }
+    const char *name = state <= WIFI_NOT_SUPPORTED ? names[state] : "?";
+    bool up = state == WIFI_CONNECTED;
+    sh_head("Wi-Fi", "%s%s%s", up ? sh_green() : (state >= WIFI_DISCONNECTED ? sh_red() : ""), name, sh_off());
+    if (state == WIFI_NOT_SUPPORTED) return;
+    sh_line("network", "%s", ssid[0] ? ssid : "none ([wifi] ssid in /DPI/SECRET.INI)");
     int link = cyw43_tcpip_link_status(&cyw43_state, CYW43_ITF_STA);
-    printf(", link %d", link);
-    if (retry) printf(", next attempt in %lld s", absolute_time_diff_us(get_absolute_time(), retry_at) / 1000000);
-    if (!time_reached(gone_until)) printf(" (test: access point gone)");
-    printf("\n");
     if (link == CYW43_LINK_UP) {
         struct netif *n = &cyw43_state.netif[CYW43_ITF_STA];
-        printf("IP %s", ip4addr_ntoa(netif_ip4_addr(n)));
-        printf("  mask %s", ip4addr_ntoa(netif_ip4_netmask(n)));
-        printf("  gateway %s", ip4addr_ntoa(netif_ip4_gw(n)));
+        sh_line("IP", "%s", ip4addr_ntoa(netif_ip4_addr(n)));
+        printf("  %-*s %s", SH_LABEL, "mask", ip4addr_ntoa(netif_ip4_netmask(n)));      // ip4addr_ntoa: one buffer
+        printf(", gateway %s\n", ip4addr_ntoa(netif_ip4_gw(n)));
         int32_t rssi = 0;
-        if (cyw43_wifi_get_rssi(&cyw43_state, &rssi) == 0) printf("  RSSI %ld dBm", (long)rssi);
-        printf("\n");
+        if (cyw43_wifi_get_rssi(&cyw43_state, &rssi) == 0) {
+            sh_line("signal", "%ld dBm (%s)", (long)rssi, rssi >= -60 ? "good" : rssi >= -75 ? "fair" : "weak");
+        }
     }
+    if (retry) sh_line("next try", "in %lld s", absolute_time_diff_us(get_absolute_time(), retry_at) / 1000000);
+    if (!time_reached(gone_until)) sh_line("test", "the access point is gone ('wifi drop')");
+    if (sh_detail()) sh_line("link", "%d (cyw43)", link);
 }
 
 static int scan_result(void *env, const cyw43_ev_scan_result_t *r) {

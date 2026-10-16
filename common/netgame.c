@@ -22,6 +22,7 @@
 #include "repo_fs.h"
 #include "wifi.h"
 #include "netgame.h"
+#include "shell.h"
 
 enum { S_NOLINK, S_READY, S_IN_ROOM, S_RUNNING, S_DESYNC, S_DROPPED, S_SPECTATOR };
 enum { E_BUILD = 6, E_ROOM = 7, E_NOROOM = 8, E_NOLINK = 9, E_PARAM = 10, E_FULL = 11 };
@@ -754,13 +755,19 @@ void netgame_config(const char *host, uint16_t port, bool websocket) {
 }
 
 void netgame_print(void) {
-    static const char *const names[] = {"nolink", "ready", "in room", "running", "desync", "dropped", "spectator"};
-    printf("NET: relay %s:%u (%s), link %u, state %s, code %s, slot %u of %u, %u bytes, members %u, ready %02X, "
-           "seed %u, avail %u, last error %u\n", relay_host, relay_port, relay_ws ? "WebSocket" : "TCP lines", link,
-           gstate <= S_SPECTATOR ? names[gstate] : "?", code[0] ? code : "-", slot, slots, nbytes, members, ready_mask,
-           seed, avail_frame(), last_error);
-    printf("  lines sent %lu, not sent (no room) %lu; commands A0-A9:", (unsigned long)sent_lines,
-           (unsigned long)send_fails);
-    for (int i = 0; i < 10; i++) printf(" %lu", (unsigned long)cmd_count[i]);
-    printf("\n");
+    static const char *const names[] = {"no connection", "connected to the relay", "in a room", "playing",
+                                        "desync", "dropped", "watching"};
+    sh_head("NET", "%s", gstate <= S_SPECTATOR ? names[gstate] : "?");
+    sh_line("relay", "%s:%u (%s)", relay_host, relay_port, relay_ws ? "WebSocket" : "TCP lines");
+    if (code[0]) {
+        sh_line("room", "%s, slot %u of %u, %u members, ready %02X", code, slot, slots, members, ready_mask);
+    }
+    if (last_error) sh_line("error", "%s%u%s (the last one)", sh_red(), last_error, sh_off());
+    sh_line("messages", "%lu sent, %lu not sent (no room)", (unsigned long)sent_lines, (unsigned long)send_fails);
+    if (sh_detail()) {
+        sh_line("frames", "%u bytes, seed %u, avail %u, link %u", nbytes, seed, avail_frame(), link);
+        printf("  %-*s", SH_LABEL, "A0h-A9h");
+        for (int i = 0; i < 10; i++) printf(" %lu", (unsigned long)cmd_count[i]);
+        printf("\n");
+    }
 }

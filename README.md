@@ -187,13 +187,14 @@ přehled. Výzva `DPI>` je běžný režim, po `expert` je `DPI#` a přibudou v�
 | `cards`, `ports` | emulované karty a jejich stav; mapa portů, i fyzické karty z `[bench]` |
 | `disk [list\|mount\|eject\|flush]` | disky PMD32-SD a diskety RPD-1: `disk mount pmd A CPM.PMD`, `disk eject rpd B` |
 | `tape [load\|new\|eject\|rewind\|wp]` | kazeta DSM-1 |
-| `ramdisk [flush]` | RAM disk: cache, čekání Z80, zápis změn na SD |
+| `ramdisk [flush\|save\|load\|verify\|stop]` | RAM disk: emulovaný (cache, zápis změn na SD); fyzická ZRD-1V jako bus master: záloha a nahrání (`.bin`, `.hex` na SD) |
 | `time [sync\|set\|rtc]` | systémový čas, NTP, hodiny RTC |
 | `wifi [scan\|connect]` | stav Wi-Fi, sítě v dosahu, nové připojení |
 | `net` | síťová hra NET: relay, spojení, místnost, odeslané a neodeslané zprávy, počty příkazů A0–A9 |
 | `sd [pc\|sapi]` | SD karta: chyby, hlášky ovladače; půjčit do PC jako USB disk, vrátit ([docs/funkce/sd.md](docs/funkce/sd.md)) |
 | `config [file\|log]` | konfigurace, obsah `DPI.INI`, log |
 | `sapi [reset]` | běží SAPI, reset přes /RTL |
+| `usb` | oba COM porty (k čemu je druhý, např. DSM-1 10h), SD karta jako USB disk |
 | `help`, `expert`, `user`, `color on\|off` | nápověda, vývojářské příkazy zapnout a vypnout, barvy |
 
 Po `expert`:
@@ -201,13 +202,13 @@ Po `expert`:
 | Příkaz | Co dělá |
 |---|---|
 | `repo <cmd> [p …]`, `repo dir\|list\|get\|put\|big\|in\|out\|fixture` | Repository API z konzole (testy) |
-| `bus pins\|stats\|counters\|loop\|log` | piny sběrnice, porty za 1 s, čítače rámce, časy hlavní smyčky, log portu BFh |
-| `bm [stop\|save\|load\|verify\|in\|out]` | fyzická ZRD-1V jako bus master: záloha a nahrání (`.bin`, `.hex` na SD), jeden cyklus |
+| `bus pins\|stats\|counters\|loop\|log\|in\|out` | piny sběrnice, porty za 1 s, čítače rámce, časy hlavní smyčky, log portu BFh, jeden cyklus bus masteru |
 | `sd spi\|reinit\|test\|probe\|stress` | SD karta: takt SPI, zotavení, zkoušky |
-| `usb [reconnect]` | USB: čítače druhého COM portu (SOF, uspání, DTR, bajty), nové vyjmenování |
+| `usb`, `usb reconnect` | navíc čítače druhého COM portu (SOF, uspání, DTR, bajty), nové vyjmenování |
 | `wifi drop <s>`, `net relay …`, `net get <host>` | zkouška ztráty Wi-Fi, jiná relay, HTTP GET přes TCP Repository |
 
-Stará jména (`pmd`, `rpd`, `zrd`, `sdcard`, `ngame`, `rtl`, `rdir`, `zrdsave`, `bmin`, `pins` …) fungují dál, jen je
+Výpisy mají jednotný vzhled: název karty s porty, pod ním popisek a hodnota. Po `expert` přibudou registry
+a čítače. Stará jména (`pmd`, `rpd`, `zrd`, `bm`, `sdcard`, `ngame`, `rtl`, `rdir`, `zrdsave`, `bmin`, `pins` …) fungují dál, jen je
 nápověda neukazuje.
 
 ## Struktura repozitáře

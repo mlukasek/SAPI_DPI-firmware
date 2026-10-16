@@ -10,6 +10,7 @@
 #include "sd_card.h"
 #include "repo_fs.h"
 #include "sdhealth.h"
+#include "shell.h"
 
 #define TRACKED 8
 #define MSGS 4
@@ -158,7 +159,7 @@ void sd_health_spi_mhz(float mhz) {
 }
 
 static void print_err(const char *what, const sd_err_t *e) {
-    printf("  %s: %lu.%03lu s after the start, %s, FatFs %u\n", what, (unsigned long)(e->ms / 1000),
+    printf("  %-*s %lu.%03lu s after the start, %s, FatFs %u\n", SH_LABEL, what, (unsigned long)(e->ms / 1000),
            (unsigned long)(e->ms % 1000), e->where, e->fr);
 }
 
@@ -173,24 +174,29 @@ bool sd_health_trouble(void) {
 void sd_health_print(void) {
     spi_t *s = card_spi();
     sd_card_t *sd = sd_get_by_num(0);
-    printf("SD card: SPI %lu Hz (set %lu Hz), status %02X, %lu errors, %lu recovery attempts, %lu recovered%s\n",
-           (unsigned long)(s ? spi_get_baudrate(s->hw_inst) : 0), (unsigned long)(s ? s->baud_rate : 0),
-           sd ? sd->state.m_Status : 0xFF, (unsigned long)errors, (unsigned long)attempts, (unsigned long)recoveries,
-           trouble ? ", IN TROUBLE" : "");
+    if (trouble) sh_line("state", "%sNOT ANSWERING%s (see below; 'sd reinit' after 'expert')", sh_red(), sh_off());
     if (errors) {
-        print_err("first error", &first);
-        print_err("last error", &last);
+        sh_line("errors", "%s%lu%s, %lu recovery attempts, %lu recovered", sh_red(), (unsigned long)errors, sh_off(),
+                (unsigned long)attempts, (unsigned long)recoveries);
+        print_err("first", &first);
+        print_err("last", &last);
+    } else {
+        sh_line("errors", "none");
     }
     if (last_restart_ms) {
-        printf("  last restart %lu.%03lu s after the start, took %lu us\n", (unsigned long)(last_restart_ms / 1000),
-               (unsigned long)(last_restart_ms % 1000), (unsigned long)last_restart_us);
+        sh_line("restart", "%lu.%03lu s after the start, took %lu us", (unsigned long)(last_restart_ms / 1000),
+                (unsigned long)(last_restart_ms % 1000), (unsigned long)last_restart_us);
     }
     for (uint8_t i = 0; i < msg_n; i++) {
         uint8_t k = (uint8_t)((msg_head + i) % MSGS);
-        printf("  driver %lu.%03lu s: %s\n", (unsigned long)(msgs[k].ms / 1000), (unsigned long)(msgs[k].ms % 1000),
-               msgs[k].text);
+        printf("  %-*s %lu.%03lu s: %s\n", SH_LABEL, i ? "" : "driver", (unsigned long)(msgs[k].ms / 1000),
+               (unsigned long)(msgs[k].ms % 1000), msgs[k].text);
     }
-    printf("  %u files kept open and repaired after a recovery\n", n_tracked);
+    if (sh_detail()) {
+        sh_line("SPI", "%lu Hz (set %lu Hz), status %02X", (unsigned long)(s ? spi_get_baudrate(s->hw_inst) : 0),
+                (unsigned long)(s ? s->baud_rate : 0), sd ? sd->state.m_Status : 0xFF);
+        sh_line("files", "%u kept open and repaired after a recovery", n_tracked);
+    }
 }
 
 // Console: what a stuck card answers. At 400 kHz: idle clocks, then CMD0 (GO_IDLE) and CMD12 (STOP_TRANSMISSION)
@@ -360,4 +366,73 @@ void sd_health_test(void) {
     }
     // no error reported here: the next module that uses its FIL meets the error, reports it and recovers at once,
     // as with a real failure
+}
+
+// ---- the volume for the console ----
+
+static void put_utf8(char *b, size_t n, size_t *k, uint16_t u) {
+    char t[3];
+    size_t m;
+    if (u < 0x80) {
+        t[0] = (char)u;
+        m = 1;
+    } else if (u < 0x800) {
+        t[0] = (char)(0xC0 | u >> 6);
+        t[1] = (char)(0x80 | (u & 0x3F));
+        m = 2;
+    } else {
+        t[0] = (char)(0xE0 | u >> 12);
+        t[1] = (char)(0x80 | ((u >> 6) & 0x3F));
+        t[2] = (char)(0x80 | (u & 0x3F));
+        m = 3;
+    }
+    if (*k + m < n) {
+        memcpy(b + *k, t, m);
+        *k += m;
+    }
+}
+
+// FF_USE_LABEL is 0 in the library, so the label entry is read from the first sectors of the root directory
+static void read_label(FATFS *fs, char *b, size_t n) {
+    static uint8_t sec[512];
+    b[0] = 0;
+    LBA_t lba = fs->fs_type >= FS_FAT32 ? fs->database + (LBA_t)(fs->dirbase - 2) * fs->csize : fs->dirbase;
+    for (int k = 0; k < 4; k++) {
+        if (disk_read(fs->pdrv, sec, lba + k, 1) != RES_OK) return;
+        for (int e = 0; e < 512; e += 32) {
+            const uint8_t *d = sec + e;
+            if (d[0] == 0) return;                                  // the end of the directory
+            size_t m = 0;
+            if (fs->fs_type == FS_EXFAT) {
+                if (d[0] != 0x83) continue;                         // volume label: UTF-16, up to 11 characters
+                for (int i = 0; i < d[1] && i < 11; i++) put_utf8(b, n, &m, (uint16_t)(d[2 + 2 * i] | d[3 + 2 * i] << 8));
+            } else {
+                if (d[0] == 0xE5 || d[11] != 0x08) continue;       // AM_VOL alone (long names are 0Fh)
+                for (int i = 0; i < 11 && m + 1 < n; i++) b[m++] = d[i] >= 0x20 && d[i] < 0x7F ? (char)d[i] : '?';
+                while (m && b[m - 1] == ' ') m--;
+            }
+            b[m] = 0;
+            return;
+        }
+    }
+}
+
+bool sd_volume(sd_volume_t *v, bool count_free) {
+    static const char *const types[] = {"?", "FAT12", "FAT16", "FAT32", "exFAT"};
+    sd_card_t *sd = sd_get_by_num(0);
+    FATFS *fs = sd ? &sd->state.fatfs : NULL;
+    if (!fs || !fs->fs_type || trouble) return false;
+    v->type = types[fs->fs_type <= FS_EXFAT ? fs->fs_type : 0];
+    uint64_t cluster = (uint64_t)fs->csize * 512u;
+    v->size = (uint64_t)(fs->n_fatent - 2) * cluster;
+    v->free = UINT64_MAX;
+    DWORD fre = fs->free_clst;
+    FATFS *f2;
+    // exFAT and FAT12/16 count fast (a bitmap, a small FAT); FAT32 without FSINFO reads the whole FAT
+    if (fre > fs->n_fatent - 2 && (count_free || fs->fs_type != FS_FAT32) && f_getfree("0:", &fre, &f2) != FR_OK) {
+        fre = 0xFFFFFFFF;
+    }
+    if (fre <= fs->n_fatent - 2) v->free = (uint64_t)fre * cluster;
+    read_label(fs, v->label, sizeof(v->label));
+    return true;
 }

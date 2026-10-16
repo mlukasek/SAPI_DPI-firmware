@@ -25,23 +25,25 @@ Rámec `devio` má D0–D7 a RDY v PIO a jádro 1 odpovídá Z80 na portech emul
 
 ## Konzole
 
-Příkazy `bm` jsou vývojářské, napřed `expert`.
+Od 2026-10-16 patří záloha a nahrání do skupiny `ramdisk` (běžný režim), jeden cyklus bus masteru do `bus`
+(po `expert`). Stará jména `bm …`, `zrdsave`, `zrdload`, `zrdverify`, `bmin`, `bmout` fungují dál.
+Když DPI na stejných portech emuluje RAM disk, `ramdisk save|load|verify` odmítne (emulace je na SD už sama).
 
 | Příkaz | Co dělá |
 |---|---|
-| `bm [stop]` | port, registry, jak je nechal Z80, poslední relace (časy), běžící úloha a výsledek poslední |
-| `bm save [soubor] [addr len]` | RAM disk → SD; `.hex` = Intel HEX, jinak binárně. Bez jména `/ZRMD/ZRDnnn.BIN` (první volné číslo) |
-| `bm load <soubor> [addr]` | SD → RAM disk, každé 4 KB přečtené zpět a porovnané. U `.hex` se `addr` přičte k adresám záznamů |
-| `bm verify <soubor> [addr]` | jen porovnání: počet rozdílných bajtů a první z nich |
+| `ramdisk`, `ramdisk stop` | běžící úloha a výsledek poslední, přístupy Z80; po `expert` i registry, jak je nechal Z80, a časy poslední relace |
+| `ramdisk save [soubor] [addr len]` | RAM disk → SD; `.hex` = Intel HEX, jinak binárně. Bez jména `/ZRMD/ZRDnnn.BIN` (první volné číslo) |
+| `ramdisk load <soubor> [addr]` | SD → RAM disk, každé 4 KB přečtené zpět a porovnané. U `.hex` se `addr` přičte k adresám záznamů |
+| `ramdisk verify <soubor> [addr]` | jen porovnání: počet rozdílných bajtů a první z nich |
 | `zrddump`, `zrdput`, `echo off` | řádkový protokol pro `tools/zrd.py` |
-| `bm in <port>`, `bm out <port> <hodnota>` | jeden cyklus bus masteru (hex), třeba stav fyzické DSM-1V |
+| `bus in <port>`, `bus out <port> <hodnota>` (po `expert`) | jeden cyklus bus masteru (hex), třeba stav fyzické DSM-1V |
 
 Port karty: `[bus] zrd_port=60h` v `DPI.INI` (výchozí 60h).
 
 ## Do PC a zpět
 
-- **Nejrychleji přes SD kartu:** `bm save /ZRMD/X.HEX`, `sd pc` (karta je v PC jako USB disk), zkopírovat,
-  `sd sapi`. Opačně soubor na kartu a `bm load`.
+- **Nejrychleji přes SD kartu:** `ramdisk save /ZRMD/X.HEX`, `sd pc` (karta je v PC jako USB disk), zkopírovat,
+  `sd sapi`. Opačně soubor na kartu a `ramdisk load`.
 - **Po konzoli** (bez SD): `python tools/zrd.py dump X.bin` nebo `X.hex`, `python tools/zrd.py load X.bin` nebo
   `X.hex` (`--addr`, `--len` hex). Asi 53 KB/s čtení a 33 KB/s zápis s ověřením.
 
@@ -49,12 +51,12 @@ Port karty: `[bus] zrd_port=60h` v `DPI.INI` (výchozí 60h).
 
 | Zkouška | Výsledek |
 |---|---|
-| `bm in 10`, `bm in 11` při běžícím `devio` | F0h (DCD neaktivní, COM17 zavřený), 7Fh |
+| `bus in 10`, `bus in 11` při běžícím `devio` | F0h (DCD neaktivní, COM17 zavřený), 7Fh |
 | relace 4 KB | /HOLD → /HLDA 0,4–1,2 µs, sběrnice držená 4,05 ms, uvolnění 0,3–0,4 µs |
-| `bm verify` proti původnímu obrazu `SAPI_CPM_Martin_2019-10-07.bin` | systém 0000–7FFFh shodný, rozdíly od adresáře 81C1h (soubory přidané od nahrání) |
-| `bm save /ZRMD/DPIBM.BIN` (4 MB) | 6,7 s, CRC32 9621B625 |
-| `bm save /ZRMD/DPIBM.HEX` (4 MB) | 11,7 s, 10 093 645 B, stejný CRC32; formát jako obraz autora (64× záznam 04, 131 072 × 32 B, CRLF) |
-| `bm verify` proti BIN / HEX | 0 rozdílů, 7,3 s / 13,2 s |
+| `ramdisk verify` proti původnímu obrazu `SAPI_CPM_Martin_2019-10-07.bin` | systém 0000–7FFFh shodný, rozdíly od adresáře 81C1h (soubory přidané od nahrání) |
+| `ramdisk save /ZRMD/DPIBM.BIN` (4 MB) | 6,7 s, CRC32 9621B625 |
+| `ramdisk save /ZRMD/DPIBM.HEX` (4 MB) | 11,7 s, 10 093 645 B, stejný CRC32; formát jako obraz autora (64× záznam 04, 131 072 × 32 B, CRLF) |
+| `ramdisk verify` proti BIN / HEX | 0 rozdílů, 7,3 s / 13,2 s |
 | zápis 4 KB na 3FE000h, ověření, vrácení | 4081 bajtů jinak, pak vráceno; celý disk znovu shodný se zálohou |
-| `bm load DPIBM.HEX` (4 MB, stejný obsah) | 19,1 s se zpětným čtením; CP/M dál běží |
+| `ramdisk load DPIBM.HEX` (4 MB, stejný obsah) | 19,1 s se zpětným čtením; CP/M dál běží |
 | `tools/zrd.py dump` 64 KB do BIN a HEX, `load` HEX | 53 KB/s, 33 KB/s, 0 opakování |

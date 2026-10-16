@@ -12,6 +12,7 @@
 #include "usb.h"
 #include "tcpser.h"
 #include "dsp1.h"
+#include "shell.h"
 
 #define SECTION "card.dsp"
 
@@ -213,8 +214,12 @@ static void config_backend(chan_t *c, const char *key) {
     c->backend = BK_NONE;
     if (!config_get(SECTION, key, v, sizeof(v)) || !v[0] || !strcasecmp(v, "none")) return;
     if (!strcasecmp(v, "usb")) {
-        if (usb_serial_claim("DSP-1")) c->backend = BK_USB;
-        else config_log("DPI.INI [" SECTION "] %s=usb: the USB serial port is taken (%s)", key, usb_serial_owner());
+        if (usb_serial_claim("DSP-1")) {
+            static char what[24];
+            snprintf(what, sizeof(what), "DSP-1 %s, %02Xh", c->name, c->port);
+            usb_serial_describe(what);
+            c->backend = BK_USB;
+        } else config_log("DPI.INI [" SECTION "] %s=usb: the USB serial port is taken (%s)", key, usb_serial_owner());
         return;
     }
     uint32_t n;
@@ -270,17 +275,24 @@ bool dsp1_init(void) {
 }
 
 void dsp1_print(void) {
-    if (!on) {
-        printf("DSP-1: off\n");
-        return;
-    }
+    if (!on) return;
+    uint8_t first = ch[0].on ? ch[0].port : ch[1].port;
+    if (ch[1].on && ch[1].port < first) first = ch[1].port;
+    sh_head("DSP-1", "%02Xh-%02Xh", first, mask_port ? mask_port : first + 3);
     for (int i = 0; i < 2; i++) {
         chan_t *c = &ch[i];
         if (!c->on) continue;
-        printf("DSP-1 %s on %02Xh: mode %02X command %02X, %s, PC side %s%s, sent %lu, received %lu\n", c->name,
-               c->port, c->mode, c->cmd, cts[i] ? "CTS ready" : "CTS not ready",
-               c->backend == BK_USB ? "USB" : c->backend == BK_TCP ? (c->telnet ? "telnet" : "raw TCP") : "none",
-               connected(c) ? " (connected)" : "", (unsigned long)c->sent, (unsigned long)c->received);
+        char label[12], s[48];
+        snprintf(label, sizeof(label), "%s %02Xh", c->name, c->port);
+        if (c->backend == BK_USB) snprintf(s, sizeof(s), "to the second USB COM port%s", connected(c) ? " (open)" : "");
+        else if (c->backend == BK_TCP) snprintf(s, sizeof(s), "to %s port %u%s", c->telnet ? "telnet" : "TCP", c->tcp_port,
+                                                connected(c) ? " (connected)" : "");
+        else snprintf(s, sizeof(s), "not connected");
+        sh_line(label, "%s, %lu B sent, %lu B received", s, (unsigned long)c->sent, (unsigned long)c->received);
+        if (sh_detail()) {
+            snprintf(label, sizeof(label), "%s 8251", c->name);
+            sh_line(label, "mode %02X, command %02X, %s", c->mode, c->cmd, cts[i] ? "CTS ready" : "CTS not ready");
+        }
     }
-    if (mask_port) printf("  interrupt mask on %02Xh: %X (INT0 not emulated)\n", mask_port, mask);
+    if (mask_port && sh_detail()) sh_line("mask", "%02Xh: %X (INT0 not emulated)", mask_port, mask);
 }

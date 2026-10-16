@@ -22,6 +22,9 @@ bool ramdisk_init(void);
 void ramdisk_poll(void);                // main loop: misses, read-ahead, write-back
 void ramdisk_reset(void);               // SAPI reset
 void ramdisk_print(void);
+bool ramdisk_on(void);                  // the RAM disk is emulated
+uint8_t ramdisk_base(void);             // its first port
+
 void ramdisk_flush(void);               // all changed blocks to the SD card now
 void ramdisk_sd_leaving(void);
 void ramdisk_sd_back(void);

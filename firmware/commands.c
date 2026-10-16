@@ -503,9 +503,28 @@ static void print_sd_short(void) {
     else printf("%sOK%s", sh_green(), sh_off());
 }
 
+static void print_gb(uint64_t b) {             // 29.7 GB (GB = 2^30 B, as Windows counts), small ones in MB
+    if (b >= (1ull << 30)) printf("%lu.%lu GB", (unsigned long)(b >> 30), (unsigned long)((b % (1ull << 30)) * 10 >> 30));
+    else printf("%lu MB", (unsigned long)(b >> 20));
+}
+
+// "SAPI_SD", exFAT, 29.7 GB, 27.1 GB free
+static void print_volume(bool count_free) {
+    sd_volume_t v;
+    if (!sd_mounted || usb_disk_state() == USB_DISK_PC || !sd_volume(&v, count_free)) return;
+    if (v.label[0]) printf("\"%s\", ", v.label);
+    printf("%s, ", v.type);
+    print_gb(v.size);
+    if (v.free != UINT64_MAX) {
+        printf(", ");
+        print_gb(v.free);
+        printf(" free");
+    }
+}
+
 static void print_wifi_short(void) {
     uint8_t st = wifi_state();
-    if (wifi_ip()[0]) printf("%s%s%s ('%s')", sh_green(), wifi_ip(), sh_off(), wifi_ssid());
+    if (wifi_ip()[0]) printf("%s%s%s, %s", sh_green(), wifi_ip(), sh_off(), wifi_ssid());
     else if (st == WIFI_NOT_SUPPORTED) printf("none");
     else if (!wifi_ssid()[0]) printf("off (no [wifi] ssid)");
     else if (st == WIFI_ERROR || st == WIFI_DISCONNECTED) printf("%snot connected%s ('%s')", sh_red(), sh_off(), wifi_ssid());
@@ -526,30 +545,42 @@ static void banner(void) {
     print_wifi_short();
     printf("\ncards ");
     print_card_list(6);
-    printf("%sType help or ? for the commands.%s\n", sh_dim(), sh_off());
+    sh_hint("Type help or ? for the commands.");
 }
+
+#define LABEL(s) printf("  %-*s ", SH_LABEL, s)
 
 static void c_status(int argc, char **argv, char *raw) {
     (void)argc, (void)argv, (void)raw;
     uint32_t up = to_ms_since_boot(get_absolute_time()) / 1000;
-    printf("%sDPI-1L%s firmware v%d.%d, up %lu h %02lu min %02lu s\n", sh_bold(), sh_off(), DPI_VERSION_MAJOR,
-           DPI_VERSION_MINOR, (unsigned long)(up / 3600), (unsigned long)(up / 60 % 60), (unsigned long)(up % 60));
-    printf("  SAPI      ");
+    sh_head("DPI-1L", "firmware v%d.%d, up %lu h %02lu min %02lu s", DPI_VERSION_MAJOR, DPI_VERSION_MINOR,
+            (unsigned long)(up / 3600), (unsigned long)(up / 60 % 60), (unsigned long)(up % 60));
+    LABEL("SAPI");
     print_sapi_short();
     uint32_t sec, us;
     systime_local(&sec, &us);
     int y, mo, d;
     systime_civil_from_days((int32_t)(sec / 86400), &y, &mo, &d);
-    printf("\n  time      %04d-%02d-%02d %02lu:%02lu:%02lu (%s)\n", y, mo, d, (unsigned long)(sec / 3600 % 24),
-           (unsigned long)(sec / 60 % 60), (unsigned long)(sec % 60), systime_source_name(systime_source()));
-    printf("  Wi-Fi     ");
+    printf("\n");
+    sh_line("time", "%04d-%02d-%02d %02lu:%02lu:%02lu (%s)", y, mo, d, (unsigned long)(sec / 3600 % 24),
+            (unsigned long)(sec / 60 % 60), (unsigned long)(sec % 60), systime_source_name(systime_source()));
+    LABEL("Wi-Fi");
     print_wifi_short();
-    printf("\n  SD card   ");
+    printf("\n");
+    LABEL("SD card");
     print_sd_short();
-    printf("\n  USB       %s\n", usb_serial_owner() ? "console + second COM port" : "console");
-    printf("  cards     ");
-    print_card_list(12);
-    printf("%s  details: cards, ports, disk, wifi, sd, net, time%s\n", sh_dim(), sh_off());
+    if (sd_mounted && usb_disk_state() != USB_DISK_PC && !sd_health_trouble()) {
+        printf(", ");
+        print_volume(false);
+    }
+    printf("\n");
+    LABEL("USB");
+    printf("console");
+    if (usb_serial_what()) printf(", %s (second COM port)", usb_serial_what());
+    printf("\n");
+    LABEL("cards");
+    print_card_list(2 + SH_LABEL + 1);
+    sh_hint("  details: cards, ports, disk, tape, ramdisk, wifi, sd, net, time, usb");
 }
 
 // ---- the commands of the table ----
@@ -565,7 +596,15 @@ static void c_status(int argc, char **argv, char *raw) {
         fn(b[0] ? b : NULL);                                                        \
     }
 
-static void c_cards(int argc, char **argv, char *raw) { UNUSED; cards_print(); }
+static void c_cards(int argc, char **argv, char *raw) {
+    UNUSED;
+    cards_print();
+    if (dpi_config.repo_enable) {
+        sh_head("Repository", "%02Xh-%02Xh", dpi_config.repo_port, dpi_config.repo_port + 1);
+        sh_line("for SAPI", "files on the SD card, time, Wi-Fi, TCP and DNS, NET (DPI.COM, games)");
+    }
+    if (!sh_detail()) sh_hint("'expert' adds the registers and counters of the cards");
+}
 static void c_ports(int argc, char **argv, char *raw) { UNUSED; devio_print_ports(); }
 
 // disk: PMD32-SD (pmd) and RPD-1 (rpd)
@@ -610,13 +649,25 @@ FORWARD(c_tape_eject, dsm1_tape_command, "eject")
 FORWARD(c_tape_rewind, dsm1_tape_command, "rewind")
 FORWARD(c_tape_wp, dsm1_tape_command, "wp")
 
+// ramdisk: the emulated one (an image on the SD card) and the real ZRD-1V in the rack (bus master: backup, load)
+static bool real_card_shadowed(void) {      // the emulation answers on the ports of the real card
+    return ramdisk_on() && ramdisk_base() == zrd_base();
+}
+static void ramdisk_show(void) {
+    ramdisk_print();
+    if (!real_card_shadowed() || zrdhw_busy() || sh_detail()) zrdhw_print();
+}
 static void c_ramdisk(int argc, char **argv, char *raw) {
     (void)raw;
     if (argc && sh_is(argv[0], "flush")) ramdisk_flush();       // the old 'zrd flush'
-    ramdisk_print();
+    ramdisk_show();
 }
 static void c_ramdisk_flush(int argc, char **argv, char *raw) {
     UNUSED;
+    if (!ramdisk_on()) {
+        printf("no emulated RAM disk (DPI.INI [card.zrd])\n");
+        return;
+    }
     ramdisk_flush();
     ramdisk_print();
 }
@@ -660,8 +711,14 @@ static void c_net_get(int argc, char **argv, char *raw) {
 // sd: the card for SAPI or for the PC, errors; the tests in expert mode
 static void c_sd(int argc, char **argv, char *raw) {
     UNUSED;
-    printf("SD card: %s\n", usb_disk_state() == USB_DISK_PC ? "on the PC (USB disk), 'sd sapi' takes it back"
-                                                              : "with SAPI, 'sd pc' lends it to the PC");
+    if (!sd_mounted) sh_head("SD card", "%snone%s (or it did not mount at the start)", sh_red(), sh_off());
+    else if (usb_disk_state() == USB_DISK_PC) sh_head("SD card", "on the PC as a USB disk ('sd sapi' takes it back)");
+    else sh_head("SD card", "with SAPI ('sd pc' lends it to the PC as a USB disk)");
+    if (sd_mounted && usb_disk_state() != USB_DISK_PC && !sd_health_trouble()) {
+        LABEL("volume");
+        print_volume(true);
+        printf("\n");
+    }
     sd_health_print();
 }
 static void sd_lend(bool pc) {
@@ -714,7 +771,7 @@ static void c_config_file(int argc, char **argv, char *raw) { UNUSED; config_pri
 static void c_config_log(int argc, char **argv, char *raw) { UNUSED; config_print_file(true); }
 static void c_sapi(int argc, char **argv, char *raw) {
     UNUSED;
-    printf("SAPI ");
+    printf("%sSAPI%s ", sh_bold(), sh_off());
     print_sapi_short();
     printf("\n");
 }
@@ -792,22 +849,28 @@ static void c_bus_counters(int argc, char **argv, char *raw) {
 static void c_bus_loop(int argc, char **argv, char *raw) { UNUSED; loop_print(); }
 static void c_bus_log(int argc, char **argv, char *raw) { (void)raw; cmd_log(argc ? argv[0] : NULL); }
 
-// bm: the real ZRD-1V as bus master (common/zrdhw keeps its old command names)
+// ramdisk save|load|verify|stop: the real ZRD-1V as bus master (common/zrdhw keeps its old command names)
 static void zrdhw(const char *cmd, int argc, char **argv) {
     zrdhw_command(cmd, argc > 0 ? argv[0] : NULL, argc > 1 ? argv[1] : NULL, argc > 2 ? argv[2] : NULL);
 }
-static void c_bm(int argc, char **argv, char *raw) { UNUSED; zrdhw("zrdhw", 0, NULL); }
-static void c_bm_stop(int argc, char **argv, char *raw) {
+static bool real_card_free(void) {
+    if (!real_card_shadowed()) return true;
+    printf("the RAM disk on %02Xh is emulated: its image is on the SD card already ('ramdisk flush' writes the\n"
+           "changes now). save, load and verify work with a real ZRD-1V in the rack (the emulation off in DPI.INI).\n",
+           ramdisk_base());
+    return false;
+}
+static void c_ramdisk_stop(int argc, char **argv, char *raw) {
     UNUSED;
     static char stop[] = "stop";
     char *a[] = {stop};
     zrdhw("zrdhw", 1, a);
 }
-static void c_bm_save(int argc, char **argv, char *raw) { (void)raw; zrdhw("zrdsave", argc, argv); }
-static void c_bm_load(int argc, char **argv, char *raw) { (void)raw; zrdhw("zrdload", argc, argv); }
-static void c_bm_verify(int argc, char **argv, char *raw) { (void)raw; zrdhw("zrdverify", argc, argv); }
-static void c_bm_in(int argc, char **argv, char *raw) { (void)raw; zrdhw("bmin", argc, argv); }
-static void c_bm_out(int argc, char **argv, char *raw) { (void)raw; zrdhw("bmout", argc, argv); }
+static void c_ramdisk_save(int argc, char **argv, char *raw) { (void)raw; if (real_card_free()) zrdhw("zrdsave", argc, argv); }
+static void c_ramdisk_load(int argc, char **argv, char *raw) { (void)raw; if (real_card_free()) zrdhw("zrdload", argc, argv); }
+static void c_ramdisk_verify(int argc, char **argv, char *raw) { (void)raw; if (real_card_free()) zrdhw("zrdverify", argc, argv); }
+static void c_bus_in(int argc, char **argv, char *raw) { (void)raw; zrdhw("bmin", argc, argv); }
+static void c_bus_out(int argc, char **argv, char *raw) { (void)raw; zrdhw("bmout", argc, argv); }
 // the old names: zrdhw [stop], zrdsave, zrdload, zrdverify, bmin, bmout; zrddump and zrdput for tools/zrd.py
 static void c_zrdhw(int argc, char **argv, char *raw) { (void)raw; zrdhw("zrdhw", argc, argv); }
 static void c_zrddump(int argc, char **argv, char *raw) { (void)raw; zrdhw("zrddump", argc, argv); }
@@ -839,8 +902,14 @@ static const sh_cmd_t cmds[] = {
     {"tape rewind", NULL, "back to the start", U, c_tape_rewind, NULL},
     {"tape wp", "on|off", "write protection", U, c_tape_wp, NULL},
 
-    {"ramdisk", NULL, "RAM disk ZRD-1V / ZRMD-1: image, cache, Z80 wait", U, c_ramdisk, NULL},
-    {"ramdisk flush", NULL, "changed blocks to the SD card now", U, c_ramdisk_flush, NULL},
+    {"ramdisk", NULL, "RAM disk: the emulated one, the real card and its job", U, c_ramdisk, NULL},
+    {"ramdisk flush", NULL, "emulated: changed blocks to the SD card now", U, c_ramdisk_flush, NULL},
+    {"ramdisk save", "[file] [addr len]", "real card: back up to the SD card (.bin, .hex)", U, c_ramdisk_save,
+     "ramdisk save ZRMD/BACKUP.BIN"},
+    {"ramdisk load", "<file> [addr]", "real card: load a file from the SD card", U, c_ramdisk_load,
+     "ramdisk load ZRMD/BACKUP.BIN"},
+    {"ramdisk verify", "<file> [addr]", "real card: compare with a file", U, c_ramdisk_verify, NULL},
+    {"ramdisk stop", NULL, "real card: stop the job running", U, c_ramdisk_stop, NULL},
     {"zrd", "[flush]", "= ramdisk", U | A, c_ramdisk, NULL},
 
     {"time", NULL, "system time, NTP, RTC card", U, c_time, NULL},
@@ -904,29 +973,30 @@ static const sh_cmd_t cmds[] = {
     {"bus counters", NULL, "framework counters (core 1, watchdog)", E, c_bus_counters, NULL},
     {"bus loop", NULL, "the longest parts of the main loop", E, c_bus_loop, NULL},
     {"bus log", "[clear]", "what the Z80 wrote to port BFh", E, c_bus_log, NULL},
+    {"bus in", "<port>", "one bus master read (hex)", E, c_bus_in, "bus in 60"},
+    {"bus out", "<port> <value>", "one bus master write (hex)", E, c_bus_out, "bus out 61 00"},
     {"pins", NULL, "= bus pins", E | A, c_bus_pins, NULL},
     {"stats", NULL, "= bus stats", E | A, c_bus_stats, NULL},
     {"loop", NULL, "= bus loop", E | A, c_bus_loop, NULL},
     {"log", "[clear]", "= bus log", E | A, c_bus_log, NULL},
 
-    {"bm", NULL, "the real ZRD-1V as bus master: the job running", E, c_bm, NULL},
-    {"bm stop", NULL, "stop the job", E, c_bm_stop, NULL},
-    {"bm save", "[file] [addr len]", "RAM disk to the SD card (.bin, .hex)", E, c_bm_save,
-     "bm save ZRMD/BACKUP.BIN"},
-    {"bm load", "<file> [addr]", "the SD file into the RAM disk", E, c_bm_load, NULL},
-    {"bm verify", "<file> [addr]", "compare the RAM disk with the file", E, c_bm_verify, NULL},
-    {"bm in", "<port>", "one bus master read (hex)", E, c_bm_in, "bm in 60"},
-    {"bm out", "<port> <value>", "one bus master write (hex)", E, c_bm_out, NULL},
-    {"zrdhw", "[stop]", "= bm", E | A, c_zrdhw, NULL},
-    {"zrdsave", "[file] [addr len]", "= bm save", E | A, c_bm_save, NULL},
-    {"zrdload", "<file> [addr]", "= bm load", E | A, c_bm_load, NULL},
-    {"zrdverify", "<file> [addr]", "= bm verify", E | A, c_bm_verify, NULL},
-    {"bmin", "<port>", "= bm in", E | A, c_bm_in, NULL},
-    {"bmout", "<port> <value>", "= bm out", E | A, c_bm_out, NULL},
+    {"bm", NULL, "= ramdisk", U | A, c_ramdisk, NULL},
+    {"bm stop", NULL, "= ramdisk stop", U | A, c_ramdisk_stop, NULL},
+    {"bm save", "[file] [addr len]", "= ramdisk save", U | A, c_ramdisk_save, NULL},
+    {"bm load", "<file> [addr]", "= ramdisk load", U | A, c_ramdisk_load, NULL},
+    {"bm verify", "<file> [addr]", "= ramdisk verify", U | A, c_ramdisk_verify, NULL},
+    {"bm in", "<port>", "= bus in", E | A, c_bus_in, NULL},
+    {"bm out", "<port> <value>", "= bus out", E | A, c_bus_out, NULL},
+    {"zrdhw", "[stop]", "= ramdisk, ramdisk stop", U | A, c_zrdhw, NULL},
+    {"zrdsave", "[file] [addr len]", "= ramdisk save", U | A, c_ramdisk_save, NULL},
+    {"zrdload", "<file> [addr]", "= ramdisk load", U | A, c_ramdisk_load, NULL},
+    {"zrdverify", "<file> [addr]", "= ramdisk verify", U | A, c_ramdisk_verify, NULL},
+    {"bmin", "<port>", "= bus in", E | A, c_bus_in, NULL},
+    {"bmout", "<port> <value>", "= bus out", E | A, c_bus_out, NULL},
     {"zrddump", "<addr> <len>", "tools/zrd.py: RAM disk as hex lines", P, c_zrddump, NULL},
     {"zrdput", "<addr> <hex> <sum>", "tools/zrd.py: a piece into the RAM disk", P, c_zrdput, NULL},
 
-    {"usb", NULL, "USB: PC, SD disk, second COM port counters", E, c_usb, NULL},
+    {"usb", NULL, "USB: the two COM ports, the SD card as a USB disk", U, c_usb, NULL},
     {"usb reconnect", NULL, "a new enumeration (both COM ports blink)", E, c_usb_reconnect, NULL},
 };
 
@@ -936,17 +1006,16 @@ static const sh_group_t groups[] = {
     {"ports", "who answers on which port"},
     {"disk", "floppy drives: PMD32-SD, RPD-1 (images on the SD card)"},
     {"tape", "DSM-1 cassette (.DTP)"},
-    {"ramdisk", "RAM disk ZRD-1V / ZRMD-1 (image on the SD card)"},
+    {"ramdisk", "RAM disk: emulated (image on the SD card), the real card: backup"},
     {"time", "system time, NTP, RTC card"},
     {"wifi", "Wi-Fi state, access points"},
     {"net", "network game NET: relay, room"},
     {"sd", "SD card: errors, lend it to the PC"},
     {"config", "configuration: DPI.INI, LOG.TXT"},
     {"sapi", "SAPI: running, reset"},
+    {"usb", "USB: the two COM ports, the SD card as a USB disk"},
     {"repo", "Repository API as from the Z80, tests"},
-    {"bus", "bus pins, port counters, BFh log"},
-    {"bm", "the real ZRD-1V as bus master: backup, load"},
-    {"usb", "USB counters, a new enumeration"},
+    {"bus", "bus pins, port counters, BFh log, bus master cycles"},
 };
 
 void commands_init(bool sd_ok) {

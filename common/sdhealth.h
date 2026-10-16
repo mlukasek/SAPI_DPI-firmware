@@ -28,3 +28,11 @@ bool sd_health_trouble(void);                   // the card does not answer (a r
 void sd_health_probe(void);                     // console: the raw answers of the card (CMD0, CMD12)
 void sd_health_stress(unsigned seconds);         // console: random 4 KB writes and reads of /SDSTRESS.BIN
 void sd_health_test(void);                      // console test: a FatFs disk error in the tracked FILs
+
+// the mounted volume for the console: label, type, size, free space
+typedef struct {
+    char label[36];                             // UTF-8, "" = none
+    const char *type;                           // "FAT32", "exFAT", ...
+    uint64_t size, free;                        // bytes; free = UINT64_MAX: not known
+} sd_volume_t;
+bool sd_volume(sd_volume_t *v, bool count_free);    // count_free: count it when FatFs does not know it (FAT32: s)
