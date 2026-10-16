@@ -60,6 +60,16 @@ přes relay `ws://api.mzpico.com/net`.
   podle `SAPI-Bomberman/sapi/platform.asm` (CGA-1V, YM3812, 82C54, klávesnice), `uc_sapi.c` na B0h/B1h.
 - **C. Hraní** napříč platformami, pak na skutečném SAPI.
 
+**Stav 2026-10-16:**
+- A hotovo: SAPIemu 0.6.0 má kartu DPI-1L, dvě instance spolu hrají přes produkční relay.
+- B hotovo: `BOMBNET.COM` (z88dk, noční build: 2.4 špatně překládá `net_lockstep_poll`), nahrávky z PC dávají
+  na SAPI stejné hashe, při 4 MHz medián 46 ms na snímek (2 MHz nestačí, TURBO nutné).
+- C: **skutečné SAPI (host) × SAPIemu hraje**, i víc zápasů po sobě. Jednou desync (nezopakoval se, `mereni.md`).
+  Zbývá web mzpico.com (MZ-800) a další platformy.
+- Firmware cestou: opravy NET (`mereni.md` 2026-10-16), **SD karta dvakrát selhala** → úkol níže.
+- **Další úkol firmwaru:** SD karta: SPI 12,5 MHz, zotavení po chybě (ukončovací token, FFh, znovu inicializace,
+  opakování), zápis první chyby (operace, sektor, kód ovladače). CS je na zemi a volný GPIO na DPI-1L není.
+
 ## Další plán (Martin 2026-10-15)
 
 Karty (pořadí):

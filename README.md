@@ -32,7 +32,10 @@ JPR-1), desky se Z80 přišly později. Karta pracuje jen s I/O cykly sběrnice,
 - Wi-Fi s DHCP a DNS. Po výpadku se DPI připojí znovu samo.
 - **TCP/DNS** (příkazy 80h–89h): spojení ze SAPI kamkoli na internet.
 - **NET** (A0h–A9h): síťová hra přes relay `api.mzpico.com` (WebSocket, hraní napříč platformami s MZPico
-  a emulátory), nebo přes vlastní relay BomberNet (TCP).
+  a emulátory), nebo přes vlastní relay BomberNet (TCP). **Ověřeno hrou:** síťový BomberNet pro SAPI
+  (repo SAPI-BomberNet, připravuje se ke zveřejnění) hraje na skutečném SAPI s DPI-1L proti SAPIemu
+  přes produkční relay. Emulátor SAPIemu (od 0.6.0) umí síťovou část DPI-1L podle
+  [docs/sapiemu_dpi.md](docs/sapiemu_dpi.md).
 - **Systémový čas z NTP** s českým časovým pásmem. Používají ho hodiny RTC, Unicard GETTIME a časy souborů na SD.
 
 ### Emulované karty
@@ -188,7 +191,7 @@ DSM-1. Terminál (Tera Term, PuTTY) nebo `python tools/dpi_console.py "příkaz"
 | `rpd [mount\|eject\|flush]` | diskety RPD-1 |
 | `tape [load\|new\|eject\|rewind]` | kazeta DSM-1 |
 | `zrd [flush]` | RAM disk: cache, čekání Z80, zápis změn na SD |
-| `ngame` | síťová hra NET: relay, spojení, místnost |
+| `ngame` | síťová hra NET: relay, spojení, místnost, odeslané a neodeslané zprávy, počty příkazů A0–A9 |
 | `repo <cmd> [p …]`, `rdir`, `rget` … | příkazy Repository API z konzole (testy) |
 | `zrdhw`, `zrdsave`, `zrdload`, `zrdverify` | fyzická ZRD-1V: záloha a nahrání (`.bin`, `.hex` na SD), porovnání |
 | `bmin`, `bmout` | jeden cyklus bus masteru na portu (třeba stav fyzické karty) |
@@ -224,6 +227,8 @@ DSM-1. Terminál (Tera Term, PuTTY) nebo `python tools/dpi_console.py "příkaz"
 
 ## Plány
 
+- **SD karta:** dvakrát přestala za běhu odpovídat (chyba FatFs 1), pomohlo jen vypnutí. CS karty je na DPI-1L
+  trvale na zemi, ovladač ji po chybě neumí srovnat. Plán: SPI 12,5 MHz místo 25 MHz a zotavení po chybě.
 - Nastavení pro sestavy s DRAM, kde procesor nesmí čekat dlouho (`[bus] dram`).
 - Další karty podle [docs/emulace_karet.md](docs/emulace_karet.md): RMD-1, RKD-1, tiskárna LST: … (FDC-1 a MFC-1A ne: potřebují DMA)
 - Webové rozhraní pro stav, obrazy a konfiguraci.

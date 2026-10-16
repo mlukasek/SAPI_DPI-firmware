@@ -20,8 +20,12 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
 
 ## Stav (2026-10-15) a další krok
 
-- **2026-10-16, priorita: BomberNet na SAPI** (`docs/plan_faze2.md` nahoře). Předávací zadání pro SAPIemu
-  `docs/sapiemu_dpi.md` (s referenčními bajty ze skutečné DPI-1L). Hra v novém repu `..\SAPI-BomberNet`.
+- **2026-10-16, BomberNet na SAPI** (`docs/plan_faze2.md` nahoře): **skutečné SAPI s DPI-1L hraje proti SAPIemu
+  přes `ws://api.mzpico.com/net`**. Zadání pro SAPIemu `docs/sapiemu_dpi.md` (SAPIemu 0.6.0 ho má, odpovědi na jeho
+  otázky v §9). Hra v repu `..\SAPI-BomberNet`. Opravy NET: zrušené CREATE/JOIN zavře spojení, reset SAPI ukončí
+  IN_PROGRESS, kód JOIN nejvýš 7 znaků, **zpráva relay jedním `tcp_write`, halda lwIP 16 KB** (dřív READY hostitele
+  nedošlo), počítadla v `ngame`. **Otevřené:** SD karta dvakrát za běhu selhala (FatFs 1, CS na zemi, SPI 25 MHz):
+  zotavení po chybě a 12,5 MHz; `sdput.py` (příkaz `fput`) ve firmwaru 0.2 nefunguje, soubory na SD přes `DPI PUT`.
 
 - **Fáze 1 (oživení) hotová**, kroky `01_hello` až `08_int`, tabulka v `docs/plan.md`. Všechny signály DPI-1L ověřené.
 - **Fáze 2** (`docs/plan_faze2.md`, tabulka stavu nahoře): hotové `common/`, `09_bm_io` (bus master), `10_zrd_read`

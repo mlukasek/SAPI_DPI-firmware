@@ -39,8 +39,15 @@ v [docs/net.md](../net.md).
   - limit 10 s platí i po otevření spojení;
   - řádky od relay se zpracují hned, fronta nepřeteče;
   - RESET 00h a reset SAPI místnost opustí.
+- Opravy 2026-10-16 (otázky SAPIemu a první hra na skutečném SAPI):
+  - zrušené CREATE/JOIN (nový příkaz během čekání) zavře spojení, pozdější `room` kartu do místnosti nedá;
+  - reset SAPI během CREATE/JOIN ukončí i stav IN_PROGRESS;
+  - kód JOIN nejvýš 7 znaků, delší = chyba 10;
+  - **zpráva relay jedním `tcp_write`** (dřív hlavička a data rámce WebSocketu zvlášť, bez kontroly) a **halda
+    lwIP 16 KB** (`MEM_SIZE`, dřív 4000 B). Předtím READY hostitele v lobby BomberNetu nedošlo na relay.
 - INFO bajt 3 bit 08h. REVD zůstává „D“, BomberNet pozná NET podle INFO.
-- Konzole: `ngame`, `ngame relay <host> [port] [ws|tcp]`. `repo a1 …` počká na dokončení CREATE/JOIN.
+- Konzole: `ngame` (i odeslané a neodeslané zprávy, počty příkazů A0–A9), `ngame relay <host> [port] [ws|tcp]`.
+  `repo a1 …` počká na dokončení CREATE/JOIN.
 - Druhý hráč pro testy: `tools/net_peer.py create|join`.
 
 ## Zajímavá místa v kódu
