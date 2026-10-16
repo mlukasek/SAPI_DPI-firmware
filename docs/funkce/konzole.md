@@ -1,0 +1,110 @@
+# Konzole DPI (od 2026-10-16)
+
+Konzole běží na prvním COM portu USB (COM14 na pracovišti, 115200 Bd, na rychlosti nezáleží). Terminál: Tera Term,
+PuTTY, Windows Terminal, nebo `python tools/dpi_console.py "příkaz" …`. Kód: `common/shell.c/.h` (tabulka,
+nápověda, editor řádku, barvy) a `firmware/commands.c` (příkazy DPI, přivítání, `status`). Stejná tabulka má
+později sloužit i pro telnet a web.
+
+## Po připojení
+
+Po otevření portu DPI vypíše krátký přehled a výzvu:
+
+```
+DPI-1L firmware v0.2   SAPI running   SD card OK
+Wi-Fi 192.168.1.184 ('…')
+cards DSM-1 10h, RPD-1 20h, DPP-1 28h, DSP-1 48h, IDE-1 58h, RAM disk 60h,
+      RTC 72421 70h, RTC-1 A0h, Repository B0h
+Type help or ? for the commands.
+DPI>
+```
+
+Každé nové připojení začíná v běžném režimu, se zapnutým echem a s barvami podle `DPI.INI`.
+
+## Dva režimy
+
+| Výzva | Režim | Příkazy |
+|---|---|---|
+| `DPI>` | běžný | `status`, `cards`, `ports`, `disk`, `tape`, `ramdisk`, `time`, `wifi`, `net`, `sd`, `config`, `sapi`, `help`, `expert`, `color` |
+| `DPI#` | expert (po `expert`, zpět `user`) | navíc `repo`, `bus`, `bm`, `usb`, `sd spi\|reinit\|test\|probe\|stress`, `wifi drop`, `net relay\|get` |
+
+Jako u Cisco IOS: `enable` = `expert`, `exit` a `disable` = `user`. Vývojářský příkaz v běžném režimu skončí hláškou
+„is a developer command: type 'expert' first“.
+
+## Nápověda a editor řádku
+
+- `help`: skupiny příkazů. `help disk` nebo `disk ?` (s Enter): příkazy skupiny. `help disk mount`: syntaxe,
+  popis a příklad.
+- **`?` při psaní** (bez Enter, mimo `"text"`): co může na tomto místě následovat. Řádek zůstane rozepsaný.
+- **Tab** doplní slovo příkazu. Když se hodí víc slov, doplní společný začátek, napodruhé je vypíše.
+- **↑ ↓** (Ctrl+P, Ctrl+N): posledních 10 příkazů. **← →** (Ctrl+B, Ctrl+F), **Home End** (Ctrl+A, Ctrl+E):
+  pohyb po řádku, psaní vkládá. **Del** (Ctrl+D) a **Backspace** mažou znak, **Ctrl+U** začátek řádku, **Ctrl+K**
+  zbytek, **Ctrl+W** slovo, **Ctrl+C** zahodí řádek, **Ctrl+L** smaže obrazovku.
+- Čeština (UTF-8) funguje i uprostřed řádku. Příkazy `repo` ji převedou do KOI-8čs2.
+- Velikost písmen u slov příkazu nehraje roli.
+
+## Barvy
+
+Decentní ANSI barvy: tučná jména, šedé popisy, zeleně v pořádku, červeně problém. Výzva je modrozelená, v režimu
+expert červená. Vypnout pro jedno připojení: `color off`. Natrvalo v `DPI.INI`:
+
+```ini
+[console]
+color=0
+```
+
+## Příkazy
+
+Úplný seznam vypíše `help` (v režimu expert i vývojářské). Přehled:
+
+| Skupina | Příkazy | Co dělá |
+|---|---|---|
+| `status` | | přehled: SAPI, čas, Wi-Fi, SD karta, karty |
+| `cards`, `ports` | | stav emulovaných karet, mapa portů ([bench]) |
+| `disk` | `list`, `mount pmd\|rpd <mechanika> <obraz> [wp]`, `eject pmd\|rpd <mechanika>`, `flush` | PMD32-SD a RPD-1 |
+| `tape` | `load <soubor> [wp]`, `new`, `eject`, `rewind`, `wp on\|off` | kazeta DSM-1 |
+| `ramdisk` | `flush` | RAM disk ZRD-1V / ZRMD-1 |
+| `time` | `sync`, `set YYYY-MM-DD HH:MM[:SS]`, `rtc` | systémový čas, NTP, karta RTC |
+| `wifi` | `scan`, `connect`; expert `drop <s>` | Wi-Fi |
+| `net` | expert `relay <host> [port] [ws\|tcp]`, `get <host> [cesta]` | síťová hra NET, HTTP GET přes TCP Repository |
+| `sd` | `pc`, `sapi`; expert `spi`, `reinit`, `test`, `probe`, `stress` | SD karta ([sd.md](sd.md)) |
+| `config` | `file`, `log` | konfigurace, `DPI.INI`, `LOG.TXT` |
+| `sapi` | `reset` | běží SAPI, reset přes /RTL |
+| `repo` (expert) | `<cmd> [hex \| "text" …]`, `dir`, `list`, `get`, `put`, `big`, `in`, `out`, `fixture` | Repository API jako ze Z80 |
+| `bus` (expert) | `pins`, `stats`, `counters`, `loop`, `log [clear]` | piny, porty za 1 s, čítače, hlavní smyčka, port BFh |
+| `bm` (expert) | `stop`, `save`, `load`, `verify`, `in`, `out` | fyzická ZRD-1V jako bus master ([zrd_bm.md](zrd_bm.md)) |
+| `usb` (expert) | `reconnect` | USB, druhý COM port |
+
+## Stará jména
+
+Fungují dál, jen je `help` neukazuje (vývojářská jen v režimu expert):
+
+| Staré | Nové |
+|---|---|
+| `pmd …`, `rpd …` | `disk … pmd`, `disk … rpd` |
+| `zrd [flush]` | `ramdisk [flush]` |
+| `scan`, `auto` | `wifi scan`, `wifi connect` |
+| `sdcard [pc\|sapi]` | `sd pc`, `sd sapi` |
+| `ngame [relay …]` | `net`, `net relay …` |
+| `rtl` | `sapi reset` |
+| `rdir`, `rlist`, `rget`, `rput`, `rbig`, `rin`, `rout`, `fixture` | `repo dir`, `repo list`, … |
+| `tget` | `net get` |
+| `pins`, `stats`, `loop`, `log` | `bus pins`, `bus stats`, … |
+| `status` (čítače rámce) | `bus counters` (`status` je teď přehled) |
+| `zrdhw`, `zrdsave`, `zrdload`, `zrdverify`, `bmin`, `bmout` | `bm`, `bm save`, `bm load`, `bm verify`, `bm in`, `bm out` |
+
+## Nástroje na PC
+
+- `tools/dpi_console.py` po připojení potichu pošle `color off` a `expert`, takže projdou všechny příkazy i stará
+  jména. `--user` zůstane v běžném režimu. Výzvu pozná jako `DPI> `, `DPI# ` i starou `> ` (funkce `start`,
+  `read_until_prompt`, `at_prompt`, používají je i `load.py`, `reset_series.py` a `repo_record.py`).
+- `tools/zrd.py` přepne `echo off`: bez echa, výzvy a editoru, řádek se bere bajt po bajtu jako dřív. Jeho příkazy
+  `zrddump` a `zrdput` jsou povolené vždy a v nápovědě nejsou.
+- Hlášky na pozadí (`[config] NTP …`) se zatím vypíšou doprostřed rozepsaného řádku. Řádek pak obnoví Ctrl+L.
+
+## Jak přidat příkaz
+
+Řádek v tabulce `cmds[]` ve `firmware/commands.c`: cesta (`"disk mount"`), argumenty pro nápovědu (`NULL` = bez
+argumentů, shell pak odmítne `disk foo`), jednořádkový popis, úroveň (`SH_USER`, `SH_EXPERT`, `SH_PROTOCOL`,
+`| SH_ALIAS` pro skryté jméno), funkce `(argc, argv, raw)` a příklad. `argv` jsou slova za cestou (`"text"` jako
+jedno slovo bez uvozovek), `raw` je zbytek řádku tak, jak byl napsaný. Nová skupina (první slovo) patří i do
+`groups[]`. Popisy psát krátce, řádek nápovědy má mít nejvýš 80 znaků.

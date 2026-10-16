@@ -38,6 +38,7 @@ add_subdirectory(${CMAKE_CURRENT_LIST_DIR}/../lib/no-OS-FatFS/src no-OS-FatFS)
 
 add_executable(dpi
     main.c
+    commands.c             # the console commands (common/shell)
     hw_config.c            # microSD on SPI1
 )
 
@@ -53,7 +54,7 @@ pico_enable_stdio_uart(dpi 0)
 target_link_libraries(dpi
     pico_stdlib
     hardware_gpio
-    dpi_net                # ../common: Wi-Fi, INI + Repository API with FatFs, devio, dpi_bus, sniffer, console
+    dpi_net                # ../common: Wi-Fi, INI + Repository API with FatFs, devio, dpi_bus, sniffer, shell
     dpi_usb                # ../common: USB console + SD card as a USB disk (MSC) + reset interface
     dpi_cards              # ../common: emulated cards (DPP-1, IDE-1, PMD32-SD, DSM-1, ZRD-1V, RTC 72421)
     dpi_ntp                # ../common: system time from NTP

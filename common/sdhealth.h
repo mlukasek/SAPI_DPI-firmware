@@ -23,6 +23,8 @@ bool sd_health_recover_now(void);               // a module after a failure: rec
 bool sd_health_restart(void);                   // console: restart the card now; true = it answers again
 void sd_health_spi_mhz(float mhz);              // SPI clock after the card init (default 25 MHz)
 void sd_health_print(void);
+uint32_t sd_health_errors(void);                // errors since the start
+bool sd_health_trouble(void);                   // the card does not answer (a recovery is running)
 void sd_health_probe(void);                     // console: the raw answers of the card (CMD0, CMD12)
 void sd_health_stress(unsigned seconds);         // console: random 4 KB writes and reads of /SDSTRESS.BIN
 void sd_health_test(void);                      // console test: a FatFs disk error in the tracked FILs

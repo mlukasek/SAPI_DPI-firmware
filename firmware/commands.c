@@ -1,0 +1,959 @@
+// The commands of the DPI console (common/shell): the table, the welcome and 'status', and the commands that
+// work through the Repository API as a Z80 program would (repo ..., net get).
+//
+// Everyday commands (prompt DPI>): status, cards, ports, disk, tape, ramdisk, time, wifi, net, sd, config, sapi.
+// Developer commands after 'expert' (DPI#): repo, bus, bm, usb, sd spi|reinit|test|probe|stress, wifi drop,
+// net relay|get. The names before 2026-10-16 (pmd, rpd, zrd, sdcard, scan, auto, ngame, rtl, rdir, ...) still
+// work, they are just not listed. tools/zrd.py uses echo, zrddump and zrdput: always allowed, never listed.
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "pico/stdlib.h"
+#include "ff.h"
+#include "f_util.h"
+#include "dpi_bus.h"
+#include "shell.h"
+#include "devio.h"
+#include "repo.h"
+#include "repo_fs.h"
+#include "koi8.h"
+#include "wifi.h"
+#include "netgame.h"
+#include "sdhealth.h"
+#include "config.h"
+#include "usb.h"
+#include "cards.h"
+#include "dsm1.h"
+#include "ramdisk.h"
+#include "systime.h"
+#include "ntp.h"
+#include "rtc72421.h"
+#include "rpd1.h"
+#include "zrd.h"
+#include "zrdhw.h"
+#include "commands.h"
+
+#define LOG_PORT 0xBF
+#define LOG_SIZE 4096u
+
+// ---- cycle hook (core 1): per-port statistics and the BFh log ----
+
+static volatile uint32_t port_r[256], port_w[256];
+static volatile uint8_t log_buf[LOG_SIZE];
+static volatile uint32_t log_n;
+
+void __not_in_flash_func(commands_cycle)(uint32_t pins) {
+    zrd_track_pins(pins);               // the real RAM disk: what the Z80 left in its registers (bus master)
+    uint8_t port = (uint8_t)(pins >> DPI_PIN_A0);
+    if (!((pins >> DPI_PIN_IOR) & 1u)) {
+        port_r[port]++;
+    } else {
+        port_w[port]++;
+        if (port == LOG_PORT && log_n < LOG_SIZE) {
+            log_buf[log_n++] = (uint8_t)(pins >> DPI_PIN_D0);
+        }
+    }
+}
+
+// KOI-8cs2 bytes shown on the (UTF-8) console
+static void print_koi(const uint8_t *b, size_t n) {
+    static uint8_t tmp[256];               // static: the core 0 stack is small (2 KB)
+    if (n > sizeof(tmp) - 1) n = sizeof(tmp) - 1;
+    memcpy(tmp, b, n);
+    tmp[n] = 0;
+    static char utf8[512];
+    koi8_to_utf8(tmp, utf8, sizeof(utf8));
+    printf("%s", utf8);
+}
+
+static void print_bytes(const uint8_t *b, uint32_t n) {
+    for (uint32_t i = 0; i < n; i++) printf(" %02X", b[i]);
+    printf("  |");
+    print_koi(b, n);
+    printf("|\n");
+}
+
+static void print_status(const uint8_t s[4]) {
+    printf("status %02X %02X %02X %02X:", s[0], s[1], s[2], s[3]);
+    if (s[0] & REPO_ST_PARAMRQ) printf(" PARAMRQ");
+    if (s[0] & REPO_ST_DOUTRQ) printf(" DOUTRQ");
+    if (s[0] & REPO_ST_DIR) printf(" DIR");
+    if (s[0] & REPO_ST_IN_PROGRESS) printf(" IN_PROGRESS");
+    if (s[0] & REPO_ST_ERROR) printf(" ERROR %u (FatFs %u)", s[2], s[3]);
+    else if (s[0] & (REPO_ST_PARAMRQ | REPO_ST_DOUTRQ | REPO_ST_DIR)) printf(" count %u", s[2]);
+    printf(", command %02X\n", s[1]);
+}
+
+static void read_status(uint8_t s[4]) {
+    repo_out(0, 0x03);                  // STSR: status from the first byte
+    for (int i = 0; i < 4; i++) s[i] = repo_in(0);
+}
+
+// "text" (UTF-8 from the console) -> KOI-8cs2 + 00 on the data port, as a SAPI program would send it
+static void send_text(const char *text) {
+    uint8_t koi[256];
+    size_t n = utf8_to_koi8(text, koi, sizeof(koi));
+    for (size_t i = 0; i < n; i++) repo_out(1, koi[i]);
+    repo_out(1, 0x00);
+}
+
+// repo <cmd> [p ...]: hex bytes, or "text" (may contain spaces), sent as KOI-8cs2 + 00
+static void cmd_repo(char *p) {
+    while (p && *p == ' ') p++;
+    if (!p || !*p) {
+        sh_usage("repo");
+        return;
+    }
+    repo_out(0, (uint8_t)strtoul(p, &p, 16));
+    while (*p) {
+        while (*p == ' ') p++;
+        if (!*p) break;
+        if (*p == '"') {
+            char *end = strchr(p + 1, '"');
+            if (end) *end = 0;
+            send_text(p + 1);
+            p = end ? end + 1 : p + strlen(p);
+        } else {
+            repo_out(1, (uint8_t)strtoul(p, &p, 16));
+        }
+    }
+    uint8_t s[4];
+    read_status(s);
+    uint32_t t0 = time_us_32();
+    while ((s[0] & REPO_ST_IN_PROGRESS) && time_us_32() - t0 < 15000000u) {
+        netgame_poll();                 // NET CREATE/JOIN: wait as a Z80 program would (the relay answers in the background)
+        wifi_poll();
+        sleep_ms(10);
+        read_status(s);
+    }
+    print_status(s);
+    if ((s[0] & REPO_ST_DOUTRQ) && !(s[0] & REPO_ST_ERROR)) {
+        static uint8_t out[256];
+        uint32_t n = s[2];
+        for (uint32_t i = 0; i < n; i++) out[i] = repo_in(1);
+        printf("output %lu:", (unsigned long)n);
+        print_bytes(out, n);
+    }
+}
+
+// READDIR or FILELIST through the protocol, as a Z80 program would do it
+static void cmd_dir(uint8_t cmd, const char *path) {
+    repo_out(0, cmd);
+    send_text(path ? path : "");
+    uint8_t s[4];
+    read_status(s);
+    if (s[0] & REPO_ST_ERROR) {
+        print_status(s);
+        return;
+    }
+    uint32_t entries = 0;
+    while (true) {
+        read_status(s);
+        if (!(s[0] & REPO_ST_DIR) || s[2] == 0) break;
+        static uint8_t rec[256];
+        uint32_t n = s[2];
+        for (uint32_t i = 0; i < n; i++) rec[i] = repo_in(1);
+        entries++;
+        if (cmd == 0x41) {
+            uint32_t size = rec[0] | rec[1] << 8 | rec[2] << 16 | (uint32_t)rec[3] << 24;
+            unsigned d = rec[4] | rec[5] << 8, t = rec[6] | rec[7] << 8;
+            printf("  %c %10lu  %04u-%02u-%02u %02u:%02u  %-13.13s %2u ", (rec[8] & 0x10) ? 'D' : '-',
+                   (unsigned long)size, 1980 + (d >> 9), (d >> 5) & 15, d & 31, t >> 11, (t >> 5) & 63,
+                   (const char *)rec + 9, rec[22]);
+            print_koi(rec + 23, rec[22]);
+            printf("\n");
+        } else {
+            printf("  ");
+            for (uint32_t i = 0; i < n; i++) {
+                if (rec[i] == 0x0D) rec[i] = (i + 1 < n) ? '\t' : 0;
+            }
+            print_koi(rec, n);
+            printf("\n");
+        }
+    }
+    printf("%lu entries\n", (unsigned long)entries);
+}
+
+// ---- files through the protocol (as a Z80 program would do it) ----
+
+static bool status_ok(const char *what) {
+    uint8_t s[4];
+    read_status(s);
+    if (s[0] & REPO_ST_ERROR) {
+        printf("%s: ", what);
+        print_status(s);
+        return false;
+    }
+    return true;
+}
+
+static bool repo_open(const char *path, uint8_t mode) {
+    repo_out(0, 0x50);
+    repo_out(1, mode);
+    send_text(path);
+    return status_ok("OPEN");
+}
+
+static uint32_t repo_dword(uint8_t cmd) {           // TELL, SIZE
+    repo_out(0, cmd);
+    uint32_t v = 0;
+    for (int i = 0; i < 4; i++) v |= (uint32_t)repo_in(1) << (8 * i);
+    return v;
+}
+
+static void repo_seek(uint8_t mode, uint32_t n) {
+    repo_out(0, 0x51);
+    repo_out(1, mode);
+    for (int i = 0; i < 4; i++) repo_out(1, (uint8_t)(n >> (8 * i)));
+}
+
+static void cmd_rget(const char *path) {
+    if (!path || !repo_open(path, 0x01)) return;
+    uint32_t size = repo_dword(0x56);
+    uint32_t sum = 0;
+    printf("size %lu: ", (unsigned long)size);
+    for (uint32_t i = 0; i < size; i++) {
+        uint8_t v = repo_in(1);
+        sum += v;
+        if (i < 200) putchar(v >= 0x20 || v == '\n' ? v : '.');
+    }
+    uint8_t s[4];
+    read_status(s);
+    printf("\nsum %08lX, ", (unsigned long)sum);
+    print_status(s);
+    repo_out(0, 0x54);
+}
+
+static void cmd_rput(const char *path, const char *text) {
+    if (!path || !text || !repo_open(path, 0x0A)) return;     // write, create always
+    for (const char *p = text; *p; p++) repo_out(1, (uint8_t)*p);
+    repo_out(0, 0x54);
+    if (status_ok("CLOSE")) printf("%u bytes written\n", (unsigned)strlen(text));
+}
+
+static uint8_t pattern(uint32_t i) {
+    return (uint8_t)(i * 7u + (i >> 8) + (i >> 16));
+}
+
+// write kb KB through the protocol, read it back, SEEK/TELL/SIZE/TRUNC
+static void cmd_rbig(const char *path, uint32_t kb) {
+    uint32_t n = kb * 1024u;
+    if (!path || !repo_open(path, 0x0B)) return;               // read, write, create always
+    absolute_time_t t0 = get_absolute_time();
+    for (uint32_t i = 0; i < n; i++) repo_out(1, pattern(i));
+    int64_t us_w = absolute_time_diff_us(t0, get_absolute_time());
+    if (!status_ok("write")) return;
+    printf("written %lu B in %lld ms, TELL %lu, SIZE %lu\n", (unsigned long)n, (long long)(us_w / 1000),
+           (unsigned long)repo_dword(0x55), (unsigned long)repo_dword(0x56));
+
+    repo_seek(0, 0);
+    t0 = get_absolute_time();
+    uint32_t bad = 0;
+    for (uint32_t i = 0; i < n; i++) {
+        if (repo_in(1) != pattern(i)) bad++;
+    }
+    int64_t us_r = absolute_time_diff_us(t0, get_absolute_time());
+    uint8_t s[4];
+    read_status(s);
+    printf("read back in %lld ms: %lu bad, EOF %s\n", (long long)(us_r / 1000), (unsigned long)bad,
+           (s[0] & REPO_ST_EOF) ? "yes" : "NO");
+
+    struct { uint8_t mode; uint32_t n; uint32_t want; } seeks[] = {
+        {0, 5000, 5000}, {2, 100, 5101}, {3, 1, 5101}, {1, 10, n - 10}, {3, 0xFFFFFFu, 0},
+    };
+    for (size_t k = 0; k < sizeof(seeks) / sizeof(seeks[0]); k++) {
+        repo_seek(seeks[k].mode, seeks[k].n);
+        uint32_t tell = repo_dword(0x55);
+        uint8_t v = repo_in(1);                 // reading moves on by one
+        printf("SEEK %u,%lu: TELL %lu (want %lu), byte %02X (want %02X)%s\n", seeks[k].mode,
+               (unsigned long)seeks[k].n, (unsigned long)tell, (unsigned long)seeks[k].want, v, pattern(tell),
+               tell == seeks[k].want && v == pattern(tell) ? "" : "  <-- WRONG");
+    }
+    repo_seek(0, 3000);
+    repo_out(0, 0x52);                          // TRUNC at 3000
+    status_ok("TRUNC");
+    printf("after TRUNC at 3000: SIZE %lu\n", (unsigned long)repo_dword(0x56));
+    repo_seek(1, 0);                            // append at the end
+    for (uint32_t i = 3000; i < 3100; i++) repo_out(1, pattern(i));
+    repo_out(0, 0x54);
+    status_ok("CLOSE");
+
+    if (!repo_open(path, 0x01)) return;
+    uint32_t size = repo_dword(0x56);
+    bad = 0;
+    for (uint32_t i = 0; i < size; i++) {
+        if (repo_in(1) != pattern(i)) bad++;
+    }
+    printf("reopened: SIZE %lu (want 3100), %lu bad\n", (unsigned long)size, (unsigned long)bad);
+    repo_out(0, 0x54);
+    printf("rbig %s\n", size == 3100 && bad == 0 ? "PASSED" : "FAILED");
+}
+
+static FRESULT write_file(const char *path, const char *text) {
+    FIL f;
+    FRESULT fr = f_open(&f, path, FA_CREATE_ALWAYS | FA_WRITE);
+    if (fr != FR_OK) return fr;
+    UINT bw;
+    fr = f_write(&f, text, (UINT)strlen(text), &bw);
+    f_close(&f);
+    return fr;
+}
+
+static void cmd_fixture(void) {
+    static const char *const names[] = {
+        "0:/DPITEST/readme.txt",
+        "0:/DPITEST/žába.txt",                  // KOI-8cs2 has it
+        "0:/DPITEST/Grüße aus Köln.txt",        // ü, ö yes; ß -> ss
+        "0:/DPITEST/Łódź.txt",                  // Ł, ź -> L, z
+        "0:/DPITEST/smích 😀.txt",              // emoji -> _
+        "0:/DPITEST/Velmi dlouhé jméno souboru, které má víc než 31 znaků.txt",
+    };
+    f_mkdir("0:/DPITEST");
+    f_mkdir("0:/DPITEST/podadresář");
+    for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); i++) {
+        FRESULT fr = write_file(names[i], names[i]);
+        printf("  %s: %s\n", names[i], FRESULT_str(fr));
+    }
+    // /DPI with DPI.INI and SECRET.INI: made by config_load at start
+}
+
+// ---- TCP and DNS through the protocol (as a Z80 program would do it) ----
+
+static uint32_t repo_out_bytes(uint8_t cmd, uint8_t *out, uint32_t max) {   // command without parameters, output
+    repo_out(0, cmd);
+    uint8_t s[4];
+    read_status(s);
+    uint32_t n = (s[0] & REPO_ST_DOUTRQ) ? s[2] : 0;
+    for (uint32_t i = 0; i < n; i++) {
+        uint8_t v = repo_in(1);
+        if (i < max) out[i] = v;
+    }
+    return n;
+}
+
+// tget <host> [path]: DNSREQ/DNSRES, TCPIP, TCPPORT 80, TCPOPEN, TCPSTATUS until connected, TCPSEND a HTTP GET,
+// TCPRECV until the other side closes; prints the beginning of the answer
+static void cmd_tget(const char *host, const char *path) {
+    static uint8_t b[260];
+    if (!host) {
+        sh_usage("net get");
+        return;
+    }
+    absolute_time_t t0 = get_absolute_time();
+    repo_out(0, 0x88);                              // DNSREQ
+    send_text(host);
+    do {
+        repo_out_bytes(0x89, b, sizeof(b));         // DNSRES
+    } while (b[0] == 1 && absolute_time_diff_us(t0, get_absolute_time()) < 10000000);
+    printf("DNS %s: state %u, %u.%u.%u.%u (%lld ms)\n", host, b[0], b[1], b[2], b[3], b[4],
+           (long long)(absolute_time_diff_us(t0, get_absolute_time()) / 1000));
+    if (b[0] != 2) return;
+    repo_out(0, 0x81);                              // TCPIP
+    for (int i = 1; i <= 4; i++) repo_out(1, b[i]);
+    repo_out(0, 0x82);                              // TCPPORT 80
+    repo_out(1, 80);
+    repo_out(1, 0);
+    repo_out(0, 0x83);                              // TCPOPEN
+    t0 = get_absolute_time();
+    do {
+        repo_out_bytes(0x80, b, sizeof(b));         // TCPSTATUS
+    } while (b[1] == 1 && absolute_time_diff_us(t0, get_absolute_time()) < 10000000);
+    printf("TCPSTATUS %02X %02X (connected %u, state %u) after %lld ms\n", b[0], b[1], b[0], b[1],
+           (long long)(absolute_time_diff_us(t0, get_absolute_time()) / 1000));
+    if (b[0] != 1) return;
+    char req[200];
+    int n = snprintf(req, sizeof(req), "GET %s HTTP/1.0\r\nHost: %s\r\nUser-Agent: DPI-1L\r\n\r\n",
+                     path ? path : "/", host);
+    repo_out(0, 0x85);                              // TCPSEND: length | 8000h (push), data
+    repo_out(1, (uint8_t)n);
+    repo_out(1, (uint8_t)(0x80 | (n >> 8)));
+    for (int i = 0; i < n; i++) repo_out(1, (uint8_t)req[i]);
+    uint8_t s[4];
+    read_status(s);
+    if (s[0] & REPO_ST_ERROR) {
+        printf("TCPSEND: ");
+        print_status(s);
+        return;
+    }
+    uint32_t total = 0, shown = 0;
+    absolute_time_t last = get_absolute_time();
+    while (absolute_time_diff_us(last, get_absolute_time()) < 10000000) {
+        repo_out(0, 0x86);                          // TCPRECV: max 253
+        repo_out(1, 253);
+        repo_out(1, 0);
+        read_status(s);
+        uint32_t n = (s[0] & REPO_ST_DOUTRQ) ? s[2] : 0;
+        for (uint32_t i = 0; i < n; i++) b[i] = repo_in(1);
+        uint32_t got = n >= 2 ? (uint32_t)(b[0] | b[1] << 8) : 0;
+        for (uint32_t i = 0; i < got && shown < 400; i++, shown++) {
+            uint8_t c = b[2 + i];
+            putchar(c == '\n' || (c >= 0x20 && c < 0x7F) ? c : (c == '\r' ? 0 : '.'));
+        }
+        total += got;
+        if (got) {
+            last = get_absolute_time();
+            continue;
+        }
+        repo_out_bytes(0x80, b, sizeof(b));         // TCPSTATUS: closed by the other side and nothing left?
+        if (b[1] == 4 && (b[2] | b[3] << 8) == 0) break;
+        sleep_ms(5);
+    }
+    printf("\n... %lu bytes received in %lld ms\n", (unsigned long)total,
+           (long long)(absolute_time_diff_us(t0, get_absolute_time()) / 1000));
+    repo_out(0, 0x84);                              // TCPCLOSE
+}
+
+static void cmd_log(const char *a1) {
+    if (a1 && strcmp(a1, "clear") == 0) {
+        log_n = 0;
+        printf("log cleared\n");
+        return;
+    }
+    uint32_t n = log_n;
+    printf("%lu bytes written to %02Xh:\n", (unsigned long)n, LOG_PORT);
+    for (uint32_t i = 0; i < n; i += 16) {
+        uint32_t k = n - i < 16 ? n - i : 16;
+        uint8_t b[16];
+        for (uint32_t j = 0; j < k; j++) b[j] = log_buf[i + j];
+        printf("  %03lX:", (unsigned long)i);
+        print_bytes(b, k);
+    }
+}
+
+static void cmd_stats(void) {
+    memset((void *)port_r, 0, sizeof(port_r));
+    memset((void *)port_w, 0, sizeof(port_w));
+    absolute_time_t end = make_timeout_time_ms(1000);
+    while (!time_reached(end)) {
+        repo_service();                 // core 0 must keep serving the Z80 meanwhile
+        devio_watchdog();
+    }
+    printf("port   reads/s  writes/s\n");
+    for (int p = 0; p < 256; p++) {
+        if (port_r[p] || port_w[p]) {
+            printf("  %02X  %8lu  %8lu\n", p, (unsigned long)port_r[p], (unsigned long)port_w[p]);
+        }
+    }
+}
+
+// time [set YYYY-MM-DD HH:MM[:SS] | sync | rtc]
+static void c_time(int argc, char **argv, char *raw) {
+    (void)argc, (void)argv, (void)raw;
+    systime_print();
+    ntp_print();
+    rtc72421_print();
+}
+
+static void c_time_sync(int argc, char **argv, char *raw) {
+    ntp_sync();
+    printf("NTP: asking (the answer within about 5 s)\n");
+    c_time(argc, argv, raw);
+}
+
+static void c_time_rtc(int argc, char **argv, char *raw) {
+    rtc72421_follow_system();
+    c_time(argc, argv, raw);
+}
+
+static void c_time_set(int argc, char **argv, char *raw) {
+    int y, mo, d, h = 0, mi = 0, s = 0;
+    if (argc < 1 || sscanf(argv[0], "%d-%d-%d", &y, &mo, &d) != 3 ||
+        (argc > 1 && sscanf(argv[1], "%d:%d:%d", &h, &mi, &s) < 2) || y < 1980 || y > 2099 || mo < 1 || mo > 12 ||
+        d < 1 || d > 31 || h > 23 || mi > 59 || s > 59) {
+        sh_usage("time set");
+        return;
+    }
+    systime_set_local((uint32_t)systime_days_from_civil(y, mo, d) * 86400u + (uint32_t)(h * 3600 + mi * 60 + s), 0,
+                      SYSTIME_CONSOLE);
+    c_time(0, NULL, raw);
+}
+
+// ---- welcome and status ----
+
+static bool sd_mounted;
+
+static void print_card_list(int indent) {
+    const char *name[24];
+    uint8_t first[24];
+    int n = devio_cards(name, first, 24);
+    int w = indent;
+    for (int i = 0; i < n; i++) {
+        char item[40];
+        int l = snprintf(item, sizeof(item), "%s %02Xh", name[i], first[i]);
+        if (i) {
+            if (w + 2 + l > 79) {
+                printf(",\n%*s", indent, "");
+                w = indent;
+            } else {
+                w += printf(", ");
+            }
+        }
+        w += printf("%s", item);
+    }
+    printf("%s\n", n ? "" : "none (DPI.INI)");
+}
+
+static void print_sd_short(void) {
+    if (!sd_mounted) printf("%sno SD card%s", sh_red(), sh_off());
+    else if (usb_disk_state() == USB_DISK_PC) printf("on the PC (USB disk)");
+    else if (sd_health_trouble()) printf("%sNOT ANSWERING%s ('sd')", sh_red(), sh_off());
+    else if (sd_health_errors()) printf("OK, %lu errors ('sd')", (unsigned long)sd_health_errors());
+    else printf("%sOK%s", sh_green(), sh_off());
+}
+
+static void print_wifi_short(void) {
+    uint8_t st = wifi_state();
+    if (wifi_ip()[0]) printf("%s%s%s ('%s')", sh_green(), wifi_ip(), sh_off(), wifi_ssid());
+    else if (st == WIFI_NOT_SUPPORTED) printf("none");
+    else if (!wifi_ssid()[0]) printf("off (no [wifi] ssid)");
+    else if (st == WIFI_ERROR || st == WIFI_DISCONNECTED) printf("%snot connected%s ('%s')", sh_red(), sh_off(), wifi_ssid());
+    else printf("connecting to '%s'", wifi_ssid());
+}
+
+static void print_sapi_short(void) {
+    if (dpi_bus_sapi_running()) printf("%srunning%s", sh_green(), sh_off());
+    else printf("%snot running%s (off, or held in reset)", sh_red(), sh_off());
+}
+
+static void banner(void) {
+    printf("\n%sDPI-1L%s firmware v%d.%d   SAPI ", sh_bold(), sh_off(), DPI_VERSION_MAJOR, DPI_VERSION_MINOR);
+    print_sapi_short();
+    printf("   SD card ");
+    print_sd_short();
+    printf("\nWi-Fi ");
+    print_wifi_short();
+    printf("\ncards ");
+    print_card_list(6);
+    printf("%sType help or ? for the commands.%s\n", sh_dim(), sh_off());
+}
+
+static void c_status(int argc, char **argv, char *raw) {
+    (void)argc, (void)argv, (void)raw;
+    uint32_t up = to_ms_since_boot(get_absolute_time()) / 1000;
+    printf("%sDPI-1L%s firmware v%d.%d, up %lu h %02lu min %02lu s\n", sh_bold(), sh_off(), DPI_VERSION_MAJOR,
+           DPI_VERSION_MINOR, (unsigned long)(up / 3600), (unsigned long)(up / 60 % 60), (unsigned long)(up % 60));
+    printf("  SAPI      ");
+    print_sapi_short();
+    uint32_t sec, us;
+    systime_local(&sec, &us);
+    int y, mo, d;
+    systime_civil_from_days((int32_t)(sec / 86400), &y, &mo, &d);
+    printf("\n  time      %04d-%02d-%02d %02lu:%02lu:%02lu (%s)\n", y, mo, d, (unsigned long)(sec / 3600 % 24),
+           (unsigned long)(sec / 60 % 60), (unsigned long)(sec % 60), systime_source_name(systime_source()));
+    printf("  Wi-Fi     ");
+    print_wifi_short();
+    printf("\n  SD card   ");
+    print_sd_short();
+    printf("\n  USB       %s\n", usb_serial_owner() ? "console + second COM port" : "console");
+    printf("  cards     ");
+    print_card_list(12);
+    printf("%s  details: cards, ports, disk, wifi, sd, net, time%s\n", sh_dim(), sh_off());
+}
+
+// ---- the commands of the table ----
+
+#define UNUSED (void)argc, (void)argv, (void)raw
+
+// a module command that takes its arguments as one string ("mount A image wp")
+#define FORWARD(name, fn, sub)                                                      \
+    static void name(int argc, char **argv, char *raw) {                            \
+        (void)argc, (void)argv;                                                     \
+        static char b[160];                                                         \
+        snprintf(b, sizeof(b), "%s%s%s", sub, sub[0] && raw[0] ? " " : "", raw);    \
+        fn(b[0] ? b : NULL);                                                        \
+    }
+
+static void c_cards(int argc, char **argv, char *raw) { UNUSED; cards_print(); }
+static void c_ports(int argc, char **argv, char *raw) { UNUSED; devio_print_ports(); }
+
+// disk: PMD32-SD (pmd) and RPD-1 (rpd)
+FORWARD(c_pmd, cards_pmd_command, "")
+FORWARD(c_rpd, rpd1_command, "")
+static void c_disk(int argc, char **argv, char *raw) {
+    UNUSED;
+    cards_pmd_command(NULL);
+    rpd1_command(NULL);
+}
+static void c_disk_list(int argc, char **argv, char *raw) {
+    UNUSED;
+    static char b[8] = "list";
+    cards_pmd_command(b);
+}
+static void c_disk_flush(int argc, char **argv, char *raw) {
+    UNUSED;
+    static char b[8] = "flush";
+    rpd1_command(b);
+}
+// disk mount|eject pmd|rpd <drive> ...: the rest of the line after the unit goes to the unit
+static void disk_unit(const char *what, int argc, char **argv, char *raw) {
+    bool pmd = argc > 0 && sh_is(argv[0], "pmd"), rpd = argc > 0 && sh_is(argv[0], "rpd");
+    if ((!pmd && !rpd) || argc < 2) {
+        sh_usage(what[0] == 'm' ? "disk mount" : "disk eject");
+        return;
+    }
+    while (*raw && *raw != ' ') raw++;
+    while (*raw == ' ') raw++;
+    static char b[160];
+    snprintf(b, sizeof(b), "%s %s", what, raw);
+    if (pmd) cards_pmd_command(b);
+    else rpd1_command(b);
+}
+static void c_disk_mount(int argc, char **argv, char *raw) { disk_unit("mount", argc, argv, raw); }
+static void c_disk_eject(int argc, char **argv, char *raw) { disk_unit("eject", argc, argv, raw); }
+
+FORWARD(c_tape, dsm1_tape_command, "")
+FORWARD(c_tape_load, dsm1_tape_command, "load")
+FORWARD(c_tape_new, dsm1_tape_command, "new")
+FORWARD(c_tape_eject, dsm1_tape_command, "eject")
+FORWARD(c_tape_rewind, dsm1_tape_command, "rewind")
+FORWARD(c_tape_wp, dsm1_tape_command, "wp")
+
+static void c_ramdisk(int argc, char **argv, char *raw) {
+    (void)raw;
+    if (argc && sh_is(argv[0], "flush")) ramdisk_flush();       // the old 'zrd flush'
+    ramdisk_print();
+}
+static void c_ramdisk_flush(int argc, char **argv, char *raw) {
+    UNUSED;
+    ramdisk_flush();
+    ramdisk_print();
+}
+
+static void c_wifi(int argc, char **argv, char *raw) { UNUSED; wifi_print_status(); }
+static void c_wifi_scan(int argc, char **argv, char *raw) { UNUSED; wifi_scan(); }
+static void c_wifi_connect(int argc, char **argv, char *raw) {
+    UNUSED;
+    printf("%s\n", wifi_auto() ? "connecting in the background" : "no [wifi] ssid/password on the SD card");
+}
+static void c_wifi_drop(int argc, char **argv, char *raw) {
+    (void)raw;
+    if (argc != 1) {
+        sh_usage("wifi drop");
+        return;
+    }
+    wifi_drop((uint32_t)strtoul(argv[0], NULL, 10));
+    wifi_print_status();
+}
+
+static void c_net(int argc, char **argv, char *raw) { UNUSED; netgame_print(); }
+static void c_net_relay(int argc, char **argv, char *raw) {      // net relay <host> [port] [ws|tcp]
+    (void)raw;
+    if (argc < 1) {
+        sh_usage("net relay");
+        return;
+    }
+    bool ws = !(argc > 2 && sh_is(argv[2], "tcp"));
+    netgame_config(argv[0], argc > 1 ? (uint16_t)strtoul(argv[1], NULL, 10) : (ws ? 80 : 8766), ws);
+    netgame_print();
+}
+static void c_ngame(int argc, char **argv, char *raw) {          // the old 'ngame [relay ...]'
+    if (argc && sh_is(argv[0], "relay")) c_net_relay(argc - 1, argv + 1, raw);
+    else netgame_print();
+}
+static void c_net_get(int argc, char **argv, char *raw) {
+    (void)raw;
+    cmd_tget(argc > 0 ? argv[0] : NULL, argc > 1 ? argv[1] : NULL);
+}
+
+// sd: the card for SAPI or for the PC, errors; the tests in expert mode
+static void c_sd(int argc, char **argv, char *raw) {
+    UNUSED;
+    printf("SD card: %s\n", usb_disk_state() == USB_DISK_PC ? "on the PC (USB disk), 'sd sapi' takes it back"
+                                                              : "with SAPI, 'sd pc' lends it to the PC");
+    sd_health_print();
+}
+static void sd_lend(bool pc) {
+    // through the repository, as DPI.COM does: its file and directory are closed first
+    uint8_t s[4];
+    repo_out(0, 0xB0);
+    repo_out(1, pc ? 1 : 0);
+    read_status(s);
+    if (s[0] & REPO_ST_ERROR) {
+        printf("SDCARD: error %u%s\n", s[2], s[2] == REPO_ERR_BUSY ? " (no PC on the USB)" : "");
+    } else if (s[0] & REPO_ST_DOUTRQ) {
+        repo_in(1);
+    }
+    usb_print();
+}
+static void c_sd_pc(int argc, char **argv, char *raw) { UNUSED; sd_lend(true); }
+static void c_sd_sapi(int argc, char **argv, char *raw) { UNUSED; sd_lend(false); }
+static void c_sdcard(int argc, char **argv, char *raw) {        // the old 'sdcard [pc|sapi]'
+    (void)raw;
+    if (argc && (sh_is(argv[0], "pc") || sh_is(argv[0], "sapi"))) sd_lend(sh_is(argv[0], "pc"));
+    else usb_print();
+}
+static void c_sd_spi(int argc, char **argv, char *raw) {
+    (void)raw;
+    if (argc != 1) {
+        sh_usage("sd spi");
+        return;
+    }
+    sd_health_spi_mhz(strtof(argv[0], NULL));
+    sd_health_print();
+}
+static void c_sd_reinit(int argc, char **argv, char *raw) {
+    UNUSED;
+    printf("restart: %s\n", sd_health_restart() ? "the card answers" : "FAILED");
+    sd_health_print();
+}
+static void c_sd_test(int argc, char **argv, char *raw) { UNUSED; sd_health_test(); sd_health_print(); }
+static void c_sd_probe(int argc, char **argv, char *raw) { UNUSED; sd_health_probe(); sd_health_print(); }
+static void c_sd_stress(int argc, char **argv, char *raw) {
+    (void)raw;
+    sd_health_stress(argc ? (unsigned)strtoul(argv[0], NULL, 10) : 30);
+    sd_health_print();
+}
+
+static void c_usb(int argc, char **argv, char *raw) { UNUSED; usb_print(); }
+static void c_usb_reconnect(int argc, char **argv, char *raw) { UNUSED; usb_reconnect(); usb_print(); }
+
+static void c_config(int argc, char **argv, char *raw) { UNUSED; config_print(); }
+static void c_config_file(int argc, char **argv, char *raw) { UNUSED; config_print_file(false); }
+static void c_config_log(int argc, char **argv, char *raw) { UNUSED; config_print_file(true); }
+static void c_sapi(int argc, char **argv, char *raw) {
+    UNUSED;
+    printf("SAPI ");
+    print_sapi_short();
+    printf("\n");
+}
+static void c_sapi_reset(int argc, char **argv, char *raw) {
+    UNUSED;
+    if (!dpi_bus_sapi_running()) {
+        printf("SAPI is not running, nothing to do\n");
+        return;
+    }
+    sapi_reset_pulse();
+    printf("SAPI reset\n");
+}
+
+// repo: the Repository API as from the Z80
+static void c_repo(int argc, char **argv, char *raw) { (void)argc, (void)argv; cmd_repo(raw); }
+static void c_repo_dir(int argc, char **argv, char *raw) { (void)argc, (void)argv; cmd_dir(0x41, raw[0] ? raw : NULL); }
+static void c_repo_list(int argc, char **argv, char *raw) { (void)argc, (void)argv; cmd_dir(0x42, raw[0] ? raw : NULL); }
+static void c_repo_get(int argc, char **argv, char *raw) {
+    (void)raw;
+    if (argc != 1) sh_usage("repo get");
+    else cmd_rget(argv[0]);
+}
+static void c_repo_put(int argc, char **argv, char *raw) {      // repo put <path> <text...>
+    (void)argv;
+    if (argc < 2) {
+        sh_usage("repo put");
+        return;
+    }
+    char *path = raw;
+    while (*raw && *raw != ' ') raw++;
+    if (*raw) *raw++ = 0;
+    cmd_rput(path, raw);
+}
+static void c_repo_big(int argc, char **argv, char *raw) {
+    (void)raw;
+    if (argc < 1) sh_usage("repo big");
+    else cmd_rbig(argv[0], argc > 1 ? (uint32_t)strtoul(argv[1], NULL, 10) : 64);
+}
+static void c_repo_in(int argc, char **argv, char *raw) {
+    (void)raw;
+    uint8_t off = argc > 0 ? (uint8_t)strtoul(argv[0], NULL, 10) : 0;
+    uint32_t n = argc > 1 ? (uint32_t)strtoul(argv[1], NULL, 10) : 1;
+    uint8_t b[64];
+    if (n > sizeof(b)) n = sizeof(b);
+    for (uint32_t i = 0; i < n; i++) b[i] = repo_in(off ? 1 : 0);
+    print_bytes(b, n);
+}
+static void c_repo_out(int argc, char **argv, char *raw) {
+    (void)raw;
+    if (argc != 2) {
+        sh_usage("repo out");
+        return;
+    }
+    repo_out(strtoul(argv[0], NULL, 10) ? 1 : 0, (uint8_t)strtoul(argv[1], NULL, 16));
+}
+static void c_repo_fixture(int argc, char **argv, char *raw) { UNUSED; cmd_fixture(); }
+
+// bus: pins and counters of the framework
+static void c_bus_pins(int argc, char **argv, char *raw) {
+    UNUSED;
+    dpi_bus_print(dpi_bus_read());
+    printf("SAPI running: %s\n", dpi_bus_sapi_running() ? "yes" : "no");
+}
+static void c_bus_stats(int argc, char **argv, char *raw) { UNUSED; cmd_stats(); }
+static void c_bus_counters(int argc, char **argv, char *raw) {
+    UNUSED;
+    devio_stats_t s = devio_stats();
+    printf("reads answered %lu, writes handled %lu, answered by the watchdog %lu, sniffer overflows %lu\n",
+           (unsigned long)s.reads, (unsigned long)s.writes, (unsigned long)s.recoveries, (unsigned long)s.overflows);
+    uint32_t d[4];
+    repo_debug(d);
+    printf("core 1 loops %lu, repo busy %lu, last request %02lX, queue %lu/%lu\n", (unsigned long)s.loops,
+           (unsigned long)d[0], (unsigned long)d[1], (unsigned long)d[2], (unsigned long)d[3]);
+}
+static void c_bus_loop(int argc, char **argv, char *raw) { UNUSED; loop_print(); }
+static void c_bus_log(int argc, char **argv, char *raw) { (void)raw; cmd_log(argc ? argv[0] : NULL); }
+
+// bm: the real ZRD-1V as bus master (common/zrdhw keeps its old command names)
+static void zrdhw(const char *cmd, int argc, char **argv) {
+    zrdhw_command(cmd, argc > 0 ? argv[0] : NULL, argc > 1 ? argv[1] : NULL, argc > 2 ? argv[2] : NULL);
+}
+static void c_bm(int argc, char **argv, char *raw) { UNUSED; zrdhw("zrdhw", 0, NULL); }
+static void c_bm_stop(int argc, char **argv, char *raw) {
+    UNUSED;
+    static char stop[] = "stop";
+    char *a[] = {stop};
+    zrdhw("zrdhw", 1, a);
+}
+static void c_bm_save(int argc, char **argv, char *raw) { (void)raw; zrdhw("zrdsave", argc, argv); }
+static void c_bm_load(int argc, char **argv, char *raw) { (void)raw; zrdhw("zrdload", argc, argv); }
+static void c_bm_verify(int argc, char **argv, char *raw) { (void)raw; zrdhw("zrdverify", argc, argv); }
+static void c_bm_in(int argc, char **argv, char *raw) { (void)raw; zrdhw("bmin", argc, argv); }
+static void c_bm_out(int argc, char **argv, char *raw) { (void)raw; zrdhw("bmout", argc, argv); }
+// the old names: zrdhw [stop], zrdsave, zrdload, zrdverify, bmin, bmout; zrddump and zrdput for tools/zrd.py
+static void c_zrdhw(int argc, char **argv, char *raw) { (void)raw; zrdhw("zrdhw", argc, argv); }
+static void c_zrddump(int argc, char **argv, char *raw) { (void)raw; zrdhw("zrddump", argc, argv); }
+static void c_zrdput(int argc, char **argv, char *raw) { (void)raw; zrdhw("zrdput", argc, argv); }
+
+#define U SH_USER
+#define E SH_EXPERT
+#define A SH_ALIAS
+#define P SH_PROTOCOL
+
+static const sh_cmd_t cmds[] = {
+    {"status", NULL, "overview: SAPI, time, Wi-Fi, SD card, cards", U, c_status, NULL},
+    {"cards", NULL, "the emulated cards and their state", U, c_cards, NULL},
+    {"ports", NULL, "who answers on which port (emulated, [bench])", U, c_ports, NULL},
+
+    {"disk", NULL, "drives of PMD32-SD and RPD-1", U, c_disk, NULL},
+    {"disk list", NULL, "images in the PMD32 folder", U, c_disk_list, NULL},
+    {"disk mount", "pmd|rpd <drive> <image> [wp]", "insert an image (wp = write protected)", U, c_disk_mount,
+     "disk mount pmd A CPM.PMD"},
+    {"disk eject", "pmd|rpd <drive>", "take the image out", U, c_disk_eject, "disk eject rpd B"},
+    {"disk flush", NULL, "changed RPD-1 tracks to the SD card now", U, c_disk_flush, NULL},
+    {"pmd", "[list | mount <A-D> <image> [wp] | eject <A-D>]", "= disk ... pmd", U | A, c_pmd, NULL},
+    {"rpd", "[mount <A|B> <image> [wp] | eject <A|B> | flush]", "= disk ... rpd", U | A, c_rpd, NULL},
+
+    {"tape", NULL, "DSM-1 cassette: the tape, position, protection", U, c_tape, NULL},
+    {"tape load", "<file> [wp]", "insert a .DTP tape", U, c_tape_load, "tape load GAMES.DTP wp"},
+    {"tape new", "<file>", "insert a new empty tape", U, c_tape_new, NULL},
+    {"tape eject", NULL, "take the tape out", U, c_tape_eject, NULL},
+    {"tape rewind", NULL, "back to the start", U, c_tape_rewind, NULL},
+    {"tape wp", "on|off", "write protection", U, c_tape_wp, NULL},
+
+    {"ramdisk", NULL, "RAM disk ZRD-1V / ZRMD-1: image, cache, Z80 wait", U, c_ramdisk, NULL},
+    {"ramdisk flush", NULL, "changed blocks to the SD card now", U, c_ramdisk_flush, NULL},
+    {"zrd", "[flush]", "= ramdisk", U | A, c_ramdisk, NULL},
+
+    {"time", NULL, "system time, NTP, RTC card", U, c_time, NULL},
+    {"time sync", NULL, "ask the NTP server now", U, c_time_sync, NULL},
+    {"time set", "YYYY-MM-DD HH:MM[:SS]", "set the local time", U, c_time_set, "time set 2026-10-16 18:30"},
+    {"time rtc", NULL, "the RTC card shows the system time again", U, c_time_rtc, NULL},
+
+    {"wifi", NULL, "Wi-Fi: state, IP address, signal", U, c_wifi, NULL},
+    {"wifi scan", NULL, "access points in range (up to 10 s)", U, c_wifi_scan, NULL},
+    {"wifi connect", NULL, "connect again with the SD card settings", U, c_wifi_connect, NULL},
+    {"wifi drop", "<s>", "test: the access point gone for s seconds", E, c_wifi_drop, "wifi drop 30"},
+    {"scan", NULL, "= wifi scan", U | A, c_wifi_scan, NULL},
+    {"auto", NULL, "= wifi connect", U | A, c_wifi_connect, NULL},
+
+    {"net", NULL, "network game (NET A0h-A9h): relay, room, frames", U, c_net, NULL},
+    {"net relay", "<host> [port] [ws|tcp]", "another relay (tcp: relay.py, 8766)", E, c_net_relay,
+     "net relay 192.168.1.10 8766 tcp"},
+    {"net get", "<host> [path]", "HTTP GET through the repository TCP", E, c_net_get, "net get example.com /"},
+    {"ngame", "[relay <host> [port] [ws|tcp]]", "= net", U | A, c_ngame, NULL},
+    {"tget", "<host> [path]", "= net get", E | A, c_net_get, NULL},
+
+    {"sd", NULL, "SD card: where it is, errors, recovery", U, c_sd, NULL},
+    {"sd pc", NULL, "lend the card to the PC as a USB disk", U, c_sd_pc, NULL},
+    {"sd sapi", NULL, "take the card back for SAPI", U, c_sd_sapi, NULL},
+    {"sd spi", "<MHz>", "SPI clock of the card", E, c_sd_spi, "sd spi 12.5"},
+    {"sd reinit", NULL, "restart the card now", E, c_sd_reinit, NULL},
+    {"sd test", NULL, "test: a disk error in the open files", E, c_sd_test, NULL},
+    {"sd probe", NULL, "raw answers of the card (CMD0, CMD12)", E, c_sd_probe, NULL},
+    {"sd stress", "[s]", "random 4 KB writes and reads (SAPI idle)", E, c_sd_stress, "sd stress 60"},
+    {"sdcard", "[pc|sapi]", "= sd pc, sd sapi", U | A, c_sdcard, NULL},
+
+    {"config", NULL, "the configuration in use", U, c_config, NULL},
+    {"config file", NULL, "/DPI/DPI.INI as it is", U, c_config_file, NULL},
+    {"config log", NULL, "/DPI/LOG.TXT", U, c_config_log, NULL},
+
+    {"sapi", NULL, "is SAPI running", U, c_sapi, NULL},
+    {"sapi reset", NULL, "reset SAPI (/RTL for 100 ms)", U, c_sapi_reset, NULL},
+    {"rtl", NULL, "= sapi reset", U | A, c_sapi_reset, NULL},
+
+    {"repo", "<cmd> [hex | \"text\" ...]", "a command as from the Z80: status, output", E, c_repo,
+     "repo 42 \"/DPI\""},
+    {"repo dir", "[path]", "READDIR, records decoded", E, c_repo_dir, NULL},
+    {"repo list", "[path]", "FILELIST, text records", E, c_repo_list, NULL},
+    {"repo get", "<path>", "read a file through the protocol", E, c_repo_get, NULL},
+    {"repo put", "<path> <text>", "write a file (create always)", E, c_repo_put, "repo put /T.TXT hello"},
+    {"repo big", "<path> [kb]", "write, read back, SEEK/TELL/SIZE/TRUNC", E, c_repo_big, "repo big /BIG.BIN 64"},
+    {"repo in", "0|1 [n]", "raw reads: 0 status, 1 data port", E, c_repo_in, NULL},
+    {"repo out", "0|1 <hex>", "raw write: 0 command, 1 data port", E, c_repo_out, NULL},
+    {"repo fixture", NULL, "create /DPITEST with test names", E, c_repo_fixture, NULL},
+    {"rdir", "[path]", "= repo dir", E | A, c_repo_dir, NULL},
+    {"rlist", "[path]", "= repo list", E | A, c_repo_list, NULL},
+    {"rget", "<path>", "= repo get", E | A, c_repo_get, NULL},
+    {"rput", "<path> <text>", "= repo put", E | A, c_repo_put, NULL},
+    {"rbig", "<path> [kb]", "= repo big", E | A, c_repo_big, NULL},
+    {"rin", "0|1 [n]", "= repo in", E | A, c_repo_in, NULL},
+    {"rout", "0|1 <hex>", "= repo out", E | A, c_repo_out, NULL},
+    {"fixture", NULL, "= repo fixture", E | A, c_repo_fixture, NULL},
+
+    {"bus pins", NULL, "the bus pins now", E, c_bus_pins, NULL},
+    {"bus stats", NULL, "reads and writes per port during 1 s", E, c_bus_stats, NULL},
+    {"bus counters", NULL, "framework counters (core 1, watchdog)", E, c_bus_counters, NULL},
+    {"bus loop", NULL, "the longest parts of the main loop", E, c_bus_loop, NULL},
+    {"bus log", "[clear]", "what the Z80 wrote to port BFh", E, c_bus_log, NULL},
+    {"pins", NULL, "= bus pins", E | A, c_bus_pins, NULL},
+    {"stats", NULL, "= bus stats", E | A, c_bus_stats, NULL},
+    {"loop", NULL, "= bus loop", E | A, c_bus_loop, NULL},
+    {"log", "[clear]", "= bus log", E | A, c_bus_log, NULL},
+
+    {"bm", NULL, "the real ZRD-1V as bus master: the job running", E, c_bm, NULL},
+    {"bm stop", NULL, "stop the job", E, c_bm_stop, NULL},
+    {"bm save", "[file] [addr len]", "RAM disk to the SD card (.bin, .hex)", E, c_bm_save,
+     "bm save ZRMD/BACKUP.BIN"},
+    {"bm load", "<file> [addr]", "the SD file into the RAM disk", E, c_bm_load, NULL},
+    {"bm verify", "<file> [addr]", "compare the RAM disk with the file", E, c_bm_verify, NULL},
+    {"bm in", "<port>", "one bus master read (hex)", E, c_bm_in, "bm in 60"},
+    {"bm out", "<port> <value>", "one bus master write (hex)", E, c_bm_out, NULL},
+    {"zrdhw", "[stop]", "= bm", E | A, c_zrdhw, NULL},
+    {"zrdsave", "[file] [addr len]", "= bm save", E | A, c_bm_save, NULL},
+    {"zrdload", "<file> [addr]", "= bm load", E | A, c_bm_load, NULL},
+    {"zrdverify", "<file> [addr]", "= bm verify", E | A, c_bm_verify, NULL},
+    {"bmin", "<port>", "= bm in", E | A, c_bm_in, NULL},
+    {"bmout", "<port> <value>", "= bm out", E | A, c_bm_out, NULL},
+    {"zrddump", "<addr> <len>", "tools/zrd.py: RAM disk as hex lines", P, c_zrddump, NULL},
+    {"zrdput", "<addr> <hex> <sum>", "tools/zrd.py: a piece into the RAM disk", P, c_zrdput, NULL},
+
+    {"usb", NULL, "USB: PC, SD disk, second COM port counters", E, c_usb, NULL},
+    {"usb reconnect", NULL, "a new enumeration (both COM ports blink)", E, c_usb_reconnect, NULL},
+};
+
+static const sh_group_t groups[] = {
+    {"status", "overview: SAPI, time, Wi-Fi, SD card, cards"},
+    {"cards", "the emulated cards and their state"},
+    {"ports", "who answers on which port"},
+    {"disk", "floppy drives: PMD32-SD, RPD-1 (images on the SD card)"},
+    {"tape", "DSM-1 cassette (.DTP)"},
+    {"ramdisk", "RAM disk ZRD-1V / ZRMD-1 (image on the SD card)"},
+    {"time", "system time, NTP, RTC card"},
+    {"wifi", "Wi-Fi state, access points"},
+    {"net", "network game NET: relay, room"},
+    {"sd", "SD card: errors, lend it to the PC"},
+    {"config", "configuration: DPI.INI, LOG.TXT"},
+    {"sapi", "SAPI: running, reset"},
+    {"repo", "Repository API as from the Z80, tests"},
+    {"bus", "bus pins, port counters, BFh log"},
+    {"bm", "the real ZRD-1V as bus master: backup, load"},
+    {"usb", "USB counters, a new enumeration"},
+};
+
+void commands_init(bool sd_ok) {
+    sd_mounted = sd_ok;
+    char v[8];
+    if (config_get("console", "color", v, sizeof(v))) {
+        shell_set_color_default(!(v[0] == '0' || sh_is(v, "off") || sh_is(v, "no")));
+    }
+    shell_init(cmds, sizeof(cmds) / sizeof(cmds[0]), groups, sizeof(groups) / sizeof(groups[0]), banner);
+}

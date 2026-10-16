@@ -232,6 +232,21 @@ Martin je do večera jen vzdáleně, na hardwaru se nic nedělá. Až bude u SAP
    100 MS/s).
 4. **COM18:** nic nového nezkoušet, při dalším výpadku `usb` (SOF, `restarted`, uspání, probuzení, DTR, bajty)
    a teprve pak `usb reconnect`. Zapsat do `mereni.md`.
-5. **Při poruše SD:** nevypínat hned. Nejdřív `sd` (první chyba, hlášky ovladače) a `sd probe`, zapsat, pak vypnout.
+5. **Při poruše SD:** nevypínat hned. Nejdřív `sd` (první chyba, hlášky ovladače) a `sd probe` (po `expert`),
+   zapsat, pak vypnout.
 
 Bez hardwaru (vzdáleně) jdou dělat jen „bezpečné“ úpravy: dokumentace, nástroje na PC, kód bez nahrání.
+
+## Konzole (2026-10-16)
+
+Přepracovaná konzole ([funkce/konzole.md](funkce/konzole.md)): `common/shell` + `firmware/commands.c`, přivítání
+a `status`, příkazy ve skupinách, režim `expert` (`DPI#`), dvoustupňová nápověda, `?` a Tab, historie a editace
+řádku, ANSI barvy (`color`, `[console] color`). Stará jména zůstala jako skryté aliasy. Nástroje (`dpi_console.py`,
+`load.py`, `reset_series.py`, `repo_record.py`) poznají novou výzvu a přepnou `expert`. Ověřeno na železe:
+nápověda, zámek, editor (Tab, `?`, šipky, historie, Ctrl+C/U/W, UTF-8 uprostřed řádku), `echo off`,
+`load.py --reset serial --boot 3`.
+
+Další kroky:
+- hlášky na pozadí bez rozbití rozepsaného řádku (smazat řádek, vypsat, obnovit);
+- telnet: stejná tabulka přes druhý vstup a výstup (stdio driver nebo vlastní `sh_io`);
+- web: příkazy přes HTTP, výstup do stránky.

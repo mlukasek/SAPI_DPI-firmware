@@ -138,7 +138,7 @@ a ladění přes Debug Probe (F5).
 
 1. Do DPI vložte microSD kartu (FAT32 nebo exFAT).
 2. Firmware při startu vytvoří `/DPI/DPI.INI` s výchozími hodnotami a komentáři.
-3. Pro Wi-Fi vytvořte na kartě `/DPI/SECRET.INI` (v PC, ve čtečce nebo přes `sdcard pc`):
+3. Pro Wi-Fi vytvořte na kartě `/DPI/SECRET.INI` (v PC, ve čtečce nebo přes `sd pc`):
 
    ```ini
    [wifi]
@@ -176,35 +176,46 @@ a ladění přes Debug Probe (F5).
 ## Konzole
 
 Pico se na USB hlásí jako virtuální COM port (115200 Bd, na rychlosti nezáleží), druhý COM port je linka emulované
-DSM-1. Terminál (Tera Term, PuTTY) nebo `python tools/dpi_console.py "příkaz" …`.
+DSM-1. Terminál (Tera Term, PuTTY) nebo `python tools/dpi_console.py "příkaz" …`. Po připojení vypíše krátký
+přehled. Výzva `DPI>` je běžný režim, po `expert` je `DPI#` a přibudou vývojářské příkazy. Nápověda `help`,
+`help <příkaz>`, `?` při psaní, Tab doplňuje, šipky listují historií. Podrobně
+[docs/funkce/konzole.md](docs/funkce/konzole.md).
 
 | Příkaz | Co dělá |
 |---|---|
-| `help` | všechny příkazy |
-| `cards` | emulované karty a jejich stav |
-| `ports` | mapa portů: emulované karty a fyzické karty z `[bench]` |
+| `status` | přehled: SAPI, čas, Wi-Fi, SD karta, karty |
+| `cards`, `ports` | emulované karty a jejich stav; mapa portů, i fyzické karty z `[bench]` |
+| `disk [list\|mount\|eject\|flush]` | disky PMD32-SD a diskety RPD-1: `disk mount pmd A CPM.PMD`, `disk eject rpd B` |
+| `tape [load\|new\|eject\|rewind\|wp]` | kazeta DSM-1 |
+| `ramdisk [flush]` | RAM disk: cache, čekání Z80, zápis změn na SD |
+| `time [sync\|set\|rtc]` | systémový čas, NTP, hodiny RTC |
+| `wifi [scan\|connect]` | stav Wi-Fi, sítě v dosahu, nové připojení |
+| `net` | síťová hra NET: relay, spojení, místnost, odeslané a neodeslané zprávy, počty příkazů A0–A9 |
+| `sd [pc\|sapi]` | SD karta: chyby, hlášky ovladače; půjčit do PC jako USB disk, vrátit ([docs/funkce/sd.md](docs/funkce/sd.md)) |
 | `config [file\|log]` | konfigurace, obsah `DPI.INI`, log |
-| `time [sync\|rtc]`, `time set …` | systémový čas, NTP, hodiny RTC |
-| `wifi`, `scan`, `auto` | stav Wi-Fi, sítě v dosahu, nové připojení |
-| `sdcard [pc\|sapi]` | půjčit SD kartu do PC jako USB disk, vrátit |
-| `pmd [list\|mount\|eject]` | disky PMD32-SD |
-| `rpd [mount\|eject\|flush]` | diskety RPD-1 |
-| `tape [load\|new\|eject\|rewind]` | kazeta DSM-1 |
-| `zrd [flush]` | RAM disk: cache, čekání Z80, zápis změn na SD |
-| `ngame` | síťová hra NET: relay, spojení, místnost, odeslané a neodeslané zprávy, počty příkazů A0–A9 |
-| `sd [spi\|reinit\|test\|probe\|stress]` | SD karta: chyby, hlášky ovladače, zotavení, takt SPI, zátěžový test ([docs/funkce/sd.md](docs/funkce/sd.md)) |
+| `sapi [reset]` | běží SAPI, reset přes /RTL |
+| `help`, `expert`, `user`, `color on\|off` | nápověda, vývojářské příkazy zapnout a vypnout, barvy |
+
+Po `expert`:
+
+| Příkaz | Co dělá |
+|---|---|
+| `repo <cmd> [p …]`, `repo dir\|list\|get\|put\|big\|in\|out\|fixture` | Repository API z konzole (testy) |
+| `bus pins\|stats\|counters\|loop\|log` | piny sběrnice, porty za 1 s, čítače rámce, časy hlavní smyčky, log portu BFh |
+| `bm [stop\|save\|load\|verify\|in\|out]` | fyzická ZRD-1V jako bus master: záloha a nahrání (`.bin`, `.hex` na SD), jeden cyklus |
+| `sd spi\|reinit\|test\|probe\|stress` | SD karta: takt SPI, zotavení, zkoušky |
 | `usb [reconnect]` | USB: čítače druhého COM portu (SOF, uspání, DTR, bajty), nové vyjmenování |
-| `repo <cmd> [p …]`, `rdir`, `rget` … | příkazy Repository API z konzole (testy) |
-| `zrdhw`, `zrdsave`, `zrdload`, `zrdverify` | fyzická ZRD-1V: záloha a nahrání (`.bin`, `.hex` na SD), porovnání |
-| `bmin`, `bmout` | jeden cyklus bus masteru na portu (třeba stav fyzické karty) |
-| `pins`, `rtl`, `status`, `stats`, `loop` | piny sběrnice, reset SAPI, počítadla, časy hlavní smyčky |
+| `wifi drop <s>`, `net relay …`, `net get <host>` | zkouška ztráty Wi-Fi, jiná relay, HTTP GET přes TCP Repository |
+
+Stará jména (`pmd`, `rpd`, `zrd`, `sdcard`, `ngame`, `rtl`, `rdir`, `zrdsave`, `bmin`, `pins` …) fungují dál, jen je
+nápověda neukazuje.
 
 ## Struktura repozitáře
 
 | Složka | Obsah |
 |---|---|
-| `firmware/` | hlavní program (`main.c`, konzole), sestavení (CMake), nastavení VS Code |
-| `common/` | moduly: sběrnice (`dpi_bus`, `devio`, PIO), Repository API (`repo`, `repo_fs`), síť (`wifi`, `net`, `netgame`, `ntp`), karty (`cards`, `dpp1`, `pmd32`, `ide1`, `dsm1`, `dsp1`, `tape`, `ramdisk`, `rtc72421`, `rtc1`, `rpd1`), `config`, `usb`, `systime`, bus master `bm`, `zrd`, `zrdhw` |
+| `firmware/` | hlavní program (`main.c`, příkazy konzole `commands.c`), sestavení (CMake), nastavení VS Code |
+| `common/` | moduly: sběrnice (`dpi_bus`, `devio`, PIO), Repository API (`repo`, `repo_fs`), síť (`wifi`, `net`, `netgame`, `ntp`), karty (`cards`, `dpp1`, `pmd32`, `ide1`, `dsm1`, `dsp1`, `tape`, `ramdisk`, `rtc72421`, `rtc1`, `rpd1`), `config`, `usb`, `systime`, bus master `bm`, `zrd`, `zrdhw`, konzole `shell` |
 | `lib/no-OS-FatFS/` | knihovna FatFs pro SD kartu (git submodul) |
 | `cpm/` | `DPI.COM` pro CP/M (z88dk) |
 | `tests/z80/` | testy emulace pro CP/M (z88dk) |
@@ -217,7 +228,7 @@ DSM-1. Terminál (Tera Term, PuTTY) nebo `python tools/dpi_console.py "příkaz"
 | Skript | Co dělá |
 |---|---|
 | `load.py` | nahraje firmware (picotool) a resetuje SAPI s konzolí CP/M na AND-1V nebo na sériové lince, `--boot N` zvolí systém v ECMONu |
-| `dpi_console.py` | pošle příkazy do konzole DPI a vypíše odpověď |
+| `dpi_console.py` | pošle příkazy do konzole DPI a vypíše odpověď (sám přepne `expert`, `--user` ne) |
 | `cpm_run.py`, `xmodem_send.py` | příkazy CP/M a přenos souborů XMODEMem přes sériovou linku SAPI |
 | `xmodem_tcp.py` | XMODEM přes TCP s emulovanou sériovou kartou (DSP-1, DSM-1): protistrana `DOPCP`/`DOCPMP` |
 | `tape.py` | kazety DSM-1: nahrávka WAV ↔ `.DTP` |
@@ -252,7 +263,7 @@ pod tagem **`kroky-01-21`** (`git checkout kroky-01-21`), měření z nich v [do
 - **Pico na první DPI-1L má RP2350 A2.** Erratum E9: interní pull-down nepoužívat, plovoucí vstup může zůstat na
   asi 2,2 V. Firmware žádné pull-down nepoužívá.
 - **„Vysunout“ SD kartu ve Windows** odpojí celé USB zařízení DPI i s konzolí. Kartu proto vracejte příkazem
-  `sdcard sapi` nebo `DPI SDCARD SAPI`, jinak pomůže jen přepojení kabelu.
+  `sd sapi` nebo `DPI SDCARD SAPI`, jinak pomůže jen přepojení kabelu.
 - **Ladění (F5) s GDB z toolchainu 15_2_Rel1 padá** („no response from gdb“): GDB odpovídá až po 3–10 s.
   `firmware/.vscode/launch.json` proto používá GDB z `14_2_Rel1`, který je potřeba mít také nainstalovaný.
 - **Takt 250 MHz** (VREG 1,15 V) kvůli odezvě na sběrnici. Výš se Pico nepřetaktovává.

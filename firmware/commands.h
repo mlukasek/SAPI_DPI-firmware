@@ -1,0 +1,13 @@
+// The commands of the DPI console (firmware/commands.c) for common/shell.
+
+#pragma once
+
+#include <stdbool.h>
+#include <stdint.h>
+
+void commands_init(bool sd_mounted);    // the table to the shell, DPI.INI [console] color
+void commands_cycle(uint32_t pins);     // devio cycle hook (core 1): port counters, the BFh log
+
+// main.c
+void sapi_reset_pulse(void);            // /RTL for 100 ms
+void loop_print(void);                  // 'bus loop': the longest parts of the main loop since the last call

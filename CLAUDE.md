@@ -69,7 +69,7 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
   - `15_config`: **`common/config`**: `/DPI/DPI.INI` (výchozí se vytvoří, `[bus] [repo] [net]`), `/DPI/LOG.TXT`,
     heslo k Wi-Fi je teď v `/DPI/SECRET.INI` (přejmenováno firmwarem), GETCONFIG 92h / SETCONFIG 99h. Konzole
     `config [file|log]`. Popis `15_config/README.md`.
-  - `16_usb`: **`common/usb`**: SD karta jako USB disk pro PC (`sdcard pc/sapi`, `DPI SDCARD [PC|SAPI]`, SDCARD B0h).
+  - `16_usb`: **`common/usb`**: SD karta jako USB disk pro PC (`sd pc/sapi`, `DPI SDCARD [PC|SAPI]`, SDCARD B0h).
     „Vysunout“ ve Windows odpojí celé DPI z USB i s konzolí (nutné přepojit kabel), DPI si kartu vezme po 5 s ticha.
     Popis `16_usb/README.md`.
   - `17_dpp1`: **první emulovaná karta** DPP-1 s PMD32-SD (`common/i8255`, `pmd32`, `dpp1`, převod ze SAPIemu),
@@ -129,7 +129,7 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
 - `firmware/`: jediný firmware, CMake projekt `dpi` (Pico SDK 2.3.1, `PICO_BOARD pico2_w`), výstup
   `firmware/build/dpi.elf`. Verze v `firmware/CMakeLists.txt` (`DPI_VERSION`) a `common/repo.h` (REV, REVD, INFO).
   `.vscode/` pro rozšíření Pico. Moduly v `common/` (knihovny CMake v `common/CMakeLists.txt`):
-  - `dpi_common`: `dpi_bus` (piny, `dpi_bus_sapi_running()`, monitor /RES, takt 250 MHz), `sniffer`, `console`,
+  - `dpi_common`: `dpi_bus` (piny, `dpi_bus_sapi_running()`, monitor /RES, takt 250 MHz), `sniffer`, `shell` (konzole),
     `bm` (bus master), `zrd` (ZRD-1V);
   - `dpi_devio`: rámec portů `devio` (PIO + DMA tabulka, jádro 1), `dpi_lock.h`;
   - `dpi_repo`: Repository API `repo` (jádro 1); `dpi_repo_fs`: `repo_fs` (FatFs na jádru 0), `koi8`;
@@ -165,6 +165,9 @@ cmake -S . -B build -G Ninja && cmake --build build
   Když Pico zamrzne (lockup), nahrát přes Debug Probe: `openocd -s scripts -f interface/cmsis-dap.cfg
   -f target/rp2350.cfg -c "adapter speed 5000" -c "program x.elf verify reset exit"` (`~/.pico-sdk/openocd/0.12.0+dev`).
 - Konzole Pico je COM14: `python tools/dpi_console.py "cmd1" "cmd2"` (Tera Term na COM14 nesmí být připojený).
+  Od 2026-10-16 výzva `DPI>` / `DPI#`, vývojářské příkazy jen po `expert` (`dpi_console.py` ho posílá sám),
+  stará jména jako skryté aliasy, tabulka příkazů ve `firmware/commands.c` ([docs/funkce/konzole.md](docs/funkce/konzole.md)).
+  Nový příkaz = řádek v `cmds[]`. Na Picu nepoužívat `fwrite` na stdout (zůstane v bufferu newlibu), jen `printf`.
   Dlouhé příkazy spouštět s `--timeout` a raději v pozadí. Pozor: když Pico zamrzne s otevřeným COM14, Windows
   port odmítá (chyba 31) až do odpojení USB.
 - PicoROM, ECMON, kanály Saleae, COM porty: `docs/pracoviste.md`. **Do PicoROM jen přes `tools/rom.py`** (SAPI drženo

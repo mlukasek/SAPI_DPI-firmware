@@ -130,6 +130,13 @@ const char *wifi_ssid(void) {
     return ssid;
 }
 
+const char *wifi_ip(void) {
+    if (state == WIFI_NOT_SUPPORTED || cyw43_tcpip_link_status(&cyw43_state, CYW43_ITF_STA) != CYW43_LINK_UP) {
+        return "";
+    }
+    return ip4addr_ntoa(netif_ip4_addr(&cyw43_state.netif[CYW43_ITF_STA]));
+}
+
 void wifi_print_status(void) {
     static const char *const names[] = {"init", "starting", "connecting", "connected", "disconnected", "error",
                                         "not supported"};

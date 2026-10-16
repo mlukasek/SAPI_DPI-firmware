@@ -28,7 +28,7 @@ Z80 ─ IN/OUT 28h-2Fh ─► jádro 1 (devio): 8255 kanálu 1 a 2 (common/i8255
 ## SD karta a `DPI.INI`
 
 - Složka **`/PMD32`** hraje SD kartu PMD32-SD: `images.cfg` (přípony, stopy, sektory) a obrazy `.2MB`, `.8SD`, …
-  Na kartě autora je kopie `SAPIemu/media/pmd32sd` (2026-10-15, přes `sdcard pc`).
+  Na kartě autora je kopie `SAPIemu/media/pmd32sd` (2026-10-15, přes `sd pc`).
 - Nastavení:
 
   ```ini
@@ -49,13 +49,13 @@ Z80 ─ IN/OUT 28h-2Fh ─► jádro 1 (devio): 8255 kanálu 1 a 2 (common/i8255
   (řádek `*JMÉNO`), jako firmware po zapnutí.
 - **Změna mechaniky** příkazem H ze SAPI (`CD.COM` na RAM disku: `CD E:obraz`, `CD E!obraz` s ochranou) nebo z konzole se zapíše do `DPI.INI`,
   stejně jako originál do EEPROM.
-- Při zapůjčení SD karty PC (`sdcard pc`) PMD32-SD obrazy zavře a po vrácení je znovu otevře.
+- Při zapůjčení SD karty PC (`sd pc`) PMD32-SD obrazy zavře a po vrácení je znovu otevře.
 
 ## Konzole
 
-- `pmd`: stav 8255 (CW, /OBF, IBF, INTE), počet příkazů a sektorů, čas na SD na sektor, mechaniky.
-- `pmd list`: obrazy ve složce PMD32.
-- `pmd mount <A-D> <obraz> [wp]`, `pmd eject <A-D>`.
+- `disk`: stav 8255 (CW, /OBF, IBF, INTE), počet příkazů a sektorů, čas na SD na sektor, mechaniky.
+- `disk list`: obrazy ve složce PMD32.
+- `disk mount pmd <A-D> <obraz> [wp]`, `disk eject pmd <A-D>` (dřív `pmd mount`, `pmd eject`).
 
 ## Pozor
 
@@ -82,5 +82,5 @@ Z80 ─ IN/OUT 28h-2Fh ─► jádro 1 (devio): 8255 kanálu 1 a 2 (common/i8255
 | `PIP D:=A:DPI.COM`, `D:DPI INFO` | zapsáno a spuštěno z D: |
 | čtení / zápis 32 KB (PIP mezi D: a RAM diskem) | asi 3 s / 6 s (11 / 5 KB/s), 0 chyb; SD čte sektor za 120 µs, zápis s `f_sync` 3 ms |
 | zapůjčení SD karty PC a návrat | obrazy zavřené a znovu otevřené, `DIR D:` hned funguje |
-| `pmd mount B 1618_2.8SD` | E: ukáže jiný disk, uloženo do `DPI.INI` |
+| `disk mount pmd B 1618_2.8SD` | E: ukáže jiný disk, uloženo do `DPI.INI` |
 | `CD.COM` (RomBorSoft 08/2015, je na RAM disku `SAPI_CPM_Martin_2019-10-07`) | `CD @`, `CD #`, `CD *`, `CD E&`, `CD E!obraz` (vložení s ochranou), `CD E:obraz`, `CD $ TEST.8SD` (nový obraz) fungují; změny jsou v `DPI.INI` |

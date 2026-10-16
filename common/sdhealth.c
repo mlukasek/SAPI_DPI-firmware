@@ -162,6 +162,14 @@ static void print_err(const char *what, const sd_err_t *e) {
            (unsigned long)(e->ms % 1000), e->where, e->fr);
 }
 
+uint32_t sd_health_errors(void) {
+    return errors;
+}
+
+bool sd_health_trouble(void) {
+    return trouble;
+}
+
 void sd_health_print(void) {
     spi_t *s = card_spi();
     sd_card_t *sd = sd_get_by_num(0);

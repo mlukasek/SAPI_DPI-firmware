@@ -217,6 +217,23 @@ void devio_print_ports(void) {
     }
 }
 
+int devio_cards(const char **name, uint8_t *first_port, int max) {
+    int n = 0;
+    for (uint p = 0; p < 256; p++) {
+        const char *o[2] = {owner_r[p], owner_w[p]};
+        for (int k = 0; k < 2; k++) {
+            if (!o[k]) continue;
+            int i;
+            for (i = 0; i < n && strcmp(name[i], o[k]); i++) {}
+            if (i == n && n < max) {
+                name[n] = o[k];
+                first_port[n++] = (uint8_t)p;
+            }
+        }
+    }
+    return n;
+}
+
 void devio_set_cycle_hook(devio_cycle_fn hook) {
     cycle_hook = hook;
 }

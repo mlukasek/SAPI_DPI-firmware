@@ -12,6 +12,9 @@ import time
 
 import serial
 
+sys.path.insert(0, __file__.rsplit('\\', 1)[0].rsplit('/', 1)[0])
+from dpi_console import at_prompt, start  # noqa: E402
+
 PICOROM = 'E:/SAPI_GIT/PicoROM/picorom.exe'
 
 
@@ -22,7 +25,7 @@ def dpi(s, cmd, timeout=4.0):
     end = time.time() + timeout
     while time.time() < end:
         buf += s.read(4096)
-        if buf.endswith(b'\n> '):
+        if at_prompt(buf):
             break
     return buf.decode(errors='replace')
 
@@ -74,7 +77,7 @@ def main():
         print('COM17 open, DTR=%s RTS=%s' % (c17.dtr, c17.rts))
     with serial.Serial('COM14', 115200, timeout=0.05) as s:
         time.sleep(0.3)
-        dpi(s, '')
+        start(s)                        # expert mode for 'stats' (console of 2026-10-16)
         for i in range(n):
             reset(how, s)
             time.sleep(4.0)

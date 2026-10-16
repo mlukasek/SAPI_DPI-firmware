@@ -41,6 +41,8 @@ int devio_card_done(void);              // its errors (> 0: none of its ports is
 int devio_messages(void);               // messages of that card: errors and warnings
 const char *devio_message(int i);
 void devio_print_ports(void);           // console 'ports': the map of all 256 ports
+// the emulated cards in the order of their first port, each once; returns how many (at most max)
+int devio_cards(const char **name, uint8_t *first_port, int max);
 
 // Every cycle of the bus, ours or not, is also passed here (on core 1), e.g. for statistics. NULL = none.
 void devio_set_cycle_hook(devio_cycle_fn hook);

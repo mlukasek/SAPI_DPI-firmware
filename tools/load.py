@@ -27,6 +27,9 @@ import time
 
 import serial
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from dpi_console import at_prompt, start  # noqa: E402
+
 PICOTOOL = os.path.expanduser('~/.pico-sdk/picotool/2.3.1/picotool/picotool.exe')
 PICO_SERIAL = 'A2B45BF3FCC5DE2A'
 PICOROM = 'E:/SAPI_GIT/PicoROM/picorom.exe'
@@ -60,7 +63,7 @@ def command(s, cmd, timeout=3.0):
     s.write(cmd.encode() + b'\r')
     buf = b''
     end = time.time() + timeout
-    while time.time() < end and not buf.endswith(b'\n> '):
+    while time.time() < end and not at_prompt(buf):
         buf += s.read(4096)
     return buf.decode(errors='replace')
 
@@ -126,10 +129,13 @@ def main():
         return
 
     s = open_console(a.port)
-    help_text = command(s, 'help')
-    # help lists commands as "  rtl   reset SAPI ..." or in a summary line "  pins, stats, rtl   as before"
-    has_rtl, has_bmin, has_stats = (re.search(r'\b%s\b' % c, help_text) is not None
-                                    for c in ('rtl', 'bmin', 'stats'))
+    if start(s):                        # the console of 2026-10-16 (DPI#): has all of them, as old names too
+        has_rtl = has_bmin = has_stats = True
+    else:
+        help_text = command(s, 'help')
+        # help lists commands as "  rtl   reset SAPI ..." or in a summary line "  pins, stats, rtl   as before"
+        has_rtl, has_bmin, has_stats = (re.search(r'\b%s\b' % c, help_text) is not None
+                                        for c in ('rtl', 'bmin', 'stats'))
 
     if a.reset == 'and':
         wait_serenum(s, has_bmin, loaded_at)

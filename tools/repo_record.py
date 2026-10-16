@@ -16,7 +16,7 @@ import time
 import serial
 
 sys.path.insert(0, __file__.rsplit('\\', 1)[0].rsplit('/', 1)[0])
-from dpi_console import read_until_prompt  # noqa: E402
+from dpi_console import read_until_prompt, start  # noqa: E402
 
 ap = argparse.ArgumentParser()
 ap.add_argument('--port', default='COM14')
@@ -145,9 +145,7 @@ def fw_commit():
 
 with serial.Serial(a.port, 115200, timeout=0.05) as s:
     time.sleep(0.3)
-    s.reset_input_buffer()
-    s.write(b'\r')
-    read_until_prompt(s, 2.0)
+    start(s)
     note('# Záznamy Repository API ze skutečné DPI-1L')
     note()
     note('Firmware: `%s`. Pořízeno %s, `tools/repo_record.py`.' % (fw_commit(), time.strftime('%Y-%m-%d %H:%M')))

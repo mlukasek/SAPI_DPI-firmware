@@ -8,7 +8,7 @@ add_library(dpi_common INTERFACE)
 target_sources(dpi_common INTERFACE
     ${CMAKE_CURRENT_LIST_DIR}/dpi_bus.c       # bus pins: map, passive init, print, short circuit test
     ${CMAKE_CURRENT_LIST_DIR}/sniffer.c       # PIO capture of every /IOR and /IOW cycle
-    ${CMAKE_CURRENT_LIST_DIR}/console.c       # line console on USB
+    ${CMAKE_CURRENT_LIST_DIR}/shell.c         # console: command table, help, line editing
     ${CMAKE_CURRENT_LIST_DIR}/bm.c            # bus master I/O cycles
     ${CMAKE_CURRENT_LIST_DIR}/zrd.c           # ZRD-1V / ZRMD-1: tracking the Z80, reading as bus master
 )

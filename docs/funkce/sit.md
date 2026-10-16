@@ -13,7 +13,7 @@ Wi-Fi a Repository API běží současně, takt 250 MHz. Návrh NET je v [net.md
   `CYW43_PIO_CLOCK_DIV_INT=3` (asi 42 MHz) v knihovně `dpi_net`.
 - **Úsporný režim vypnutý** (`CYW43_NONE_PM`, nastavit znovu po každém připojení): ping z PC průměr 2 ms místo 71 ms.
 - Repository API: WIFISTATUS 93h (číslování MZPico), INFO 95h bajt 3 bit 01h.
-- Konzole: `wifi`, `scan`, `auto`, `wifi drop <s>`.
+- Konzole: `wifi`, `wifi scan`, `wifi connect`, po `expert` i `wifi drop <s>`.
 
 ## TCP a DNS 80h–89h (`common/net.c`)
 
@@ -24,7 +24,7 @@ Jedno spojení TCP a DNS jako v Unicardu ([docs/unicard.md](../unicard.md) §4),
 - Příjem 16 KB s řízením toku přes okno TCP: nic se neztratí, i když Z80 čte pomalu.
 - DNS to vzdá po 5 s, spojení po 10 s (originál čekal donekonečna).
 - TCPSEND nad 252 B je chyba. Když lwIP nemá místo, vrátí chybu 5 (BUSY) a Z80 pošle znovu.
-- Konzole: `tget host [cesta]` stáhne stránku přes HTTP stejnými příkazy jako program na Z80.
+- Konzole (po `expert`): `net get host [cesta]` stáhne stránku přes HTTP stejnými příkazy jako program na Z80.
 
 ## NET A0h–A9h, síťová hra přes relay (`common/netgame.c`)
 
@@ -46,7 +46,7 @@ v [docs/net.md](../net.md).
   - **zpráva relay jedním `tcp_write`** (dřív hlavička a data rámce WebSocketu zvlášť, bez kontroly) a **halda
     lwIP 16 KB** (`MEM_SIZE`, dřív 4000 B). Předtím READY hostitele v lobby BomberNetu nedošlo na relay.
 - INFO bajt 3 bit 08h. REVD zůstává „D“, BomberNet pozná NET podle INFO.
-- Konzole: `ngame` (i odeslané a neodeslané zprávy, počty příkazů A0–A9), `ngame relay <host> [port] [ws|tcp]`.
+- Konzole: `net` (i odeslané a neodeslané zprávy, počty příkazů A0–A9), po `expert` `net relay <host> [port] [ws|tcp]`.
   `repo a1 …` počká na dokončení CREATE/JOIN.
 - Druhý hráč pro testy: `tools/net_peer.py create|join`.
 
@@ -63,7 +63,7 @@ v [docs/net.md](../net.md).
 | Zkouška | Výsledek |
 |---|---|
 | Wi-Fi + Repository API při 250 MHz, CP/M `DPI` během pingu | v pořádku, watchdog 0× |
-| `tget www.sapi.cz` | 5 326 B za 57–77 ms. PDF 51 KB bez ztráty. |
+| `net get www.sapi.cz` | 5 326 B za 57–77 ms. PDF 51 KB bez ztráty. |
 | NET proti `api.mzpico.com` s druhým hráčem na PC | CREATE, JOIN, READY, SEND/POLL, MSG/RECV, LEAVE, reset SAPI |
 | NET proti lokální `relay.py` | TCP řádky i WebSocket |
 | limit 10 s | CREATE na nedosažitelnou relay → chyba 9 po 10,6 s |

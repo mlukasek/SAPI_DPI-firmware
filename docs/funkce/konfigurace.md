@@ -50,7 +50,7 @@ Komentář za hodnotou (`;` nebo `#` po mezeře) se ignoruje.
 - `config`: použité hodnoty, jestli je `SECRET.INI` a jestli zůstal starý `/DPI.INI` (jen ano/ne).
 - `config file`: `DPI.INI` tak, jak je na SD (`SECRET.INI` nikdy).
 - `config log`: `/DPI/LOG.TXT`.
-- Ostatní příkazy: `repo`, `rdir`, `wifi`, `ngame`, `tget` … (`help`).
+- Ostatní příkazy: `repo`, `repo dir`, `wifi`, `net`, `net get` … (`help`).
 
 ## Zajímavá místa v kódu
 

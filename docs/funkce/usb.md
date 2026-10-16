@@ -27,9 +27,9 @@ porýpat se v ní a vrátit ji DPI. Modul `common/usb`.
   Wi-Fi, NET a nastavení z `DPI.INI` (načtené při startu) běží dál.
 - Kartu PC půjčí:
   - **`DPI SDCARD PC`** pod CP/M (příkaz Repository API **SDCARD B0h**, parametr 1);
-  - **`sdcard pc`** v konzoli.
+  - **`sd pc`** v konzoli.
 - Kartu DPI dostane zpět:
-  - **`DPI SDCARD SAPI`** (B0h, parametr 0) nebo `sdcard sapi`. **Doporučená cesta:** Windows ukážou prázdnou čtečku a
+  - **`DPI SDCARD SAPI`** (B0h, parametr 0) nebo `sd sapi`. **Doporučená cesta:** Windows ukážou prázdnou čtečku a
     konzole zůstane;
   - **„Vysunout“ ve Windows:** Windows „bezpečně odeberou“ **celé** zařízení DPI-1L včetně konzole COM14 (i se dvěma
     LUNy jako čtečka karet, vyzkoušeno). Disku nic nepošlou, jen se ho přestanou ptát. DPI to pozná, když 5 s
@@ -55,9 +55,10 @@ předběžné.
 
 ## Konzole
 
-- `sdcard`: doba od startu, stav USB a karty, při zápůjčce sektory, chyby, počet TEST UNIT READY a doba od posledního
-  příkazu PC.
-- `sdcard pc`, `sdcard sapi`: přes Repository API (B0h), stejně jako `DPI.COM`.
+- `sd`: kde je karta (SAPI nebo PC), chyby SD.
+- `usb` (po `expert`): doba od startu, stav USB a karty, při zápůjčce sektory, chyby, počet TEST UNIT READY a doba
+  od posledního příkazu PC, čítače druhého COM portu.
+- `sd pc`, `sd sapi`: přes Repository API (B0h), stejně jako `DPI.COM`.
 
 ## Zajímavá místa v kódu
 
@@ -71,9 +72,9 @@ předběžné.
 | Zkouška | Výsledek |
 |---|---|
 | Windows po nahrání | COM14 zůstal, přibyl „USB Mass Storage Device“, `load.py` dál funguje |
-| `sdcard pc` | F: „SAPI_DPI-1L“, FAT32, 30 GB |
+| `sd pc` | F: „SAPI_DPI-1L“, FAT32, 30 GB |
 | čtení / zápis 4 MB z Windows | 676 / 742 KB/s |
-| soubor zapsaný Windows, čtený přes DPI | stejný součet bajtů (4 MB i 1 MB zapsaný těsně před `sdcard sapi`) |
+| soubor zapsaný Windows, čtený přes DPI | stejný součet bajtů (4 MB i 1 MB zapsaný těsně před `sd sapi`) |
 | `DPI SDCARD PC`, `DPI DIR`, `DPI SDCARD SAPI`, `DPI SDCARD` ze Z80 | půjčeno, chyba 6 s vysvětlením, vráceno, stav |
 | „Vysunout“ ve Windows | zařízení odebráno celé; DPI si kartu vzalo samo po 5 s („the PC stopped asking“) |
 

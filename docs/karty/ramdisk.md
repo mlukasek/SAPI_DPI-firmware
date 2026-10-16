@@ -30,7 +30,7 @@ Z80 IN 60h ─► jádro 1: map[blok] → slot → bajt (hned, bez čekání)
   nejdávněji (LRU podle čítače `tick`).
 - **Předčítání:** jádro 1 hlásí každý blok, do kterého Z80 vstoupí, a jádro 0 načte 3 bloky za ním. Tím pokryje
   i více proudů najednou (Bad Apple čte video a hudbu z různých míst, CP/M adresář a soubor).
-- **Zápis:** do cache hned, na SD se blok zapíše se zpožděním 0,5 s, při vyhození, při `zrd flush` nebo před
+- **Zápis:** do cache hned, na SD se blok zapíše se zpožděním 0,5 s, při vyhození, při `ramdisk flush` nebo před
   zapůjčením SD karty PC. Po vrácení karty se cache zahodí (PC mohl obraz změnit).
 - **Obraz:** surový, offset = A21..A0. Když chybí, vytvoří se 4 MB vyplněné E5h.
 - Na čtení bloku ze SD (`f_read` 4 KB) připadají asi 2–4,5 ms.
@@ -48,10 +48,10 @@ readonly=0
 
 ## Konzole
 
-- `zrd [flush]`: adresa, obsazení cache, počty čtení, zápisů a chybějících bloků, jak dlouho Z80 čekal, kolik bloků
+- `ramdisk [flush]`: adresa, obsazení cache, počty čtení, zápisů a chybějících bloků, jak dlouho Z80 čekal, kolik bloků
   se načetlo dopředu. U chybějících bloků i důvod: jestli ještě čekaly ve frontě, byly vyhozené, nebo se nikdy
   nenačetly.
-- `loop`: nejdelší doba jednotlivých částí hlavní smyčky od posledního `loop`. Co v ní běží dlouho, zdrží načtení
+- `bus loop`: nejdelší doba jednotlivých částí hlavní smyčky od posledního `bus loop`. Co v ní běží dlouho, zdrží načtení
   bloku, na který Z80 čeká.
 
 ## Zajímavá místa v kódu
@@ -64,11 +64,11 @@ readonly=0
 
 ## Pozor
 
-- Když čtení bloku ze SD selže, Z80 čeká dál a DPI to zkouší znovu po 100 ms; `zrd` ukáže počty chyb SD a poslední
+- Když čtení bloku ze SD selže, Z80 čeká dál a DPI to zkouší znovu po 100 ms; `ramdisk` ukáže počty chyb SD a poslední
   FatFs. (Dřív se jádro 1 zaseklo navždy, 2026-10-15, `docs/mereni.md`.)
 - Po chybě čtení se karta hned zkusí zotavit a blok se načte znovu (`common/sdhealth`, [funkce/sd.md](../funkce/sd.md)).
 
-- Příkaz `stats` (počty přístupů za 1 s) zastaví na sekundu hlavní smyčku. Kdo pak čeká na blok, čeká i on (měřeno:
+- Příkaz `bus stats` (počty přístupů za 1 s) zastaví na sekundu hlavní smyčku. Kdo pak čeká na blok, čeká i on (měřeno:
   0,92 s). Totéž zapůjčení a vrácení SD karty (asi 0,1 s).
 
 ## Výsledky (2026-10-15, `docs/mereni.md`)

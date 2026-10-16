@@ -68,10 +68,10 @@ Obraz musí mít přesně 256 256 B. Stejný obraz nepřipojujte zároveň k PMD
 
 ## Konzole
 
-- `rpd`: mechaniky, poloha hlavy, načtená stopa, počty nalezených ID, přečtených a zapsaných sektorů, přeskočených
+- `disk`: mechaniky, poloha hlavy, načtená stopa, počty nalezených ID, přečtených a zapsaných sektorů, přeskočených
   bajtů (Z80 nestihl), pozdních zápisů (WF), načtených a zapsaných stop a kolikrát Z80 čekal na stopu.
-- `rpd mount <A|B> <obraz> [wp]`, `rpd eject <A|B>`: výměna diskety, uloží se do `DPI.INI`. Pak v CP/M ^C.
-- `rpd flush`: změněné stopy hned na SD.
+- `disk mount rpd <A|B> <obraz> [wp]`, `disk eject rpd <A|B>`: výměna diskety, uloží se do `DPI.INI`. Pak v CP/M ^C.
+- `disk flush`: změněné stopy hned na SD.
 - `python tools/load.py --reset serial --boot 1`: reset SAPI s volbou 1 ECMONu (CP/M s disky RPD-1). Volba zůstává
   v RAM, zpět `--boot 3`.
 
