@@ -47,6 +47,8 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
   a nahrávání `PUT /api/v1/file` (tělo kruhem 16 KB, okno TCP až po zápisu, dočasný `~DPIUPL.TMP`). Pak
   mazání, přejmenování, nová složka a editor `DPI.INI` (záloha `DPI.BAK`). **`PICO_MALLOC_PANIC=0`:** FatFs
   `f_mkdir` chce 32 KB a čeká NULL, SDK místo toho volalo `panic("Out of memory")` a DPI stálo.
+  Obsazené jméno mDNS (druhé DPI se stejným `[web] name`): DPI přejde na `dpi-2`, `dpi-3` ... (lwIP to samo
+  neumí), test `tools/mdns_claim.py dpi`.
 
 - **2026-10-16, BomberNet na SAPI** (`docs/plan_faze2.md` nahoře): **skutečné SAPI s DPI-1L hraje proti SAPIemu
   přes `ws://api.mzpico.com/net`**. Zadání pro SAPIemu `docs/sapiemu_dpi.md` (SAPIemu 0.6.0 ho má, odpovědi na jeho

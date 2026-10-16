@@ -72,6 +72,15 @@ port=80            ; 0 = vypnuto
 name=dpi           ; jméno v síti: mDNS http://dpi.local, DHCP http://dpi (když router vede DNS svých klientů)
 ```
 
+**Víc DPI-1L v jedné síti:** každé může mít v `[web] name` své jméno (písmena, číslice, pomlčka), změna platí
+po restartu DPI (editor `DPI.INI` na stránce Configuration). Když mají dvě stejné, druhé to pozná (mDNS se
+před ohlášením ptá, jestli jméno už někdo nemá, a hlídá to i potom) a vezme si `dpi-2`, `dpi-3` ... jako
+tiskárny. Zapíše to do logu, `wifi` ukáže jméno červeně s důvodem a web ho má vlevo dole. `DPI.INI` se nemění,
+další start zkusí zase `dpi`. lwIP sám při konfliktu jen přestane jméno ohlašovat (v `mdns.c` je na tom místě
+TODO), přejmenování dělá `common/wifi.c` (`mdns_result`, `mdns_poll`). Vyzkoušet bez druhého DPI:
+`python tools/mdns_claim.py dpi` se z PC za `dpi.local` vydává (2026-10-17: DPI přešlo na `dpi-2.local` za běhu
+i při startu, po skončení skriptu a restartu zpět na `dpi.local`; Windows si cizí odpověď pamatují 120 s).
+
 ## Jak je to uděláno
 
 - `common/web.c`: HTTP/1.0 nad lwIP raw API. Callbacky lwIP (přerušení s nízkou prioritou, jádro 0) jen sbírají

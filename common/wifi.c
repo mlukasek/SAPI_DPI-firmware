@@ -30,23 +30,64 @@ static void schedule(void) {
     retry = true;
 }
 
-static char host[24] = "dpi";
+static char host[24] = "dpi";          // DPI.INI [web] name
+static char name_[28];                  // the name in use: host, or host-2, host-3 ... when host is taken
+static char service[40];                // the instance name of the web page: "DPI-1L dpi"
 static uint16_t http_port;
 static bool mdns_on;
+static s8_t http_slot = -1;
+static uint8_t name_no = 1;
+static volatile uint8_t conflict;       // lwIP found the name (1) or the service name (2) taken by another device
 
-// mDNS once the first link is up: the name host.local and the web page as a service (_http._tcp). Then lwIP
+// lwIP context: only tell the main loop (mdns_poll)
+static void mdns_result(struct netif *n, u8_t result, s8_t slot) {
+    (void)n;
+    if (result == MDNS_PROBING_CONFLICT) conflict |= slot == 0 ? 1 : 2;
+}
+
+// mDNS once the first link is up: the name name_.local and the web page as a service (_http._tcp). Then lwIP
 // follows the link by itself (MDNS_RESP_USENETIF_EXTCALLBACK). 2026-10-16 it was started at wifi_init without
 // LWIP_NUM_NETIF_CLIENT_DATA (lwipopts.h) and stopped the firmware.
 static void mdns_start(void) {
     if (mdns_on) return;
     mdns_on = true;
     struct netif *n = &cyw43_state.netif[CYW43_ITF_STA];
+    snprintf(service, sizeof(service), "DPI-1L %s", name_);
     cyw43_arch_lwip_begin();
+    mdns_resp_register_name_result_cb(mdns_result);
     mdns_resp_init();
-    if (mdns_resp_add_netif(n, host) == ERR_OK && http_port) {
-        mdns_resp_add_service(n, "DPI-1L", "_http", DNSSD_PROTO_TCP, http_port, NULL, NULL);
+    if (mdns_resp_add_netif(n, name_) == ERR_OK && http_port) {
+        http_slot = mdns_resp_add_service(n, service, "_http", DNSSD_PROTO_TCP, http_port, NULL, NULL);
     }
     cyw43_arch_lwip_end();
+}
+
+// Another device has the name (a second DPI-1L in the network with the same [web] name): lwIP stops and leaves
+// the choice to us (a TODO in its mdns.c), so it would answer to no name at all. Take host-2, host-3 ... as
+// printers do; DPI.INI stays as it is, the next start tries host again.
+static void mdns_poll(void) {
+    uint8_t c = conflict;
+    if (!c || !mdns_on) return;
+    conflict = 0;
+    struct netif *n = &cyw43_state.netif[CYW43_ITF_STA];
+    if (c & 1) {
+        if (name_no >= 99) return;
+        char old[sizeof(name_)];
+        snprintf(old, sizeof(old), "%s", name_);
+        snprintf(name_, sizeof(name_), "%s-%u", host, (unsigned)++name_no);
+        snprintf(service, sizeof(service), "DPI-1L %s", name_);
+        config_log("mDNS: the name %s.local is taken in the network, now %s.local", old, name_);
+        cyw43_arch_lwip_begin();
+        netif_set_hostname(n, name_);       // DHCP: from the next lease
+        mdns_resp_rename_netif(n, name_);
+        if (http_slot >= 0) mdns_resp_rename_service(n, (u8_t)http_slot, service);
+        cyw43_arch_lwip_end();
+    } else if (http_slot >= 0) {            // only the service name: another device announces "DPI-1L <name>"
+        snprintf(service, sizeof(service), "DPI-1L %s (%u)", name_, (unsigned)++name_no);
+        cyw43_arch_lwip_begin();
+        mdns_resp_rename_service(n, (u8_t)http_slot, service);
+        cyw43_arch_lwip_end();
+    }
 }
 
 void wifi_mdns_http(uint16_t port) {
@@ -64,8 +105,9 @@ bool wifi_init(void) {
     // http://dpi) and mDNS (http://dpi.local), see mdns_start().
     char v[24];
     if (config_get("web", "name", v, sizeof(v)) && v[0]) snprintf(host, sizeof(host), "%s", v);
+    snprintf(name_, sizeof(name_), "%s", host);
     cyw43_arch_lwip_begin();
-    netif_set_hostname(&cyw43_state.netif[CYW43_ITF_STA], host);
+    netif_set_hostname(&cyw43_state.netif[CYW43_ITF_STA], name_);
     cyw43_arch_lwip_end();
     // Power saving off: with the default the chip sleeps between beacons. Ping from the PC (step 14a): default
     // 18-171 ms (average 71), PERFORMANCE_PM average 66, NONE_PM 1-22 ms (average 2). Games over NET need short
@@ -107,6 +149,7 @@ void wifi_poll(void) {
     if (state == WIFI_NOT_SUPPORTED || state == WIFI_INIT || state == WIFI_STARTING) {
         return;
     }
+    mdns_poll();                        // a name taken by another device: the next one
     int link = cyw43_tcpip_link_status(&cyw43_state, CYW43_ITF_STA);     // includes "got an IP address"
     if (link != last_link) {
         last_link = link;
@@ -183,6 +226,8 @@ void wifi_print_status(void) {
     if (link == CYW43_LINK_UP) {
         struct netif *n = &cyw43_state.netif[CYW43_ITF_STA];
         sh_line("IP", "%s", ip4addr_ntoa(netif_ip4_addr(n)));
+        if (strcmp(name_, host)) sh_line("name", "%s%s.local%s (%s.local is taken by another device)", sh_red(), name_, sh_off(), host);
+        else sh_line("name", "%s.local", name_);
         char mask[16];                  // ip4addr_ntoa has one buffer
         snprintf(mask, sizeof(mask), "%s", ip4addr_ntoa(netif_ip4_netmask(n)));
         sh_line("mask", "%s, gateway %s", mask, ip4addr_ntoa(netif_ip4_gw(n)));
@@ -229,6 +274,6 @@ int wifi_rssi(void) {
 }
 
 const char *wifi_host(void) {
-    return host;
+    return name_[0] ? name_ : host;
 }
 

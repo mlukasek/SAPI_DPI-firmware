@@ -68,7 +68,7 @@ telnet=23               ; konzole přes telnet, 0 = vypnuto
 
 [web]                   ; web http://dpi/ (heslo: [web] password v /DPI/SECRET.INI)
 port=80                 ; 0 = vypnuto
-name=dpi                ; jméno v síti: dpi.local (mDNS), dpi (DHCP)
+name=dpi                ; jméno v síti: dpi.local (mDNS), dpi (DHCP); obsazené: dpi-2, dpi-3 ...
 
 [bench]                 ; fyzické karty v rámu (kontrola kolizí, funkce/konfigurace.md)
 ports=JPR-1V:00-02,DSM-1V:10-17,ZRD-1V:60-63
