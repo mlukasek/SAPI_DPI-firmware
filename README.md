@@ -72,7 +72,7 @@ Porty jdou v `DPI.INI` přesunout, když v rámu sedí skutečná karta stejnéh
   příkazy, nápověda (`help`, `?` při psaní), doplňování Tabem, historie, barvy. Stav DPI a SAPI, karty (emulované
   `cards`, fyzické v rámu `bench`), obrazy disků, RAM disk, Wi-Fi, čas, SD karta, restart DPI
   ([docs/funkce/konzole.md](docs/funkce/konzole.md)).
-- **Web** `http://dpi/`: přehled se stavem a rámem SAPI (čelní panely karet), karty, výměna disket a kazet výběrem ze souborů na SD,
+- **Web** `http://dpi.local/`: přehled se stavem a rámem SAPI (čelní panely karet), soubory na SD (stažení), karty, výměna disket a kazet výběrem ze souborů na SD,
   mapa portů, fyzické karty v rámu, síť, SD karta, konfigurace a barevná konzole v prohlížeči. Bez knihoven, světlý
   i tmavý vzhled, JSON API `/api/v1` ([docs/funkce/web.md](docs/funkce/web.md)).
 - **Telnet** `telnet dpi`: stejná konzole jako na USB. Volitelné heslo pro web i telnet v `/DPI/SECRET.INI`.

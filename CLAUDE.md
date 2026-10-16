@@ -30,14 +30,19 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
   Hlášky na pozadí rozepsaný řádek nerozbijí (vlastní ovladač stdio před `stdio_usb` v `common/shell.c`).
 - **2026-10-16 večer, telnet a web** ([docs/funkce/web.md](docs/funkce/web.md)): shell s více terminály, telnet
   port 23, web `http://dpi/` (stránka `firmware/web/index.html`, `tools/web_embed.py`, API `/api/v1`, server
-  `common/web.c`). Heslo `[web] password` v SECRET.INI, hlavička `X-DPI` proti CSRF. **mDNS ve firmwaru není:**
-  verze s ním spadla po připojení k Wi-Fi (2KB zásobník jádra 0). Po pádu Windows drží USB port v chybě
+  `common/web.c`). Heslo `[web] password` v SECRET.INI, hlavička `X-DPI` proti CSRF. Po pádu Windows drží USB port v chybě
   („Device Descriptor Request Failed“): nahrávat přes Debug Probe, USB kabel znovu připojit.
   Noc: konzole webu barevně (`POST /api/v1/cmd?color=1`, převod ANSI na stránce), příkazy po jednom, `cls`/Ctrl+L;
   logo = karta DPI-1L (`SAPI_DPI-1L/docs/DPI-1L_ikona.svg`); Overview kreslí rám jako čelní panely (jako SAPIemu,
   `rackPanels` v `index.html`). Náhled stránky bez nahrání firmwaru: lokální server, který `/api` přeposílá do DPI.
   **Restart DPI za běhu SAPI smaže stav emulovaných karet** (8255 IDE-1 → CP/M visí): po `load.py` resetovat SAPI
   (`tools/load.py --reset serial --com COM18 --boot 3`).
+- **2026-10-17, soubory a mDNS** ([docs/funkce/web.md](docs/funkce/web.md)): stránka Files (procházení, stažení
+  přes `GET /api/v1/file`, proud kruhem 8 KB v `common/web.c`). `dpi.local` funguje: pád z 16. byl
+  `LWIP_ASSERT` (chybělo `LWIP_NUM_NETIF_CLIENT_DATA`), ne zásobník. Ale mDNS má rámce do 2 KB (první měření
+  jádra 0 3840 B ze 4 KB): jádro 1 má zásobník ve spodních 2 KB scratch X, jádro 0 6 KB; hloubku ukazuje `dpi`
+  v režimu expert (`common/stackmon.c`). Opraveno: čas spojení bez znaménka zavíral stažení (a asi 1/300 dotazů),
+  `SECRET.INI` šel stáhnout přes `/DPI/./SECRET.INI` (teď `clean_path` a porovnání položky adresáře).
 
 - **2026-10-16, BomberNet na SAPI** (`docs/plan_faze2.md` nahoře): **skutečné SAPI s DPI-1L hraje proti SAPIemu
   přes `ws://api.mzpico.com/net`**. Zadání pro SAPIemu `docs/sapiemu_dpi.md` (SAPIemu 0.6.0 ho má, odpovědi na jeho

@@ -28,7 +28,7 @@
 #define MEMP_NUM_TCP_PCB            16      // NET, repository TCP, card and console telnet, 4 web connections,
                                             // and the TIME_WAIT ones of the web (lwIP reuses the oldest)
 #define MEMP_NUM_TCP_PCB_LISTEN     8       // DSM-1, DSP-1 x2, telnet console, web
-#define MEMP_NUM_UDP_PCB            6       // DHCP, DNS, SNTP
+#define MEMP_NUM_UDP_PCB            7       // DHCP, DNS, SNTP, mDNS
 #define MEMP_NUM_ARP_QUEUE          10
 #define PBUF_POOL_SIZE              24
 #define LWIP_ARP                    1
@@ -62,7 +62,15 @@
 #include <stdint.h>
 void ntp_set_time(uint32_t sec, uint32_t us);
 #define SNTP_SET_SYSTEM_TIME_US(sec, us) ntp_set_time(sec, us)
-#define MEMP_NUM_SYS_TIMEOUT        (LWIP_NUM_SYS_TIMEOUT_INTERNAL + 1)
+// mDNS (common/wifi.c, 2026-10-17): http://dpi.local. It needs a client data slot of the netif: without
+// LWIP_NUM_NETIF_CLIENT_DATA mdns_resp_init() ends in LWIP_ASSERT = panic(), which is how the firmware of
+// 2026-10-16 with mDNS stopped (bkpt). Its probes and answers use lwIP timers (+ the one of SNTP above).
+#define LWIP_IGMP                   1
+#define LWIP_MDNS_RESPONDER         1
+#define LWIP_NUM_NETIF_CLIENT_DATA  1
+#define MDNS_RESP_USENETIF_EXTCALLBACK 1       // mDNS follows the link (lost and back) by itself
+#define LWIP_NETIF_EXT_STATUS_CALLBACK 1
+#define MEMP_NUM_SYS_TIMEOUT        (LWIP_NUM_SYS_TIMEOUT_INTERNAL + 8)
 #define LWIP_DHCP_DOES_ACD_CHECK    0
 
 #ifndef NDEBUG

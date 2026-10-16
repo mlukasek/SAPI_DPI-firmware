@@ -36,6 +36,7 @@
 #include "zrd.h"
 #include "zrdhw.h"
 #include "commands.h"
+#include "stackmon.h"
 
 #define LOG_PORT 0xBF
 #define LOG_SIZE 4096u
@@ -645,6 +646,13 @@ static void c_dpi(int argc, char **argv, char *raw) {
     sh_line("up", "%lu h %02lu min %02lu s", (unsigned long)(up / 3600), (unsigned long)(up / 60 % 60),
             (unsigned long)(up % 60));
     sh_line("CPU", "RP2350, %lu MHz", (unsigned long)(clock_get_hz(clk_sys) / 1000000));
+    if (sh_detail()) {
+        uint32_t s0 = stackmon_core0(), s1 = stackmon_core1();
+        bool b0 = s0 > STACKMON_CORE0_SIZE - 512, b1 = s1 > STACKMON_CORE1_SIZE - 256;
+        sh_line("stack", "at most: core 0 %s%lu%s of %u B, core 1 %s%lu%s of %u B", b0 ? sh_red() : "", (unsigned long)s0,
+                b0 ? sh_off() : "", STACKMON_CORE0_SIZE, b1 ? sh_red() : "", (unsigned long)s1, b1 ? sh_off() : "",
+                STACKMON_CORE1_SIZE);
+    }
 }
 static void c_dpi_restart(int argc, char **argv, char *raw) {
     UNUSED;

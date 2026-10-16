@@ -2,7 +2,8 @@
 
 DPI má vedle konzole na USB ještě dva přístupy přes Wi-Fi:
 
-- **web** `http://dpi/` (nebo `http://<IP>/`): přehledná stránka se stavem, kartami, disky, porty a konzolí;
+- **web** `http://dpi.local/` (mDNS), `http://dpi/` (když router zná jména svých klientů) nebo `http://<IP>/`:
+  přehledná stránka se stavem, kartami, disky, soubory, porty a konzolí;
 - **telnet** `telnet dpi` (port 23): stejná konzole jako na USB, s nápovědou, Tabem, historií a barvami.
 
 Oba používají tutéž tabulku příkazů (`firmware/commands.c`), takže web, telnet i USB říkají vždy totéž.
@@ -18,6 +19,7 @@ i tmavý vzhled podle systému (přepínač vpravo nahoře). Logo je karta DPI-1
 | Overview | dlaždice SAPI (reset), DPI (verze, doba běhu, restart), čas (NTP), Wi-Fi (signál), SD karta (jmenovka, obsazení, půjčit do PC), USB; **rám SAPI** jako čelní panely karet jako v sestavě Libora Lasoty (a v SAPIemu): zprava zdroj ZDR (kontrolka, tlačítko RESET), fyzické karty z `[bench]` (JPR první), DPI-1L, pak karty, které DPI emuluje (tyrkysový štítek, klik otevře detail). DPI nezná pozice v rámu, pod panely jsou proto porty |
 | Cards | výpis `cards` jako karty, s `expert` i registry |
 | Disks & tape | mechaniky PMD32-SD A–D a RPD-1 A–B: vložit (výběr ze souborů na SD, ochrana proti zápisu), vyměnit, vysunout; kazeta DSM-1: nahrát, převinout, chránit, vysunout, nová; RAM disk: zapsat změny, u fyzické ZRD-1V záloha, nahrání, porovnání |
+| Files | soubory na SD kartě: procházení složek (adresa `#files/DPI/...`, funguje Zpět), velikost a datum, stažení s průběhem a zrušením. Soubor, který má emulovaná karta otevřený (vložená disketa, disk IDE, RAM disk, kazeta), stáhnout nejde (409, nejdřív vysunout). Nahrávání je další krok |
 | Ports | mapa všech 256 portů 16 × 16: emulované, fyzické, jen zápis, kolize; pod ní rozsahy |
 | Rack | fyzické karty (`bench`): přidat, změnit, odebrat, restart DPI pro použití |
 | Network | `wifi` a `net`, hledání sítí, nové připojení |
@@ -37,7 +39,8 @@ zařízení), Minnow Server (celá aplikace v čistém HTML/CSS/JS do 40 KB).
 | `GET /api/v1/status` | JSON: verze, doba běhu, SAPI, čas, Wi-Fi (stav, SSID, IP, jméno, RSSI), SD (jmenovka, systém, velikost, volno, chyby), USB (k čemu je druhý COM port), telnet, heslo, karty s porty |
 | `GET /api/v1/view?cmd=X[&detail=1]` | bloky čtecího příkazu konzole jako JSON (`status`, `cards`, `ports`, `bench`, `disk`, `tape`, `ramdisk`, `time`, `wifi`, `net`, `sd`, `config`, `usb`, `sapi`, `dpi`) |
 | `GET /api/v1/ports` | mapa portů: rozsahy s emulovanou kartou pro čtení a zápis a fyzickou kartou |
-| `GET /api/v1/files?dir=/X` | adresář SD karty (`SECRET.INI` a staré `/DPI.INI` nikdy) |
+| `GET /api/v1/files?dir=/X` | adresář SD karty: `n` jméno, `s` velikost, `d` složka, `t` datum (`SECRET.INI` a staré `/DPI.INI` nikdy) |
+| `GET /api/v1/file?path=/X/Y` | stažení souboru (`Content-Disposition: attachment`); 409 = má ho otevřený emulovaná karta, 503 = karta je v PC nebo běží jiné stažení |
 | `POST /api/v1/cmd[?expert=1][&color=1]` | jeden řádek příkazu v těle, odpověď je text výstupu; s `color=1` s ANSI barvami konzole (stránka Console je převádí na barevný text) |
 
 Bloky `view` vznikají z `sh_head` a `sh_line` (`common/shell.c`, `shell_capture`): `[{"name","info","s","lines":
@@ -62,7 +65,7 @@ JSON nedostane, proto výpisy používají `sh_line` (pravidlo v `docs/funkce/ko
 telnet=23          ; port telnetu, 0 = vypnuto
 [web]
 port=80            ; 0 = vypnuto
-name=dpi           ; jméno pro DHCP: http://dpi, když router vede DNS svých klientů
+name=dpi           ; jméno v síti: mDNS http://dpi.local, DHCP http://dpi (když router vede DNS svých klientů)
 ```
 
 ## Jak je to uděláno
@@ -70,6 +73,13 @@ name=dpi           ; jméno pro DHCP: http://dpi, když router vede DNS svých k
 - `common/web.c`: HTTP/1.0 nad lwIP raw API. Callbacky lwIP (přerušení s nízkou prioritou, jádro 0) jen sbírají
   požadavek (do 2 KB). Hlavní smyčka (`web_poll`) ho obslouží a pošle odpověď po kouscích bez kopírování
   (statická stránka z flash, dynamická z bufferu 16 KB, jedna naráz). 4 spojení, `Connection: close`.
+  Stažení souboru jde kruhem 8 KB (`WEB_STREAM_BUF`): hlavní smyčka čte ze SD po 2 KB mimo zámek lwIP, kus se
+  přepíše až po potvrzení od klienta; lwIP heap (16 KB, sdílí ho telnet a NET) se nepoužije. Rychlost asi
+  870 KB/s (4 MB za 4,8 s), obsah ověřený proti kartě v PC. Jedno stažení naráz.
+- Cesta z dotazu se čistí (`clean_path`): žádné prázdné části, `.`, `..`, jméno končící tečkou nebo mezerou ani
+  znaky `\:*?"<>|`. FatFs by jinak otevřel i `/DPI/./SECRET.INI` nebo `//DPI/SECRET.INI` (2026-10-17 se tak
+  `SECRET.INI` dal stáhnout). Navíc se otevřený soubor porovná s `SECRET.INI` jako položka adresáře.
+- mDNS (`dpi.local`, služba `_http._tcp`) z lwIP, spustí se po prvním připojení k Wi-Fi (`common/wifi.c`).
 - `firmware/web_api.c`: cesty a JSON. Stránka se při překladu zabalí: `tools/web_embed.py` (gzip, C pole,
   `build/web_assets.c`), CMake ho spustí při každé změně `index.html`.
 - `common/telnet.c`: konzole přes `common/tcpser` (telnet: WILL ECHO, WILL SGA), jeden klient.
@@ -77,11 +87,21 @@ name=dpi           ; jméno pro DHCP: http://dpi, když router vede DNS svých k
   pozadí jdou do všech, výstup příkazu jen do terminálu, který ho zadal. `shell_capture` pro web zachytí výstup
   jako text nebo bloky jako JSON.
 
-## Poučení z oživení (2026-10-16)
+## Poučení z oživení (2026-10-16 a 17)
 
-- **mDNS (`dpi.local`) a NetBIOS ve firmwaru nejsou.** Verze s nimi spadla chvíli po připojení k Wi-Fi
-  (jádro 0 stálo na `bkpt` obsluhy chyby). Pakety mDNS se staví v přerušení lwIP na 2KB zásobníku jádra 0.
-  Jméno přes DHCP stačí: router ho publikuje (`dpi` → `dpi.localdomain` → IP).
+- **Pád s mDNS 2026-10-16:** v `lwipopts.h` chybělo `LWIP_NUM_NETIF_CLIENT_DATA 1`. `mdns_resp_init()` si bere
+  slot na netif a bez něj skončí v `LWIP_ASSERT`, v Pico SDK to je `panic()` a `bkpt` (Debug Probe ukázal jádro
+  stojící). Tehdy jsme to přisoudili zásobníku a mDNS vyhodili; 2026-10-17 vráceno se správným nastavením.
+- **Zásobník jádra 0** (2026-10-17, `common/stackmon.c`, `dpi` v režimu expert): lwIP mDNS má rámce až 2 KB
+  (`mdns_handle_probe_tiebreaking` 2104 B, `-fstack-usage`) a běží v přerušení lwIP nad hlavní smyčkou. Jádro 0
+  mělo jen 4 KB, než by přepsalo zásobník jádra 1 (emulace sběrnice); první měření s mDNS ukázalo 3840 B. Jádro 1
+  má proto zásobník ve spodních 2 KB scratch X (`devio_start`), jádro 0 souvislých 6 KB. Pak naměřeno: po startu
+  1624 B, s Wi-Fi 2048 B, po 3 minutách dotazů a vyhledávání `dpi.local` 2160 B; jádro 1 jen 104 B. Velikosti rámců: přeložit
+  s `-DCMAKE_PROJECT_INCLUDE=` souborem `add_compile_options(-fstack-usage)` do jiné složky a seřadit `*.su`.
+- **Čas v obsluze spojení:** `now - c->t0` bez znaménka. Callback lwIP (přerušení) zapíše `t0` mezitím, takže
+  bývá novější než `now` a rozdíl přeteče na „30 s bez pokroku“: stažení se utnulo uprostřed. Teď `int32_t`.
+  Nejspíš to byla i příčina asi 1 z 300 dotazů zavřených bez odpovědi z 2026-10-16.
+- Jméno přes DHCP funguje i bez mDNS: router ho publikuje (`dpi` → `dpi.localdomain` → IP).
 - **Hledání pádu bez zastavení jádra:** registr DWT PCSR (`0xE000101C`) za běhu vrací adresu, kde jádro právě je
   (`openocd ... -c init -c "mww 0xE000EDFC 0x01000000" -c "mdw 0xE000101C"`, pak `arm-none-eabi-addr2line`).
   `0xFFFFFFFF` = jádro stojí (v ladicím stavu, třeba na `bkpt` po HardFault). Proměnné jdou číst `mdw`/`mdb`

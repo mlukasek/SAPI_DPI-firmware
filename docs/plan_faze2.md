@@ -272,8 +272,10 @@ logo a ikona záložky = karta DPI-1L; rám na Overview jako čelní panely kare
 DPI-1L, emulované karty, pod nimi porty). Ověřeno v Chrome, 3 minuty dotazů 89/89.
 
 Další kroky:
-- web: úprava `DPI.INI` a nahrání souborů (obrazů) na SD ze stránky;
-- zvážit větší zásobník jádra 0 (teď 2 KB, `PICO_STACK_SIZE`) a ochranu zásobníku (`PICO_USE_STACK_GUARDS`);
+- správce souborů: krok 1 (výpis, stažení) hotový 2026-10-17; další krok 2 nahrání (dočasný soubor a přejmenování,
+  zámek na otevřené obrazy), krok 3 smazat, přejmenovat, nová složka a editor `DPI.INI`;
+- mDNS `dpi.local` zpět (2026-10-17); zásobník jádra 0 má 6 KB (jádro 1 ve spodních 2 KB scratch X), hloubka
+  v `dpi` (expert). Ochrana zásobníku (`PICO_USE_STACK_GUARDS`) zatím ne: hlídá jen 2 KB podle SDK;
 - USB po restartu PC zase v pořádku (2026-10-16 večer, verze s barevnou konzolí webu): `load.py`, editor řádku
   na COM14 (Tab, `?`, historie, šipky, UTF-8), CP/M na COM18 (reset SAPI s `--reset serial --com COM18`, ECMON
   volba 3, `DIR`, `DPI INFO`), půjčení SD do PC (`sd pc`: disk F: SAPI_DPI-1L, čtení souboru, `sd sapi` bez chyb;
@@ -283,5 +285,6 @@ Další kroky:
   2026-10-16: 8255 karty IDE-1 se vrátil do výchozího stavu (CW 9B), BIOS CP/M ho nastavuje jen při startu, takže
   `DIR B:` zůstal viset ve smyčce na 58h/5Ah. Pomohl reset SAPI. Nápad: stav karet (8255, řadiče) držet přes
   restart v neinicializované RAM, nebo po restartu DPI resetovat SAPI (/RTL), volbou v `DPI.INI`;
-- prověřit vzácné zavření spojení bez odpovědi (1 z 296 dotazů za 10 minut);
+- vzácné zavření spojení bez odpovědi (1 z 296): nejspíš souběh času v `web_poll`, opraveno 2026-10-17 (ověřit
+  delším testem);
 - sledovat, jak rychle se DPI po startu připojí k Wi-Fi.

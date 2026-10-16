@@ -23,8 +23,9 @@ typedef struct {
     uint32_t t0;                        // ms: the connection came, or the answer started
     char hdr[256];
     uint16_t hdr_len;
-    const uint8_t *body;
+    const uint8_t *body;                // NULL: the stream
     uint32_t body_len, total, written, acked;
+    uint32_t gen;                       // which connection this is (the slot is used again)
 } conn_t;
 
 static struct tcp_pcb *listener;
@@ -33,6 +34,14 @@ static web_handler_t handler_;
 static conn_t conns[WEB_CONNS];
 static char resp_buf[WEB_RESP_MAX];
 static int resp_owner = -1;             // the connection whose answer is in resp_buf
+static uint32_t gens;
+
+// the stream: body bytes [0, s_read) were read; the ring keeps those not yet acknowledged
+static uint8_t s_buf[WEB_STREAM_BUF];
+static int s_conn = -1;
+static uint32_t s_gen, s_read;
+static int (*s_readfn)(void *buf, uint32_t n);
+static void (*s_done)(void);
 
 static uint32_t now_ms(void) {
     return to_ms_since_boot(get_absolute_time());
@@ -101,7 +110,10 @@ static err_t on_recv(void *arg, struct tcp_pcb *pcb, struct pbuf *p, err_t err) 
 static err_t on_sent(void *arg, struct tcp_pcb *pcb, u16_t len) {
     conn_t *c = arg;
     (void)pcb;
-    if (c) c->acked += len;
+    if (c) {
+        c->acked += len;
+        c->t0 = now_ms();               // the time-out counts from the last progress
+    }
     return ERR_OK;
 }
 
@@ -128,6 +140,7 @@ static err_t on_accept(void *arg, struct tcp_pcb *pcb, err_t err) {
     c->rx[0] = 0;
     c->overflow = false;
     c->t0 = now_ms();
+    c->gen = ++gens;
     tcp_arg(pcb, c);
     tcp_recv(pcb, on_recv);
     tcp_sent(pcb, on_sent);
@@ -151,6 +164,10 @@ bool web_init(uint16_t port, web_handler_t handler) {
 
 uint16_t web_port(void) {
     return port_;
+}
+
+bool web_streaming(void) {
+    return s_conn >= 0;
 }
 
 // ---- the main loop ----
@@ -220,6 +237,7 @@ static const char *reason(int status) {
     case 403: return "Forbidden";
     case 404: return "Not Found";
     case 405: return "Method Not Allowed";
+    case 409: return "Conflict";
     case 413: return "Payload Too Large";
     case 503: return "Service Unavailable";
     default: return "Error";
@@ -229,19 +247,31 @@ static const char *reason(int status) {
 // a complete request: the handler (outside the lwIP lock: it may use the SD card), then the answer is queued
 static void serve(conn_t *c) {
     static web_req_t req;
-    web_resp_t resp = {404, "text/plain; charset=utf-8", "not found\n", 10, false, false};
-    if (c->overflow) resp = (web_resp_t){413, "text/plain; charset=utf-8", "too large\n", 10, false, false};
-    else if (!parse(c, &req)) resp = (web_resp_t){400, "text/plain; charset=utf-8", "bad request\n", 12, false, false};
+    web_resp_t resp = {404, "text/plain; charset=utf-8", "not found\n", 10};
+    if (c->overflow) resp = (web_resp_t){413, "text/plain; charset=utf-8", "too large\n", 10};
+    else if (!parse(c, &req)) resp = (web_resp_t){400, "text/plain; charset=utf-8", "bad request\n", 12};
     else if (handler_) handler_(&req, &resp, resp_buf, sizeof(resp_buf));
+    static char disp[128];
+    disp[0] = 0;
+    if (resp.filename) snprintf(disp, sizeof(disp), "Content-Disposition: attachment; filename=\"%s\"\r\n", resp.filename);
     int n = snprintf(c->hdr, sizeof(c->hdr),
-                     "HTTP/1.0 %d %s\r\nContent-Type: %s\r\nContent-Length: %u\r\n%sCache-Control: %s\r\n"
+                     "HTTP/1.0 %d %s\r\nContent-Type: %s\r\nContent-Length: %u\r\n%s%sCache-Control: %s\r\n"
                      "Connection: close\r\n\r\n",
                      resp.status, reason(resp.status), resp.type, (unsigned)resp.len,
-                     resp.gzip ? "Content-Encoding: gzip\r\n" : "", resp.cache ? "max-age=300" : "no-store");
+                     resp.gzip ? "Content-Encoding: gzip\r\n" : "", disp, resp.cache ? "max-age=300" : "no-store");
+    bool streaming = false;
     cyw43_arch_lwip_begin();
     if (c->pcb && c->st == C_READY) {
         c->hdr_len = (uint16_t)n;
-        c->body = resp.body;
+        c->body = resp.read ? NULL : resp.body;
+        if (resp.read) {
+            s_conn = (int)(c - conns);
+            s_gen = c->gen;
+            s_read = 0;
+            s_readfn = resp.read;
+            s_done = resp.done;
+            streaming = true;
+        }
         c->body_len = (uint32_t)resp.len;
         c->total = c->hdr_len + c->body_len;
         c->written = c->acked = 0;
@@ -252,6 +282,37 @@ static void serve(conn_t *c) {
         }
     }
     cyw43_arch_lwip_end();
+    if (resp.read && !streaming && resp.done) resp.done();      // the client went away meanwhile
+}
+
+// the stream: more of the body into the ring (main loop, outside the lwIP lock: the read may use the SD card),
+// and its end when the connection is gone
+static void stream_poll(void) {
+    if (s_conn < 0) return;
+    conn_t *c = &conns[s_conn];
+    if (c->gen != s_gen || c->st != C_SEND) {
+        s_conn = -1;
+        if (s_done) s_done();
+        return;
+    }
+    uint32_t acked = c->acked > c->hdr_len ? c->acked - c->hdr_len : 0;
+    uint32_t room = WEB_STREAM_BUF - (s_read - acked);
+    uint32_t n = c->body_len - s_read, wrap = WEB_STREAM_BUF - s_read % WEB_STREAM_BUF;
+    if (n > room) n = room;
+    if (n > wrap) n = wrap;
+    if (n > 2048) n = 2048;                                     // a little at a time: the emulated disks share the card
+    if (!n || (room < 1024 && n < c->body_len - s_read)) return;
+    int r = s_readfn(s_buf + s_read % WEB_STREAM_BUF, n);
+    if (r <= 0) {                                               // the file can not be read: the client sees it short
+        cyw43_arch_lwip_begin();
+        if (c->gen == s_gen && c->pcb) {
+            tcp_abort(c->pcb);
+            forget(c);
+        }
+        cyw43_arch_lwip_end();
+        return;
+    }
+    s_read += (uint32_t)r;
 }
 
 static void send_more(conn_t *c) {
@@ -265,10 +326,16 @@ static void send_more(conn_t *c) {
         if (c->written < c->hdr_len) {
             p = (const uint8_t *)c->hdr + c->written;
             n = c->hdr_len - c->written;
-        } else {
+        } else if (c->body) {
             uint32_t off = c->written - c->hdr_len;
             p = c->body + off;
             n = c->body_len - off;
+        } else {                                                // the stream: what is in the ring
+            uint32_t off = c->written - c->hdr_len, wrap = WEB_STREAM_BUF - off % WEB_STREAM_BUF;
+            if (c->gen != s_gen || off >= s_read) break;
+            p = s_buf + off % WEB_STREAM_BUF;
+            n = s_read - off;
+            if (n > wrap) n = wrap;
         }
         if (n > room) n = room;
         if (n > 2 * TCP_MSS) n = 2 * TCP_MSS;
@@ -282,16 +349,20 @@ static void send_more(conn_t *c) {
 
 void web_poll(void) {
     if (!listener) return;
+    stream_poll();
     uint32_t now = now_ms();
     for (int i = 0; i < WEB_CONNS; i++) {
         conn_t *c = &conns[i];
         cyw43_arch_lwip_begin();
         cstate_t st = c->st;
-        if (st == C_READ && now - c->t0 > 10000u) {             // a client that does not finish its request
+        // signed: the lwIP callbacks set t0 meanwhile, it may be later than now (2026-10-17: unsigned, that closed
+        // a download in the middle, and maybe the 1 in 300 requests that got no answer)
+        int32_t idle = (int32_t)(now - c->t0);
+        if (st == C_READ && idle > 10000) {                     // a client that does not finish its request
             close_conn(c);
             st = C_FREE;
         } else if (st == C_SEND) {
-            if (now - c->t0 > 30000u) {
+            if (idle > 30000) {                                 // 30 s without progress
                 close_conn(c);
             } else {
                 send_more(c);

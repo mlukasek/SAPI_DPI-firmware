@@ -34,6 +34,7 @@
 #include "telnet.h"
 #include "web_api.h"
 #include "web.h"
+#include "stackmon.h"
 
 // ---- SD card ----
 
@@ -78,6 +79,7 @@ void loop_print(void) {
 }
 
 int main(void) {
+    stackmon_paint();               // first: the free stack gets a pattern ('dpi' in expert mode shows the depth)
     dpi_bus_init_passive();         // bus pins first: inputs, no pulls
     dpi_clock_init(DPI_SYS_KHZ_DEFAULT);   // 250 MHz: core 1 answers within one wait state (before the SD card)
     dpi_bus_monitor_start();

@@ -8,6 +8,7 @@
 //   GET  /api/v1/view?cmd=X      blocks of a read-only console command (detail=1: as after 'expert')
 //   GET  /api/v1/ports           the port map
 //   GET  /api/v1/files?dir=/X    a directory of the SD card (never SECRET.INI)
+//   GET  /api/v1/file?path=/X/Y  download a file (not one an emulated card has open for writing: 409)
 //   POST /api/v1/cmd             a command line (body), the output as text (expert=1: as after 'expert',
 //                                color=1: with the ANSI colours of the console)
 //
@@ -150,15 +151,58 @@ static void status(jb_t *j) {
 
 // ---- /api/v1/files ----
 
+// SECRET.INI (the passwords) and the old /DPI.INI (could have them) are never listed nor read. The names are
+// compared on a clean path, and a file opened for a download is compared with them as a directory entry too:
+// FatFs would also open "/DPI/./SECRET.INI", "//DPI/SECRET.INI" or "/DPI/SECRET.INI." (found 2026-10-17).
+static const char *const secret_files[] = {"0:/DPI/SECRET.INI", "0:/DPI.INI"};
+
 static bool hidden(const char *dir, const char *name) {
     bool root = !strcmp(dir, "/") || !dir[0];
     return (!strcasecmp(dir, "/DPI") && !strcasecmp(name, "SECRET.INI")) || (root && !strcasecmp(name, "DPI.INI"));
 }
 
-static int files(jb_t *j, const char *dir) {
-    if (strstr(dir, "..") || dir[0] != '/' || strlen(dir) > 80) return 400;
+// "/A/B" from the request into out: no empty parts, no "." or "..", no name ending in a dot or a space, none of
+// the characters FatFs does not take; false = refuse
+static bool clean_path(const char *in, char *out, size_t size) {
+    size_t n = strlen(in);
+    if (in[0] != '/' || n >= size || n > 90) return false;
+    if (n == 1) {
+        strcpy(out, "/");
+        return true;
+    }
+    for (const char *p = in + 1;; p++) {
+        const char *e = strchr(p, '/');
+        size_t l = e ? (size_t)(e - p) : strlen(p);
+        if (!l || (l == 1 && p[0] == '.') || (l == 2 && p[0] == '.' && p[1] == '.') || p[l - 1] == '.' || p[l - 1] == ' ') {
+            return false;
+        }
+        for (size_t i = 0; i < l; i++) {
+            if ((unsigned char)p[i] < 0x20 || strchr("\\:*?\"<>|", p[i])) return false;
+        }
+        if (!e) break;
+        p = e;
+    }
+    strcpy(out, in);
+    return true;
+}
+
+// the same directory entry as one of secret_files
+static bool secret_file(FIL *f) {
+    static FIL h;
+    for (size_t i = 0; i < sizeof(secret_files) / sizeof(secret_files[0]); i++) {
+        if (f_open(&h, secret_files[i], FA_READ) != FR_OK) continue;
+        bool same = h.dir_sect == f->dir_sect && h.dir_ptr - h.obj.fs->win == f->dir_ptr - f->obj.fs->win;
+        f_close(&h);
+        if (same) return true;
+    }
+    return false;
+}
+
+static int files(jb_t *j, const char *rdir) {
+    static char dir[96];
+    if (!clean_path(rdir, dir, sizeof(dir))) return 400;
     if (usb_disk_state() == USB_DISK_PC) return 503;
-    static char path[96];
+    static char path[100];
     snprintf(path, sizeof(path), "0:%s", dir);
     static DIR dp;
     static FILINFO fi;
@@ -172,11 +216,88 @@ static int files(jb_t *j, const char *dir) {
         jb_raw(j, first ? "{" : ",{");
         first = false;
         jb_kv(j, "n", fi.fname);
-        jb_fmt(j, ",\"s\":%lu,\"d\":%d}", (unsigned long)fi.fsize, (fi.fattrib & AM_DIR) ? 1 : 0);
+        jb_fmt(j, ",\"s\":%lu,\"d\":%d,\"t\":\"%04d-%02d-%02d %02d:%02d\"}", (unsigned long)fi.fsize,
+               (fi.fattrib & AM_DIR) ? 1 : 0, 1980 + (fi.fdate >> 9), fi.fdate >> 5 & 15, fi.fdate & 31, fi.ftime >> 11,
+               fi.ftime >> 5 & 63);
     }
     f_closedir(&dp);
     jb_raw(j, "]}");
     return 200;
+}
+
+// ---- /api/v1/file: a download, read piece by piece while it is sent (web.c stream) ----
+
+static FIL dl;
+static bool dl_open;
+static char dl_name[64];
+
+static uint32_t dl_got;
+static int dl_err;                          // why it stopped: FatFs error, 100 = no bytes, -1 = the card went to the PC
+
+static int dl_read(void *buf, uint32_t n) {
+    UINT br = 0;
+    if (!dl_open) return -1;
+    if (usb_disk_state() == USB_DISK_PC) {
+        dl_err = -1;
+        return -1;
+    }
+    FRESULT fr = f_read(&dl, buf, n, &br);
+    if (fr != FR_OK || !br) {
+        dl_err = fr != FR_OK ? (int)fr : 100;
+        return -1;
+    }
+    dl_got += br;
+    return (int)br;
+}
+
+static void dl_done(void) {
+    if (!dl_open) return;
+    if (dl_got < f_size(&dl)) {
+        config_log("web: download of %s stopped at %lu of %lu B (%s %d)", dl_name, (unsigned long)dl_got,
+                   (unsigned long)f_size(&dl), dl_err ? "read" : "the client left", dl_err);
+    }
+    f_close(&dl);
+    dl_open = false;
+}
+
+// 0 = the stream is set up in r, else the HTTP status (msg: why)
+static int download(const char *rpath, web_resp_t *r, const char **msg) {
+    static char path[96], dir[96];
+    *msg = "bad path";
+    if (!clean_path(rpath, path, sizeof(path))) return 400;
+    const char *slash = strrchr(path, '/');
+    if (!slash[1]) return 400;
+    snprintf(dir, sizeof(dir), "%.*s", (int)(slash - path), path);
+    if (hidden(dir[0] ? dir : "/", slash + 1)) return 404;
+    *msg = "the SD card is on the PC";
+    if (usb_disk_state() == USB_DISK_PC) return 503;
+    *msg = "another download is running";
+    if (web_streaming() || dl_open) return 503;
+    static char fpath[100];
+    snprintf(fpath, sizeof(fpath), "0:%s", path);
+    FRESULT fr = f_open(&dl, fpath, FA_READ);
+    if (fr == FR_LOCKED) {
+        *msg = "in use: an emulated card has it open (eject it first)";
+        return 409;
+    }
+    *msg = "no such file";
+    if (fr != FR_OK) return 404;
+    if (secret_file(&dl)) {
+        f_close(&dl);
+        return 404;
+    }
+    dl_open = true;
+    dl_got = 0;
+    dl_err = 0;
+    snprintf(dl_name, sizeof(dl_name), "%s", slash + 1);
+    for (char *p = dl_name; *p; p++) if (*p == '"' || *p < 0x20) *p = '_';
+    r->status = 200;
+    r->type = "application/octet-stream";
+    r->len = f_size(&dl);
+    r->read = dl_read;
+    r->done = dl_done;
+    r->filename = dl_name;
+    return 0;
 }
 
 // ---- the requests ----
@@ -247,6 +368,16 @@ static void handler(const web_req_t *q, web_resp_t *r, char *buf, size_t size) {
                                                                                                  : "bad directory");
         }
         json(r, st, buf, j.n);
+    } else if (get && !strcmp(q->path, "/api/v1/file")) {
+        web_query(q->query, "path", arg, sizeof(arg));
+        const char *msg;
+        int st = download(arg, r, &msg);
+        if (st) {
+            jb_raw(&j, "{");
+            jb_kv(&j, "error", msg);
+            jb_raw(&j, "}");
+            json(r, st, buf, j.n);
+        }
     } else if (post && !strcmp(q->path, "/api/v1/cmd")) {
         static char line[256];
         size_t n = q->body_len < sizeof(line) - 1 ? q->body_len : sizeof(line) - 1;
@@ -276,4 +407,5 @@ void web_api_init(void) {
     }
     if (!port) return;
     if (!web_init((uint16_t)port, handler)) config_log("web: port %lu could not be opened", (unsigned long)port);
+    else wifi_mdns_http((uint16_t)port);      // announced once Wi-Fi is up
 }

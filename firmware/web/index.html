@@ -110,6 +110,24 @@ dl.kv dd.bad { color: var(--bad); }
 h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .9px; color: var(--muted); margin: 28px 0 12px; font-weight: 600; }
 #page > h2:first-child { margin-top: 0; }
 .empty { color: var(--faint); font-style: italic; }
+/* ---- files ---- */
+.crumbs { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 0 12px; font-weight: 600; }
+.crumbs a { color: var(--accent); text-decoration: none; }
+.crumbs span { color: var(--faint); }
+table.files td { padding: 6px 12px; }
+table.files .r { text-align: right; }
+table.files .dim { color: var(--muted); }
+table.files .fn { display: inline-flex; align-items: center; gap: 8px; color: inherit; text-decoration: none; }
+table.files a.fn { color: var(--accent); }
+table.files .fn svg, table.files .btn svg { width: 16px; height: 16px; flex: none; }
+table.files .btn { display: inline-flex; align-items: center; gap: 5px; }
+table.files tr:hover td { background: var(--panel2); }
+#xfer { position: fixed; left: 236px; bottom: 16px; width: min(360px, calc(100vw - 32px));   /* left: the toasts are right */ display: flex; flex-direction: column;
+        gap: 8px; z-index: 30; }
+#xfer .xf { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; box-shadow: var(--shadow);
+            display: flex; flex-direction: column; gap: 6px; }
+#xfer .xh { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+#xfer .xh b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .note { color: var(--muted); font-size: 12.5px; margin: 10px 0 0; }
 
 /* ---- buttons ---- */
@@ -245,6 +263,7 @@ input.f:focus { outline: 2px solid color-mix(in srgb, var(--accent) 50%, transpa
 .offline { position: fixed; inset: 0 0 auto 0; background: var(--bad); color: #fff; text-align: center; padding: 6px; font-weight: 600; z-index: 25; }
 
 @media (max-width: 860px) {
+  #xfer { left: 16px; bottom: 80px; }
   .app { grid-template-columns: 1fr; }
   .side { position: static; height: auto; flex-direction: row; overflow-x: auto; padding: 10px 12px; gap: 2px; border-right: 0; border-bottom: 1px solid var(--line); }
   .brand { padding: 0 10px 0 0; }
@@ -309,6 +328,10 @@ const ICON = {
   term: 'M4 5h16v14H4zM7 9l3 3-3 3M12 15h5',
   sun: 'M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM12 1v2M12 21v2M1 12h2M21 12h2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4',
   moon: 'M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z',
+  files: 'M3 7a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z',
+  file: 'M6 3h8l4 4v14H6zM14 3v4h4',
+  down: 'M12 4v11M7 10l5 5 5-5M5 20h14',
+  up: 'M12 19V6M7 11l5-5 5 5',
 };
 function icon(n) {
   const NS = 'http://www.w3.org/2000/svg', s = document.createElementNS(NS, 'svg'), p = document.createElementNS(NS, 'path');
@@ -450,7 +473,7 @@ async function refreshStatus() {
   $('#p-time').title = S.time + ' (' + S.time_src + ')';
   const foot = $('#foot');
   foot.innerHTML = '';
-  foot.append(h('div', {}, 'firmware ' + S.fw), h('div', {}, S.wifi.host ? 'http://' + S.wifi.host + '/' : ''),
+  foot.append(h('div', {}, 'firmware ' + S.fw), h('div', {}, S.wifi.host ? 'http://' + S.wifi.host + '.local/' : ''),   // mDNS
               h('div', {}, S.telnet ? 'telnet ' + (S.wifi.ip || '') + ' ' + S.telnet : ''), h('div', {}, S.password ? 'password set' : 'no password'));
   if (current.status) current.status();
 }
@@ -463,6 +486,7 @@ const PAGES = [
   { id: 'overview', title: 'Overview', icon: 'home', render: pageOverview },
   { id: 'cards', title: 'Cards', icon: 'cards', render: pageCards },
   { id: 'media', title: 'Disks & tape', icon: 'media', render: pageMedia },
+  { id: 'files', title: 'Files', icon: 'files', render: pageFiles },
   { id: 'ports', title: 'Ports', icon: 'ports', render: pagePorts },
   { id: 'rack', title: 'Rack', icon: 'bench', render: pageRack },
   { id: 'network', title: 'Network', icon: 'net', render: pageNetwork },
@@ -811,6 +835,81 @@ function pageSD(root) {
     if (S && S.sd.on_pc) acts.append(h('button', { class: 'btn primary', onclick: () => cmd('sd sapi') }, 'Take the card back for SAPI'));
     else acts.append(h('button', { class: 'btn', onclick: lendSD }, 'Lend the card to the PC'));
   });
+}
+
+// ---- files: the SD card (step 1: look and download; 2026-10-17)
+// The directory is in the address (#files/DPI/...), so Back works. A download goes through fetch (it needs the
+// X-DPI header and the password), into memory, then the browser saves it; its box stays at the bottom right
+// while the pages change.
+function pageFiles(root) {
+  const dir = decodeURIComponent(location.hash.slice('#files'.length)) || '/';
+  const at = d => '#files' + (d === '/' ? '' : d.split('/').map(encodeURIComponent).join('/'));
+  const parts = dir.split('/').filter(Boolean);
+  const crumbs = h('div', { class: 'crumbs' }, h('a', { href: at('/') }, 'SD card'),
+    parts.map((p, i) => [h('span', {}, '/'), h('a', { href: at('/' + parts.slice(0, i + 1).join('/')) }, p)]));
+  const box = h('div', { class: 'card', style: 'padding:0;overflow:auto' }, h('p', { class: 'empty', style: 'padding:14px 16px;margin:0' }, 'reading …'));
+  const foot = h('p', { class: 'note' });
+  root.append(crumbs, box, foot, h('p', { class: 'note' },
+    'A file that an emulated card has open (a mounted diskette, the IDE disk, the RAM disk, the tape) can not be downloaded; eject it first. ' +
+    'SECRET.INI is never shown. Uploading comes next.'));
+  getJSON('/api/v1/files?dir=' + encodeURIComponent(dir)).then(list => {
+    const files = list.files.sort((a, b) => b.d - a.d || a.n.localeCompare(b.n, undefined, { numeric: true }));
+    const path = n => (dir === '/' ? '' : dir) + '/' + n;
+    const rows = files.map(f => h('tr', {},
+      h('td', {}, f.d ? h('a', { class: 'fn', href: at(path(f.n)) }, icon('files'), f.n) : h('span', { class: 'fn' }, icon('file'), f.n)),
+      h('td', { class: 'm r' }, f.d ? '' : size(f.s)), h('td', { class: 'm dim' }, f.t && !f.t.startsWith('1980-00') ? f.t : ''),   // 1980-00-00: no date
+      h('td', { class: 'r' }, f.d ? null : h('button', { class: 'btn sm', title: 'Download ' + f.n, onclick: () => download(path(f.n), f.n, f.s) }, icon('down'), 'Download'))));
+    box.innerHTML = '';
+    box.append(h('table', { class: 't files' },
+      h('tr', {}, h('th', {}, 'name'), h('th', { class: 'r' }, 'size'), h('th', {}, 'changed'), h('th', {})),
+      dir !== '/' ? h('tr', {}, h('td', { colspan: 4 }, h('a', { class: 'fn', href: at('/' + parts.slice(0, -1).join('/')) }, icon('up'), '..'))) : null,
+      rows.length ? rows : h('tr', {}, h('td', { colspan: 4, class: 'empty' }, 'empty'))));
+    const n = files.filter(f => !f.d), dirs = files.length - n.length;
+    foot.textContent = n.length + ' file' + (n.length === 1 ? '' : 's') + ', ' + size(n.reduce((a, f) => a + f.s, 0)) +
+      (dirs ? ', ' + dirs + ' folder' + (dirs === 1 ? '' : 's') : '');
+  }).catch(e => { box.innerHTML = ''; box.append(h('p', { class: 'empty', style: 'padding:14px 16px;margin:0' }, dir + ': ' + e.message)); });
+}
+const size = b => b < 1024 ? b + ' B' : b < 2 ** 20 ? (b / 1024).toFixed(1) + ' KB' : b < 2 ** 30 ? (b / 2 ** 20).toFixed(1) + ' MB' : (b / 2 ** 30).toFixed(2) + ' GB';
+
+async function download(path, name, total) {
+  let xf = $('#xfer');
+  if (!xf) { xf = h('div', { id: 'xfer' }); document.body.append(xf); }
+  const ctl = new AbortController(), bar = h('i', { style: 'width:0' }), info = h('span', { class: 'sub' }, 'starting …');
+  const item = h('div', { class: 'xf' }, h('div', { class: 'xh' }, h('b', {}, name),
+    h('button', { class: 'btn sm', onclick: () => ctl.abort() }, 'Cancel')), h('div', { class: 'bar' }, bar), info);
+  xf.append(item);
+  const t0 = performance.now();
+  try {
+    const r = await api('/api/v1/file?path=' + encodeURIComponent(path), { signal: ctl.signal });
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'HTTP ' + r.status);
+    total = +r.headers.get('Content-Length') || total;
+    const rd = r.body.getReader(), chunks = [];
+    let got = 0, shown = 0;
+    for (;;) {
+      const { done, value } = await rd.read();
+      if (done) break;
+      chunks.push(value);
+      got += value.length;
+      const now = performance.now();
+      if (now - shown > 150 || got === total) {
+        shown = now;
+        bar.style.width = (total ? got / total * 100 : 0).toFixed(1) + '%';
+        info.textContent = size(got) + ' of ' + size(total) + ' · ' + size(got / Math.max(.001, (now - t0) / 1000)) + '/s';
+      }
+    }
+    if (got !== total) throw new Error('only ' + size(got) + ' of ' + size(total) + ' came');
+    const url = URL.createObjectURL(new Blob(chunks, { type: 'application/octet-stream' }));
+    const a = h('a', { href: url, download: name });
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    toast(name + ': ' + size(got) + ' in ' + ((performance.now() - t0) / 1000).toFixed(1) + ' s', 'ok');
+  } catch (e) {
+    toast(name + ': ' + (e.name === 'AbortError' ? 'cancelled' : e.message), e.name === 'AbortError' ? '' : 'bad');
+  }
+  item.remove();
+  if (!xf.children.length) xf.remove();
 }
 
 // ---- configuration

@@ -11,6 +11,7 @@
 #include "wifi.h"
 #include "shell.h"
 #include "config.h"
+#include "lwip/apps/mdns.h"
 
 #define RETRY_FAST_MS 2000              // the first 3 retries
 #define RETRY_SLOW_MS 60000             // then once a minute, for as long as it takes
@@ -30,6 +31,27 @@ static void schedule(void) {
 }
 
 static char host[24] = "dpi";
+static uint16_t http_port;
+static bool mdns_on;
+
+// mDNS once the first link is up: the name host.local and the web page as a service (_http._tcp). Then lwIP
+// follows the link by itself (MDNS_RESP_USENETIF_EXTCALLBACK). 2026-10-16 it was started at wifi_init without
+// LWIP_NUM_NETIF_CLIENT_DATA (lwipopts.h) and stopped the firmware.
+static void mdns_start(void) {
+    if (mdns_on) return;
+    mdns_on = true;
+    struct netif *n = &cyw43_state.netif[CYW43_ITF_STA];
+    cyw43_arch_lwip_begin();
+    mdns_resp_init();
+    if (mdns_resp_add_netif(n, host) == ERR_OK && http_port) {
+        mdns_resp_add_service(n, "DPI-1L", "_http", DNSSD_PROTO_TCP, http_port, NULL, NULL);
+    }
+    cyw43_arch_lwip_end();
+}
+
+void wifi_mdns_http(uint16_t port) {
+    http_port = port;
+}
 
 bool wifi_init(void) {
     state = WIFI_STARTING;
@@ -38,9 +60,8 @@ bool wifi_init(void) {
         return false;
     }
     cyw43_arch_enable_sta_mode();       // station = client of an access point
-    // The name in the network: the DHCP host name; a router that keeps a DNS of its clients then knows it
-    // (http://dpi). No mDNS: its packets are built in the lwIP interrupt on the 2 KB stack of core 0, and the
-    // firmware of 2026-10-16 with mDNS and NetBIOS stopped with a fault once Wi-Fi was up.
+    // The name in the network: the DHCP host name (a router that keeps a DNS of its clients then knows it,
+    // http://dpi) and mDNS (http://dpi.local), see mdns_start().
     char v[24];
     if (config_get("web", "name", v, sizeof(v)) && v[0]) snprintf(host, sizeof(host), "%s", v);
     cyw43_arch_lwip_begin();
@@ -92,6 +113,7 @@ void wifi_poll(void) {
         if (link == CYW43_LINK_UP) {
             state = WIFI_CONNECTED;
             tries = 0;
+            mdns_start();
             cyw43_wifi_pm(&cyw43_state, CYW43_NONE_PM);   // again: joining sets the default power saving
         } else if (link == CYW43_LINK_JOIN || link == CYW43_LINK_NOIP) {
             state = WIFI_CONNECTING;
