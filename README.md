@@ -68,7 +68,10 @@ Porty jdou v `DPI.INI` přesunout, když v rámu sedí skutečná karta stejnéh
 
 - **SD karta jako USB disk:** na pokyn z konzole nebo ze SAPI (`DPI SDCARD PC`) se microSD na chvíli „půjčí“ do
   PC a pak vrátí ([docs/funkce/usb.md](docs/funkce/usb.md)).
-- **Konzole na USB** (virtuální COM port): stav, karty, obrazy disků, testy Repository API, Wi-Fi, čas.
+- **Konzole na USB** (virtuální COM port) ve stylu Cisco IOS: výzva `DPI>`, po `expert` `DPI#` s vývojářskými
+  příkazy, nápověda (`help`, `?` při psaní), doplňování Tabem, historie, barvy. Stav DPI a SAPI, karty (emulované
+  `cards`, fyzické v rámu `bench`), obrazy disků, RAM disk, Wi-Fi, čas, SD karta, restart DPI
+  ([docs/funkce/konzole.md](docs/funkce/konzole.md)).
 - **Konfigurace** v `/DPI/DPI.INI`, log v `/DPI/LOG.TXT`. Ze SAPI jde číst i měnit (GETCONFIG/SETCONFIG).
 
 ## Jak to funguje
@@ -250,6 +253,8 @@ nápověda neukazuje.
   zátěžové testy poruchu nevyvolaly. Další krok: analyzátor na napájení a SPI karty.
 - **Druhý COM port USB** (linka DSM-1) jednou po hodinách přestal přenášet, pomohl restart DPI. Firmware ho teď
   obnoví po probuzení USB a když se zastaví SOF; `usb` ukáže čítače.
+- **Konzole:** hlášky na pozadí (třeba NTP) zatím rozbijí rozepsaný řádek; potom stejná konzole přes telnet
+  a web.
 - Nastavení pro sestavy s DRAM, kde procesor nesmí čekat dlouho (`[bus] dram`).
 - Další karty podle [docs/emulace_karet.md](docs/emulace_karet.md): RMD-1, RKD-1, tiskárna LST: … (FDC-1 a MFC-1A ne: potřebují DMA)
 - Webové rozhraní pro stav, obrazy a konfiguraci.

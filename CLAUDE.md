@@ -18,7 +18,16 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
 - **Všechna měření zapisovat** do `docs/mereni.md`, časy souhrnně do `docs/casovani.md`, poučení do `docs/funkce/` nebo `docs/karty/`.
 - Ptát se na nejasnosti, doporučení dávat jako první možnost. Chyby přiznat a opravit i v dokumentaci.
 
-## Stav (2026-10-15) a další krok
+## Stav (2026-10-16) a další krok
+
+- **2026-10-16 večer, konzole** ([docs/funkce/konzole.md](docs/funkce/konzole.md)): `common/shell` +
+  `firmware/commands.c`. Výzva `DPI>` / `DPI#` (`expert`), nápověda z tabulky, `?`, Tab, historie, barvy
+  (šedá 256barevná 247). Jednotný vzhled výpisů (`sh_head`, `sh_line`, detaily jen `sh_detail()`), příkaz
+  skupiny samotný končí šedým `also: …`. `status` a `sd`: jmenovka, systém souborů, velikost, volné místo SD.
+  `usb`: k čemu je druhý COM port. `bm` zrušeno: `ramdisk save|load|verify|stop` (běžné) a `bus in|out`
+  (expert). Nové `bench [add|remove]` (fyzické karty, `DPI.INI [bench]`, klíč `other=` pro karty bez portů,
+  u autora CGA-1V) a `dpi [restart]` (soubory zavře, watchdog reboot jen DPI, SAPI běží, CP/M po něm ověřené).
+  Další: hlášky na pozadí bez rozbití řádku, pak telnet a web.
 
 - **2026-10-16, BomberNet na SAPI** (`docs/plan_faze2.md` nahoře): **skutečné SAPI s DPI-1L hraje proti SAPIemu
   přes `ws://api.mzpico.com/net`**. Zadání pro SAPIemu `docs/sapiemu_dpi.md` (SAPIemu 0.6.0 ho má, odpovědi na jeho

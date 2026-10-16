@@ -246,6 +246,20 @@ a `status`, příkazy ve skupinách, režim `expert` (`DPI#`), dvoustupňová n�
 nápověda, zámek, editor (Tab, `?`, šipky, historie, Ctrl+C/U/W, UTF-8 uprostřed řádku), `echo off`,
 `load.py --reset serial --boot 3`.
 
+Večer podle připomínek autora:
+- jednotný vzhled výpisů: tučný název (karta s porty), pod ním „popisek hodnota“, registry a čítače jen po
+  `expert` (`sh_head`, `sh_line`, `sh_hint`, `sh_path`, `sh_detail`); `cards` v pořadí portů;
+- světlejší šedá (247 místo 90), sloupec nápovědy hned za nejdelším jménem;
+- `status`, `sd`: jmenovka, systém souborů, velikost a volné místo SD (jmenovka čtená z kořenového adresáře,
+  `FF_USE_LABEL` je v knihovně 0; FAT32 bez FSINFO se v `status` nepočítá, trvalo by to asi 2 s);
+- `usb` běžný příkaz: k čemu je druhý COM port („DSM-1 line A, 10h“) a jestli je otevřený;
+- `ramdisk save|load|verify|stop` místo `bm` (fyzická ZRD-1V, odmítne, když DPI na stejných portech emuluje),
+  `bus in|out`;
+- samotný příkaz skupiny (`time`, `ramdisk` …) končí šedým řádkem `also: …`;
+- `bench [add|remove]`: fyzické karty v `DPI.INI [bench]`, nový klíč `other=` (CGA-1V nemá I/O porty);
+- `dpi`, `dpi restart`: `dpi_sd_leaving()` a watchdog reboot, SAPI běží dál (ověřeno: CP/M `DIR` po restartu);
+- buffery v nových funkcích `static`: zásobník jádra 0 má 2 KB.
+
 Další kroky:
 - hlášky na pozadí bez rozbití rozepsaného řádku (smazat řádek, vypsat, obnovit);
 - telnet: stejná tabulka přes druhý vstup a výstup (stdio driver nebo vlastní `sh_io`);
