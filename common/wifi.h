@@ -24,3 +24,5 @@ const char *wifi_ssid(void);            // SSID being used ("" = none)
 const char *wifi_ip(void);              // IP address once connected, else ""
 void wifi_print_status(void);           // link, IP address, gateway, RSSI
 void wifi_scan(void);                   // access points in range (blocks up to 10 s)
+int wifi_rssi(void);                    // dBm, 0 = not connected
+const char *wifi_host(void);            // the DHCP host name (DPI.INI [web] name, default dpi)

@@ -14,6 +14,7 @@
 
 #pragma once
 
+#include <stddef.h>
 #include <stdint.h>
 #include <stdbool.h>
 #include "sniffer.h"
@@ -41,6 +42,7 @@ int devio_card_done(void);              // its errors (> 0: none of its ports is
 int devio_messages(void);               // messages of that card: errors and warnings
 const char *devio_message(int i);
 void devio_print_ports(void);           // console 'ports': the map of all 256 ports
+size_t devio_ports_json(char *buf, size_t size);   // the same for the web (JSON)
 // the emulated cards in the order of their first port, each once; returns how many (at most max)
 int devio_cards(const char **name, uint8_t *first_port, int max);
 

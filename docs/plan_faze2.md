@@ -263,6 +263,11 @@ Večer podle připomínek autora:
 - hlášky na pozadí rozepsaný řádek nerozbijí (ovladač stdio před `stdio_usb`: smaže řádek, hláška, výzva
   a řádek znovu); ověřeno s první hláškou NTP.
 
+Telnet a web (2026-10-16, [funkce/web.md](funkce/web.md)): shell s více terminály, telnet na portu 23, web
+`http://dpi/` s JSON API (pohledy = výpisy příkazů přes `shell_capture`), heslo `[web] password` v SECRET.INI,
+ochrana `X-DPI` proti CSRF. Ověřeno: telnet (přivítání, příkazy, Tab, `?`, historie), API, stránky v Chrome,
+10 minut dotazů jako otevřená stránka. Verze s mDNS spadla po připojení k Wi-Fi (zásobník 2 KB), mDNS vyhozeno.
+
 Další kroky:
-- telnet: stejná tabulka přes druhý vstup a výstup (stdio driver nebo vlastní `sh_io`);
-- web: příkazy přes HTTP, výstup do stránky.
+- web: úprava `DPI.INI` a nahrání souborů (obrazů) na SD ze stránky;
+- zvážit větší zásobník jádra 0 (teď 2 KB, `PICO_STACK_SIZE`) a ochranu zásobníku (`PICO_USE_STACK_GUARDS`).

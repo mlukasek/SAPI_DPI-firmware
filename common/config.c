@@ -11,6 +11,7 @@
 #include "ini.h"
 #include "config.h"
 #include "shell.h"
+#include "usb.h"
 
 #define OLD_SECRET  "0:/DPI.INI"            // step 12 kept the Wi-Fi password here
 #define LOG_OLD     "0:/DPI/LOG.OLD"
@@ -296,4 +297,41 @@ void config_print_file(bool log) {
         printf("%s\n", line);
     }
     f_close(&f);
+}
+
+// ---- the password of the web and telnet ----
+
+// [web] password in /DPI/SECRET.INI. Only a hash stays in memory (FNV-1a 64), the file is read again after a
+// minute (not while the SD card is with the PC: the last state is kept).
+static uint64_t pw_hash;
+static bool pw_set, pw_loaded;
+static uint32_t pw_ms;
+
+static uint64_t fnv64(const char *s) {
+    uint64_t h = 0xcbf29ce484222325ull;
+    for (; *s; s++) h = (h ^ (uint8_t)*s) * 0x100000001b3ull;
+    return h;
+}
+
+static void pw_load(void) {
+    uint32_t now = to_ms_since_boot(get_absolute_time());
+    if (pw_loaded && now - pw_ms < 60000u) return;
+    if (pw_loaded && usb_disk_state() == USB_DISK_PC) return;
+    static char pw[96];                     // static: the core 0 stack is small; wiped right after use
+    bool set = have_sd && ini_get(SECRET_INI, "web", "password", pw, sizeof(pw)) && pw[0];
+    pw_hash = set ? fnv64(pw) : 0;
+    memset(pw, 0, sizeof(pw));
+    pw_set = set;
+    pw_loaded = true;
+    pw_ms = now;
+}
+
+bool config_password_set(void) {
+    pw_load();
+    return pw_set;
+}
+
+bool config_password_ok(const char *given) {
+    pw_load();
+    return !pw_set || (given && fnv64(given) == pw_hash);
 }

@@ -453,3 +453,7 @@ bool usb_serial_connected(void) {
 void tud_cdc_line_coding_cb(uint8_t itf, cdc_line_coding_t const *coding) {
     if (itf == 0 && coding->bit_rate == 1200) rom_reset_usb_boot_extra(-1, 0, false);
 }
+
+bool usb_pc(void) {
+    return tud_mounted();
+}

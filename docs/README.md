@@ -10,6 +10,7 @@
 | [funkce/konfigurace.md](funkce/konfigurace.md) | `/DPI/DPI.INI`, `SECRET.INI`, `LOG.TXT`, GETCONFIG/SETCONFIG |
 | [funkce/usb.md](funkce/usb.md) | USB zařízení: konzole, SD karta jako USB disk pro PC, druhý COM port |
 | [funkce/konzole.md](funkce/konzole.md) | konzole na USB: přivítání, režimy `DPI>` a `DPI#`, nápověda, editor řádku, barvy, stará jména |
+| [funkce/web.md](funkce/web.md) | web `http://dpi/` (stránky, API `/api/v1`, bezpečnost) a telnet konzole |
 | [funkce/sd.md](funkce/sd.md) | SD karta: chyby, zotavení za běhu, zátěžové testy, rychlost SPI |
 | [funkce/zrd_bm.md](funkce/zrd_bm.md) | bus master: záloha a nahrání fyzické ZRD-1V (SD, `.bin`, `.hex`, PC) |
 

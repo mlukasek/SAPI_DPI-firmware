@@ -25,6 +25,10 @@
                                             // 4000 may run out while a NET lobby sends many small lines
 #endif
 #define MEMP_NUM_TCP_SEG            32
+#define MEMP_NUM_TCP_PCB            16      // NET, repository TCP, card and console telnet, 4 web connections,
+                                            // and the TIME_WAIT ones of the web (lwIP reuses the oldest)
+#define MEMP_NUM_TCP_PCB_LISTEN     8       // DSM-1, DSP-1 x2, telnet console, web
+#define MEMP_NUM_UDP_PCB            6       // DHCP, DNS, SNTP
 #define MEMP_NUM_ARP_QUEUE          10
 #define PBUF_POOL_SIZE              24
 #define LWIP_ARP                    1

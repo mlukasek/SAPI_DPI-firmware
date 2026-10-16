@@ -238,7 +238,7 @@ void cards_bench_print(void) {
         config_get("bench", bench_keys[k], v, sizeof(v));
         if (strcmp(v, bench_start[k])) changed = true;
     }
-    if (changed) printf("  %schanged since the start: 'dpi restart' applies it%s\n", sh_red(), sh_off());
+    if (changed) sh_line("changed", "%ssince the start: 'dpi restart' applies it%s", sh_red(), sh_off());
     sh_hint("'cards' shows the emulated cards, 'ports' the map of the ports");
 }
 

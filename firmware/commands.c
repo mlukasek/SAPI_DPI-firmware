@@ -476,112 +476,113 @@ static void c_time_set(int argc, char **argv, char *raw) {
 
 static bool sd_mounted;
 
-static void print_card_list(int indent) {
+bool commands_sd_mounted(void) {
+    return sd_mounted;
+}
+
+// "DSM-1 10h, RPD-1 20h, ..."; indent > 0: wrapped before column 80, the next lines indented
+static const char *card_list(int indent) {
+    static char b[400];
     const char *name[24];
     uint8_t first[24];
     int n = devio_cards(name, first, 24);
+    size_t o = 0;
     int w = indent;
-    for (int i = 0; i < n; i++) {
+    b[0] = 0;
+    for (int i = 0; i < n && o + 48 < sizeof(b); i++) {
         char item[40];
         int l = snprintf(item, sizeof(item), "%s %02Xh", name[i], first[i]);
         if (i) {
-            if (w + 2 + l > 79) {
-                printf(",\n%*s", indent, "");
+            if (indent && w + 2 + l > 79) {
+                o += (size_t)snprintf(b + o, sizeof(b) - o, ",\n%*s", indent, "");
                 w = indent;
             } else {
-                w += printf(", ");
+                o += (size_t)snprintf(b + o, sizeof(b) - o, ", ");
+                w += 2;
             }
         }
-        w += printf("%s", item);
+        o += (size_t)snprintf(b + o, sizeof(b) - o, "%s", item);
+        w += l;
     }
-    printf("%s\n", n ? "" : "none (DPI.INI)");
+    return n ? b : "none (DPI.INI)";
 }
 
-static void print_sd_short(void) {
-    if (!sd_mounted) printf("%sno SD card%s", sh_red(), sh_off());
-    else if (usb_disk_state() == USB_DISK_PC) printf("on the PC (USB disk)");
-    else if (sd_health_trouble()) printf("%sNOT ANSWERING%s ('sd')", sh_red(), sh_off());
-    else if (sd_health_errors()) printf("OK, %lu errors ('sd')", (unsigned long)sd_health_errors());
-    else printf("%sOK%s", sh_green(), sh_off());
+static const char *sd_short(void) {
+    static char b[48];
+    if (!sd_mounted) snprintf(b, sizeof(b), "%sno SD card%s", sh_red(), sh_off());
+    else if (usb_disk_state() == USB_DISK_PC) snprintf(b, sizeof(b), "on the PC (USB disk)");
+    else if (sd_health_trouble()) snprintf(b, sizeof(b), "%sNOT ANSWERING%s ('sd')", sh_red(), sh_off());
+    else if (sd_health_errors()) snprintf(b, sizeof(b), "OK, %lu errors ('sd')", (unsigned long)sd_health_errors());
+    else snprintf(b, sizeof(b), "%sOK%s", sh_green(), sh_off());
+    return b;
 }
 
-static void print_gb(uint64_t b) {             // 29.7 GB (GB = 2^30 B, as Windows counts), small ones in MB
-    if (b >= (1ull << 30)) printf("%lu.%lu GB", (unsigned long)(b >> 30), (unsigned long)((b % (1ull << 30)) * 10 >> 30));
-    else printf("%lu MB", (unsigned long)(b >> 20));
+static void gb(char *b, size_t n, uint64_t v) {    // 29.7 GB (GB = 2^30 B, as Windows counts), small ones in MB
+    if (v >= (1ull << 30)) snprintf(b, n, "%lu.%lu GB", (unsigned long)(v >> 30), (unsigned long)((v % (1ull << 30)) * 10 >> 30));
+    else snprintf(b, n, "%lu MB", (unsigned long)(v >> 20));
 }
 
-// "SAPI_SD", exFAT, 29.7 GB, 27.1 GB free
-static void print_volume(bool count_free) {
+// "SAPI_SD", exFAT, 29.7 GB, 27.1 GB free ("" when not known)
+static const char *volume(bool count_free) {
+    static char b[96];
     sd_volume_t v;
-    if (!sd_mounted || usb_disk_state() == USB_DISK_PC || !sd_volume(&v, count_free)) return;
-    if (v.label[0]) printf("\"%s\", ", v.label);
-    printf("%s, ", v.type);
-    print_gb(v.size);
-    if (v.free != UINT64_MAX) {
-        printf(", ");
-        print_gb(v.free);
-        printf(" free");
-    }
+    b[0] = 0;
+    if (!sd_mounted || usb_disk_state() == USB_DISK_PC || sd_health_trouble() || !sd_volume(&v, count_free)) return b;
+    char size[16], free[16] = "";
+    gb(size, sizeof(size), v.size);
+    if (v.free != UINT64_MAX) gb(free, sizeof(free), v.free);
+    if (v.label[0]) snprintf(b, sizeof(b), "\"%s\", %s, %s", v.label, v.type, size);
+    else snprintf(b, sizeof(b), "%s, %s", v.type, size);
+    size_t o = strlen(b);
+    if (free[0]) snprintf(b + o, sizeof(b) - o, ", %s free", free);
+    return b;
 }
 
-static void print_wifi_short(void) {
+static const char *wifi_short(void) {
+    static char b[80];
     uint8_t st = wifi_state();
-    if (wifi_ip()[0]) printf("%s%s%s, %s", sh_green(), wifi_ip(), sh_off(), wifi_ssid());
-    else if (st == WIFI_NOT_SUPPORTED) printf("none");
-    else if (!wifi_ssid()[0]) printf("off (no [wifi] ssid)");
-    else if (st == WIFI_ERROR || st == WIFI_DISCONNECTED) printf("%snot connected%s ('%s')", sh_red(), sh_off(), wifi_ssid());
-    else printf("connecting to '%s'", wifi_ssid());
+    if (wifi_ip()[0]) snprintf(b, sizeof(b), "%s%s%s, %s", sh_green(), wifi_ip(), sh_off(), wifi_ssid());
+    else if (st == WIFI_NOT_SUPPORTED) snprintf(b, sizeof(b), "none");
+    else if (!wifi_ssid()[0]) snprintf(b, sizeof(b), "off (no [wifi] ssid)");
+    else if (st == WIFI_ERROR || st == WIFI_DISCONNECTED) snprintf(b, sizeof(b), "%snot connected%s ('%s')", sh_red(), sh_off(), wifi_ssid());
+    else snprintf(b, sizeof(b), "connecting to '%s'", wifi_ssid());
+    return b;
 }
 
-static void print_sapi_short(void) {
-    if (dpi_bus_sapi_running()) printf("%srunning%s", sh_green(), sh_off());
-    else printf("%snot running%s (off, or held in reset)", sh_red(), sh_off());
+static const char *sapi_short(void) {
+    static char b[48];
+    if (dpi_bus_sapi_running()) snprintf(b, sizeof(b), "%srunning%s", sh_green(), sh_off());
+    else snprintf(b, sizeof(b), "%snot running%s (off, or held in reset)", sh_red(), sh_off());
+    return b;
 }
 
 static void banner(void) {
-    printf("\n%sDPI-1L%s firmware v%d.%d   SAPI ", sh_bold(), sh_off(), DPI_VERSION_MAJOR, DPI_VERSION_MINOR);
-    print_sapi_short();
-    printf("   SD card ");
-    print_sd_short();
-    printf("\nWi-Fi ");
-    print_wifi_short();
-    printf("\ncards ");
-    print_card_list(6);
+    printf("\n%sDPI-1L%s firmware v%d.%d   SAPI %s", sh_bold(), sh_off(), DPI_VERSION_MAJOR, DPI_VERSION_MINOR,
+           sapi_short());
+    printf("   SD card %s", sd_short());
+    printf("\nWi-Fi %s", wifi_short());
+    printf("\ncards %s\n", card_list(6));
     sh_hint("Type help or ? for the commands.");
 }
-
-#define LABEL(s) printf("  %-*s ", SH_LABEL, s)
 
 static void c_status(int argc, char **argv, char *raw) {
     (void)argc, (void)argv, (void)raw;
     uint32_t up = to_ms_since_boot(get_absolute_time()) / 1000;
     sh_head("DPI-1L", "firmware v%d.%d, up %lu h %02lu min %02lu s", DPI_VERSION_MAJOR, DPI_VERSION_MINOR,
             (unsigned long)(up / 3600), (unsigned long)(up / 60 % 60), (unsigned long)(up % 60));
-    LABEL("SAPI");
-    print_sapi_short();
+    sh_line("SAPI", "%s", sapi_short());
     uint32_t sec, us;
     systime_local(&sec, &us);
     int y, mo, d;
     systime_civil_from_days((int32_t)(sec / 86400), &y, &mo, &d);
-    printf("\n");
     sh_line("time", "%04d-%02d-%02d %02lu:%02lu:%02lu (%s)", y, mo, d, (unsigned long)(sec / 3600 % 24),
             (unsigned long)(sec / 60 % 60), (unsigned long)(sec % 60), systime_source_name(systime_source()));
-    LABEL("Wi-Fi");
-    print_wifi_short();
-    printf("\n");
-    LABEL("SD card");
-    print_sd_short();
-    if (sd_mounted && usb_disk_state() != USB_DISK_PC && !sd_health_trouble()) {
-        printf(", ");
-        print_volume(false);
-    }
-    printf("\n");
-    LABEL("USB");
-    printf("console");
-    if (usb_serial_what()) printf(", %s (second COM port)", usb_serial_what());
-    printf("\n");
-    LABEL("cards");
-    print_card_list(2 + SH_LABEL + 1);
+    sh_line("Wi-Fi", "%s", wifi_short());
+    const char *vol = volume(false);
+    sh_line("SD card", "%s%s%s", sd_short(), vol[0] ? ", " : "", vol);
+    if (usb_serial_what()) sh_line("USB", "console, %s (second COM port)", usb_serial_what());
+    else sh_line("USB", "console");
+    sh_line("cards", "%s", card_list(sh_json() ? 0 : 2 + SH_LABEL + 1));
     sh_hint("  details: cards, ports, disk, tape, ramdisk, wifi, sd, net, time, usb");
 }
 
@@ -769,9 +770,7 @@ static void c_sd(int argc, char **argv, char *raw) {
     else if (usb_disk_state() == USB_DISK_PC) sh_head("SD card", "on the PC as a USB disk ('sd sapi' takes it back)");
     else sh_head("SD card", "with SAPI ('sd pc' lends it to the PC as a USB disk)");
     if (sd_mounted && usb_disk_state() != USB_DISK_PC && !sd_health_trouble()) {
-        LABEL("volume");
-        print_volume(true);
-        printf("\n");
+        sh_line("volume", "%s", volume(true));
     }
     sd_health_print();
 }
@@ -825,9 +824,7 @@ static void c_config_file(int argc, char **argv, char *raw) { UNUSED; config_pri
 static void c_config_log(int argc, char **argv, char *raw) { UNUSED; config_print_file(true); }
 static void c_sapi(int argc, char **argv, char *raw) {
     UNUSED;
-    printf("%sSAPI%s ", sh_bold(), sh_off());
-    print_sapi_short();
-    printf("\n");
+    sh_head("SAPI", "%s", sapi_short());
 }
 static void c_sapi_reset(int argc, char **argv, char *raw) {
     UNUSED;

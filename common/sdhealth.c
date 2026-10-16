@@ -159,8 +159,8 @@ void sd_health_spi_mhz(float mhz) {
 }
 
 static void print_err(const char *what, const sd_err_t *e) {
-    printf("  %-*s %lu.%03lu s after the start, %s, FatFs %u\n", SH_LABEL, what, (unsigned long)(e->ms / 1000),
-           (unsigned long)(e->ms % 1000), e->where, e->fr);
+    sh_line(what, "%lu.%03lu s after the start, %s, FatFs %u", (unsigned long)(e->ms / 1000),
+            (unsigned long)(e->ms % 1000), e->where, e->fr);
 }
 
 uint32_t sd_health_errors(void) {
@@ -189,8 +189,8 @@ void sd_health_print(void) {
     }
     for (uint8_t i = 0; i < msg_n; i++) {
         uint8_t k = (uint8_t)((msg_head + i) % MSGS);
-        printf("  %-*s %lu.%03lu s: %s\n", SH_LABEL, i ? "" : "driver", (unsigned long)(msgs[k].ms / 1000),
-               (unsigned long)(msgs[k].ms % 1000), msgs[k].text);
+        sh_line(i ? "" : "driver", "%lu.%03lu s: %s", (unsigned long)(msgs[k].ms / 1000),
+                (unsigned long)(msgs[k].ms % 1000), msgs[k].text);
     }
     if (sh_detail()) {
         sh_line("SPI", "%lu Hz (set %lu Hz), status %02X", (unsigned long)(s ? spi_get_baudrate(s->hw_inst) : 0),
@@ -433,6 +433,14 @@ bool sd_volume(sd_volume_t *v, bool count_free) {
         fre = 0xFFFFFFFF;
     }
     if (fre <= fs->n_fatent - 2) v->free = (uint64_t)fre * cluster;
-    read_label(fs, v->label, sizeof(v->label));
+    static char label[sizeof(v->label)];        // read once per mount (the web asks every few seconds)
+    static WORD label_id;
+    static bool label_ok;
+    if (!label_ok || label_id != fs->id) {
+        read_label(fs, label, sizeof(label));
+        label_id = fs->id;
+        label_ok = true;
+    }
+    memcpy(v->label, label, sizeof(label));
     return true;
 }

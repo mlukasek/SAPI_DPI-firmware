@@ -1,6 +1,7 @@
 # Konzole DPI (od 2026-10-16)
 
-Konzole běží na prvním COM portu USB (COM14 na pracovišti, 115200 Bd, na rychlosti nezáleží). Terminál: Tera Term,
+Konzole běží na prvním COM portu USB (COM14 na pracovišti, 115200 Bd, na rychlosti nezáleží), přes telnet
+(`telnet dpi`, port 23, [web.md](web.md)) a v prohlížeči na stránce Console webu DPI. Terminál: Tera Term,
 PuTTY, Windows Terminal, nebo `python tools/dpi_console.py "příkaz" …`. Kód: `common/shell.c/.h` (tabulka,
 nápověda, editor řádku, barvy) a `firmware/commands.c` (příkazy DPI, přivítání, `status`). Stejná tabulka má
 později sloužit i pro telnet a web.
@@ -96,6 +97,13 @@ Fungují dál, jen je `help` neukazuje (vývojářská jen v režimu expert):
 | `status` (čítače rámce) | `bus counters` (`status` je teď přehled) |
 | `zrdhw`, `zrdsave`, `zrdload`, `zrdverify`, `bm …` | `ramdisk`, `ramdisk save`, `ramdisk load`, `ramdisk verify`, `ramdisk stop` |
 | `bmin`, `bmout`, `bm in`, `bm out` | `bus in`, `bus out` |
+
+## Telnet a web
+
+- Telnet: stejné příkazy, nápověda, Tab, historie a barvy; svůj režim (`DPI>`/`DPI#`) a historie, jeden klient.
+  Hlášky na pozadí jdou do USB i do telnetu. Heslo `[web] password` v `/DPI/SECRET.INI`, když je nastavené.
+- Web zobrazuje výpisy příkazů jako karty: `sh_head` a `sh_line` se tam posílají jako JSON. **Výpis, který má být
+  na webu, proto nesmí psát přes `printf`**, jen přes `sh_head`/`sh_line` (obyčejný `printf` se do JSON nedostane).
 
 ## Vzhled výpisů
 

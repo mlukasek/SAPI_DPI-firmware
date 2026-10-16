@@ -31,6 +31,9 @@
 #include "systime.h"
 #include "ntp.h"
 #include "commands.h"
+#include "telnet.h"
+#include "web_api.h"
+#include "web.h"
 
 // ---- SD card ----
 
@@ -102,6 +105,8 @@ int main(void) {
     cards_init();                   // emulated cards configured in DPI.INI (DPP-1, IDE-1, PMD32-SD)
     devio_start();                  // core 1
     commands_init(sd);              // the console: its commands, DPI.INI [console] color
+    telnet_init();                  // the console over telnet, DPI.INI [console] telnet
+    web_api_init();                 // the web page, DPI.INI [web]
     if (sd) {
         wifi_auto();                // connect in the background with the SD card settings
     }
@@ -136,6 +141,8 @@ int main(void) {
         }
         t = loop_mark(5, t);
         shell_poll();
+        telnet_poll();
+        web_poll();
         loop_mark(6, t);
         static bool told;
         if (!told && !sd) {

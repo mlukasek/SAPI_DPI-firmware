@@ -40,8 +40,23 @@ typedef struct {                        // 'help' lists the groups; a group show
 // banner: printed when a terminal connects. Built in: help, expert, user, color, echo.
 void shell_init(const sh_cmd_t *cmds, size_t n_cmds, const sh_group_t *groups, size_t n_groups,
                 void (*banner)(void));
-void shell_poll(void);                  // main loop: the characters waiting on the console
+void shell_poll(void);                  // main loop: the characters waiting on the USB console
 void shell_execute(char *line);         // one command line (also from code)
+
+// More terminals (telnet): each has its own line, history, mode and colours. Background messages go to all of
+// them, the output of a command only to the terminal that typed it.
+typedef struct {
+    void (*out)(const char *buf, int len);  // bytes to the terminal (CR LF already)
+    int (*getc)(void);                      // a byte from it, -1 = none
+    bool (*connected)(void);                // somebody is there (a new connection gets the banner)
+} sh_io_t;
+typedef struct sh_term sh_term_t;
+sh_term_t *shell_term(const sh_io_t *io);   // NULL = no room
+void shell_term_poll(sh_term_t *t);         // main loop
+
+// The web: one command line, its output into buf (no colours, no prompt). json: only the sh_head/sh_line blocks,
+// as [{"name","info","s","lines":[{"l","v","s"}]}], s 1 = good (green), 2 = bad (red). Returns the length.
+size_t shell_capture(const char *line, bool expert, bool json, char *buf, size_t size);
 
 bool shell_expert(void);
 void shell_set_expert(bool on);
@@ -67,6 +82,7 @@ void sh_line(const char *label, const char *fmt, ...); // "  label      value"
 void sh_hint(const char *fmt, ...);     // a grey line: what to type next
 const char *sh_path(const char *path);  // "0:/TAPE/X.DTP" -> "/TAPE/X.DTP"
 bool sh_detail(void);                   // expert mode: show the developer details too
+bool sh_json(void);                     // shell_capture JSON: printf output is left out, use sh_line
 
 bool sh_is(const char *arg, const char *word);   // arg (may be NULL) is the word, any case
 bool shell_key_pressed(void);           // a key was pressed (thrown away); for "any key stops" loops

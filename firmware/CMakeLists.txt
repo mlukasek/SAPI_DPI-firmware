@@ -36,9 +36,21 @@ pico_sdk_init()
 add_subdirectory(${CMAKE_CURRENT_LIST_DIR}/../common common)
 add_subdirectory(${CMAKE_CURRENT_LIST_DIR}/../lib/no-OS-FatFS/src no-OS-FatFS)
 
+# the web page (web/index.html) as a gzip C array, made by tools/web_embed.py at every change
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+add_custom_command(
+    OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/web_assets.c
+    COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_LIST_DIR}/../tools/web_embed.py
+            ${CMAKE_CURRENT_LIST_DIR}/web/index.html ${CMAKE_CURRENT_BINARY_DIR}/web_assets.c
+    DEPENDS ${CMAKE_CURRENT_LIST_DIR}/web/index.html ${CMAKE_CURRENT_LIST_DIR}/../tools/web_embed.py
+    VERBATIM
+)
+
 add_executable(dpi
     main.c
     commands.c             # the console commands (common/shell)
+    web_api.c              # the web page and its JSON API (common/web)
+    ${CMAKE_CURRENT_BINARY_DIR}/web_assets.c
     hw_config.c            # microSD on SPI1
 )
 
@@ -58,6 +70,7 @@ target_link_libraries(dpi
     dpi_usb                # ../common: USB console + SD card as a USB disk (MSC) + reset interface
     dpi_cards              # ../common: emulated cards (DPP-1, IDE-1, PMD32-SD, DSM-1, ZRD-1V, RTC 72421)
     dpi_ntp                # ../common: system time from NTP
+    dpi_remote             # ../common: telnet console, web server, mDNS
 )
 
 # besides .elf also produce .uf2 (drag-and-drop flashing) and .bin/.hex

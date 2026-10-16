@@ -28,7 +28,11 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
   (expert). Nové `bench [add|remove]` (fyzické karty, `DPI.INI [bench]`, klíč `other=` pro karty bez portů,
   u autora CGA-1V) a `dpi [restart]` (soubory zavře, watchdog reboot jen DPI, SAPI běží, CP/M po něm ověřené).
   Hlášky na pozadí rozepsaný řádek nerozbijí (vlastní ovladač stdio před `stdio_usb` v `common/shell.c`).
-  Další: konzole přes telnet a web.
+- **2026-10-16 večer, telnet a web** ([docs/funkce/web.md](docs/funkce/web.md)): shell s více terminály, telnet
+  port 23, web `http://dpi/` (stránka `firmware/web/index.html`, `tools/web_embed.py`, API `/api/v1`, server
+  `common/web.c`). Heslo `[web] password` v SECRET.INI, hlavička `X-DPI` proti CSRF. **mDNS ve firmwaru není:**
+  verze s ním spadla po připojení k Wi-Fi (2KB zásobník jádra 0). Po pádu Windows drží USB port v chybě
+  („Device Descriptor Request Failed“): nahrávat přes Debug Probe, USB kabel znovu připojit.
 
 - **2026-10-16, BomberNet na SAPI** (`docs/plan_faze2.md` nahoře): **skutečné SAPI s DPI-1L hraje proti SAPIemu
   přes `ws://api.mzpico.com/net`**. Zadání pro SAPIemu `docs/sapiemu_dpi.md` (SAPIemu 0.6.0 ho má, odpovědi na jeho
@@ -178,7 +182,9 @@ cmake -S . -B build -G Ninja && cmake --build build
   Od 2026-10-16 výzva `DPI>` / `DPI#`, vývojářské příkazy jen po `expert` (`dpi_console.py` ho posílá sám),
   stará jména jako skryté aliasy, tabulka příkazů ve `firmware/commands.c` ([docs/funkce/konzole.md](docs/funkce/konzole.md)).
   Nový příkaz = řádek v `cmds[]`. Výpisy přes `sh_head`/`sh_line` (název, pod ním „popisek hodnota“), registry
-  a čítače jen při `sh_detail()` (režim expert).
+  a čítače jen při `sh_detail()` (režim expert). **Ne `printf`**: web dostává výpisy jako JSON jen z `sh_line`.
+- Hledání zaseknutí bez zastavení jádra: DWT PCSR `0xE000101C` přes openocd `mdw` za běhu, `addr2line`;
+  `0xFFFFFFFF` = jádro stojí (bkpt po HardFault). Postup v [docs/funkce/web.md](docs/funkce/web.md).
  Na Picu nepoužívat `fwrite` na stdout (zůstane v bufferu newlibu), jen `printf`.
   Dlouhé příkazy spouštět s `--timeout` a raději v pozadí. Pozor: když Pico zamrzne s otevřeným COM14, Windows
   port odmítá (chyba 31) až do odpojení USB.

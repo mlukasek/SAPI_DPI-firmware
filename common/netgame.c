@@ -766,8 +766,9 @@ void netgame_print(void) {
     sh_line("messages", "%lu sent, %lu not sent (no room)", (unsigned long)sent_lines, (unsigned long)send_fails);
     if (sh_detail()) {
         sh_line("frames", "%u bytes, seed %u, avail %u, link %u", nbytes, seed, avail_frame(), link);
-        printf("  %-*s", SH_LABEL, "A0h-A9h");
-        for (int i = 0; i < 10; i++) printf(" %lu", (unsigned long)cmd_count[i]);
-        printf("\n");
+        char b[120];
+        size_t o = 0;
+        for (int i = 0; i < 10; i++) o += (size_t)snprintf(b + o, sizeof(b) - o, "%s%lu", i ? " " : "", (unsigned long)cmd_count[i]);
+        sh_line("A0h-A9h", "%s", b);
     }
 }

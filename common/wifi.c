@@ -10,6 +10,7 @@
 #include "ini.h"
 #include "wifi.h"
 #include "shell.h"
+#include "config.h"
 
 #define RETRY_FAST_MS 2000              // the first 3 retries
 #define RETRY_SLOW_MS 60000             // then once a minute, for as long as it takes
@@ -28,6 +29,8 @@ static void schedule(void) {
     retry = true;
 }
 
+static char host[24] = "dpi";
+
 bool wifi_init(void) {
     state = WIFI_STARTING;
     if (cyw43_arch_init() != 0) {
@@ -35,6 +38,14 @@ bool wifi_init(void) {
         return false;
     }
     cyw43_arch_enable_sta_mode();       // station = client of an access point
+    // The name in the network: the DHCP host name; a router that keeps a DNS of its clients then knows it
+    // (http://dpi). No mDNS: its packets are built in the lwIP interrupt on the 2 KB stack of core 0, and the
+    // firmware of 2026-10-16 with mDNS and NetBIOS stopped with a fault once Wi-Fi was up.
+    char v[24];
+    if (config_get("web", "name", v, sizeof(v)) && v[0]) snprintf(host, sizeof(host), "%s", v);
+    cyw43_arch_lwip_begin();
+    netif_set_hostname(&cyw43_state.netif[CYW43_ITF_STA], host);
+    cyw43_arch_lwip_end();
     // Power saving off: with the default the chip sleeps between beacons. Ping from the PC (step 14a): default
     // 18-171 ms (average 71), PERFORMANCE_PM average 66, NONE_PM 1-22 ms (average 2). Games over NET need short
     // delays; the DPI is powered from the bus. Set again after joining (wifi_poll): joining restores the default.
@@ -150,8 +161,9 @@ void wifi_print_status(void) {
     if (link == CYW43_LINK_UP) {
         struct netif *n = &cyw43_state.netif[CYW43_ITF_STA];
         sh_line("IP", "%s", ip4addr_ntoa(netif_ip4_addr(n)));
-        printf("  %-*s %s", SH_LABEL, "mask", ip4addr_ntoa(netif_ip4_netmask(n)));      // ip4addr_ntoa: one buffer
-        printf(", gateway %s\n", ip4addr_ntoa(netif_ip4_gw(n)));
+        char mask[16];                  // ip4addr_ntoa has one buffer
+        snprintf(mask, sizeof(mask), "%s", ip4addr_ntoa(netif_ip4_netmask(n)));
+        sh_line("mask", "%s, gateway %s", mask, ip4addr_ntoa(netif_ip4_gw(n)));
         int32_t rssi = 0;
         if (cyw43_wifi_get_rssi(&cyw43_state, &rssi) == 0) {
             sh_line("signal", "%ld dBm (%s)", (long)rssi, rssi >= -60 ? "good" : rssi >= -75 ? "fair" : "weak");
@@ -187,3 +199,14 @@ void wifi_scan(void) {
     }
     printf("scan done\n");
 }
+
+int wifi_rssi(void) {
+    int32_t rssi = 0;
+    if (state != WIFI_CONNECTED || cyw43_wifi_get_rssi(&cyw43_state, &rssi) != 0) return 0;
+    return (int)rssi;
+}
+
+const char *wifi_host(void) {
+    return host;
+}
+

@@ -72,6 +72,10 @@ Porty jdou v `DPI.INI` přesunout, když v rámu sedí skutečná karta stejnéh
   příkazy, nápověda (`help`, `?` při psaní), doplňování Tabem, historie, barvy. Stav DPI a SAPI, karty (emulované
   `cards`, fyzické v rámu `bench`), obrazy disků, RAM disk, Wi-Fi, čas, SD karta, restart DPI
   ([docs/funkce/konzole.md](docs/funkce/konzole.md)).
+- **Web** `http://dpi/`: přehled se stavem a rámem SAPI, karty, výměna disket a kazet výběrem ze souborů na SD,
+  mapa portů, fyzické karty v rámu, síť, SD karta, konfigurace a konzole v prohlížeči. Bez knihoven, světlý
+  i tmavý vzhled, JSON API `/api/v1` ([docs/funkce/web.md](docs/funkce/web.md)).
+- **Telnet** `telnet dpi`: stejná konzole jako na USB. Volitelné heslo pro web i telnet v `/DPI/SECRET.INI`.
 - **Konfigurace** v `/DPI/DPI.INI`, log v `/DPI/LOG.TXT`. Ze SAPI jde číst i měnit (GETCONFIG/SETCONFIG).
 
 ## Jak to funguje
@@ -220,8 +224,8 @@ nápověda neukazuje.
 
 | Složka | Obsah |
 |---|---|
-| `firmware/` | hlavní program (`main.c`, příkazy konzole `commands.c`), sestavení (CMake), nastavení VS Code |
-| `common/` | moduly: sběrnice (`dpi_bus`, `devio`, PIO), Repository API (`repo`, `repo_fs`), síť (`wifi`, `net`, `netgame`, `ntp`), karty (`cards`, `dpp1`, `pmd32`, `ide1`, `dsm1`, `dsp1`, `tape`, `ramdisk`, `rtc72421`, `rtc1`, `rpd1`), `config`, `usb`, `systime`, bus master `bm`, `zrd`, `zrdhw`, konzole `shell` |
+| `firmware/` | hlavní program (`main.c`, příkazy konzole `commands.c`, API webu `web_api.c`, stránka `web/index.html`), sestavení (CMake), nastavení VS Code |
+| `common/` | moduly: sběrnice (`dpi_bus`, `devio`, PIO), Repository API (`repo`, `repo_fs`), síť (`wifi`, `net`, `netgame`, `ntp`), karty (`cards`, `dpp1`, `pmd32`, `ide1`, `dsm1`, `dsp1`, `tape`, `ramdisk`, `rtc72421`, `rtc1`, `rpd1`), `config`, `usb`, `systime`, bus master `bm`, `zrd`, `zrdhw`, konzole `shell`, `telnet`, web server `web` |
 | `lib/no-OS-FatFS/` | knihovna FatFs pro SD kartu (git submodul) |
 | `cpm/` | `DPI.COM` pro CP/M (z88dk) |
 | `tests/z80/` | testy emulace pro CP/M (z88dk) |
@@ -234,6 +238,7 @@ nápověda neukazuje.
 | Skript | Co dělá |
 |---|---|
 | `load.py` | nahraje firmware (picotool) a resetuje SAPI s konzolí CP/M na AND-1V nebo na sériové lince, `--boot N` zvolí systém v ECMONu |
+| `web_embed.py` | stránku webu zabalí do firmwaru (gzip, C pole; spouští CMake) |
 | `dpi_console.py` | pošle příkazy do konzole DPI a vypíše odpověď (sám přepne `expert`, `--user` ne) |
 | `cpm_run.py`, `xmodem_send.py` | příkazy CP/M a přenos souborů XMODEMem přes sériovou linku SAPI |
 | `xmodem_tcp.py` | XMODEM přes TCP s emulovanou sériovou kartou (DSP-1, DSM-1): protistrana `DOPCP`/`DOCPMP` |
@@ -253,10 +258,9 @@ nápověda neukazuje.
   zátěžové testy poruchu nevyvolaly. Další krok: analyzátor na napájení a SPI karty.
 - **Druhý COM port USB** (linka DSM-1) jednou po hodinách přestal přenášet, pomohl restart DPI. Firmware ho teď
   obnoví po probuzení USB a když se zastaví SOF; `usb` ukáže čítače.
-- **Konzole přes telnet a web** se stejnými příkazy jako na USB.
 - Nastavení pro sestavy s DRAM, kde procesor nesmí čekat dlouho (`[bus] dram`).
 - Další karty podle [docs/emulace_karet.md](docs/emulace_karet.md): RMD-1, RKD-1, tiskárna LST: … (FDC-1 a MFC-1A ne: potřebují DMA)
-- Webové rozhraní pro stav, obrazy a konfiguraci.
+- Web: úprava `DPI.INI` a nahrávání souborů na SD přímo ze stránky.
 - Podrobný plán a otevřené otázky: [docs/plan_faze2.md](docs/plan_faze2.md).
 
 ## Historie vývoje

@@ -223,6 +223,29 @@ void devio_print_ports(void) {
     }
 }
 
+// the map for the web: [{"a":0,"b":2,"r":"","w":"","bench":"JPR-1V","br":1}, ...], ranges as 'ports' shows them
+size_t devio_ports_json(char *buf, size_t size) {
+    size_t o = 0;
+    o += (size_t)snprintf(buf + o, size - o, "[");
+    bool first = true;
+    for (uint p = 0; p < 256 && o + 120 < size;) {
+        uint q = p;
+        while (q + 1 < 256 && same(owner_r[q + 1], owner_r[p]) && same(owner_w[q + 1], owner_w[p]) &&
+               same(bench_name[q + 1], bench_name[p]) && bench_read[q + 1] == bench_read[p]) {
+            q++;
+        }
+        if (owner_r[p] || owner_w[p] || bench_name[p]) {
+            o += (size_t)snprintf(buf + o, size - o, "%s{\"a\":%u,\"b\":%u,\"r\":\"%s\",\"w\":\"%s\",\"bench\":\"%s\",\"br\":%d}",
+                                  first ? "" : ",", p, q, owner_r[p] ? owner_r[p] : "", owner_w[p] ? owner_w[p] : "",
+                                  bench_name[p] ? bench_name[p] : "", bench_read[p] ? 1 : 0);
+            first = false;
+        }
+        p = q + 1;
+    }
+    o += (size_t)snprintf(buf + o, size - o, "]");
+    return o;
+}
+
 int devio_cards(const char **name, uint8_t *first_port, int max) {
     int n = 0;
     for (uint p = 0; p < 256; p++) {

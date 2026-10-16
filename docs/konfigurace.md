@@ -62,6 +62,14 @@ relay=api.mzpico.com:80 ; relay pro NET A0-A9 (hraní napříč platformami s MZ
 transport=ws            ; ws (WebSocket, MZPico) | tcp (JSON řádky, BomberNet relay.py, Unicard net-bombernet)
 tcp_default=host:port   ; výchozí cíl TCPOPEN (jako TCPADDR/TCPPORT v Unicardu)
 
+[console]               ; konzole (funkce/konzole.md, funkce/web.md)
+color=1                 ; ANSI barvy pro nový terminál
+telnet=23               ; konzole přes telnet, 0 = vypnuto
+
+[web]                   ; web http://dpi/ (heslo: [web] password v /DPI/SECRET.INI)
+port=80                 ; 0 = vypnuto
+name=dpi                ; jméno pro DHCP
+
 [bench]                 ; fyzické karty v rámu (kontrola kolizí, funkce/konfigurace.md)
 ports=JPR-1V:00-02,DSM-1V:10-17,ZRD-1V:60-63
 write=RAM-1V:63

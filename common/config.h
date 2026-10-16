@@ -42,3 +42,5 @@ bool config_num(const char *v, uint32_t max, uint32_t *out);
 void config_print(void);                        // console: the values in use
 void config_print_file(bool log);               // console: /DPI/DPI.INI, or /DPI/LOG.TXT (never SECRET.INI)
 void config_log(const char *fmt, ...);          // console + /DPI/LOG.TXT (one line)
+bool config_password_set(void);                 // [web] password in SECRET.INI (web and telnet)
+bool config_password_ok(const char *given);     // true also when no password is set

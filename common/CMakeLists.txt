@@ -130,3 +130,14 @@ target_link_libraries(dpi_ntp INTERFACE
     dpi_cards
     pico_lwip_sntp
 )
+
+# The console over telnet and the web server (2026-10-16).
+#   target_link_libraries(<step> dpi_remote)
+add_library(dpi_remote INTERFACE)
+target_sources(dpi_remote INTERFACE
+    ${CMAKE_CURRENT_LIST_DIR}/telnet.c     # DPI.INI [console] telnet: the shell over tcpser
+    ${CMAKE_CURRENT_LIST_DIR}/web.c        # HTTP/1.0 server, lwIP raw API, answers from the main loop
+)
+target_link_libraries(dpi_remote INTERFACE
+    dpi_cards              # tcpser
+)

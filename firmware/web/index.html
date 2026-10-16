@@ -1,0 +1,816 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DPI-1L</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='3' y='5' width='26' height='22' rx='3' fill='%230e7490'/%3E%3Cpath d='M8 27v3M12 27v3M16 27v3M20 27v3M24 27v3' stroke='%23d97706' stroke-width='2'/%3E%3Ctext x='16' y='20' font-family='monospace' font-size='10' fill='white' text-anchor='middle'%3EDPI%3C/text%3E%3C/svg%3E">
+<!--
+  The web page of the DPI-1L (firmware/web_api.c serves it, tools/web_embed.py packs it into the firmware).
+  No libraries, no fonts from the internet: the DPI may be in a network without one. All data comes from the JSON
+  API of the DPI; a "view" is a console command whose sh_head/sh_line blocks come as JSON, an action is a console
+  command line (POST /api/v1/cmd), so the page and the console always say the same.
+-->
+<style>
+:root {
+  --bg: #0d1117; --bg2: #11161e; --panel: #161b22; --panel2: #1c2230; --line: #2a3140; --line2: #364052;
+  --text: #e6edf3; --muted: #9aa6b5; --faint: #6b7686;
+  --accent: #22b8cf; --accent2: #0e7490; --amber: #e3a008; --good: #3fb950; --bad: #f85149; --warn: #d29922;
+  --mono: ui-monospace, "Cascadia Mono", "Cascadia Code", Consolas, "DejaVu Sans Mono", monospace;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --r: 12px; --shadow: 0 1px 0 rgba(255,255,255,.03) inset, 0 8px 24px rgba(0,0,0,.25);
+  color-scheme: dark;
+}
+:root[data-theme="light"] {
+  --bg: #f4f6f9; --bg2: #eef1f5; --panel: #ffffff; --panel2: #f7f9fb; --line: #dfe4ea; --line2: #cdd5df;
+  --text: #17202b; --muted: #5b6776; --faint: #8a95a3;
+  --accent: #0e8aa0; --accent2: #0e7490; --amber: #b7791f; --good: #1a7f37; --bad: #cf222e; --warn: #9a6700;
+  --shadow: 0 1px 2px rgba(16,24,40,.06), 0 6px 16px rgba(16,24,40,.06);
+  color-scheme: light;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --bg: #f4f6f9; --bg2: #eef1f5; --panel: #ffffff; --panel2: #f7f9fb; --line: #dfe4ea; --line2: #cdd5df;
+    --text: #17202b; --muted: #5b6776; --faint: #8a95a3;
+    --accent: #0e8aa0; --accent2: #0e7490; --amber: #b7791f; --good: #1a7f37; --bad: #cf222e; --warn: #9a6700;
+    --shadow: 0 1px 2px rgba(16,24,40,.06), 0 6px 16px rgba(16,24,40,.06);
+    color-scheme: light;
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 var(--sans); }
+a { color: var(--accent); }
+button, input, select { font: inherit; color: inherit; }
+
+/* ---- layout ---- */
+.app { display: grid; grid-template-columns: 220px 1fr; min-height: 100vh; }
+.side { background: var(--bg2); border-right: 1px solid var(--line); padding: 18px 12px; position: sticky; top: 0;
+        height: 100vh; display: flex; flex-direction: column; gap: 4px; }
+.brand { display: flex; align-items: center; gap: 10px; padding: 4px 8px 16px; }
+.logo { width: 38px; height: 38px; border-radius: 9px; background: linear-gradient(145deg, var(--accent), var(--accent2));
+        display: grid; place-items: center; color: #fff; font: 700 12px var(--mono); letter-spacing: .5px;
+        box-shadow: 0 0 0 1px rgba(255,255,255,.08) inset; position: relative; flex: none; }
+.logo::after { content: ""; position: absolute; left: 6px; right: 6px; bottom: -4px; height: 4px;
+               background: repeating-linear-gradient(90deg, var(--amber) 0 3px, transparent 3px 6px); border-radius: 0 0 2px 2px; }
+.brand b { display: block; font-size: 16px; letter-spacing: .3px; }
+.brand span { color: var(--muted); font-size: 12px; }
+.nav a { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 8px; color: var(--muted);
+         text-decoration: none; font-weight: 500; }
+.nav a:hover { background: var(--panel); color: var(--text); }
+.nav a.on { background: var(--panel); color: var(--text); box-shadow: inset 3px 0 0 var(--accent); }
+.nav svg { width: 17px; height: 17px; flex: none; opacity: .85; }
+.side .grow { flex: 1; }
+.side .foot { color: var(--faint); font-size: 12px; padding: 8px 10px; }
+main { padding: 22px 28px 40px; min-width: 0; }
+.top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 20px; }
+.top h1 { font-size: 20px; margin: 0 auto 0 0; font-weight: 650; }
+.pill { display: inline-flex; align-items: center; gap: 7px; padding: 5px 11px; border-radius: 999px;
+        background: var(--panel); border: 1px solid var(--line); font-size: 12.5px; color: var(--muted); white-space: nowrap; }
+.pill b { color: var(--text); font-weight: 600; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--faint); flex: none; display: inline-block; }
+.dot.ok { background: var(--good); box-shadow: 0 0 0 3px color-mix(in srgb, var(--good) 25%, transparent); }
+.dot.bad { background: var(--bad); box-shadow: 0 0 0 3px color-mix(in srgb, var(--bad) 25%, transparent); }
+.dot.warn { background: var(--warn); }
+.iconbtn { width: 34px; height: 34px; border-radius: 9px; border: 1px solid var(--line); background: var(--panel);
+           display: grid; place-items: center; cursor: pointer; color: var(--muted); }
+.iconbtn:hover { color: var(--text); border-color: var(--line2); }
+.iconbtn svg { width: 17px; height: 17px; }
+.switch { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12.5px; cursor: pointer; user-select: none; }
+.switch input { appearance: none; width: 32px; height: 18px; border-radius: 99px; background: var(--line2); position: relative;
+                margin: 0; cursor: pointer; transition: background .15s; }
+.switch input::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%;
+                       background: #fff; transition: left .15s; }
+.switch input:checked { background: var(--bad); }
+.switch input:checked::after { left: 16px; }
+
+/* ---- panels ---- */
+.grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
+.grid.wide { grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow);
+        padding: 16px 18px; min-width: 0; }
+.card > header { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.card > header h3 { margin: 0; font-size: 15px; font-weight: 650; }
+.card > header .chip { margin-left: auto; }
+.chip { font: 12px var(--mono); color: var(--muted); background: var(--panel2); border: 1px solid var(--line);
+        padding: 2px 8px; border-radius: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 65%; }
+.chip.emu { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 35%, var(--line)); }
+.chip.phys { color: var(--amber); border-color: color-mix(in srgb, var(--amber) 35%, var(--line)); }
+dl.kv { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0; }
+dl.kv dt { color: var(--muted); }
+dl.kv dd { margin: 0; font-family: var(--mono); font-size: 13px; overflow-wrap: anywhere; }
+dl.kv dd.ok { color: var(--good); }
+dl.kv dd.bad { color: var(--bad); }
+.big { font-size: 26px; font-weight: 650; letter-spacing: .2px; line-height: 1.2; }
+.sub { color: var(--muted); font-size: 12.5px; }
+.tile { display: flex; flex-direction: column; gap: 8px; }
+.tile .label { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .8px; display: flex; align-items: center; gap: 8px; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; }
+.tile .row { margin-top: auto; padding-top: 6px; }
+.bar { height: 8px; border-radius: 99px; background: var(--panel2); border: 1px solid var(--line); overflow: hidden; }
+.bar > i { display: block; height: 100%; background: linear-gradient(90deg, var(--accent2), var(--accent)); }
+.signal { display: inline-flex; gap: 2px; align-items: flex-end; height: 14px; vertical-align: -2px; }
+.signal i { width: 4px; background: var(--line2); border-radius: 1px; }
+.signal i.on { background: var(--good); }
+h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .9px; color: var(--muted); margin: 28px 0 12px; font-weight: 600; }
+#page > h2:first-child { margin-top: 0; }
+.empty { color: var(--faint); font-style: italic; }
+.note { color: var(--muted); font-size: 12.5px; margin: 10px 0 0; }
+
+/* ---- buttons ---- */
+.btn { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--line2);
+       background: var(--panel2); cursor: pointer; font-size: 13px; font-weight: 500; white-space: nowrap; }
+.btn:hover { border-color: var(--accent); }
+.btn.primary { background: var(--accent2); border-color: var(--accent2); color: #fff; }
+.btn.primary:hover { filter: brightness(1.1); }
+.btn.danger { color: var(--bad); }
+.btn.danger:hover { border-color: var(--bad); }
+.btn.sm { padding: 3px 9px; font-size: 12px; }
+.btn:disabled { opacity: .5; cursor: default; }
+
+/* ---- the rack ---- */
+.rack { background: linear-gradient(180deg, var(--panel2), var(--panel)); border: 1px solid var(--line); border-radius: var(--r);
+        padding: 16px 16px 0; overflow-x: auto; box-shadow: var(--shadow); }
+.slots { display: flex; gap: 10px; min-height: 172px; align-items: stretch; }
+.board { flex: 0 0 74px; border-radius: 6px 6px 0 0; position: relative; padding: 10px 6px 26px; cursor: pointer;
+         display: flex; flex-direction: column; align-items: center; justify-content: space-between; text-align: center;
+         border: 1px solid; transition: transform .12s; }
+.board:hover { transform: translateY(-3px); }
+.board.emu { background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 22%, var(--panel)), color-mix(in srgb, var(--accent) 8%, var(--panel)));
+             border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.board.phys { background: linear-gradient(180deg, color-mix(in srgb, var(--amber) 22%, var(--panel)), color-mix(in srgb, var(--amber) 7%, var(--panel)));
+              border-color: color-mix(in srgb, var(--amber) 45%, var(--line)); cursor: default; }
+.board .n { writing-mode: vertical-rl; transform: rotate(180deg); font-weight: 650; font-size: 13px; letter-spacing: .4px; flex: 1;
+            display: flex; align-items: center; }
+.board .p { font: 11px var(--mono); color: var(--muted); }
+.board::after { content: ""; position: absolute; left: 8px; right: 8px; bottom: 0; height: 10px;
+                background: repeating-linear-gradient(90deg, var(--amber) 0 2px, transparent 2px 5px); opacity: .9; }
+.board.dpi { flex-basis: 90px; box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 50%, transparent); cursor: default; }
+.backplane { height: 14px; margin: 0 -16px; background: linear-gradient(180deg, #2b2116, #1c150d); border-top: 2px solid #5b4521; }
+:root[data-theme="light"] .backplane { background: linear-gradient(180deg, #c9b48e, #b39b72); border-top-color: #8a6d3b; }
+.legend { display: flex; gap: 16px; flex-wrap: wrap; color: var(--muted); font-size: 12.5px; margin: 10px 0 0; }
+.legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -2px; margin-right: 6px; }
+
+/* ---- ports ---- */
+.ports { display: grid; grid-template-columns: 28px repeat(16, minmax(26px, 1fr)); gap: 3px; font: 11px var(--mono); }
+.ports .h { color: var(--faint); display: grid; place-items: center; }
+.ports .c { aspect-ratio: 1.25; border-radius: 4px; background: var(--panel2); border: 1px solid var(--line); display: grid;
+            place-items: center; color: var(--faint); cursor: default; }
+.ports .c.e { background: color-mix(in srgb, var(--accent) 28%, var(--panel)); border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); color: var(--text); }
+.ports .c.w { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--accent) 25%, var(--panel)) 0 4px, var(--panel2) 4px 8px);
+              border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); color: var(--text); }
+.ports .c.p { background: color-mix(in srgb, var(--amber) 26%, var(--panel)); border-color: color-mix(in srgb, var(--amber) 55%, var(--line)); color: var(--text); }
+.ports .c.pw { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--amber) 25%, var(--panel)) 0 4px, var(--panel2) 4px 8px);
+               border-color: color-mix(in srgb, var(--amber) 45%, var(--line)); color: var(--text); }
+.ports .c.x { background: color-mix(in srgb, var(--bad) 30%, var(--panel)); border-color: var(--bad); color: var(--text); }
+.ports .c:hover { outline: 2px solid var(--text); outline-offset: 1px; }
+.tip { min-height: 22px; margin-top: 10px; font: 12.5px var(--mono); color: var(--muted); }
+
+/* ---- tables, drives ---- */
+table.t { width: 100%; border-collapse: collapse; }
+table.t th { text-align: left; color: var(--muted); font-weight: 500; font-size: 12px; text-transform: uppercase; letter-spacing: .7px;
+             padding: 6px 10px; border-bottom: 1px solid var(--line); }
+table.t td { padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+table.t tr:last-child td { border-bottom: 0; }
+table.t td.m { font-family: var(--mono); font-size: 13px; }
+.drive { display: grid; grid-template-columns: 34px 1fr auto; align-items: center; gap: 12px; padding: 10px 0;
+         border-bottom: 1px solid var(--line); }
+.drive:last-of-type { border-bottom: 0; }
+.letter { width: 34px; height: 34px; border-radius: 8px; display: grid; place-items: center; font: 700 15px var(--mono);
+          background: var(--panel2); border: 1px solid var(--line2); }
+.drive .img { font-family: var(--mono); font-size: 13px; overflow-wrap: anywhere; }
+.drive .meta { color: var(--muted); font-size: 12px; }
+.drive .acts { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.badge { font-size: 11px; padding: 1px 6px; border-radius: 5px; border: 1px solid var(--line2); color: var(--muted); margin-left: 6px; font-family: var(--sans); }
+.badge.wp { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 50%, var(--line)); }
+.badge.sel { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 50%, var(--line)); }
+pre.out { margin: 0; background: var(--bg2); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px;
+          font: 12.5px/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 62vh; overflow: auto; }
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin-bottom: 14px; }
+.tabs button { background: none; border: 0; padding: 8px 12px; color: var(--muted); cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.tabs button.on { color: var(--text); border-bottom-color: var(--accent); }
+form.inline { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+input.f { background: var(--bg2); border: 1px solid var(--line2); border-radius: 8px; padding: 6px 10px; min-width: 0; }
+input.f:focus { outline: 2px solid color-mix(in srgb, var(--accent) 50%, transparent); border-color: var(--accent); }
+.check { display: inline-flex; gap: 7px; align-items: center; color: var(--muted); }
+
+/* ---- console ---- */
+.term { background: #0a0e13; color: #d6dde6; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; box-shadow: var(--shadow); }
+.term .scr { font: 13px/1.5 var(--mono); padding: 14px 16px; height: 58vh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+.term .scr .cmd { color: #67e8f9; }
+.term .scr .cmd.x { color: #ff7b72; }
+.term .scr .dim { color: #8b96a5; }
+.term .in { display: flex; align-items: center; gap: 8px; border-top: 1px solid #222a35; padding: 10px 14px; background: #0d1219; }
+.term .in span { color: #67e8f9; font: 600 13px var(--mono); }
+.term .in span.x { color: #ff7b72; }
+.term .in input { flex: 1; background: none; border: 0; outline: 0; color: #e6edf3; font: 13px var(--mono); }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+
+/* ---- dialogs, toasts ---- */
+.veil { position: fixed; inset: 0; background: rgba(0,0,0,.5); display: grid; place-items: center; z-index: 20; padding: 16px; }
+.dlg { background: var(--panel); border: 1px solid var(--line2); border-radius: 14px; width: min(560px, 100%); max-height: 86vh;
+       display: flex; flex-direction: column; box-shadow: 0 20px 60px rgba(0,0,0,.45); }
+.dlg header { padding: 16px 18px 6px; font-weight: 650; font-size: 16px; }
+.dlg .body { padding: 6px 18px 12px; overflow: auto; }
+.dlg .body p:first-child { margin-top: 4px; }
+.dlg footer { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 18px; border-top: 1px solid var(--line); }
+.files { border: 1px solid var(--line); border-radius: 10px; max-height: 46vh; overflow: auto; }
+.files div { display: flex; justify-content: space-between; gap: 12px; padding: 7px 12px; cursor: pointer; font: 13px var(--mono); }
+.files div:hover { background: var(--panel2); }
+.files div.on { background: color-mix(in srgb, var(--accent) 18%, var(--panel)); }
+.files div span { color: var(--muted); }
+.toasts { position: fixed; right: 18px; bottom: 18px; display: flex; flex-direction: column; gap: 8px; z-index: 30; }
+.toast { background: var(--panel); border: 1px solid var(--line2); border-left: 4px solid var(--accent); border-radius: 10px;
+         padding: 10px 14px; max-width: 440px; box-shadow: var(--shadow); font: 12.5px/1.45 var(--mono); white-space: pre-wrap; }
+.toast.bad { border-left-color: var(--bad); }
+.toast.ok { border-left-color: var(--good); }
+.offline { position: fixed; inset: 0 0 auto 0; background: var(--bad); color: #fff; text-align: center; padding: 6px; font-weight: 600; z-index: 25; }
+
+@media (max-width: 860px) {
+  .app { grid-template-columns: 1fr; }
+  .side { position: static; height: auto; flex-direction: row; overflow-x: auto; padding: 10px 12px; gap: 2px; border-right: 0; border-bottom: 1px solid var(--line); }
+  .brand { padding: 0 10px 0 0; }
+  .brand div { display: none; }
+  .nav { display: flex; gap: 2px; }
+  .nav a { padding: 7px 9px; }
+  .nav a span { display: none; }
+  .side .grow, .side .foot { display: none; }
+  main { padding: 16px; }
+  .grid.wide { grid-template-columns: 1fr; }
+  .ports { grid-template-columns: 22px repeat(16, minmax(16px, 1fr)); font-size: 9px; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <div class="brand"><div class="logo">DPI</div><div><b>DPI-1L</b><span>for the SAPI-1</span></div></div>
+    <nav class="nav" id="nav"></nav>
+    <div class="grow"></div>
+    <div class="foot" id="foot"></div>
+  </aside>
+  <main>
+    <div class="top">
+      <h1 id="title">Overview</h1>
+      <span class="pill" id="p-sapi"><i class="dot"></i>SAPI <b>…</b></span>
+      <span class="pill" id="p-wifi"><i class="dot"></i>Wi-Fi <b>…</b></span>
+      <span class="pill" id="p-sd"><i class="dot"></i>SD <b>…</b></span>
+      <span class="pill" id="p-time"><b>…</b></span>
+      <label class="switch" title="developer details and commands, as 'expert' in the console"><input type="checkbox" id="expert">expert</label>
+      <button class="iconbtn" id="theme" title="light / dark"></button>
+    </div>
+    <div id="page"></div>
+  </main>
+</div>
+<div class="toasts" id="toasts"></div>
+
+<script>
+'use strict';
+// ---------------------------------------------------------------- helpers
+const $ = (s, r = document) => r.querySelector(s);
+function h(tag, attrs, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v == null || v === false) continue;
+    if (k === 'class') e.className = v;
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else e.setAttribute(k, v === true ? '' : v);
+  }
+  for (const k of kids.flat(9)) if (k != null && k !== false) e.append(k.nodeType ? k : document.createTextNode(String(k)));
+  return e;
+}
+const ICON = {
+  home: 'M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z',
+  cards: 'M4 4h6v16H4zM14 4h6v16h-6zM6 20v2M8 20v2M16 20v2M18 20v2',
+  media: 'M4 4h16v16H4zM8 4v6h8V4M8 20v-5h8v5',
+  ports: 'M4 4h4v4H4zM10 4h4v4h-4zM16 4h4v4h-4zM4 10h4v4H4zM10 10h4v4h-4zM16 10h4v4h-4zM4 16h4v4H4zM10 16h4v4h-4zM16 16h4v4h-4z',
+  bench: 'M3 6h18M3 18h18M6 6v12M10 6v12M14 6v12M18 6v12',
+  net: 'M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M12 19.5h.01',
+  sd: 'M7 2h8l4 4v16H7zM10 2v4M13 2v4M16 3v3',
+  conf: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1',
+  term: 'M4 5h16v14H4zM7 9l3 3-3 3M12 15h5',
+  sun: 'M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM12 1v2M12 21v2M1 12h2M21 12h2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4',
+  moon: 'M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z',
+};
+function icon(n) {
+  const NS = 'http://www.w3.org/2000/svg', s = document.createElementNS(NS, 'svg'), p = document.createElementNS(NS, 'path');
+  for (const [k, v] of Object.entries({ viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.8',
+    'stroke-linecap': 'round', 'stroke-linejoin': 'round' })) s.setAttribute(k, v);
+  p.setAttribute('d', ICON[n]);
+  s.append(p);
+  return s;
+}
+const hex2 = n => n.toString(16).toUpperCase().padStart(2, '0');
+const gb = b => b >= 2 ** 30 ? (b / 2 ** 30).toFixed(1) + ' GB' : b >= 2 ** 20 ? (b / 2 ** 20).toFixed(0) + ' MB' : (b / 1024).toFixed(0) + ' KB';
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('dpi.' + k); return v == null ? d : v; } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem('dpi.' + k, v); } catch (e) {} },
+};
+function toast(msg, kind) {
+  const t = h('div', { class: 'toast ' + (kind || '') }, msg);
+  $('#toasts').append(t);
+  setTimeout(() => t.remove(), kind === 'bad' ? 8000 : 4000);
+}
+
+// ---------------------------------------------------------------- the API
+let password = store.get('pw', '');
+let expert = store.get('expert', '0') === '1';
+let offline = false;
+
+async function api(path, opts = {}) {
+  const r = await fetch(path, { ...opts, headers: { 'X-DPI': '1', 'X-Password': password, ...(opts.headers || {}) } });
+  if (r.status === 401) { await askPassword(); return api(path, opts); }
+  return r;
+}
+async function getJSON(p) {
+  const r = await api(p);
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'HTTP ' + r.status);
+  return r.json();
+}
+const view = (cmd, detail) => getJSON('/api/v1/view?cmd=' + encodeURIComponent(cmd) + (detail ? '&detail=1' : ''));
+async function cmd(line, opt = {}) {
+  const r = await api('/api/v1/cmd' + ((opt.expert ?? expert) ? '?expert=1' : ''), { method: 'POST', body: line });
+  const text = await r.text();
+  if (!opt.quiet) {
+    const t = text.trim();
+    const bad = /^(usage:|unknown|no |cannot|error|wrong|a job is running)|is not a |developer command|failed|could not/im.test(t);
+    toast(t ? t.split('\n').slice(0, 8).join('\n') : line + ': done', bad ? 'bad' : 'ok');
+  }
+  return text;
+}
+
+let pwPromise = null;
+function askPassword() {
+  if (pwPromise) return pwPromise;
+  pwPromise = new Promise(res => {
+    const inp = h('input', { class: 'f', type: 'password', placeholder: 'password', style: 'width:100%' });
+    const ok = () => { password = inp.value; store.set('pw', password); veil.remove(); pwPromise = null; res(); };
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter') ok(); });
+    const veil = h('div', { class: 'veil' }, h('div', { class: 'dlg' },
+      h('header', {}, 'Password'),
+      h('div', { class: 'body' }, h('p', { class: 'sub' }, 'The DPI asks for the password of [web] in /DPI/SECRET.INI.'), inp),
+      h('footer', {}, h('button', { class: 'btn primary', onclick: ok }, 'Log in'))));
+    document.body.append(veil);
+    inp.focus();
+  });
+  return pwPromise;
+}
+
+// a dialog; each button {label, value | get(), cls}; the promise gives the value (null: closed)
+function dialog(title, body, buttons) {
+  let close;
+  const p = new Promise(res => {
+    close = v => { veil.remove(); res(v); };
+    var veil = h('div', { class: 'veil', onclick: e => { if (e.target === veil) close(null); } },
+      h('div', { class: 'dlg' }, h('header', {}, title), h('div', { class: 'body' }, body),
+        h('footer', {}, buttons.map(b => h('button', { class: 'btn ' + (b.cls || ''), onclick: () => close(b.get ? b.get() : b.value) }, b.label)))));
+    document.body.append(veil);
+  });
+  p.close = v => close(v);
+  return p;
+}
+async function confirmDo(title, text, label, line, danger) {
+  const yes = await dialog(title, h('p', {}, text), [{ label: 'Cancel', value: false }, { label, value: true, cls: danger ? 'danger' : 'primary' }]);
+  if (yes) return cmd(line);
+}
+async function ask(title, text, value, label) {
+  const inp = h('input', { class: 'f', value: value || '', style: 'width:100%' });
+  const p = dialog(title, h('div', {}, text ? h('p', { class: 'sub' }, text) : null, inp), [{ label: 'Cancel', value: null }, { label, cls: 'primary', get: () => inp.value.trim() }]);
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') p.close(inp.value.trim()); });
+  setTimeout(() => inp.focus(), 0);
+  return p;
+}
+
+// a file of a directory of the SD card: {name, wp} or null
+async function pickFile(title, dir, filter, withWp = true) {
+  let list;
+  try { list = await getJSON('/api/v1/files?dir=' + encodeURIComponent(dir)); }
+  catch (e) { toast(dir + ': ' + e.message, 'bad'); return null; }
+  const files = list.files.filter(f => !f.d && (!filter || filter.test(f.n))).sort((a, b) => a.n.localeCompare(b.n));
+  let chosen = null, p = null;
+  const wp = h('input', { type: 'checkbox' });
+  const box = h('div', { class: 'files' }, files.length ? files.map(f => {
+    const row = h('div', { onclick: () => { box.querySelectorAll('.on').forEach(x => x.classList.remove('on')); row.classList.add('on'); chosen = f.n; },
+                           ondblclick: () => p.close({ name: f.n, wp: wp.checked }) }, f.n, h('span', {}, gb(f.s)));
+    return row;
+  }) : h('p', { class: 'empty', style: 'padding:10px;margin:0' }, 'no files here'));
+  const body = h('div', {}, h('p', { class: 'sub' }, dir), box, withWp ? h('label', { class: 'check', style: 'margin-top:12px' }, wp, 'write protected') : null);
+  p = dialog(title, body, [{ label: 'Cancel', value: null }, { label: withWp ? 'Insert' : 'Choose', cls: 'primary', get: () => chosen && { name: chosen, wp: wp.checked } }]);
+  return p;
+}
+
+// ---------------------------------------------------------------- the blocks of a console command
+function kv(lines) {
+  return h('dl', { class: 'kv' }, lines.map(l => [h('dt', {}, l.l), h('dd', { class: l.s === 2 ? 'bad' : l.s === 1 ? 'ok' : '' }, l.v)]));
+}
+function blockCard(b, opts = {}) {
+  return h('section', { class: 'card', id: opts.id },
+    h('header', {}, h('h3', {}, b.name || opts.title || ''), b.info ? h('span', { class: 'chip ' + (opts.chip || ''), title: b.info }, b.info) : null),
+    b.lines.length ? kv(b.lines) : h('p', { class: 'empty' }, 'nothing to show'), opts.after);
+}
+
+// ---------------------------------------------------------------- status: the header and the overview
+let S = null, misses = 0;
+async function refreshStatus() {
+  try {
+    S = await getJSON('/api/v1/status');
+    misses = 0;
+    if (offline) { offline = false; const o = $('.offline'); if (o) o.remove(); toast('the DPI is back', 'ok'); }
+  } catch (e) {
+    // one lost answer happens (about 1 in 300 over Wi-Fi): the banner only after two in a row
+    if (++misses >= 2 && !offline) { offline = true; document.body.append(h('div', { class: 'offline' }, 'The DPI does not answer … trying again')); }
+    return;
+  }
+  const pill = (id, cls, val) => { $(id + ' .dot').className = 'dot ' + cls; $(id + ' b').textContent = val; };
+  pill('#p-sapi', S.sapi ? 'ok' : 'bad', S.sapi ? 'running' : 'off');
+  pill('#p-wifi', S.wifi.state === 'connected' ? 'ok' : 'warn', S.wifi.state === 'connected' ? S.wifi.rssi + ' dBm' : S.wifi.state);
+  const sd = !S.sd.mounted ? ['bad', 'none'] : S.sd.on_pc ? ['warn', 'on the PC'] : S.sd.trouble ? ['bad', 'not answering']
+           : S.sd.errors ? ['warn', S.sd.errors + ' errors'] : ['ok', S.sd.free != null ? gb(S.sd.free) + ' free' : 'OK'];
+  pill('#p-sd', sd[0], sd[1]);
+  $('#p-time b').textContent = S.time.slice(11, 16);
+  $('#p-time').title = S.time + ' (' + S.time_src + ')';
+  const foot = $('#foot');
+  foot.innerHTML = '';
+  foot.append(h('div', {}, 'firmware ' + S.fw), h('div', {}, S.wifi.host ? 'http://' + S.wifi.host + '/' : ''),
+              h('div', {}, S.telnet ? 'telnet ' + (S.wifi.ip || '') + ' ' + S.telnet : ''), h('div', {}, S.password ? 'password set' : 'no password'));
+  if (current.status) current.status();
+}
+const signal = rssi => h('span', { class: 'signal', title: rssi + ' dBm' },
+  [6, 8, 11, 14].map((ht, i) => h('i', { class: rssi > -88 + i * 11 ? 'on' : '', style: 'height:' + ht + 'px' })));
+const uptime = s => (s >= 86400 ? Math.floor(s / 86400) + ' d ' : '') + Math.floor(s / 3600 % 24) + ' h ' + Math.floor(s / 60 % 60) + ' min';
+
+// ---------------------------------------------------------------- pages
+const PAGES = [
+  { id: 'overview', title: 'Overview', icon: 'home', render: pageOverview },
+  { id: 'cards', title: 'Cards', icon: 'cards', render: pageCards },
+  { id: 'media', title: 'Disks & tape', icon: 'media', render: pageMedia },
+  { id: 'ports', title: 'Ports', icon: 'ports', render: pagePorts },
+  { id: 'rack', title: 'Rack', icon: 'bench', render: pageRack },
+  { id: 'network', title: 'Network', icon: 'net', render: pageNetwork },
+  { id: 'sd', title: 'SD card & USB', icon: 'sd', render: pageSD },
+  { id: 'config', title: 'Configuration', icon: 'conf', render: pageConfig },
+  { id: 'console', title: 'Console', icon: 'term', render: pageConsole },
+];
+let current = {};
+
+function go() {
+  const id = (location.hash.slice(1) || 'overview').split('/')[0];
+  const p = PAGES.find(x => x.id === id) || PAGES[0];
+  document.querySelectorAll('#nav a').forEach(a => a.classList.toggle('on', a.dataset.id === p.id));
+  $('#title').textContent = p.title;
+  document.title = 'DPI-1L · ' + p.title;
+  $('#page').innerHTML = '';
+  current = { id: p.id };
+  p.render($('#page'));
+}
+// the page shown refreshes itself (tick), the header every 2.5 s
+function every(fn) { current.tick = fn; fn(); }
+setInterval(() => { if (!document.hidden) refreshStatus(); }, 2500);
+setInterval(async () => {
+  if (document.hidden || !current.tick || current.busy || document.querySelector('.veil')) return;
+  current.busy = true;
+  try { await current.tick(); } catch (e) {}
+  current.busy = false;
+}, 5000);
+
+// ---- overview
+function pageOverview(root) {
+  const tiles = h('div', { class: 'grid' }), rack = h('div', { class: 'rack' });
+  root.append(h('h2', {}, 'At a glance'), tiles, h('h2', {}, 'The rack'), rack,
+    h('div', { class: 'legend' }, h('span', {}, h('i', { style: 'background:var(--accent)' }), 'emulated by the DPI'),
+      h('span', {}, h('i', { style: 'background:var(--amber)' }), 'physical card (Rack)'),
+      h('span', {}, 'click an emulated card for its details')));
+  let bench = [];
+  view('bench').then(v => { bench = (v[0] ? v[0].lines : []).filter(l => l.l !== 'none' && l.l !== 'changed'); draw(); }).catch(() => {});
+  function tile(label, dot, big, sub, actions) {
+    return h('div', { class: 'card tile' },
+      h('div', { class: 'label' }, dot ? h('i', { class: 'dot ' + dot }) : null, label), h('div', { class: 'big' }, big),
+      sub ? h('div', { class: 'sub' }, sub) : null, actions ? h('div', { class: 'row' }, actions) : null);
+  }
+  function draw() {
+    if (!S) return;
+    tiles.innerHTML = '';
+    tiles.append(
+      tile('SAPI', S.sapi ? 'ok' : 'bad', S.sapi ? 'Running' : 'Off', S.sapi ? 'the Z80 is on the bus' : 'switched off, or held in reset',
+        [h('button', { class: 'btn', disabled: !S.sapi, onclick: () => confirmDo('Reset SAPI', 'SAPI starts again (/RTL for 100 ms). What is not saved in SAPI is lost.', 'Reset', 'sapi reset', true) }, 'Reset SAPI')]),
+      tile('DPI-1L', 'ok', 'v' + S.fw, 'up ' + uptime(S.up) + ' · ' + S.mhz + ' MHz', [h('button', { class: 'btn', onclick: restartDPI }, 'Restart DPI')]),
+      tile('Time', S.time_src === 'not set' ? 'warn' : 'ok', S.time.slice(11, 19), S.time.slice(0, 10) + ' · from ' + S.time_src,
+        [h('button', { class: 'btn', onclick: () => cmd('time sync') }, 'Sync now')]),
+      tile('Wi-Fi', S.wifi.state === 'connected' ? 'ok' : 'warn', S.wifi.ip || S.wifi.state,
+        h('span', {}, S.wifi.ssid || 'no network', S.wifi.rssi ? [' · ', signal(S.wifi.rssi), ' ' + S.wifi.rssi + ' dBm'] : null)),
+      sdTile(tile),
+      tile('USB', S.usb.pc ? 'ok' : '', S.usb.pc ? 'PC connected' : 'No PC',
+        S.usb.port2 ? 'second COM port: ' + S.usb.port2 + (S.usb.port2_open ? ' (open)' : '') : 'second COM port not used'));
+    rack.innerHTML = '';
+    const boards = [{ name: 'DPI-1L', port: -1, kind: 'emu dpi', label: 'this card' }];
+    for (const c of S.cards) boards.push({ name: c.name, port: c.port, kind: 'emu', label: hex2(c.port) + 'h' });
+    for (const b of bench) {
+      const m = /^([0-9A-F]{2})/.exec(b.v);
+      boards.push({ name: b.l, port: m ? parseInt(m[1], 16) : 999, kind: 'phys', label: m ? b.v.split(',')[0].split('-')[0].replace('h', '') + 'h' : 'memory' });
+    }
+    boards.sort((a, b) => a.port - b.port);
+    rack.append(h('div', { class: 'slots' }, boards.map(b => h('div', { class: 'board ' + b.kind, title: b.name + ' · ' + b.label,
+      onclick: b.kind === 'emu' ? () => { location.hash = 'cards/' + encodeURIComponent(b.name); } : null },
+      h('div', { class: 'n' }, b.name), h('div', { class: 'p' }, b.label)))), h('div', { class: 'backplane' }));
+  }
+  current.status = draw;
+  draw();
+}
+
+function sdTile(tile) {
+  const sd = S.sd;
+  if (!sd.mounted) return tile('SD card', 'bad', 'None', 'no card, or it did not mount at the start');
+  if (sd.on_pc) return tile('SD card', 'warn', 'On the PC', 'lent as a USB disk', [h('button', { class: 'btn primary', onclick: () => cmd('sd sapi') }, 'Take it back')]);
+  const used = sd.size && sd.free != null ? 1 - sd.free / sd.size : null;
+  return tile('SD card', sd.trouble ? 'bad' : sd.errors ? 'warn' : 'ok', sd.free != null ? gb(sd.free) + ' free' : 'OK',
+    h('div', {}, (sd.label ? '"' + sd.label + '" · ' : '') + (sd.type || '') + (sd.size ? ' · ' + gb(sd.size) : ''),
+      used != null ? h('div', { class: 'bar', style: 'margin-top:8px' }, h('i', { style: 'width:' + Math.max(1, used * 100).toFixed(1) + '%' })) : null),
+    [h('button', { class: 'btn', onclick: lendSD }, 'Lend to the PC')]);
+}
+const lendSD = () => confirmDo('Lend the SD card to the PC', 'The card becomes a USB disk of the PC. The emulated disks of SAPI are away until it comes back ("Eject" in Windows, or "Take it back" here).', 'Lend', 'sd pc');
+
+async function restartDPI() {
+  const yes = await dialog('Restart the DPI', h('p', {}, 'The DPI writes its files to the SD card and starts again. SAPI keeps running; the emulated cards are away for a few seconds.'),
+    [{ label: 'Cancel', value: false }, { label: 'Restart', value: true, cls: 'danger' }]);
+  if (!yes) return;
+  cmd('dpi restart', { quiet: true }).catch(() => {});
+  toast('restarting the DPI …');
+}
+
+// ---- cards
+function pageCards(root) {
+  const box = h('div', { class: 'grid wide' });
+  root.append(box, h('p', { class: 'note' }, expert ? 'With the registers and counters (expert).' : 'Switch on "expert" for the registers and counters.'));
+  const want = decodeURIComponent(location.hash.split('/')[1] || '');
+  let first = true;
+  every(async () => {
+    const v = await view('cards', expert).catch(e => { toast(e.message, 'bad'); return null; });
+    if (!v) return;
+    box.innerHTML = '';
+    for (const b of v) box.append(blockCard(b, { id: 'card-' + b.name, chip: b.name === 'Repository' ? '' : 'emu' }));
+    if (first && want) {
+      first = false;
+      const el = [...box.children].find(c => c.id === 'card-' + want) || [...box.children].find(c => c.id.startsWith('card-' + want.split(' ')[0]))
+              || (want === 'RAM disk' ? [...box.children].find(c => /ZRD|ZRMD/.test(c.id)) : null);
+      if (el) { el.scrollIntoView({ block: 'center' }); el.animate([{ boxShadow: '0 0 0 3px var(--accent)' }, { boxShadow: 'none' }], 1800); }
+    }
+  });
+}
+
+// ---- disks & tape
+function pageMedia(root) {
+  const disks = h('div', { class: 'grid wide' }), tape = h('div', { class: 'grid wide' }), rd = h('div', { class: 'grid wide' });
+  root.append(h('h2', {}, 'Floppy drives'), disks, h('h2', {}, 'Cassette'), tape, h('h2', {}, 'RAM disk'), rd);
+  const parseDrive = v => {
+    if (v === 'empty') return null;
+    const parts = v.replace(' (selected)', '').split(', ');
+    return { img: parts[0], wp: v.includes('write protected'), sel: v.includes('(selected)'), changed: v.includes('not on the SD card'),
+             meta: parts.slice(1).filter(x => x !== 'write protected' && !x.startsWith('changes')).join(', ') };
+  };
+  const dirOf = p => p.includes('/') ? p.slice(0, p.lastIndexOf('/')) || '/' : null;
+  async function mount(unit, letter, folder, filter) {
+    const r = await pickFile((unit === 'pmd' ? 'PMD32-SD' : 'RPD-1') + ' drive ' + letter, folder, filter);
+    if (r) { await cmd('disk mount ' + unit + ' ' + letter + ' ' + r.name + (r.wp ? ' wp' : '')); draw(); }
+  }
+  const driveRow = (letter, d, actions) => h('div', { class: 'drive' }, h('div', { class: 'letter' }, letter),
+    h('div', {}, d ? h('div', { class: 'img' }, d.img.split('/').pop(), d.wp ? h('span', { class: 'badge wp' }, 'write protected') : null,
+                       d.sel ? h('span', { class: 'badge sel' }, 'selected') : null) : h('div', { class: 'empty' }, 'empty'),
+      d && (d.meta || d.changed) ? h('div', { class: 'meta' }, [d.meta, d.changed ? 'changes not on the SD card yet' : ''].filter(Boolean).join(' · ')) : null),
+    h('div', { class: 'acts' }, actions));
+
+  async function draw() {
+    const [v, tv, rv] = await Promise.all([view('disk', expert).catch(() => []), view('tape', expert).catch(() => []), view('ramdisk', expert).catch(() => [])]);
+    disks.innerHTML = '';
+    for (const b of v) {
+      const unit = b.name === 'RPD-1' ? 'rpd' : b.name === 'PMD32-SD' ? 'pmd' : null;
+      if (!unit) { disks.append(blockCard(b)); continue; }
+      const fl = b.lines.find(l => l.l === 'folder');
+      const folder = fl ? fl.v.split(',')[0] : '/PMD32';
+      const drives = b.lines.filter(l => /^drive [A-D]$/.test(l.l));
+      const rest = b.lines.filter(l => !/^drive [A-D]$/.test(l.l) && l.l !== 'folder');
+      disks.append(h('section', { class: 'card' },
+        h('header', {}, h('h3', {}, b.name), h('span', { class: 'chip emu' }, b.info + (unit === 'pmd' ? ' · ' + folder : ''))),
+        drives.map(l => {
+          const letter = l.l.slice(-1), d = parseDrive(l.v);
+          const dir = unit === 'rpd' && d && dirOf(d.img) ? dirOf(d.img) : folder;
+          return driveRow(letter, d, [
+            h('button', { class: 'btn sm', onclick: () => mount(unit, letter, dir, unit === 'rpd' ? /\.8SD$/i : null) }, d ? 'Change' : 'Insert'),
+            d ? h('button', { class: 'btn sm danger', onclick: () => confirmDo('Eject', 'Take ' + d.img.split('/').pop() + ' out of drive ' + letter + '?', 'Eject', 'disk eject ' + unit + ' ' + letter).then(draw) }, 'Eject') : null]);
+        }),
+        rest.length ? h('div', { style: 'margin-top:12px' }, kv(rest)) : null,
+        unit === 'rpd' ? h('div', { class: 'row', style: 'margin-top:12px' }, h('button', { class: 'btn sm', onclick: () => cmd('disk flush') }, 'Write changes now')) : null));
+    }
+    if (!v.length) disks.append(h('p', { class: 'empty' }, 'no floppy controller emulated (DPI.INI)'));
+
+    tape.innerHTML = '';
+    if (!tv.length) tape.append(h('p', { class: 'empty' }, 'no DSM-1 with a cassette (DPI.INI [card.dsm] type=DSM-1)'));
+    for (const b of tv) {
+      const tl = b.lines.find(l => l.l === 'tape');
+      const loaded = tl && tl.v !== 'none', wp = loaded && tl.v.includes('write protected');
+      const d = loaded ? { img: tl.v.split(', ')[0], wp, meta: tl.v.split(', ').slice(1).filter(x => x !== 'write protected').join(' · ') } : null;
+      tape.append(h('section', { class: 'card' }, h('header', {}, h('h3', {}, 'Cassette'), h('span', { class: 'chip emu' }, b.name + ' ' + b.info)),
+        driveRow('▶', d, [
+          h('button', { class: 'btn sm', onclick: async () => { const r = await pickFile('Load a tape', '/TAPE', /\.DTP$/i); if (r) { await cmd('tape load TAPE/' + r.name + (r.wp ? ' wp' : '')); draw(); } } }, loaded ? 'Change' : 'Load'),
+          loaded ? h('button', { class: 'btn sm', onclick: () => cmd('tape rewind').then(draw) }, 'Rewind') : null,
+          loaded ? h('button', { class: 'btn sm', onclick: () => cmd('tape wp ' + (wp ? 'off' : 'on')).then(draw) }, wp ? 'Unprotect' : 'Protect') : null,
+          loaded ? h('button', { class: 'btn sm danger', onclick: () => cmd('tape eject').then(draw) }, 'Eject') : null,
+          h('button', { class: 'btn sm', onclick: async () => { const n = await ask('A new empty tape', 'a file in /TAPE', 'NEW.DTP', 'Create'); if (n) { await cmd('tape new TAPE/' + n); draw(); } } }, 'New')]),
+        b.lines.filter(l => l.l !== 'tape').length ? h('div', { style: 'margin-top:12px' }, kv(b.lines.filter(l => l.l !== 'tape'))) : null));
+    }
+
+    rd.innerHTML = '';
+    for (const b of rv) {
+      const real = b.info.includes('real card');
+      rd.append(blockCard(b, { chip: real ? 'phys' : 'emu', after: h('div', { class: 'row', style: 'margin-top:12px' }, real ? [
+        h('button', { class: 'btn sm', onclick: async () => { const n = await ask('Back up the real RAM disk', '.bin is raw, .hex is Intel HEX; empty: /ZRMD/ZRDnnn.BIN. The job runs in the background.', '', 'Save'); if (n !== null) cmd(('ramdisk save ' + n).trim()); } }, 'Back up'),
+        h('button', { class: 'btn sm', onclick: async () => { const r = await pickFile('Load into the real RAM disk', '/ZRMD', /\.(bin|hex)$/i, false); if (r) cmd('ramdisk load ZRMD/' + r.name); } }, 'Load'),
+        h('button', { class: 'btn sm', onclick: async () => { const r = await pickFile('Compare with a file', '/ZRMD', /\.(bin|hex)$/i, false); if (r) cmd('ramdisk verify ZRMD/' + r.name); } }, 'Verify'),
+        h('button', { class: 'btn sm danger', onclick: () => cmd('ramdisk stop') }, 'Stop the job')]
+        : [h('button', { class: 'btn sm', onclick: () => cmd('ramdisk flush').then(draw) }, 'Write changes now')]) }));
+    }
+    if (!rv.length) rd.append(h('p', { class: 'empty' }, 'no RAM disk'));
+  }
+  every(draw);
+}
+
+// ---- ports
+async function pagePorts(root) {
+  const grid = h('div', { class: 'ports' }), tip = h('div', { class: 'tip' }, 'point at a port');
+  const list = h('table', { class: 't' });
+  const sw = s => h('i', { style: 'background:' + s });
+  root.append(h('div', { class: 'card' }, grid, tip,
+    h('div', { class: 'legend' },
+      h('span', {}, sw('color-mix(in srgb,var(--accent) 40%,var(--panel))'), 'emulated'),
+      h('span', {}, sw('repeating-linear-gradient(135deg,var(--accent) 0 3px,transparent 3px 6px)'), 'emulated, writes only'),
+      h('span', {}, sw('color-mix(in srgb,var(--amber) 40%,var(--panel))'), 'physical card'),
+      h('span', {}, sw('repeating-linear-gradient(135deg,var(--amber) 0 3px,transparent 3px 6px)'), 'physical, writes only'),
+      h('span', {}, sw('color-mix(in srgb,var(--bad) 40%,var(--panel))'), 'both answer reads'))),
+    h('h2', {}, 'Ranges'), h('div', { class: 'card' }, list));
+  const ranges = await getJSON('/api/v1/ports').catch(e => { toast(e.message, 'bad'); return []; });
+  const cell = new Array(256).fill(null);
+  for (const r of ranges) for (let p = r.a; p <= r.b; p++) cell[p] = r;
+  grid.append(h('div', { class: 'h' }));
+  for (let c = 0; c < 16; c++) grid.append(h('div', { class: 'h' }, 'x' + c.toString(16).toUpperCase()));
+  for (let row = 0; row < 16; row++) {
+    grid.append(h('div', { class: 'h' }, row.toString(16).toUpperCase() + 'x'));
+    for (let c = 0; c < 16; c++) {
+      const p = row * 16 + c, r = cell[p];
+      let cls = 'c', who = 'free';
+      if (r) {
+        if (r.r && r.bench && r.br) cls += ' x';
+        else if (r.r) cls += ' e';
+        else if (r.w) cls += ' w';
+        else if (r.bench) cls += r.br ? ' p' : ' pw';
+        who = [r.r ? 'read: ' + r.r : '', r.w ? 'write: ' + r.w : '', r.bench ? 'rack: ' + r.bench + (r.br ? '' : ' (takes writes only)') : ''].filter(Boolean).join(' · ');
+      }
+      grid.append(h('div', { class: cls, title: hex2(p) + 'h ' + who, onmouseenter: () => { tip.textContent = hex2(p) + 'h   ' + who; } }, hex2(p)));
+    }
+  }
+  list.append(h('tr', {}, h('th', {}, 'ports'), h('th', {}, 'emulated'), h('th', {}, 'physical card')));
+  for (const r of ranges) list.append(h('tr', {}, h('td', { class: 'm' }, r.a === r.b ? hex2(r.a) + 'h' : hex2(r.a) + '–' + hex2(r.b) + 'h'),
+    h('td', {}, r.r === r.w ? (r.r || '–') : (r.r || '–') + ' / ' + (r.w || '–') + ' (read / write)'),
+    h('td', {}, r.bench ? r.bench + (r.br ? '' : ' (writes only)') : '')));
+}
+
+// ---- the rack: physical cards (bench)
+function pageRack(root) {
+  const box = h('div', { class: 'card' });
+  const name = h('input', { class: 'f', placeholder: 'name, e.g. MPH-1V', style: 'width:160px' });
+  const ports = h('input', { class: 'f', placeholder: 'ports, e.g. 50-57 (empty: none)', style: 'width:240px' });
+  const wr = h('input', { type: 'checkbox' });
+  root.append(h('p', { class: 'sub', style: 'margin-top:0' }, 'The physical cards in the rack. The DPI does not let an emulated card answer on their ports: two cards would drive the bus. The list is DPI.INI [bench]; changes apply after a restart of the DPI.'),
+    box, h('h2', {}, 'Add or change a card'),
+    h('div', { class: 'card' }, h('form', { class: 'inline', onsubmit: async e => {
+      e.preventDefault();
+      if (!name.value.trim()) return;
+      const pp = ports.value.trim().replace(/\s+/g, '');
+      await cmd('bench add ' + name.value.trim() + (pp ? ' ' + pp + (wr.checked ? ' writes' : '') : ''));
+      name.value = ports.value = ''; wr.checked = false; draw();
+    } }, name, ports, h('label', { class: 'check' }, wr, 'writes only'), h('button', { class: 'btn primary' }, 'Save')),
+      h('p', { class: 'note' }, 'Hex ports, several ranges with a comma: 60-63,68. A card without I/O ports (CGA-1V): leave the ports empty. Saving a card that is there gives it the new ports.')));
+  async function draw() {
+    const v = await view('bench').catch(() => []);
+    const lines = v[0] ? v[0].lines : [];
+    const changed = lines.find(l => l.l === 'changed');
+    const cards = lines.filter(l => l.l !== 'changed' && l.l !== 'none');
+    box.innerHTML = '';
+    box.append(h('table', { class: 't' }, h('tr', {}, h('th', {}, 'card'), h('th', {}, 'ports'), h('th', {})),
+      cards.length ? cards.map(c => h('tr', {}, h('td', {}, h('b', {}, c.l)), h('td', { class: 'm' }, c.v),
+        h('td', { style: 'text-align:right' }, h('button', { class: 'btn sm danger', onclick: () => confirmDo('Remove ' + c.l, 'Take ' + c.l + ' off the list of the rack?', 'Remove', 'bench remove ' + c.l).then(draw) }, 'Remove'))))
+      : h('tr', {}, h('td', { colspan: 3, class: 'empty' }, 'none: the DPI checks the emulated cards only against each other'))));
+    if (changed) box.append(h('div', { style: 'display:flex;align-items:center;gap:12px;margin-top:14px;color:var(--warn);flex-wrap:wrap' },
+      'Changed since the DPI started.', h('button', { class: 'btn', onclick: restartDPI }, 'Restart the DPI to apply')));
+  }
+  draw();
+}
+
+// ---- network
+function pageNetwork(root) {
+  const box = h('div', { class: 'grid wide' }), scan = h('pre', { class: 'out', style: 'display:none;margin-top:12px' });
+  root.append(box, h('div', { class: 'row', style: 'margin-top:16px' },
+    h('button', { class: 'btn', onclick: async () => { scan.style.display = ''; scan.textContent = 'scanning (up to 10 s) …'; scan.textContent = await cmd('wifi scan', { quiet: true }); } }, 'Scan for networks'),
+    h('button', { class: 'btn', onclick: () => cmd('wifi connect') }, 'Connect again')), scan);
+  every(async () => {
+    const [w, n] = await Promise.all([view('wifi', expert).catch(() => []), view('net', expert).catch(() => [])]);
+    box.innerHTML = '';
+    w.forEach(b => box.append(blockCard(b)));
+    n.forEach(b => box.append(blockCard(b, { title: 'NET' })));
+  });
+}
+
+// ---- SD & USB
+function pageSD(root) {
+  const box = h('div', { class: 'grid wide' }), acts = h('div', { class: 'row', style: 'margin-top:16px' });
+  root.append(box, acts);
+  every(async () => {
+    const [s, u] = await Promise.all([view('sd', expert).catch(() => []), view('usb', expert).catch(() => [])]);
+    box.innerHTML = '';
+    s.forEach(b => box.append(blockCard(b)));
+    u.forEach(b => box.append(blockCard(b)));
+    acts.innerHTML = '';
+    if (S && S.sd.on_pc) acts.append(h('button', { class: 'btn primary', onclick: () => cmd('sd sapi') }, 'Take the card back for SAPI'));
+    else acts.append(h('button', { class: 'btn', onclick: lendSD }, 'Lend the card to the PC'));
+  });
+}
+
+// ---- configuration
+function pageConfig(root) {
+  const tabs = [['config', 'In use'], ['config file', 'DPI.INI'], ['config log', 'Log']];
+  let tab = 0;
+  const bar = h('div', { class: 'tabs' }), out = h('div', {});
+  root.append(bar, out, h('p', { class: 'note' }, 'DPI.INI is edited on the PC (lend the SD card) or from SAPI with DPI.COM. The passwords are in /DPI/SECRET.INI, which the DPI never shows.'));
+  async function draw() {
+    bar.innerHTML = '';
+    tabs.forEach((t, i) => bar.append(h('button', { class: i === tab ? 'on' : '', onclick: () => { tab = i; draw(); } }, t[1])));
+    out.innerHTML = '';
+    if (tab === 0) { const v = await view('config').catch(() => []); out.append(h('div', { class: 'grid wide' }, v.map(b => blockCard(b)))); }
+    else out.append(h('pre', { class: 'out' }, await cmd(tabs[tab][0], { quiet: true })));
+  }
+  draw();
+}
+
+// ---- console
+function pageConsole(root) {
+  const scr = h('div', { class: 'scr' }), inp = h('input', { placeholder: 'a command, e.g. help', autocomplete: 'off', spellcheck: 'false' });
+  const prompt = h('span', {});
+  let hist = [];
+  try { hist = JSON.parse(store.get('hist', '[]')); } catch (e) {}
+  let hp = -1;
+  const setPrompt = () => { prompt.textContent = expert ? 'DPI#' : 'DPI>'; prompt.className = expert ? 'x' : ''; };
+  setPrompt();
+  current.expert = setPrompt;
+  const write = (cls, t) => { scr.append(h('div', { class: cls }, t)); scr.scrollTop = scr.scrollHeight; };
+  write('dim', 'The same commands as on the USB console and over telnet. "help" lists them, "help <command>" explains one.\n');
+  async function run(line) {
+    if (!line.trim()) return;
+    hist = [line, ...hist.filter(x => x !== line)].slice(0, 30);
+    store.set('hist', JSON.stringify(hist));
+    hp = -1;
+    write('cmd' + (expert ? ' x' : ''), (expert ? 'DPI# ' : 'DPI> ') + line);
+    if (/^\s*(expert|enable)\s*$/.test(line)) { setExpert(true); return; }
+    if (/^\s*(user|exit|disable)\s*$/.test(line)) { setExpert(false); return; }
+    if (/^\s*dpi\s+restart\s*$/.test(line)) { write('', 'restarting the DPI …'); cmd(line, { quiet: true }).catch(() => {}); return; }
+    current.busy = true;
+    try { write('', (await cmd(line, { quiet: true })).replace(/\n$/, '') || '(nothing)'); }
+    catch (e) { write('cmd x', 'the DPI does not answer: ' + e.message); }
+    current.busy = false;
+  }
+  inp.addEventListener('keydown', e => {
+    if (e.key === 'Enter') { const v = inp.value; inp.value = ''; run(v); }
+    else if (e.key === 'ArrowUp') { if (hp < hist.length - 1) inp.value = hist[++hp]; e.preventDefault(); }
+    else if (e.key === 'ArrowDown') { hp = Math.max(-1, hp - 1); inp.value = hp < 0 ? '' : hist[hp]; e.preventDefault(); }
+  });
+  root.append(h('div', { class: 'term', onclick: () => inp.focus() }, scr, h('div', { class: 'in' }, prompt, inp)),
+    h('div', { class: 'chips' }, ['status', 'cards', 'disk', 'time', 'bench', 'help'].map(c => h('button', { class: 'btn sm', onclick: () => run(c) }, c))));
+  inp.focus();
+}
+
+// ---------------------------------------------------------------- start
+function setExpert(on) {
+  expert = on;
+  store.set('expert', on ? '1' : '0');
+  $('#expert').checked = on;
+  if (current.expert) current.expert();
+  else if (current.id === 'cards') go();
+  else if (current.tick) current.tick();
+}
+$('#expert').checked = expert;
+$('#expert').addEventListener('change', e => setExpert(e.target.checked));
+function setTheme(t) {
+  if (t) document.documentElement.dataset.theme = t;
+  const now = document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+  $('#theme').innerHTML = '';
+  $('#theme').append(icon(now === 'dark' ? 'sun' : 'moon'));
+}
+setTheme(store.get('theme', ''));
+$('#theme').addEventListener('click', () => {
+  const now = document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+  const t = now === 'dark' ? 'light' : 'dark';
+  store.set('theme', t);
+  setTheme(t);
+});
+for (const p of PAGES) $('#nav').append(h('a', { href: '#' + p.id, 'data-id': p.id }, icon(p.icon), h('span', {}, p.title)));
+addEventListener('hashchange', go);
+refreshStatus().then(go);
+</script>
+</body>
+</html>
