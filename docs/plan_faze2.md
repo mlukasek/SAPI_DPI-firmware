@@ -270,4 +270,8 @@ ochrana `X-DPI` proti CSRF. Ověřeno: telnet (přivítání, příkazy, Tab, `?
 
 Další kroky:
 - web: úprava `DPI.INI` a nahrání souborů (obrazů) na SD ze stránky;
-- zvážit větší zásobník jádra 0 (teď 2 KB, `PICO_STACK_SIZE`) a ochranu zásobníku (`PICO_USE_STACK_GUARDS`).
+- zvážit větší zásobník jádra 0 (teď 2 KB, `PICO_STACK_SIZE`) a ochranu zásobníku (`PICO_USE_STACK_GUARDS`);
+- **po znovupřipojení USB ověřit** COM14, COM18 (CP/M konzole), SD jako disk pro PC a `load.py`: verze s webem
+  byla nahraná přes Debug Probe a USB s ní ještě neběželo (Windows drží port v chybě od pádu verze s mDNS);
+- prověřit vzácné zavření spojení bez odpovědi (1 z 296 dotazů za 10 minut);
+- sledovat, jak rychle se DPI po startu připojí k Wi-Fi.
