@@ -67,8 +67,12 @@ přes relay `ws://api.mzpico.com/net`.
 - C: **skutečné SAPI (host) × SAPIemu hraje**, i víc zápasů po sobě. Jednou desync (nezopakoval se, `mereni.md`).
   Zbývá web mzpico.com (MZ-800) a další platformy.
 - Firmware cestou: opravy NET (`mereni.md` 2026-10-16), **SD karta dvakrát selhala** → úkol níže.
-- **Další úkol firmwaru:** SD karta: SPI 12,5 MHz, zotavení po chybě (ukončovací token, FFh, znovu inicializace,
-  opakování), zápis první chyby (operace, sektor, kód ovladače). CS je na zemi a volný GPIO na DPI-1L není.
+- **Další úkoly firmwaru:**
+  1. SD karta: SPI 12,5 MHz, zotavení po chybě (ukončovací token, FFh, znovu inicializace, opakování), zápis první
+     chyby (operace, sektor, kód ovladače). CS je na zemi a volný GPIO na DPI-1L není.
+  2. COM18 (druhý USB CDC) po hodinách bez dat: SOF zapnout i po probuzení USB (`tud_resume_cb`), počítadlo SOF
+     a přenesených bajtů v `status`.
+- Hra: repo `github.com/mlukasek/SAPI-BomberNet` (veřejné), `BOMBNET.COM` na A: (RD60.BIN) i na SD.
 
 ## Další plán (Martin 2026-10-15)
 

@@ -26,6 +26,9 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
   IN_PROGRESS, kód JOIN nejvýš 7 znaků, **zpráva relay jedním `tcp_write`, halda lwIP 16 KB** (dřív READY hostitele
   nedošlo), počítadla v `ngame`. **Otevřené:** SD karta dvakrát za běhu selhala (FatFs 1, CS na zemi, SPI 25 MHz):
   zotavení po chybě a 12,5 MHz; `sdput.py` (příkaz `fput`) ve firmwaru 0.2 nefunguje, soubory na SD přes `DPI PUT`.
+  **COM18 (druhý CDC) jednou po hodinách přestal přenášet** bez přepojení USB (DSM-1 `received` stálo, DCD
+  neaktivní): pomohl restart DPI. Podezření uspání USB, úkol SOF i po `tud_resume_cb` (`docs/mereni.md`).
+  Repo hry je veřejné: `github.com/mlukasek/SAPI-BomberNet`.
 
 - **Fáze 1 (oživení) hotová**, kroky `01_hello` až `08_int`, tabulka v `docs/plan.md`. Všechny signály DPI-1L ověřené.
 - **Fáze 2** (`docs/plan_faze2.md`, tabulka stavu nahoře): hotové `common/`, `09_bm_io` (bus master), `10_zrd_read`

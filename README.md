@@ -223,12 +223,14 @@ DSM-1. Terminál (Tera Term, PuTTY) nebo `python tools/dpi_console.py "příkaz"
 | `rom.py` | PicoROM: ECMON nebo testovací ROM do patice ROM na JPR-1V |
 | `logic_capture.py`, `*_timing.py` | záznam a vyhodnocení analyzátoru Saleae Logic |
 | `zrd.py` | fyzická ZRD-1V ↔ PC po konzoli (`.bin`, `.hex`), porovnání obrazů |
-| `sdput.py` | soubor na SD po konzoli (pro firmware vývojového kroku 12) |
+| `sdput.py` | soubor na SD po konzoli (jen firmware vývojového kroku 12; v0.2 nefunguje, soubor na SD přes `DPI PUT` ze SAPI) |
 
 ## Plány
 
 - **SD karta:** dvakrát přestala za běhu odpovídat (chyba FatFs 1), pomohlo jen vypnutí. CS karty je na DPI-1L
   trvale na zemi, ovladač ji po chybě neumí srovnat. Plán: SPI 12,5 MHz místo 25 MHz a zotavení po chybě.
+- **Druhý COM port USB** (linka DSM-1) jednou po hodinách přestal přenášet, pomohl restart DPI. Plán: obnovit ho
+  i po probuzení USB.
 - Nastavení pro sestavy s DRAM, kde procesor nesmí čekat dlouho (`[bus] dram`).
 - Další karty podle [docs/emulace_karet.md](docs/emulace_karet.md): RMD-1, RKD-1, tiskárna LST: … (FDC-1 a MFC-1A ne: potřebují DMA)
 - Webové rozhraní pro stav, obrazy a konfiguraci.

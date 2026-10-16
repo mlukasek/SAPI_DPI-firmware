@@ -82,3 +82,11 @@ předběžné.
 TinyUSB při resetu sběrnice (USB zapojené až po startu Pico, „Vysunout“, nová enumerace) smaže svůj stav včetně
 callbacku SOF, který přenáší druhý CDC. `usb_poll` ho proto po každém novém připojení zapne znovu. Bez toho COM18
 po zapojení kabelu k už běžícímu DPI nepřenášel nic.
+
+## Druhý COM port po hodinách bez dat (2026-10-16, otevřené)
+
+Po několika hodinách provozu, bez přepojení kabelu a bez restartu DPI, COM18 přestal přenášet: DSM-1 `received`
+v `cards` stálo, DCD neaktivní i s otevřeným portem, `sent` rostlo. Pomohl restart DPI (nová enumerace USB).
+Oprava z 2026-10-15 zapíná SOF jen po novém připojení (`tud_mounted` z 0 na 1). Podezření: uspání a probuzení USB
+ve Windows. Úkol: SOF znovu i v `tud_resume_cb`, v `status` počítadlo SOF a bajtů druhého CDC. Měření
+v [mereni.md](../mereni.md).
