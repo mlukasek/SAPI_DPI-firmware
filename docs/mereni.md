@@ -966,3 +966,5 @@ Analogově 1,5625 MS/s (640 ns), okna po 2 s, export binárně (skripty ve scrat
 - **Oprava:** `rx_ready` smí být v budoucnosti nejvýš o dobu jednoho znaku, jinak platí teď. Stejná past jako
   v CLAUDE.md (časy jen rozdílem od uloženého začátku), tady v kombinaci s dlouhým klidem.
 - Nejspíš i vysvětlení „druhý USB port (COM18) po hodinách bez dat“ ze 16. 10.: výpis ze SAPI chodil, klávesy ne.
+- **Ověřeno po opravě:** DPI 38 min od startu, poslední znak z PC hned po startu, pak 37 min klid na COM18.
+  Enter došel do CP/M J. Bíby a výzva `A>` se vrátila za 0,31 s.
