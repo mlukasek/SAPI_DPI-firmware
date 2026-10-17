@@ -968,3 +968,18 @@ Analogově 1,5625 MS/s (640 ns), okna po 2 s, export binárně (skripty ve scrat
 - Nejspíš i vysvětlení „druhý USB port (COM18) po hodinách bez dat“ ze 16. 10.: výpis ze SAPI chodil, klávesy ne.
 - **Ověřeno po opravě:** DPI 38 min od startu, poslední znak z PC hned po startu, pak 37 min klid na COM18.
   Enter došel do CP/M J. Bíby a výzva `A>` se vrátila za 0,31 s.
+
+## 2026-10-17 noc: první oživení DPI-1, kontrola desky (mimo SAPI, jen USB)
+
+- **Sestava:** nová DPI-1, osazená, **mimo rám SAPI**, napájená jen z USB (+5 V sběrnice chybí, takže obvody na 5 V
+  U7–U12 jsou bez napětí, LVC245 na 3V3 z Pico běží). Pico 2 W nové a prázdné (RP2350 **A2**, BOOTSEL), na USB
+  jako COM8 (konzole) a COM19. Debug Probe zapojený (COM15). Bez SD karty.
+- **Firmware:** sestavení pro DPI-1L (`f11e436`) s kontrolou desky (`docs/dpi1.md`, bod 8). Nahráno picotoolem.
+- **Výsledek:** `dpi` → `board WRONG BOARD`, přečtené piny **`400F00`**: GP8–11 = 1, GP22 = 1 (pull-upy 10k proti
+  vnitřnímu pull-downu), GP18–21 = 0 (pull-down 1k a 4k7 proti vnitřnímu pull-upu). Přesně podpis DPI-1.
+  `status`: „SAPI unknown: wrong board, bus off“, `config`: problém s přečtenými piny. devio, karty ani hlídání
+  /RES se nespustily.
+- `pins` (bez vnitřních pull): `400F00` i tady. GP12–17 (stroby, /M1, /INTA za LVC245 s plovoucími vstupy na
+  straně sběrnice) čtou 0, GP0–7 (PB, všechny buffery vypnuté) 0.
+- VSYS 4,70 V (z USB přes diodu Pico).
+- **Zbývá:** totéž na DPI-1L (zapnuté SAPI, vypnuté SAPI, mimo rám): kontrola musí projít.
