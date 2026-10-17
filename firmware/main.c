@@ -35,6 +35,7 @@
 #include "web_api.h"
 #include "web.h"
 #include "stackmon.h"
+#include "vsys.h"
 
 // ---- SD card ----
 
@@ -118,6 +119,7 @@ int main(void) {
         repo_service();             // SD card work of the Repository API
         t = loop_mark(0, t);
         wifi_poll();                // Wi-Fi state, retry after a failed connection
+        vsys_poll();                // VSYS once a second (vsys.h)
         ntp_poll();                 // NTP once Wi-Fi is up, then every hour
         t = loop_mark(1, t);
         netgame_poll();             // NET: ends a pending CREATE/JOIN, 10 s timeout

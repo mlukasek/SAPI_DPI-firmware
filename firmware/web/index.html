@@ -591,7 +591,8 @@ function pageOverview(root) {
     tiles.append(
       tile('SAPI', S.sapi ? 'ok' : 'bad', S.sapi ? 'Running' : 'Off', S.sapi ? 'the Z80 is on the bus' : 'switched off, or held in reset',
         [h('button', { class: 'btn', disabled: !S.sapi, onclick: resetSapi }, 'Reset SAPI')]),
-      tile('DPI-1L', 'ok', 'v' + S.fw, 'up ' + uptime(S.up) + ' · ' + S.mhz + ' MHz', [h('button', { class: 'btn', onclick: restartDPI }, 'Restart DPI')]),
+      tile('DPI-1L', S.vsys && S.vsys[1] && S.vsys[1] < 4400 ? 'warn' : 'ok', 'v' + S.fw, 'up ' + uptime(S.up) + ' · ' + S.mhz + ' MHz' +
+        (S.vsys && S.vsys[0] ? ' · VSYS ' + (S.vsys[0] / 1000).toFixed(2) + ' V (lowest ' + (S.vsys[1] / 1000).toFixed(2) + ')' : ''), [h('button', { class: 'btn', onclick: restartDPI }, 'Restart DPI')]),
       tile('Time', S.time_src === 'not set' ? 'warn' : 'ok', S.time.slice(11, 19), S.time.slice(0, 10) + ' · from ' + S.time_src,
         [h('button', { class: 'btn', onclick: () => cmd('time sync') }, 'Sync now')]),
       tile('Wi-Fi', S.wifi.state === 'connected' ? 'ok' : 'warn', S.wifi.ip || S.wifi.state,

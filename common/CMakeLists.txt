@@ -69,11 +69,13 @@ target_sources(dpi_net INTERFACE
     ${CMAKE_CURRENT_LIST_DIR}/netgame.c    # repository NET A0h-A9h, game relay (step 14c)
     ${CMAKE_CURRENT_LIST_DIR}/config.c     # /DPI/DPI.INI, /DPI/SECRET.INI, /DPI/LOG.TXT (step 15)
     ${CMAKE_CURRENT_LIST_DIR}/stackmon.c   # how deep the stacks of both cores went (2026-10-17)
+    ${CMAKE_CURRENT_LIST_DIR}/vsys.c       # VSYS of the Pico (ADC on GPIO29, shared with the CYW43)
 )
 target_link_libraries(dpi_net INTERFACE
     dpi_repo_fs
     pico_cyw43_arch_lwip_threadsafe_background
     pico_lwip_mdns         # http://dpi.local (needs LWIP_MDNS_RESPONDER in the lwipopts.h of the step)
+    hardware_adc           # vsys.c
 )
 # at 250 MHz (dpi_clock_init) the default divider 2 would run the CYW43 SPI at about 62 MHz, the chip allows 50
 target_compile_definitions(dpi_net INTERFACE CYW43_PIO_CLOCK_DIV_INT=3)

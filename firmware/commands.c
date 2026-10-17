@@ -37,6 +37,7 @@
 #include "zrdhw.h"
 #include "commands.h"
 #include "stackmon.h"
+#include "vsys.h"
 #include "serline.h"
 #include "telnet.h"
 #include "pico/stdio_usb.h"
@@ -669,6 +670,13 @@ static void c_dpi(int argc, char **argv, char *raw) {
     sh_line("up", "%lu h %02lu min %02lu s", (unsigned long)(up / 3600), (unsigned long)(up / 60 % 60),
             (unsigned long)(up % 60));
     sh_line("CPU", "RP2350, %lu MHz", (unsigned long)(clock_get_hz(clk_sys) / 1000000));
+    uint32_t v = vsys_mv(), lo = vsys_min_mv(), hi = vsys_max_mv();
+    if (v) {
+        bool low = lo < 4400;
+        sh_line("power", "VSYS %lu.%02lu V, %s%lu.%02lu%s-%lu.%02lu V since the start", (unsigned long)(v / 1000),
+                (unsigned long)(v % 1000 / 10), low ? sh_red() : "", (unsigned long)(lo / 1000), (unsigned long)(lo % 1000 / 10),
+                low ? sh_off() : "", (unsigned long)(hi / 1000), (unsigned long)(hi % 1000 / 10));
+    }
     if (sh_detail()) {
         uint32_t s0 = stackmon_core0(), s1 = stackmon_core1();
         bool b0 = s0 > STACKMON_CORE0_SIZE - 512, b1 = s1 > STACKMON_CORE1_SIZE - 256;

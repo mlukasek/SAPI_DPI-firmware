@@ -53,7 +53,10 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
   obojí naráz), `lines` (kdo je na lince, DCD), telnet převádí CR LF na CR (PuTTY: `DIR` končil po první položce),
   `config_problem` + `config_tcp_port` (kolize a chyby `DPI.INI` drží firmware do dalšího startu: červený pruh na
   webu, `status`, `config`), editor `DPI.INI` kontroluje porty před uložením, „loading …“ u nadpisu webu, důvod
-  startu v logu (`start (power on|restart …)`; restart Debug Probe se hlásí jako power on).
+  startu v logu (`start (power on|restart …)`; restart Debug Probe se hlásí jako power on). VSYS přes ADC
+  (`common/vsys.c`, GPIO29 sdílený s CYW43: měřit jen pod `cyw43_thread_enter`, 1× za s, prvních 20 s 5× za s;
+  `dpi`, dlaždice DPI na webu, log po 25 s). Ráno 17. 10. ~12 startů DPI bez zjevné příčiny, bez USB napájení:
+  podezření na podpětí ze sběrnice, ověřit podle `start (brown-out …)` a VSYS.
 - **Screenshoty webu** pro README jsou v `docs/img/` (`web_*`). Headless Chrome dává ostré PNG
   (`chrome --headless=new --window-size=1440,900 --virtual-time-budget=6000 --screenshot=... http://IP/#files`,
   `--force-device-scale-factor=2` pro detail). **Na obrázku nesmí být název Wi-Fi** (dlaždice Wi-Fi na Overview,

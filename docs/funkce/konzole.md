@@ -75,7 +75,7 @@ color=0
 | `config` | `file`, `log` | konfigurace, `DPI.INI`, `LOG.TXT` |
 | `sapi` | `reset` | běží SAPI, reset přes /RTL |
 | `lines` | | kdo je na které lince: DSM-1, DSP-1 (TCP port, adresa klienta, jak dlouho, USB COM port, DCD) a konzole (USB, telnet) |
-| `dpi` | `restart` | verze, doba běhu, takt, po `expert` nejhlubší místo zásobníků obou jader (`common/stackmon.c`); restart jen DPI (soubory se nejdřív zapíšou, SAPI běží dál, COM porty na chvíli zmizí; emulované karty začnou od nuly, CP/M pak potřebuje reset SAPI) |
+| `dpi` | `restart` | verze, doba běhu, takt, napájení VSYS (teď a rozsah od startu, `common/vsys.c`), po `expert` nejhlubší místo zásobníků obou jader (`common/stackmon.c`); restart jen DPI (soubory se nejdřív zapíšou, SAPI běží dál, COM porty na chvíli zmizí; emulované karty začnou od nuly, CP/M pak potřebuje reset SAPI) |
 | `repo` (expert) | `<cmd> [hex \| "text" …]`, `dir`, `list`, `get`, `put`, `big`, `in`, `out`, `fixture` | Repository API jako ze Z80 |
 | `usb` | expert `reconnect` | oba COM porty (k čemu je druhý), SD karta jako USB disk |
 | `bus` (expert) | `pins`, `stats`, `counters`, `loop`, `log [clear]`, `in <port>`, `out <port> <hodnota>` | piny, porty za 1 s, čítače, hlavní smyčka, port BFh, jeden cyklus bus masteru |
