@@ -27,7 +27,8 @@ Rámec `devio` má D0–D7 a RDY v PIO a jádro 1 odpovídá Z80 na portech emul
 
 Od 2026-10-16 patří záloha a nahrání do skupiny `ramdisk` (běžný režim), jeden cyklus bus masteru do `bus`
 (po `expert`). Stará jména `bm …`, `zrdsave`, `zrdload`, `zrdverify`, `bmin`, `bmout` fungují dál.
-Když DPI na stejných portech emuluje RAM disk, `ramdisk save|load|verify` odmítne (emulace je na SD už sama).
+Když DPI na portu fyzické karty emuluje RAM disk, `ramdisk save|load|verify` pracují s emulovaným
+(od 2026-10-17, [ramdisk_hex.md](ramdisk_hex.md)).
 
 | Příkaz | Co dělá |
 |---|---|
