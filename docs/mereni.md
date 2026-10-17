@@ -1003,3 +1003,16 @@ Analogově 1,5625 MS/s (640 ns), okna po 2 s, export binárně (skripty ve scrat
   pull-up), GP22 a GP8–11 = 0 (vnitřní pull-down, E9 se tu neprojevilo). Od DPI-1 se liší v GP8–11, GP18–21 a GP22.
   `pins` po kontrole (bez pull) ukazuje GP18–21 pořád 1: plovoucí vstup si drží náboj.
 - Pro srovnání: DPI-1 byla při svém měření taky mimo rám (jen USB), DPI-1L v rámu měřena při zapnutém i vypnutém SAPI.
+
+## 2026-10-18 noc: DPI-1 s vlastním firmwarem (krok 2), mimo SAPI, jen USB
+
+- Sestavení `-DDPI_BOARD=DPI1` (`build-dpi1/`), nahráno picotoolem (`--ser DA5F6BF6147BD3F7`). Na kartě je SD karta
+  „DPI-PAT16GB“ a Wi-Fi se připojila.
+- `dpi`: board check OK (`400F00`). `pins`: brány ~OE_AL, ~OE_AH, ~OE_D, ~OE_ST = 1, DIR_D = 1, CLK_AL/AH/CTL = 0,
+  WAIT = 0 (výstupy na úrovni svých odporů), stroby, /M1 a /INTA = 0 (sběrnice bez napájení). Latch U9 zapsán 00
+  (bez +5 V bez účinku). SAPI „not running“.
+- **Stavový registr U6 čte `FF`** a **opravdu budí PB**: PB nabitá na 00 a uvolněná, pak ~OE_ST = 0 → `FF`; nabitá
+  na FF → `FF` (`pins`, řádek „U6 drives PB“). Bez U6 by plovoucí PB držela nabitou hodnotu.
+  ~BTN, CFG1, CFG2 = 1 drží pull-upy 10k (RN1), /RES, /HLDA, /AEN, MAP1, MAP2 mimo SAPI plavou a čtou 1.
+- Plovoucí PB drží poslední úroveň (po čtení U6 čte `pins` PB = FF), proto ten test s nabitím.
+- **Zbývá:** SW2 a propojky JP1/JP2 (bity 5–7 do 0), LED a latche až s +5 V.

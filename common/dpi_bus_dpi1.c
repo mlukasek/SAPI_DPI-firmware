@@ -49,6 +49,24 @@ void dpi_bus_init_board(void) {
     dpi1_latch_write(0);            // U9 may still hold MASTER, /HOLD ... from before a reset of the Pico
 }
 
+// Is the status register really there? PB floats (no pulls) and keeps the last level for a while, so a read of U6
+// that nobody drives would still give a value. Charge PB to 'pre' first (all gates closed), release it, then read:
+// if U6 drives, the result does not depend on 'pre'.
+static uint8_t __not_in_flash_func(status_after)(uint8_t pre) {
+    uint32_t s = save_and_disable_interrupts();
+    gpio_put_masked(PB_MASK, (uint32_t)pre << DPI_PIN_PB0);
+    gpio_set_dir_out_masked(PB_MASK);
+    busy_wait_at_least_cycles(SETTLE_CYCLES);
+    gpio_set_dir_in_masked(PB_MASK);
+    gpio_put_masked(PB_MASK, 0);
+    gpio_put(DPI_PIN_OE_ST, 0);
+    busy_wait_at_least_cycles(SETTLE_CYCLES);
+    uint32_t in = gpio_get_all();
+    gpio_put(DPI_PIN_OE_ST, 1);
+    restore_interrupts(s);
+    return (uint8_t)(in >> DPI_PIN_PB0);
+}
+
 uint8_t __not_in_flash_func(dpi1_status)(void) {
     if (!idle) return 0xFFu;
     uint32_t s = save_and_disable_interrupts();
@@ -162,6 +180,9 @@ void dpi_bus_print(uint32_t pins) {
     uint8_t s = dpi1_status();
     printf("status U6 %02X: /RES=%u /HLDA=%u /AEN=%u MAP1=%u MAP2=%u ~BTN=%u CFG1=%u CFG2=%u\n", s, bit(s, 0),
            bit(s, 1), bit(s, 2), bit(s, 3), bit(s, 4), bit(s, 5), bit(s, 6), bit(s, 7));
+    uint8_t s0 = status_after(0x00), s1 = status_after(0xFF);
+    printf("U6 drives PB: %s (PB charged to 00: %02X, to FF: %02X)\n",
+           s0 == s1 ? "yes" : "NO, PB floats", s0, s1);
     uint8_t l = latch;
     printf("latch U9 %02X (as written): MASTER=%u HOLD=%u RTL=%u INT0=%u INT1=%u MAP1=%u MAP2=%u LED=%u\n", l,
            bit(l, 0), bit(l, 1), bit(l, 2), bit(l, 3), bit(l, 4), bit(l, 5), bit(l, 6), bit(l, 7));
