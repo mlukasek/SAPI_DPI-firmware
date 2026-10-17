@@ -4,6 +4,12 @@ Stav 2026-10-14. Karty v rámu se mění, před měřením ověřit.
 
 ## Sestava
 
+- **Od 2026-10-18 v noci:** **DSM-1V je zase v rámu** (10h–17h, `[bench] DSM-1V:10-17`, COM17 zase vede na kanál A),
+  **SAPI startuje samo ze ZRMD-1**, jiné karty nepotřebuje. Pozor zase na DCD z COM17 při resetu (níže).
+  **Nová DPI-1** (plná karta) zatím mimo rám, na USB (COM8 konzole, COM19), Debug Probe připojený. Firmware
+  `-DDPI_BOARD=DPI1` (`docs/dpi1.md`), SD karta **„DPI1PAT16GB“** (kopie obsahu karty DPI-1L), na ní
+  `[card.dsm] enable=0` (kolize s DSM-1V) a `[web] name=dpi1` (`http://dpi1.local/`, IP 192.168.1.173).
+  DPI-1L teď není v rámu.
 - **SAPI-1 „V“:** JPR-1V, AND-1V, DSM-1V, ZRD-1V (rev 1.1, bez zámku zápisu), RAM-1V, DKS-1 a **DPI-1L**.
   **Od 2026-10-15 večer jsou DSM-1V i ZRD-1V venku:** na 10h je emulovaná DSM-1 (DPI), terminál COM18 (druhý USB
   port DPI); na 60h emulovaná ZRD-1V (obraz `/RAMDISK/RD68.BIN` s Bad Apple, nebo `/RAMDISK/RD60.BIN` = kopie
@@ -47,6 +53,7 @@ Stav 2026-10-14. Karty v rámu se mění, před měřením ověřit.
 |---|---|---|---|
 | Pico na DPI-1L | 2E8A:0009 | COM14 | konzole firmwaru, autor používá Tera Term. Od kroku 16 i disk (SD karta, když je půjčená, např. F:) a reset rozhraní. „Vysunout“ ve Windows odpojí i COM14 až do přepojení kabelu. Pico je napájené ze sběrnice, přepojení ho nerestartuje. |
 | Pico na DPI-1L, druhý port | 2E8A:0009 MI_04 | COM18 | od kroku 19: linka emulované DSM-1 (`[card.dsm] backend=usb`) |
+| Pico na DPI-1 | 2E8A:0009 | COM8 | od 2026-10-18, sériové číslo `DA5F6BF6147BD3F7` (RP2350 A2), druhý port COM19; nahrávat `picotool load -x build-dpi1/dpi.elf --ser DA5F6BF6147BD3F7 -f` |
 | Debug Probe | 2E8A:000C | COM15 | firmware 2.3.1, UART Probe na DPI-1L nevyužijeme (GP0/GP1 = D0/D1) |
 | PicoROM `SAPI_P28-01` | 2E8A:000A | – | |
 | MOXA na DSM-1V kanál A (10h) | – | COM17 | 9600 Bd (do 2026-10-14 COM13); od 2026-10-15 večer DSM-1V venku, COM17 nikam nevede |
