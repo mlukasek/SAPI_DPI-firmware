@@ -86,6 +86,7 @@ int main(void) {
     stackmon_paint();               // first: the free stack gets a pattern ('dpi' in expert mode shows the depth)
     dpi_bus_init_passive();         // bus pins first: inputs, no pulls
     bool bus = board_check();       // the board the firmware is for? If not, nothing below touches the bus (board.h)
+    if (bus) dpi_bus_init_board();  // DPI-1: gates closed, the latch U9 cleared at once (it survives a Pico reset)
     dpi_clock_init(DPI_SYS_KHZ_DEFAULT);   // 250 MHz: core 1 answers within one wait state (before the SD card)
     if (bus) dpi_bus_monitor_start();   // without it SAPI never counts as running: no bus master, no /RTL
     stdio_init_all();

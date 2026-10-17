@@ -41,9 +41,23 @@ static int card_errors, n_msg;
 static char msg[8][112];
 static volatile bool posted_writes;     // some port has posted writes: drain the sniffer before answering
 
+static volatile uint32_t n_reads, n_writes, n_wait_writes, n_recoveries, n_loops;
+
+#if defined(DPI_BOARD_DPI1)
+// The DPI-1 has no PIO for the ports yet (docs/dpi1.md, step 3): the port map, the bench and the cards work as
+// tables, nothing answers on the bus and core 1 is not started.
+void devio_init(void) {
+}
+
+void devio_start(void) {
+}
+
+bool devio_watchdog(void) {
+    return false;
+}
+#else
 static PIO pio;
 static uint sm_r, sm_w;         // devio_read, devio_write: in the same PIO block (RDY belongs to one block)
-static volatile uint32_t n_reads, n_writes, n_wait_writes, n_recoveries, n_loops;
 static dpi_lock_t answer_lock;      // see answer()
 static volatile bool pause_req, paused;  // bus master session: core 1 stands still (bm_bus_taken)
 
@@ -118,6 +132,7 @@ void devio_init(void) {
     pio_sm_set_enabled(pio, sm_r, true);
     pio_sm_set_enabled(pio, sm_w, true);
 }
+#endif
 
 static void note(bool error, uint p, const char *what, const char *other) {
     if (error) card_errors++;
@@ -272,6 +287,7 @@ void devio_set_cycle_hook(devio_cycle_fn hook) {
     cycle_hook = hook;
 }
 
+#if !defined(DPI_BOARD_DPI1)
 // One captured cycle: to the hook, a posted write to our port to its handler (writes that wait were handled
 // already, while the Z80 waited).
 static inline void __not_in_flash_func(one_cycle)(uint32_t pins) {
@@ -375,11 +391,13 @@ void bm_bus_giving_back(void) {
     for (uint pin = DPI_PIN_D0; pin < DPI_PIN_D0 + 8; pin++) pio_gpio_init(pio, pin);
     pause_req = false;
 }
+#endif
 
 bool bm_port_emulated(uint8_t port) {
     return table[port] != 0 || read_fn[port] || write_fn[port];
 }
 
+#if !defined(DPI_BOARD_DPI1)
 void devio_start(void) {
     // the bottom 2 KB of scratch X, not the top as the SDK would: core 0 then has 6 KB (stackmon.h)
     multicore_launch_core1_with_stack(devio_core1_loop, STACKMON_CORE1_BOTTOM, STACKMON_CORE1_SIZE);
@@ -412,6 +430,7 @@ bool devio_watchdog(void) {
     }
     return did;
 }
+#endif
 
 devio_stats_t devio_stats(void) {
     devio_stats_t s = {n_reads, n_writes + n_wait_writes, n_recoveries, sniffer_overflows(), n_loops};

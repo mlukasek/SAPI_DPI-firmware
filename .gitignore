@@ -1,5 +1,6 @@
 # build outputs (CMake, Ninja)
 build/
+build-*/
 # pasmo, scripts
 *.bin
 *.sym

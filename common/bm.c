@@ -16,6 +16,33 @@
 #include "dpi_bus.h"
 #include "bm.h"
 
+#if defined(DPI_BOARD_DPI1)
+// The DPI-1 bus master (latches U7, U8, MASTER) is step 4 in docs/dpi1.md: until then every session is refused.
+void bm_init(void) {
+}
+
+const char *bm_begin(void) {
+    return "bus master: not written for the DPI-1 yet (docs/dpi1.md, step 4)";
+}
+
+void bm_out(uint8_t port, uint8_t data) {
+    (void)port, (void)data;
+}
+
+uint8_t bm_in(uint8_t port) {
+    (void)port;
+    return 0xFFu;
+}
+
+const char *bm_end(void) {
+    return NULL;
+}
+
+bm_times_t bm_last_times(void) {
+    bm_times_t t = {0};
+    return t;
+}
+#else
 #define SETUP_NS   100
 #define STROBE_NS  600
 #define HOLD_NS     60
@@ -146,3 +173,4 @@ const char *__not_in_flash_func(bm_end)(void) {
 bm_times_t bm_last_times(void) {
     return last;
 }
+#endif

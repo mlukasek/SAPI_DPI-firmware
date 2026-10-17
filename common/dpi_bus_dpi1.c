@@ -1,0 +1,173 @@
+// DPI-1 bus: passive configuration, the idle state, status register U6, control latch U9, the /RES monitor, /RTL,
+// the LED, decoded print (dpi_bus_dpi1.h; docs/dpi1.md, step 2)
+//
+// PB0-7 belongs to whoever has opened one gate (~OE_*) or drives it. Here only short accesses with interrupts off,
+// all from core 0 (the timer of the monitor too). The PIO of step 3 will take PB over; then these accesses go
+// through it.
+//
+// Without +5 V (card outside SAPI, USB only) U7-U12 are unpowered: a 1 on PB then pushes a little current into
+// them through their input diodes. Our accesses last a fraction of a microsecond, which does not matter.
+
+#include <stdio.h>
+#include "pico/stdlib.h"
+#include "hardware/gpio.h"
+#include "hardware/sync.h"
+#include "dpi_bus.h"
+#include "board.h"
+
+#define PB_MASK     (0xFFu << DPI_PIN_PB0)
+#define GATES_HIGH  ((1u << DPI_PIN_OE_AL) | (1u << DPI_PIN_OE_AH) | (1u << DPI_PIN_OE_D) | (1u << DPI_PIN_DIR_D) | \
+                     (1u << DPI_PIN_OE_ST))
+#define CLOCKS_LOW  ((1u << DPI_PIN_WAIT) | (1u << DPI_PIN_CLK_AL) | (1u << DPI_PIN_CLK_AH) | (1u << DPI_PIN_CLK_CTL))
+#define STROBES     ((1u << DPI_PIN_MR) | (1u << DPI_PIN_MW) | (1u << DPI_PIN_IOR) | (1u << DPI_PIN_IOW))
+
+// 25 cycles = 100 ns at 250 MHz: a gate of the 74LVC245 opens in under 10 ns, the HCT273 wants 25 ns of setup and
+// a clock pulse of 20 ns; the slow pads (slew rate) take some more
+#define SETTLE_CYCLES 25u
+
+static volatile bool idle;          // dpi_bus_init_board() done: the gates and clocks are outputs
+static uint8_t latch;               // what U9 holds (written last)
+
+void dpi_bus_init_passive(void) {
+    for (uint pin = 0; pin < DPI_PIN_COUNT; pin++) {
+        // as on the DPI-1L: pad settings first, no pulls (after reset every pad has its pull-down on), Schmitt on
+        gpio_disable_pulls(pin);
+        gpio_set_input_hysteresis_enabled(pin, true);
+        gpio_set_slew_rate(pin, GPIO_SLEW_RATE_SLOW);
+        gpio_set_drive_strength(pin, GPIO_DRIVE_STRENGTH_4MA);
+        gpio_init(pin);             // input, output value 0, SIO; removes the pad isolation
+    }
+    idle = false;
+}
+
+void dpi_bus_init_board(void) {
+    if (!board_ok()) return;
+    // the gates and clocks at the level their resistors hold them anyway: nothing changes on the board
+    gpio_put_masked(GATES_HIGH | CLOCKS_LOW, GATES_HIGH);
+    gpio_set_dir_out_masked(GATES_HIGH | CLOCKS_LOW);
+    idle = true;
+    dpi1_latch_write(0);            // U9 may still hold MASTER, /HOLD ... from before a reset of the Pico
+}
+
+uint8_t __not_in_flash_func(dpi1_status)(void) {
+    if (!idle) return 0xFFu;
+    uint32_t s = save_and_disable_interrupts();
+    gpio_put(DPI_PIN_OE_ST, 0);
+    busy_wait_at_least_cycles(SETTLE_CYCLES);
+    uint32_t in = gpio_get_all();
+    gpio_put(DPI_PIN_OE_ST, 1);
+    restore_interrupts(s);
+    return (uint8_t)(in >> DPI_PIN_PB0);
+}
+
+void __not_in_flash_func(dpi1_latch_write)(uint8_t value) {
+    if (!idle) return;
+    uint32_t s = save_and_disable_interrupts();
+    gpio_put_masked(PB_MASK, (uint32_t)value << DPI_PIN_PB0);   // every gate is closed (idle): PB is ours
+    gpio_set_dir_out_masked(PB_MASK);
+    busy_wait_at_least_cycles(SETTLE_CYCLES);
+    gpio_put(DPI_PIN_CLK_CTL, 1);                               // U9 takes PB on this rising edge
+    busy_wait_at_least_cycles(SETTLE_CYCLES);
+    gpio_put(DPI_PIN_CLK_CTL, 0);
+    busy_wait_at_least_cycles(SETTLE_CYCLES);
+    gpio_set_dir_in_masked(PB_MASK);
+    gpio_put_masked(PB_MASK, 0);
+    restore_interrupts(s);
+    latch = value;
+}
+
+uint8_t dpi1_latch(void) {
+    return latch;
+}
+
+uint32_t dpi_bus_read(void) {
+    return gpio_get_all() & DPI_BUS_MASK;
+}
+
+// ---- the monitor: is SAPI running ----
+
+#define RUNNING_STABLE_US 200000
+
+static repeating_timer_t monitor_timer;
+static volatile bool monitor_on;
+static volatile bool ok;                // the condition held at the last sample ...
+static volatile uint32_t ok_since_us;   // ... continuously since then
+static volatile dpi_res_listener_t res_listener;
+static bool res_was;
+
+static bool monitor_callback(repeating_timer_t *t) {
+    (void)t;
+    bool res = (dpi1_status() & DPI1_S_RES) != 0;
+    bool strobes_all_low = (gpio_get_all() & STROBES) == 0;    // the bus without power (U4 reads 0 V)
+    bool now_ok = res && !strobes_all_low;
+    if (now_ok && !ok) ok_since_us = time_us_32();
+    ok = now_ok;
+    if (res != res_was) {
+        res_was = res;
+        dpi_res_listener_t l = res_listener;
+        if (l) l(res);
+    }
+    return true;
+}
+
+void dpi_bus_monitor_start(void) {
+    if (!monitor_on && idle) {
+        monitor_on = add_repeating_timer_ms(1, monitor_callback, NULL, &monitor_timer);
+    }
+}
+
+void dpi_bus_set_res_listener(dpi_res_listener_t listener) {
+    res_listener = listener;
+}
+
+bool dpi_bus_sapi_running(void) {
+    return monitor_on && ok && (time_us_32() - ok_since_us) >= RUNNING_STABLE_US;
+}
+
+// ---- outputs through the latch ----
+
+static void latch_bit(uint8_t bit, bool on) {
+    dpi1_latch_write((uint8_t)(on ? (latch | bit) : (latch & ~bit)));
+}
+
+void dpi_bus_rtl(bool low) {
+    if (!board_ok()) return;
+    latch_bit(DPI1_L_RTL, low);
+}
+
+bool dpi_bus_led(bool on) {
+    if (!board_ok()) return false;
+    latch_bit(DPI1_L_LED, on);
+    return true;
+}
+
+// ---- print ----
+
+static inline unsigned bit(uint32_t v, uint n) {
+    return (v >> n) & 1u;
+}
+
+void dpi_bus_print(uint32_t pins) {
+    printf("PB=%02X ~OE_AL=%u ~OE_AH=%u ~OE_D=%u DIR_D=%u /MR=%u /MW=%u /IOR=%u /IOW=%u /M1=%u /INTA=%u WAIT=%u "
+           "CLK_AL=%u CLK_AH=%u CLK_CTL=%u ~OE_ST=%u  (raw %06lX)\n",
+           (unsigned)((pins >> DPI_PIN_PB0) & 0xFFu), bit(pins, DPI_PIN_OE_AL), bit(pins, DPI_PIN_OE_AH),
+           bit(pins, DPI_PIN_OE_D), bit(pins, DPI_PIN_DIR_D), bit(pins, DPI_PIN_MR), bit(pins, DPI_PIN_MW),
+           bit(pins, DPI_PIN_IOR), bit(pins, DPI_PIN_IOW), bit(pins, DPI_PIN_M1), bit(pins, DPI_PIN_INTA),
+           bit(pins, DPI_PIN_WAIT), bit(pins, DPI_PIN_CLK_AL), bit(pins, DPI_PIN_CLK_AH), bit(pins, DPI_PIN_CLK_CTL),
+           bit(pins, DPI_PIN_OE_ST), (unsigned long)pins);
+    if (!idle) {
+        printf("status U6, latch U9: not touched (board check)\n");
+        return;
+    }
+    uint8_t s = dpi1_status();
+    printf("status U6 %02X: /RES=%u /HLDA=%u /AEN=%u MAP1=%u MAP2=%u ~BTN=%u CFG1=%u CFG2=%u\n", s, bit(s, 0),
+           bit(s, 1), bit(s, 2), bit(s, 3), bit(s, 4), bit(s, 5), bit(s, 6), bit(s, 7));
+    uint8_t l = latch;
+    printf("latch U9 %02X (as written): MASTER=%u HOLD=%u RTL=%u INT0=%u INT1=%u MAP1=%u MAP2=%u LED=%u\n", l,
+           bit(l, 0), bit(l, 1), bit(l, 2), bit(l, 3), bit(l, 4), bit(l, 5), bit(l, 6), bit(l, 7));
+}
+
+int dpi_bus_padtest(void) {
+    printf("padtest: DPI-1L only\n");
+    return 0;
+}

@@ -1039,6 +1039,15 @@ static void c_bus_pins(int argc, char **argv, char *raw) {
     dpi_bus_print(dpi_bus_read());
     printf("SAPI running: %s\n", dpi_bus_sapi_running() ? "yes" : "no");
 }
+static void c_bus_led(int argc, char **argv, char *raw) {
+    UNUSED;
+    bool on = argc > 0 && !strcmp(argv[0], "on");
+    if (argc < 1 || (!on && strcmp(argv[0], "off"))) {
+        printf("bus led on|off\n");
+        return;
+    }
+    if (!dpi_bus_led(on)) printf("no LED of its own on this card (or the wrong board)\n");
+}
 static void c_bus_stats(int argc, char **argv, char *raw) { UNUSED; cmd_stats(); }
 static void c_bus_counters(int argc, char **argv, char *raw) {
     UNUSED;
@@ -1201,6 +1210,7 @@ static const sh_cmd_t cmds[] = {
     {"fixture", NULL, "= repo fixture", E | A, c_repo_fixture, NULL},
 
     {"bus pins", NULL, "the bus pins now", E, c_bus_pins, NULL},
+    {"bus led", "on|off", "the LED of the card (DPI-1: D3, needs +5 V)", E, c_bus_led, "bus led on"},
     {"bus stats", NULL, "reads and writes per port during 1 s", E, c_bus_stats, NULL},
     {"bus counters", NULL, "framework counters (core 1, watchdog)", E, c_bus_counters, NULL},
     {"bus loop", NULL, "the longest parts of the main loop", E, c_bus_loop, NULL},

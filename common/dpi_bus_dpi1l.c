@@ -1,22 +1,10 @@
-// DPI-1L bus pins: passive configuration, decoded print, short circuit test
+// DPI-1L bus pins: passive configuration, the /RES monitor, /RTL, decoded print, short circuit test
 
 #include <stdio.h>
 #include "pico/stdlib.h"
 #include "hardware/gpio.h"
-#include "hardware/clocks.h"
-#include "hardware/vreg.h"
 #include "dpi_bus.h"
 #include "board.h"
-
-void dpi_clock_init(uint32_t khz) {
-    if (khz > 200000u) {
-        vreg_set_voltage(VREG_VOLTAGE_1_15);    // more speed needs a little more core voltage
-        sleep_ms(2);
-    }
-    if (khz != clock_get_hz(clk_sys) / 1000u) {
-        set_sys_clock_khz(khz, true);           // also moves clk_peri (SPI) along
-    }
-}
 
 static const char *const pin_names[DPI_PIN_COUNT] = {
     "D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7",
@@ -106,9 +94,18 @@ bool __not_in_flash_func(dpi_bus_sapi_running)(void) {
     return monitor_on && running_now() && since != 0 && (time_us_32() - since) >= RUNNING_STABLE_US;
 }
 
+void dpi_bus_init_board(void) {
+    // nothing: every pin stays a passive input until devio, bm or /RTL needs it
+}
+
 void dpi_bus_rtl(bool low) {
     if (!board_ok()) return;                    // not our board: hands off the bus
     gpio_set_dir(DPI_PIN_RTL, low ? GPIO_OUT : GPIO_IN);    // open-drain: output 0 = pulled low
+}
+
+bool dpi_bus_led(bool on) {
+    (void)on;
+    return false;                               // no LED of its own (the Pico LED belongs to the CYW43)
 }
 
 static inline unsigned bit(uint32_t pins, uint pin) {
