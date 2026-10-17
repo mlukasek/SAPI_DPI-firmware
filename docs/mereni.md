@@ -1020,3 +1020,17 @@ Analogově 1,5625 MS/s (640 ns), okna po 2 s, export binárně (skripty ve scrat
   puštění zase `3F`. 12 stisků za 27 s, podržení 3 s vidět celé.
 - **Stavový registr U6 je tím ověřený celý,** kromě vstupů ze sběrnice (/RES, /HLDA, /AEN, MAP1, MAP2), ty až v SAPI.
 - **Zbývá (potřebuje +5 V, tedy SAPI):** LED D3 (`bus led on`), latch U9, adresní latche U7/U8, /RES a /HLDA v U6.
+
+## 2026-10-18 noc: DPI-1 poprvé v SAPI (krok 2), DPI-1L v rámu není
+
+- Sestava: DSM-1V zpět v rámu (COM17), SAPI naběhlo samo (ECMON volba 3, CP/M ze ZRMD-1). DPI-1 bez USB, ovládaná
+  přes Wi-Fi (`http://dpi1.local/api/v1/cmd?expert=1`, POST příkazu).
+- `status`: **`"sapi":true`**, rozpoznání běžícího SAPI funguje (/RES z U6, stroby nejsou všechny v L).
+- `pins` (3×): /MR, /MW, /M1 se mezi výpisy mění (U4, U5 vidí sběrnici). **U6 = `23`:** /RES = 1, /HLDA = 1,
+  **/AEN = 0** (adresní buffery povolené, Z80 má sběrnici), **MAP1 = 0, MAP2 = 0**, ~BTN = 1, CFG1 = CFG2 = 0
+  (propojky). Test s nabitím PB: U6 budí.
+- Kontrola desky v SAPI pořád `400F00` (GP18–21 jsou na DPI-1 jen na straně Pico).
+- **Latch U9 poprvé:** `bus led on` → U9 = `80`, SAPI běží dál.
+- **Reset přes /RTL (bit RTL v U9, 74LS05):** COM17 otevřený (DCD), `rtl` (100 ms): **SAPI resetováno, za 2,3 s
+  ECMON a CP/M ze ZRMD-1 na COM17, `A>`** („PMD32-SD nenalezen“, INIT HDD: emulace disků je na DPI-1L, ta v rámu
+  není). DPI-1 potom zase „SAPI running“. Scratchpad `rtl_watch.py`.
