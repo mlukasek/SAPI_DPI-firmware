@@ -81,9 +81,9 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
   Screenshoty ze skutečného DPI přes proxy, která v odpovědích nahradí název Wi-Fi (`shotproxy.py`).
 - **Screenshoty webu** pro README jsou v `docs/img/` (`web_*`). Headless Chrome dává ostré PNG
   (`chrome --headless=new --window-size=1440,900 --virtual-time-budget=6000 --screenshot=... http://IP/#files`,
-  `--force-device-scale-factor=2` pro detail). **Na obrázku nesmí být název Wi-Fi** (dlaždice Wi-Fi na Overview,
-  stránka Network, `status`, `wifi`): v prohlížeči ho před snímkem přepsat (`S.wifi.ssid`), nebo vyříznout jen
-  část bez něj. Repa jsou soukromá: obrázky z druhého repa přes raw URL se v README nezobrazí, kopírovat.
+  `--force-device-scale-factor=2` pro detail). Název Wi-Fi na obrázku vadit nevadí (Martin 2026-10-17, síť není
+  skrytá); tajné je jen heslo, to web nikdy neukáže. Repa jsou soukromá: obrázky z druhého repa přes raw URL se
+  v README nezobrazí, kopírovat.
 
 - **2026-10-16, BomberNet na SAPI** (`docs/plan_faze2.md` nahoře): **skutečné SAPI s DPI-1L hraje proti SAPIemu
   přes `ws://api.mzpico.com/net`**. Zadání pro SAPIemu `docs/sapiemu_dpi.md` (SAPIemu 0.6.0 ho má, odpovědi na jeho
