@@ -506,7 +506,8 @@ function blockCard(b, opts = {}) {
 // ---------------------------------------------------------------- status: the header and the overview
 let S = null, misses = 0;
 const board = () => (S && S.board) || 'DPI';   // DPI-1L or DPI-1, from /api/v1/status
-// what in DPI.INI did not work when the DPI started (config_problem in the firmware): until the next start
+// what in DPI.INI did not work when the DPI started, or the wrong board (config_problem in the firmware): until the
+// next start
 let problemsShown = '';
 function drawProblems() {
   const key = JSON.stringify(S.problems || []);
@@ -517,7 +518,7 @@ function drawProblems() {
   if (!S.problems_n) return;
   const more = S.problems_n - S.problems.length;
   box.append(h('div', { class: 'prob' },
-    h('b', {}, S.problems_n === 1 ? '1 problem with DPI.INI' : S.problems_n + ' problems with DPI.INI'), ' when the DPI started: these parts are off.',
+    h('b', {}, S.problems_n === 1 ? '1 problem' : S.problems_n + ' problems'), ' when the DPI started: these parts are off.',
     h('ul', {}, S.problems.map(t => h('li', {}, t)), more > 0 ? h('li', {}, more + ' more in the log') : null),
     h('div', { class: 'row' }, h('a', { class: 'btn sm', href: '#config/ini' }, 'Edit DPI.INI'), h('a', { class: 'btn sm', href: '#config/log' }, 'Log'),
       h('span', { class: 'sub' }, 'After a change: Restart DPI.'))));

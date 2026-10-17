@@ -577,11 +577,11 @@ static const char *sapi_short(void) {
     return b;
 }
 
-// what did not work as DPI.INI asks (config_problem), red
+// what did not work as DPI.INI asks, or the wrong board (config_problem), red
 static void print_problems(void) {
     int n = config_problems();
     if (!n) return;
-    sh_head("Problems", "%s%d at the start: something in DPI.INI did not work%s", sh_red(), n, sh_off());
+    sh_head("Problems", "%s%d at the start: something did not work (DPI.INI, the board)%s", sh_red(), n, sh_off());
     for (int i = 0; i < n && i < CONFIG_PROBLEMS; i++) {
         char k[4];
         snprintf(k, sizeof(k), "%d", i + 1);
@@ -597,7 +597,7 @@ static void banner(void) {
     printf("\nWi-Fi %s", wifi_short());
     printf("\ncards %s\n", card_list(6));
     if (config_problems()) {
-        printf("%s%d problem%s with DPI.INI at the start: 'config'%s\n", sh_red(), config_problems(),
+        printf("%s%d problem%s at the start: 'config'%s\n", sh_red(), config_problems(),
                config_problems() == 1 ? "" : "s", sh_off());
     }
     sh_hint("Type help or ? for the commands.");
@@ -622,7 +622,7 @@ static void c_status(int argc, char **argv, char *raw) {
     else sh_line("USB", "console");
     sh_line("cards", "%s", card_list(sh_json() ? 0 : 2 + SH_LABEL + 1));
     if (config_problems()) {
-        sh_line("problems", "%s%d with DPI.INI at the start ('config' shows them)%s", sh_red(), config_problems(), sh_off());
+        sh_line("problems", "%s%d at the start ('config' shows them)%s", sh_red(), config_problems(), sh_off());
     }
     sh_hint("  details: cards, ports, lines, disk, tape, ramdisk, printer, wifi, sd, net, time, usb");
 }
