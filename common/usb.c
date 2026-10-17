@@ -145,6 +145,15 @@ int usb_disk_lend(void) {
     return USB_LEND_OK;
 }
 
+// The PC wrote a moment ago: Windows may not be done (a copy, the FAT and the directory after it). Taking the
+// card then could leave a file half written; 'Take the card back' answers busy instead (2026-10-17).
+#define PC_WRITE_QUIET_MS 3000
+static volatile uint32_t last_write_ms;
+
+uint32_t usb_disk_write_ago_ms(void) {
+    return to_ms_since_boot(get_absolute_time()) - last_write_ms;
+}
+
 static void disk_return(const char *why) {
     if (!lent) return;
     lent = false;                       // the PC sees "medium not present" from the next command
@@ -330,6 +339,7 @@ int32_t tud_msc_write10_cb(uint8_t lun, uint32_t lba, uint32_t offset, uint8_t *
         return -1;
     }
     sectors_written += n;
+    last_write_ms = to_ms_since_boot(get_absolute_time());
     return (int32_t)(n * 512);
 }
 
@@ -357,6 +367,10 @@ void repo_sdcard_execute(const repo_req_t *r, repo_res_t *res) {
         if (e == USB_LEND_NO_USB) { res->err_code = REPO_ERR_BUSY; return; }
         if (e == USB_LEND_NO_CARD) { res->err_code = REPO_ERR_FATFS; return; }
     } else if (p == 0) {
+        if (lent && usb_disk_write_ago_ms() < PC_WRITE_QUIET_MS) {     // the PC is still writing: later
+            res->err_code = REPO_ERR_BUSY;
+            return;
+        }
         usb_disk_return();
     } else if (p != 0xFF) {
         res->err_code = REPO_ERR_BAD_PARAM;

@@ -38,6 +38,10 @@ porýpat se v ní a vrátit ji DPI. Modul `common/usb`.
     (Správce zařízení: kód 47) a nové připojení z DPI ani restart DPI nepomůže (vyzkoušeno 2026-10-17, port zůstal
     zablokovaný). Na webu vracet tlačítkem „Take the card back“ (stránka SD card & USB), ne vysunutím ve Windows;
   - odpojením USB.
+- **Pojistka (2026-10-17):** když PC v posledních 3 s zapisovalo na kartu, vrácení (`sd sapi`, web, `DPI SDCARD
+  SAPI`) odpoví „busy“ a kartu nechá PC: Windows možná ještě dopisují soubor, FAT nebo adresář. Windows mají u
+  karty výchozí „Rychlé odebrání“ (bez zpožděné mezipaměti zápisu), takže po dokončení kopírování je na kartě
+  všechno. Ověřeno: 3 MB zkopírované ve Windows, vrácení během kopírování odmítnuto, soubor celý (MD5).
 - Zápůjčky a vrácení (i s důvodem) se zapisují do `/DPI/LOG.TXT`.
 - Pico je napájené ze sběrnice SAPI, takže ho přepojení USB nerestartuje.
 

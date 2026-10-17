@@ -15,6 +15,7 @@ enum { USB_LEND_OK = 0, USB_LEND_NO_USB, USB_LEND_NO_CARD };
 
 int usb_disk_lend(void);                // give the card to the PC (repository files must be closed first)
 void usb_disk_return(void);             // take it back (FatFs mounted again)
+uint32_t usb_disk_write_ago_ms(void);   // since the PC last wrote to the card (repo SDCARD 0 waits 3 s)
 uint8_t usb_disk_state(void);           // USB_DISK_DPI or USB_DISK_PC
 bool usb_pc(void);                      // a PC has enumerated the DPI
 void usb_poll(void);                    // main loop: takes the card back after Eject or when USB is unplugged

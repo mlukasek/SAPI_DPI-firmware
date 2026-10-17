@@ -831,7 +831,12 @@ static void sd_lend(bool pc) {
     repo_out(1, pc ? 1 : 0);
     read_status(s);
     if (s[0] & REPO_ST_ERROR) {
-        printf("SDCARD: error %u%s\n", s[2], s[2] == REPO_ERR_BUSY ? " (no PC on the USB)" : "");
+        if (!pc && s[2] == REPO_ERR_BUSY) {
+            printf("the PC wrote to the card %lu ms ago: let Windows finish, then try again\n",
+                   (unsigned long)usb_disk_write_ago_ms());
+        } else {
+            printf("SDCARD: error %u%s\n", s[2], s[2] == REPO_ERR_BUSY ? " (no PC on the USB)" : "");
+        }
     } else if (s[0] & REPO_ST_DOUTRQ) {
         repo_in(1);
     }
