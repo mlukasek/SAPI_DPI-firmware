@@ -915,5 +915,8 @@ Analogově 1,5625 MS/s (640 ns), okna po 2 s, export binárně (skripty ve scrat
   dvou zamrznutí karty z 2026-10-16 (za běhu přestala odpovídat, pomohlo jen vypnutí) proto vylučujeme, aspoň při
   téhle zátěži. Porucha se během měření neobjevila.
 - VSYS ze sběrnice 4,73–4,86 V (ADC DPI ukazuje totéž, `dpi`).
-- Mimochodem: SAPI bylo dvakrát nalezeno v menu ECMONu (čte jen port 01), aniž by se restartovalo DPI; příčina
-  nejasná (reset zvenku?), CP/M po nabootování běžel bez chyb.
+- SAPI bylo dvakrát nalezeno v menu ECMONu (čte jen port 01): Martin ho jednou resetoval a jednou vypnul při
+  přepojování analyzátoru. Bez připojeného terminálu (DCD) ECMON po resetu čeká na klávesnici, proto první pokus
+  o `sd_soak.py` selhal (CP/M neběžel). Nástroje, které CP/M potřebují, spouštět po `load.py --reset serial`.
+- DPI samo ukázalo VSYS nejníž 4,67 V od startu (ADC jednou za sekundu, Saleae v oknech 4,73 V): krátké poklesy
+  při zátěži, stále daleko nad tím, co Pico potřebuje (regulátor RT6150 jede od 1,8 V).

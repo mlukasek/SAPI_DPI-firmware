@@ -96,6 +96,10 @@ konzole: web, telnet i USB tak říkají vždy totéž. Popis, API a poučení z
 | **Console** | příkazová řádka v prohlížeči s barvami a historií |
 
 <p align="center"><img src="docs/img/web_rack.png" alt="Rám SAPI na webu DPI-1L" width="820"></p>
+<p align="center"><sub>Rám podle skutečné sestavy autora: PMD32-SD na IDE-1, DPP-1, hodiny a RTC-1 vypnuté (DISABLED),
+linky DSM-1 a DSP-1 s portem a rychlostí, fyzické karty z <code>[bench]</code> vpravo.</sub></p>
+
+<p align="center"><img src="docs/img/web_cards.png" alt="Karty a linky" width="620"></p>
 
 <p align="center">
   <img src="docs/img/web_files.png" alt="Správce souborů" width="410">

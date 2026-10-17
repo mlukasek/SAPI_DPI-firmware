@@ -75,6 +75,10 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
   na Cards, dialog s restartem DPI. Náhled stránky bez hesla: scratchpad `mock.py` (falešné API).
   **`dpi restart` restartuje až 1 s po odpovědi** (`commands_poll`): restart uvnitř HTTP požadavku nechal
   prohlížeč bez odpovědi a Chrome posílal stejný POST znovu po každém naběhnutí DPI (17. 10.: tucet restartů).
+- **2026-10-17 odpoledne, bod 4 (napájení SD):** Saleae na J4 (kanály 15 SCK, 14 MOSI, 13 MISO, 12 3V3, 11 VSYS;
+  Martin zapojil zezadu). 3V3 při zátěži nejníž 3,24 V, VSYS 4,73 V, napájení jako příčina poruchy karty vyloučené
+  (`docs/mereni.md`). Skripty ve scratchpadu: `sd_check.py` (ověření zapojení, dekódování SPI), `power_cap.py`.
+  Screenshoty ze skutečného DPI přes proxy, která v odpovědích nahradí název Wi-Fi (`shotproxy.py`).
 - **Screenshoty webu** pro README jsou v `docs/img/` (`web_*`). Headless Chrome dává ostré PNG
   (`chrome --headless=new --window-size=1440,900 --virtual-time-budget=6000 --screenshot=... http://IP/#files`,
   `--force-device-scale-factor=2` pro detail). **Na obrázku nesmí být název Wi-Fi** (dlaždice Wi-Fi na Overview,
