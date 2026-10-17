@@ -1015,4 +1015,8 @@ Analogově 1,5625 MS/s (640 ns), okna po 2 s, export binárně (skripty ve scrat
   na FF → `FF` (`pins`, řádek „U6 drives PB“). Bez U6 by plovoucí PB držela nabitou hodnotu.
   ~BTN, CFG1, CFG2 = 1 drží pull-upy 10k (RN1), /RES, /HLDA, /AEN, MAP1, MAP2 mimo SAPI plavou a čtou 1.
 - Plovoucí PB drží poslední úroveň (po čtení U6 čte `pins` PB = FF), proto ten test s nabitím.
-- **Zbývá:** SW2 a propojky JP1/JP2 (bity 5–7 do 0), LED a latche až s +5 V.
+- **Propojky JP1 a JP2 nasazené:** U6 = `3F`, CFG1 = 0, CFG2 = 0.
+- **Tlačítko SW2:** sledování `pins` 2× za s (scratchpad `u6_watch.py`): při každém stisku U6 `1F` (~BTN = 0), po
+  puštění zase `3F`. 12 stisků za 27 s, podržení 3 s vidět celé.
+- **Stavový registr U6 je tím ověřený celý,** kromě vstupů ze sběrnice (/RES, /HLDA, /AEN, MAP1, MAP2), ty až v SAPI.
+- **Zbývá (potřebuje +5 V, tedy SAPI):** LED D3 (`bus led on`), latch U9, adresní latche U7/U8, /RES a /HLDA v U6.
