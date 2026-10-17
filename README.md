@@ -85,8 +85,8 @@ konzole: web, telnet i USB tak říkají vždy totéž. Popis, API a poučení z
 
 | Stránka | Co na ní je |
 |---|---|
-| **Overview** | SAPI (reset), DPI (verze, restart), čas z NTP, Wi-Fi se signálem, SD karta, USB; **rám SAPI** jako čelní panely karet: zdroj ZDR s tlačítkem RESET, fyzické karty z `[bench]`, DPI-1L a karty, které emuluje (klik otevře detail) |
-| **Cards** | stav emulovaných karet, po přepnutí *expert* i registry a čítače |
+| **Overview** | SAPI (reset), DPI (verze, restart), čas z NTP, Wi-Fi se signálem, SD karta, USB; **rám SAPI** jako čelní panely karet: zdroj ZDR s tlačítkem RESET, fyzické karty z `[bench]`, DPI-1L a karty, které emuluje (klik otevře detail), vypnuté karty zašedlé (klik je zapne), u linek DSM-1 a DSP-1 port a rychlost, u kazety KAZ, VSYS na dlaždici DPI |
+| **Cards** | stav emulovaných karet, po přepnutí *expert* i registry a čítače; **Disable / Enable** karty (nastavení zůstane v `DPI.INI`); kdo je na sériových linkách (DCD) |
 | **Disks & tape** | diskety PMD32-SD a RPD-1, kazeta DSM-1, RAM disk: vložit (výběr ze souborů na SD), vysunout, ochrana proti zápisu, zápis změn |
 | **Files** | **správce souborů na SD**: procházení složek, stažení a nahrání (tlačítko i přetažení myší, s průběhem), přejmenování, smazání, nová složka. Soubory, které má emulovaná karta otevřené, jsou označené *in use* |
 | **Ports** | mapa všech 256 portů: emulované karty, fyzické karty, kolize |
@@ -109,6 +109,11 @@ konzole: web, telnet i USB tak říkají vždy totéž. Popis, API a poučení z
 - **Jméno v síti** `[web] name` v `DPI.INI` (výchozí `dpi`). Když jsou v síti dvě DPI-1L se stejným jménem, druhé
   si samo vezme `dpi-2`, `dpi-3` …, zapíše to do logu a ukáže na webu.
 - **Telnet** `telnet dpi.local`: stejná konzole jako na USB, s nápovědou, Tabem, historií a barvami.
+- **Linky SAPI přes Wi-Fi:** linka DSM-1 nebo DSP-1 může jít na USB COM port i na telnet zároveň
+  (`backend=usb,telnet:2323`), s převodem češtiny KOI-8čs2 ↔ UTF-8 pro terminál (`charset=utf-8`). CP/M tak jde
+  ovládat z PC bez USB kabelu, třeba z Tera Termu nebo PuTTY ([docs/karty/dsm1.md](docs/karty/dsm1.md)).
+- **Problémy v `DPI.INI`** (kolize portů, chybné hodnoty) ukáže web červeným pruhem a konzole v `status`; editor
+  na webu kontroluje porty už před uložením.
 - **Zabezpečení:** volitelné heslo pro web i telnet (`[web] password` v `/DPI/SECRET.INI`). Každý dotaz na API
   musí mít hlavičku `X-DPI`, takže cizí stránka otevřená v prohlížeči nemůže DPI ovládat (CSRF). `SECRET.INI` web
   nikdy neukáže, nestáhne ani nezmění. HTTP je bez šifrování: na domácí síť, ne do internetu.

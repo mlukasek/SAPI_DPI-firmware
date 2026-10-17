@@ -290,6 +290,9 @@ Další kroky:
   BOOTSEL tu RAM přepíše (změřeno: D: visel), proto `load.py` napřed pošle `dpi keep` (změny disket a RAM disku
   na SD, stav do `/DPI/WARM.BIN`), start si ho vezme ze souboru a soubor smaže; ověřeno;
 - linky DSM-1/DSP-1 na USB i telnetu naráz, `lines`, problémy `DPI.INI` na webu (2026-10-17 dopoledne);
+- 2026-10-17 odpoledne: vypínání karet (`enable=0`, web Disable/Enable), `dpi restart` odpoví před restartem
+  (Chrome opakoval POST a DPI se restartovalo dokola), pojistka při vracení SD karty, ECMON pro IDE-1
+  (`rom.py ecmon-ide`), popisky linek a ZRD/DPI v rámu na webu;
 - vzácné zavření spojení bez odpovědi (1 z 296): nejspíš souběh času v `web_poll`, opraveno 2026-10-17 (ověřit
   delším testem);
 - sledovat, jak rychle se DPI po startu připojí k Wi-Fi.

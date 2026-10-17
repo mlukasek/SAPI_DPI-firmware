@@ -186,6 +186,7 @@ table.files tr:hover td { background: var(--panel2); }
 /* not transparent: the card guides of the frame must not show through */
 .pnl.off { cursor: pointer; filter: grayscale(1) brightness(.5); position: relative; }
 .pnl.off:hover { filter: grayscale(1) brightness(.75); }
+.pnl.off .badge { visibility: hidden; }              /* DISABLED stands in its place */
 .pnl.off::after { content: "DISABLED"; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) rotate(-90deg);
                   font: 700 13px var(--mono); color: #fff; background: #3d434a; padding: 3px 8px; border-radius: 4px; }
 .pnl.emu { cursor: pointer; box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent2) 60%, transparent); }
