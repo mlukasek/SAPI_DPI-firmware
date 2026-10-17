@@ -61,6 +61,7 @@ beze změny. Propojky JP1/JP2 na DPI-1L zůstávají v poloze BM (software SAPI 
 | IDE-1 | 58h–5Fh | disk IDE z obrazu (B: a C: v BIOSu ECBIHD), PMD32-SD i na IDE-1 | [docs/karty/ide1.md](docs/karty/ide1.md) |
 | DSM-1 / DSM-1V | 10h–17h | sériová linka na druhém COM portu USB, přes telnet, nebo obojí naráz (CP/M přes Wi-Fi bez USB), kazeta jako soubor `.DTP` | [docs/karty/dsm1.md](docs/karty/dsm1.md) |
 | ZRD-1V / ZRMD-1 | 60h–63h | RAM disk 4 MB z obrazu na SD, cache 192 KB s předčítáním: CP/M i demo Bad Apple (3 MB videa) z něj běží plynule | [docs/karty/ramdisk.md](docs/karty/ramdisk.md) |
+| RMD-1 / RMD-1Z | 40h–45h | RAM disk 256 KB nebo 1 MB pro CP/M J. Bíby, R. Peřiny a ELIS, obraz na SD, sdílí cache se ZRD | [docs/karty/rmd1.md](docs/karty/rmd1.md) |
 | RTC ze ZRMD-1 | 70h–7Fh | hodiny Epson RTC-72421 s časem z NTP | [docs/karty/rtc.md](docs/karty/rtc.md) |
 | RTC-1 | A0h–AFh | týdenní hodiny (8255 nad čítačem dvousekund), 2× 8253, watchdog na /RTL; čas z NTP | [docs/karty/rtc1.md](docs/karty/rtc1.md) |
 | DSP-1 | 48h–4Ch | dva sériové kanály 8251 (USB nebo telnet / TCP), XMODEM programy J. Bíby | [docs/karty/dsp1.md](docs/karty/dsp1.md) |

@@ -941,3 +941,6 @@ Analogově 1,5625 MS/s (640 ns), okna po 2 s, export binárně (skripty ve scrat
   spoje, ne firmware DPI. Všechny tři poruchy přišly při zápisech na kartu (16. 10. dvakrát, dnes zápis obrazu RMD-1).
   Další kroky: jiná karta (jiný výrobce), nižší takt SPI (`[sd] spi_mhz=12`), u další revize desky CS na GPIO
   (karta by šla odpojit a znovu zvolit bez vypnutí).
+- **Výměna karty:** Martin dal místo SanDisk Ultra microSDHC class 10 32 GB kartu **Patriot VX Series V30 UHS
+  class 10 16 GB** se stejnými daty. DPI s ní běží na 24 MHz (SPI). Hned potom `RMDT W` (1 MB zápisů Z80, obraz RMD-1
+  přes cache na SD) a `RMDT S` bez jediné chyby karty. Sledovat, jestli se porucha s jinou kartou vrátí.

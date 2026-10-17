@@ -2,6 +2,7 @@
 
     python tools/rom.py ecmon              # ECMON back (E:/SAPI_GIT/PicoROM/ECMON_2k_Martin.bin), PMD32-SD on DPP-1 2Ch
     python tools/rom.py ecmon-ide          # ECMON for IDE-1: PMD32-SD on 5Ch ([card.ide] pmd=1, DPP-1 off)
+    python tools/rom.py jb-rpd             # monitor of J. Biba MON271111: CP/M from an 8" disk on RPD-1, RMD-1 as C:
     python tools/rom.py porttest           # z80/porttest.bin (also: repotest, iotest, inttest, setopt3)
     python tools/rom.py path/to/image.bin
 
@@ -23,6 +24,7 @@ PICOROM = 'E:/SAPI_GIT/PicoROM/picorom.exe'
 NAME = 'SAPI_P28-01'
 ECMON = 'E:/SAPI_GIT/PicoROM/ECMON_2k_Martin.bin'
 ECMON_IDE_ZIP = 'E:/SAPI_GIT/SAPI-karty/JPR-1ZI/ROM_PROM/JPR-1ZI_ECMON_2k_IDE-1_Martin.zip'
+JB_RPD = 'E:/SAPI_GIT/SAPIemu/roms/jpr-1zi/JPR-1ZI_MON271111_JB_RPD.bin'   # read only (SAPIemu docs/software/CPM_SAPIMAN.md)
 Z80 = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'z80')
 
 
@@ -32,6 +34,8 @@ def main():
     arg = sys.argv[1]
     if arg == 'ecmon':
         image = ECMON
+    elif arg == 'jb-rpd':
+        image = JB_RPD
     elif arg == 'ecmon-ide':                # out of the zip of the JPR-1ZI repository
         with zipfile.ZipFile(ECMON_IDE_ZIP) as z:
             name = [n for n in z.namelist() if n.lower().endswith('.bin')][0]

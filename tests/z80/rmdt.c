@@ -147,9 +147,13 @@ int main(int argc, char **argv)
         wrrec();
         g_hi = 0x12; g_half = 1;
         rd256();
-        a = g_buf[127];                 /* in variables: sccz80 got the && of two array items wrong */
+        a = g_buf[127];                 /* plain ifs: sccz80 got a ?: with && inside printf wrong */
         b = g_buf[128];
-        printf("A7 -> A8: %s (%02X %02X)\n", (a == 0xA0 && b == 0xB0) ? "carries, OK" : "WRONG", a, b);
+        printf("A7 -> A8: ");
+        if (a != 0xA0) printf("WRONG");
+        else if (b != 0xB0) printf("WRONG");
+        else printf("carries, OK");
+        printf(" (%02X %02X)\n", a, b);
         /* the last record of row 1 and the first of row 1 again: A15 must not carry into the row */
         g_row = 1; g_hi = 0xFF; g_half = 1;
         for (i = 0; i < 128; i++) g_buf[i] = 0xC1;
@@ -164,8 +168,12 @@ int main(int argc, char **argv)
         rd256();
         a = g_buf[127];
         b = g_buf[128];
-        printf("A15 -> row: %s (%02X %02X)\n", (a == 0xC1 && b == 0xD1) ? "no carry, OK" : b == 0xE2 ? "carries, WRONG"
-               : "WRONG", a, b);
+        printf("A15 -> row: ");
+        if (b == 0xE2) printf("carries, WRONG");
+        else if (a != 0xC1) printf("WRONG");
+        else if (b != 0xD1) printf("WRONG");
+        else printf("no carry, OK");
+        printf(" (%02X %02X)\n", a, b);
     }
     return 0;
 }

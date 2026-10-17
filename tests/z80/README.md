@@ -9,6 +9,7 @@ SAPI-1. Výsledky měření jsou v [docs/mereni.md](../../docs/mereni.md).
 | `rtct.c` | hodiny RTC 72421 ([karty/rtc.md](../../docs/karty/rtc.md)) | 70h–7Fh | `RTCT` čas, `RTCT T` příznak IRQ, HOLD, nastavení přes přelom roku, 12 h, STOP, 30s ADJ |
 | `dsmt.c` | DSM-1 ([karty/dsm1.md](../../docs/karty/dsm1.md)) | 18h (`static B` v kódu) | stav modemu, pozdrav, ozvěna do ESC |
 | `tapet.c` | kazeta DSM-1 | 18h, `-DB=0x10` pro 10h | `TAPET W` nahraje 3 bloky, `TAPET R` přehraje a zkontroluje bloky MIKOS |
+| `rmdt.c` | RAM disk RMD-1 ([karty/rmd1.md](../../docs/karty/rmd1.md)) | 40h–45h | `RMDT S` součty 16 řad po 64 KB, `W` vzor do 1 MB a kontrola, `A` počítání adresy, `F` první záznamy jiné než E5h, `E` vyplnit E5h |
 | `rport.c` | který port odpovídá Repository API | B0h, C0h | INFO (95h) na obou portech |
 
 Porty jsou v programech napevno podle zkušební sestavy (karty, které fyzicky v rámu jsou, sedí na původních
