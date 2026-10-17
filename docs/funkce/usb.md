@@ -42,6 +42,7 @@ porýpat se v ní a vrátit ji DPI. Modul `common/usb`.
   SAPI`) odpoví „busy“ a kartu nechá PC: Windows možná ještě dopisují soubor, FAT nebo adresář. Windows mají u
   karty výchozí „Rychlé odebrání“ (bez zpožděné mezipaměti zápisu), takže po dokončení kopírování je na kartě
   všechno. Ověřeno: 3 MB zkopírované ve Windows, vrácení během kopírování odmítnuto, soubor celý (MD5).
+  `DPI.COM` pak napíše „The PC is still writing to the card: let it finish, then again.“
 - Zápůjčky a vrácení (i s důvodem) se zapisují do `/DPI/LOG.TXT`.
 - Pico je napájené ze sběrnice SAPI, takže ho přepojení USB nerestartuje.
 

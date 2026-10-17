@@ -113,8 +113,10 @@ konzole: web, telnet i USB tak říkají vždy totéž. Popis, API a poučení z
 
 ### Další
 
-- **SD karta jako USB disk:** na pokyn z konzole nebo ze SAPI (`DPI SDCARD PC`) se microSD na chvíli „půjčí“ do
-  PC a pak vrátí ([docs/funkce/usb.md](docs/funkce/usb.md)).
+- **SD karta jako USB disk:** na pokyn z webu („Lend to the PC“), z konzole (`sd pc`) nebo ze SAPI
+  (`DPI SDCARD PC`) se microSD na chvíli „půjčí“ do PC a pak vrátí stejnou cestou („Take the card back“, `sd sapi`,
+  `DPI SDCARD SAPI`), **ne „Vysunout“ ve Windows**. Když PC v posledních 3 s zapisovalo, DPI kartu ještě nevrátí,
+  ať Windows dopíšou soubor ([docs/funkce/usb.md](docs/funkce/usb.md)).
 - **Konzole na USB** (virtuální COM port) ve stylu Cisco IOS: výzva `DPI>`, po `expert` `DPI#` s vývojářskými
   příkazy, nápověda (`help`, `?` při psaní), doplňování Tabem, historie, barvy. Stav DPI a SAPI, karty (emulované
   `cards`, fyzické v rámu `bench`), obrazy disků, RAM disk, Wi-Fi, čas, SD karta, restart DPI

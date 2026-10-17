@@ -65,6 +65,10 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
   port). **Při změně toho, co karta předává, zvýšit `WARM_VERSION`.** Nahrání přes picotool (BOOTSEL) RAM
   přepíše: `load.py` posílá napřed `dpi keep` (flush + `/DPI/WARM.BIN`), start bere RAM, jinak soubor, a soubor maže. Test: scratchpad `warm_test.py` (CP/M
   přes telnet, DIR před a po `dpi restart` nebo `--flash`).
+- **2026-10-17 poledne, SD do PC:** „Vysunout“ ve Windows zablokuje celé USB DPI (kód 47, COM14 i COM18 pryč, další
+  půjčení hned skončí); restart DPI ani nové připojení z DPI nepomůže, jen kabel. Web, `DPI.COM` i dokumentace
+  teď říkají vracet tlačítkem / `sd sapi`. Pojistka: vrácení do 3 s po zápisu z PC odpoví busy. `DPI.COM` nově
+  přeložený (z88dk), poslaný XMODEMem na A: (`dpi.com` je v `.gitignore`).
 - **Screenshoty webu** pro README jsou v `docs/img/` (`web_*`). Headless Chrome dává ostré PNG
   (`chrome --headless=new --window-size=1440,900 --virtual-time-budget=6000 --screenshot=... http://IP/#files`,
   `--force-device-scale-factor=2` pro detail). **Na obrázku nesmí být název Wi-Fi** (dlaždice Wi-Fi na Overview,

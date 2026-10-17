@@ -261,14 +261,15 @@ static void do_sdcard(const char *where)
     cmd(0xB0);
     put(p);
     if (failed("SDCARD")) {
-        if (st[2] == 5) printf("No PC on the USB of the DPI.\n");
+        if (st[2] == 5 && p == 0) printf("The PC is still writing to the card: let it finish, then again.\n");
+        else if (st[2] == 5) printf("No PC on the USB of the DPI.\n");
         return;
     }
     if (output() == 1 && buf[0] == 1) {
         printf("The SD card is on the PC (USB disk). DPI files give errors meanwhile.\n");
         if (p == 1) {
-            printf("Done on the PC: DPI SDCARD SAPI (Eject in Windows works too, but it also\n"
-                   "unplugs the DPI console from the PC until the USB cable is plugged in again).\n");
+            printf("Done on the PC: DPI SDCARD SAPI. Not Eject in Windows: it switches off\n"
+                   "the whole USB of the DPI until the cable is plugged in again.\n");
         }
     } else {
         printf("The SD card is with SAPI.\n");
