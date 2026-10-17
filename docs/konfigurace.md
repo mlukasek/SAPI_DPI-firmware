@@ -25,7 +25,8 @@ a [emulace_karet.md](emulace_karet.md).
   GETCONFIG/SETCONFIG: [funkce/konfigurace.md](funkce/konfigurace.md).
 - Původně (krok 12): `DPI.INI` v kořeni microSD, sekce `[wifi]` s klíči `ssid` a `password`.
 - Jednoduchý parser: `[sekce]`, `klíč=hodnota`, komentáře `;` a `#`.
-- Heslo se na SD dostane jen přes `tools/sdput.py`, a ten obsah nikde nevypisuje.
+- Heslo se na SD dostane přes `tools/sdput.py soubor /DPI/SECRET.INI` (USB: karta se na chvíli půjčí do PC, obsah se
+  nikde nevypíše), nebo když kartu půjčíš do PC a soubor tam zkopíruješ. Web `SECRET.INI` nikdy nezapíše.
 
 ## Inspirace
 

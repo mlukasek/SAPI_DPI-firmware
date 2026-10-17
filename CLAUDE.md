@@ -86,7 +86,8 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
   otázky v §9). Hra v repu `..\SAPI-BomberNet`. Opravy NET: zrušené CREATE/JOIN zavře spojení, reset SAPI ukončí
   IN_PROGRESS, kód JOIN nejvýš 7 znaků, **zpráva relay jedním `tcp_write`, halda lwIP 16 KB** (dřív READY hostitele
   nedošlo), počítadla v `ngame`. **Otevřené:** SD karta dvakrát za běhu selhala (FatFs 1, CS na zemi, SPI 25 MHz):
-  zotavení po chybě a 12,5 MHz; `sdput.py` (příkaz `fput`) ve firmwaru 0.2 nefunguje, soubory na SD přes `DPI PUT`.
+  zotavení po chybě a 12,5 MHz; `sdput.py` od 2026-10-17 přes USB disk (`sd pc`, kopie, `sd sapi`; i SECRET.INI) nebo `--web`; v Git Bashi
+  `MSYS_NO_PATHCONV=1`, jinak se cesta `/…` změní na `C:/Program Files/Git/…`.
   **2026-10-16 odpoledne:** diagnostika SD (`common/sdhealth`, `sd`, `sd probe`, `sd stress`, `tools/sd_soak.py`,
   [docs/funkce/sd.md](docs/funkce/sd.md)) a USB (`usb`, SOF hlídání, `usb reconnect`). Poruchu SD se vyvolat
   nepodařilo (zátěž, Wi-Fi, XMODEM: 0 chyb); zaseknutá karta (jen FFh) se vrátí jen vypnutím. **Další postup:

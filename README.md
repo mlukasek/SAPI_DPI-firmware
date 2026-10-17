@@ -308,7 +308,7 @@ nápověda neukazuje.
 | `zrd.py` | fyzická ZRD-1V ↔ PC po konzoli (`.bin`, `.hex`), porovnání obrazů |
 | `sd_soak.py` | zátěž SD skutečnou prací: XMODEM na disk A: dokola, po každém kole stav SD |
 | `repo_record.py` | referenční záznamy Repository API přes konzoli (pro SAPIemu) |
-| `sdput.py` | soubor na SD po konzoli (jen firmware vývojového kroku 12; v0.2 nefunguje, soubor na SD přes `DPI PUT` ze SAPI) |
+| `sdput.py` | soubor z PC na SD kartu: přes USB (karta se na chvíli půjčí do PC, i `/DPI/SECRET.INI`, obsah se nevypíše) nebo `--web` přes Wi-Fi |
 
 ## Plány
 
