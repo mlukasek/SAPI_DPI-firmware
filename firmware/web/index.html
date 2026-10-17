@@ -850,10 +850,59 @@ function pageMedia(root) {
         h('button', { class: 'btn sm', onclick: async () => { const n = await ask('Back up the real RAM disk', '.bin is raw, .hex is Intel HEX; empty: /ZRMD/ZRDnnn.BIN. The job runs in the background.', '', 'Save'); if (n !== null) cmd(('ramdisk save ' + n).trim()); } }, 'Back up'),
         h('button', { class: 'btn sm', onclick: async () => { const r = await pickFile('Load into the real RAM disk', '/ZRMD', /\.(bin|hex)$/i, false); if (r) cmd('ramdisk load ZRMD/' + r.name); } }, 'Load'),
         h('button', { class: 'btn sm', onclick: async () => { const r = await pickFile('Compare with a file', '/ZRMD', /\.(bin|hex)$/i, false); if (r) cmd('ramdisk verify ZRMD/' + r.name); } }, 'Verify'),
+        h('button', { class: 'btn sm', onclick: () => realDownload() }, 'Download HEX'),
+        h('button', { class: 'btn sm', onclick: () => ramUpload(true) }, 'Upload'),
         h('button', { class: 'btn sm danger', onclick: () => cmd('ramdisk stop') }, 'Stop the job')]
-        : [h('button', { class: 'btn sm', onclick: () => cmd('ramdisk flush').then(draw) }, 'Write changes now')]) }));
+        : [h('button', { class: 'btn sm', onclick: () => download(null, 'RAMDISK.HEX', 0, '/api/v1/ramdisk') }, 'Download HEX'),
+           h('button', { class: 'btn sm', onclick: () => download(null, 'RAMDISK.BIN', 0, '/api/v1/ramdisk?format=bin') }, 'Download BIN'),
+           h('button', { class: 'btn sm', onclick: () => ramUpload(false) }, 'Upload'),
+           h('button', { class: 'btn sm', onclick: () => cmd('ramdisk flush').then(draw) }, 'Write changes now')]) }));
     }
     if (!rv.length) rd.append(h('p', { class: 'empty' }, 'no RAM disk'));
+  }
+
+  // a .hex (Intel HEX: only the bytes it has, at its addresses) or a raw image (from 000000) from the PC
+  async function ramUpload(real) {
+    const inp = h('input', { type: 'file', accept: '.hex,.bin,.img' });
+    const file = await new Promise(res => { inp.onchange = () => res(inp.files[0]); inp.click(); });
+    if (!file) return;
+    const isHex = /\.hex$/i.test(file.name);
+    const yes = await dialog('Upload into the ' + (real ? 'real' : 'emulated') + ' RAM disk', h('div', {},
+      h('p', {}, file.name + ', ' + size(file.size) + (isHex ? ': Intel HEX, only the bytes in the file are written, at their addresses.' : ': a raw image, written from address 000000.')),
+      h('p', {}, real ? 'The file goes to /ZRMD on the SD card first, then the DPI loads it as bus master and reads every 4 KB back.'
+                      : 'The RAM disk changes at once. SAPI should not be using it meanwhile; reset SAPI afterwards if CP/M runs from it.')),
+      [{ label: 'Cancel', value: false }, { label: 'Upload', value: true, cls: 'primary' }]);
+    if (!yes) return;
+    if (!real) {
+      await upload(file, null, false, '/api/v1/ramdisk' + (isHex ? '' : '?format=bin'));
+      draw();
+      return;
+    }
+    const name = file.name.replace(/[^A-Za-z0-9._-]/g, '_');
+    if (await upload(file, '/ZRMD/' + name, true)) { await cmd('ramdisk load ZRMD/' + name); draw(); }
+  }
+
+  // the real card: back up to /ZRMD as HEX (a job of the DPI), then download the file
+  async function realDownload() {
+    const d = new Date(), p = n => String(n).padStart(2, '0');
+    const name = 'ZRD-' + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes()) + '.HEX';
+    let stop = false;
+    const xb = xferBox('ZRD-1V → ' + name, () => { stop = true; cmd('ramdisk stop'); });
+    xb.info.textContent = 'the DPI reads the card as bus master';
+    await cmd('ramdisk save ZRMD/' + name);
+    let ok = false;
+    while (!stop) {
+      await new Promise(r => setTimeout(r, 1000));
+      const v = await view('ramdisk', false).catch(() => []);
+      const b = v.find(x => x.info && x.info.includes('real card'));
+      const job = b && b.lines.find(l => l.l === 'job'), last = b && b.lines.find(l => l.l === 'last job');
+      if (job && job.v !== 'none') { xb.info.textContent = job.v; continue; }
+      ok = !!(last && last.v.includes(name) && !/stopped|failed/.test(last.v));
+      if (!ok) toast(name + ': ' + (last ? last.v : 'the job did not run'), 'bad');
+      break;
+    }
+    xb.end();
+    if (ok) await download('/ZRMD/' + name, name, 0);
   }
   every(draw);
 }
@@ -1050,12 +1099,13 @@ function xferBox(name, cancel) {
 }
 
 // an upload: XMLHttpRequest, as fetch does not tell how much of the body went out; true = done
-function upload(file, path, overwrite) {
+// url: another address than a file on the SD card (the RAM disk), the answer says what was written
+function upload(file, path, overwrite, url) {
   return new Promise(res => {
     const x = new XMLHttpRequest(), t0 = performance.now();
     const b = xferBox('↑ ' + file.name, () => x.abort());
     const end = (ok, msg) => { b.end(); toast(file.name + ': ' + msg, ok ? 'ok' : msg === 'cancelled' ? '' : 'bad'); res(ok); };
-    x.open('PUT', '/api/v1/file?path=' + encodeURIComponent(path) + (overwrite ? '&overwrite=1' : ''));
+    x.open('PUT', url || '/api/v1/file?path=' + encodeURIComponent(path) + (overwrite ? '&overwrite=1' : ''));
     x.setRequestHeader('X-DPI', '1');
     x.setRequestHeader('X-Password', password);
     x.upload.onprogress = e => {
@@ -1064,10 +1114,12 @@ function upload(file, path, overwrite) {
       b.info.textContent = size(e.loaded) + ' of ' + size(file.size) + ' · ' + size(e.loaded / Math.max(.001, s)) + '/s';
     };
     x.onload = async () => {
-      if (x.status === 401) { b.end(); await askPassword(); res(await upload(file, path, overwrite)); return; }
+      if (x.status === 401) { b.end(); await askPassword(); res(await upload(file, path, overwrite, url)); return; }
       let j = {};
       try { j = JSON.parse(x.responseText); } catch (e) {}
-      if (x.status === 200) end(true, size(file.size) + ' in ' + ((performance.now() - t0) / 1000).toFixed(1) + ' s');
+      const s = ((performance.now() - t0) / 1000).toFixed(1) + ' s';
+      if (x.status === 200 && j.from) end(true, size(j.bytes) + ' at ' + j.from + '–' + j.to + ' in ' + s);
+      else if (x.status === 200) end(true, size(file.size) + ' in ' + s);
       else end(false, j.error || x.responseText.trim() || 'HTTP ' + x.status);
     };
     x.onerror = () => end(false, 'the connection broke');
@@ -1076,13 +1128,16 @@ function upload(file, path, overwrite) {
   });
 }
 
-async function download(path, name, total) {
+// url: another address than a file on the SD card (the RAM disk); name then comes from the DPI
+async function download(path, name, total, url) {
   const ctl = new AbortController(), xb = xferBox(name, () => ctl.abort()), bar = xb.bar, info = xb.info;
   const t0 = performance.now();
   try {
-    const r = await api('/api/v1/file?path=' + encodeURIComponent(path), { signal: ctl.signal });
+    const r = await api(url || '/api/v1/file?path=' + encodeURIComponent(path), { signal: ctl.signal });
     if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'HTTP ' + r.status);
     total = +r.headers.get('Content-Length') || total;
+    const cd = /filename="([^"]+)"/.exec(r.headers.get('Content-Disposition') || '');
+    if (url && cd) name = cd[1];
     const rd = r.body.getReader(), chunks = [];
     let got = 0, shown = 0;
     for (;;) {

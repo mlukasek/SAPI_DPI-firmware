@@ -67,7 +67,7 @@ color=0
 | `bench` | `add <jméno> [porty] [writes]`, `remove <jméno>` | fyzické karty v rámu (`DPI.INI [bench]`, platí po `dpi restart`) ([konfigurace.md](konfigurace.md)) |
 | `disk` | `list`, `mount pmd\|rpd <mechanika> <obraz> [wp]`, `eject pmd\|rpd <mechanika>`, `flush` | PMD32-SD a RPD-1 |
 | `tape` | `load <soubor> [wp]`, `new`, `eject`, `rewind`, `wp on\|off` | kazeta DSM-1 |
-| `ramdisk` | `flush`; `save [soubor] [addr len]`, `load <soubor> [addr]`, `verify <soubor> [addr]`, `stop` | emulovaný RAM disk ZRD-1V / ZRMD-1; fyzická ZRD-1V jako bus master ([zrd_bm.md](zrd_bm.md)) |
+| `ramdisk` | `flush`; `save [soubor] [addr len]`, `load <soubor> [addr]`, `verify <soubor> [addr]`, `stop` | emulovaný RAM disk ZRD-1V / ZRMD-1; `save`, `load`, `verify` pracují s fyzickou ZRD-1V jako bus master ([zrd_bm.md](zrd_bm.md)), nebo s emulovaným, když sedí na portu fyzické karty ([ramdisk_hex.md](ramdisk_hex.md)) |
 | `time` | `sync`, `set YYYY-MM-DD HH:MM[:SS]`, `rtc` | systémový čas, NTP, karta RTC |
 | `wifi` | `scan`, `connect`; expert `drop <s>` | Wi-Fi |
 | `net` | expert `relay <host> [port] [ws\|tcp]`, `get <host> [cesta]` | síťová hra NET, HTTP GET přes TCP Repository |

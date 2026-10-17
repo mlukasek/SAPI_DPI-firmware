@@ -45,6 +45,8 @@ zařízení), Minnow Server (celá aplikace v čistém HTML/CSS/JS do 40 KB).
 | `DELETE /api/v1/file?path=/X` | smazání souboru nebo prázdné složky (409 = složka není prázdná nebo soubor otevřený kartou) |
 | `POST /api/v1/rename?from=/X&to=/Y` | přejmenování nebo přesun souboru či složky (409 = cíl existuje nebo je otevřený) |
 | `POST /api/v1/mkdir?path=/X` | nová složka (409 = existuje) |
+| `GET /api/v1/ramdisk[?format=bin]` | obsah emulovaného RAM disku jako Intel HEX (nebo binárně), jak ho vidí Z80 ([ramdisk_hex.md](ramdisk_hex.md)) |
+| `PUT /api/v1/ramdisk[?format=bin]` | soubor do emulovaného RAM disku: HEX jen svoje bajty na svoje adresy, BIN od 000000 |
 | `GET /api/v1/file?path=/X/Y` | stažení souboru (`Content-Disposition: attachment`); 409 = má ho otevřený emulovaná karta, 503 = karta je v PC nebo běží jiné stažení |
 | `POST /api/v1/cmd[?expert=1][&color=1]` | jeden řádek příkazu v těle, odpověď je text výstupu; s `color=1` s ANSI barvami konzole (stránka Console je převádí na barevný text) |
 

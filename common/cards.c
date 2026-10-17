@@ -25,6 +25,7 @@
 #include "printer.h"
 #include "shell.h"
 #include "zrdhw.h"
+#include "rdhex.h"
 #include "devio.h"
 #include "cards.h"
 #include "repo_fs.h"
@@ -422,6 +423,7 @@ void cards_poll(void) {
     rtc1_poll();
     dsp1_poll();
     zrdhw_poll();
+    rdhex_poll();
 }
 
 void cards_reset(void) {
@@ -458,6 +460,7 @@ void dpi_sd_leaving(void) {
     rpd1_sd_leaving();
     zrdhw_sd_leaving();
     printer_sd_leaving();
+    rdhex_sd_leaving();
 }
 
 void dpi_sd_back(void) {

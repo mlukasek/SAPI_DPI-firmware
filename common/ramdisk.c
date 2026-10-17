@@ -455,6 +455,79 @@ void ramdisk_print(void) {
     }
 }
 
+// ---- the content for the web and the console (common/rdhex.c), core 0 ----
+
+uint32_t ramdisk_size(void) {
+    return on ? nblk << BLK_SHIFT : 0;
+}
+
+bool ramdisk_writable(void) {
+    return on && open_ && !away && !readonly;
+}
+
+// bytes of the RAM disk as the Z80 sees them now: from the cache (also changes not on the SD card yet), else from
+// the image; the count, < 0 = no image, the SD card is on the PC, a read error
+int ramdisk_read(uint32_t a, uint8_t *buf, uint32_t n) {
+    uint32_t size = ramdisk_size();
+    if (!open_ || away || a >= size) return -1;
+    if (n > size - a) n = size - a;
+    for (uint32_t done = 0; done < n;) {
+        uint32_t p = a + done, o = p & (BLK - 1), k = BLK - o;
+        if (k > n - done) k = n - done;
+        dpi_lock(&lock);
+        int s = map[p >> BLK_SHIFT];
+        if (s >= 0) memcpy(buf + done, data[s] + o, k);
+        dpi_unlock(&lock);
+        if (s < 0) {                    // not in the cache: only core 0 loads blocks, so the image has it
+            UINT br = 0;
+            FRESULT fr = f_lseek(&fil, p);
+            if (fr == FR_OK) fr = f_read(&fil, buf + done, k, &br);
+            if (fr != FR_OK) {
+                last_error = fr;
+                sd_health_error("RAM disk read", fr);
+                return -1;
+            }
+            if (br < k) memset(buf + done + br, 0xFF, k - br);
+        }
+        done += k;
+    }
+    return (int)n;
+}
+
+// bytes into the RAM disk (an upload): into the cache when the block is there (written back later as a write of
+// the Z80), else straight into the image. Not for ZRMD-1 write_enable: that protects against the Z80 only.
+// 0 = done, < 0 = read only, no image, beyond its end, an SD card error
+int ramdisk_write(uint32_t a, const uint8_t *buf, uint32_t n) {
+    uint32_t size = ramdisk_size();
+    if (!ramdisk_writable() || a >= size || n > size - a) return -1;
+    uint32_t now = to_ms_since_boot(get_absolute_time());
+    for (uint32_t done = 0; done < n;) {
+        uint32_t p = a + done, o = p & (BLK - 1), k = BLK - o;
+        if (k > n - done) k = n - done;
+        dpi_lock(&lock);
+        int s = map[p >> BLK_SHIFT];
+        if (s >= 0) {
+            memcpy(data[s] + o, buf + done, k);
+            slot_gen[s]++;
+            slot_wtime[s] = now;
+        }
+        dpi_unlock(&lock);
+        if (s < 0) {
+            UINT bw = 0;
+            FRESULT fr = f_lseek(&fil, p);
+            if (fr == FR_OK) fr = f_write(&fil, buf + done, k, &bw);
+            if (fr != FR_OK || bw != k) {
+                write_errors++;
+                last_error = fr;
+                sd_health_error("RAM disk write", fr);
+                return -1;
+            }
+        }
+        done += k;
+    }
+    return 0;
+}
+
 // the image open in it (as given when mounted), NULL = none; the web marks it "in use" (firmware/web_api.c)
 const char *ramdisk_image(void) {
     return open_ ? path_ : NULL;

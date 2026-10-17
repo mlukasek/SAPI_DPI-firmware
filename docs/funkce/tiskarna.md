@@ -60,7 +60,7 @@ line_charset=utf-8      ; převod na straně telnetu (jako u DSM-1), raw a USB j
 | `printer` | stav: port, právě tiskne / čeká, počet úloh a bajtů od startu, poslední soubor, živá linka |
 | `printer on [port]` | zapnout zachytávání (výchozí 03h) do restartu, bez úpravy `DPI.INI` |
 | `printer off` | vypnout do restartu |
-| `bus log port 03` (expert) | syrový záznam zápisů na libovolný port (4 KB), `bus log` ho vypíše |
+| `bus log port 03` (expert) | syrový záznam zápisů na libovolný port (1 KB), `bus log` ho vypíše |
 
 Úlohy jsou na webu na stránce Files ve složce `/PRINT` (stáhnout, smazat).
 

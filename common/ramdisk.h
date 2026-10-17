@@ -17,6 +17,7 @@
 #pragma once
 
 #include <stdbool.h>
+#include <stdint.h>
 
 bool ramdisk_init(void);
 void ramdisk_poll(void);                // main loop: misses, read-ahead, write-back
@@ -29,3 +30,9 @@ void ramdisk_flush(void);               // all changed blocks to the SD card now
 void ramdisk_sd_leaving(void);
 void ramdisk_sd_back(void);
 const char *ramdisk_image(void);        // the open image, NULL = none
+
+// The content for the web and the console (common/rdhex.c; core 0): as the Z80 sees it, the cache included.
+uint32_t ramdisk_size(void);            // bytes (0 = not emulated)
+bool ramdisk_writable(void);            // an image is open for writing (not readonly, the SD card here)
+int ramdisk_read(uint32_t a, uint8_t *buf, uint32_t n);           // the count, < 0 = an error
+int ramdisk_write(uint32_t a, const uint8_t *buf, uint32_t n);    // 0, < 0 = an error

@@ -13,6 +13,8 @@
 //   DELETE /api/v1/file?path=/X  delete a file or an empty folder
 //   POST /api/v1/rename?from=/X&to=/Y   rename or move a file or a folder
 //   POST /api/v1/mkdir?path=/X   a new folder
+//   GET  /api/v1/ramdisk         the emulated RAM disk as Intel HEX (format=bin: raw), as the Z80 sees it now
+//   PUT  /api/v1/ramdisk         HEX (or format=bin) into it, only the bytes the file has (common/rdhex.c)
 //   POST /api/v1/cmd             a command line (body), the output as text (expert=1: as after 'expert',
 //                                color=1: with the ANSI colours of the console)
 //
@@ -49,6 +51,7 @@
 #include "rpd1.h"
 #include "ide_disk.h"
 #include "ramdisk.h"
+#include "rdhex.h"
 #include "tape.h"
 
 extern const unsigned char web_index_gz[];
@@ -635,6 +638,18 @@ static void handler(const web_req_t *q, web_resp_t *r, char *buf, size_t size) {
         bool overwrite = web_query(q->query, "overwrite", o, sizeof(o)) && o[0] == '1';
         const char *msg;
         int st = upload(q, arg, overwrite, r, &msg);
+        if (st) {
+            jb_raw(&j, "{");
+            jb_kv(&j, "error", msg);
+            jb_raw(&j, "}");
+            json(r, st, buf, j.n);
+        }
+    } else if ((get || put) && !strcmp(q->path, "/api/v1/ramdisk")) {
+        char fmt[8] = "";
+        web_query(q->query, "format", fmt, sizeof(fmt));
+        bool as_hex = strcasecmp(fmt, "bin") != 0;
+        const char *msg;
+        int st = get ? rdhex_web_get(as_hex, r, &msg) : rdhex_web_put(q, as_hex, r, &msg);
         if (st) {
             jb_raw(&j, "{");
             jb_kv(&j, "error", msg);

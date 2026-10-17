@@ -74,6 +74,10 @@ Porty jdou v `DPI.INI` přesunout, když v rámu sedí skutečná karta stejnéh
   i emulované karty běží dál: 4 MB na SD kartu za 7 s binárně nebo za 12 s jako **Intel HEX** (záznam 04 po
   64 KB, stejný formát jako obrazy autora), zpět s ověřením, porovnání se souborem. Do PC přes USB disk nebo po
   konzoli (`tools/zrd.py`). Popis v [docs/funkce/zrd_bm.md](docs/funkce/zrd_bm.md).
+- **Stažení a nahrání RAM disku na webu** (Disks & tape): emulovaný i fyzický, jako Intel HEX (stejný formát jako
+  obrazy autora) nebo binárně. 4 MB jako HEX se stáhne za 11 s, nahraje za 19 s. HEX zapíše jen svoje bajty.
+  V konzoli `ramdisk save|load|verify` se souborem na SD i pro emulovaný RAM disk.
+  Popis v [docs/funkce/ramdisk_hex.md](docs/funkce/ramdisk_hex.md).
 
 ### Tiskárna
 
@@ -263,7 +267,7 @@ přehled. Výzva `DPI>` je běžný režim, po `expert` je `DPI#` a přibudou v�
 | `bench [add\|remove]` | fyzické karty v rámu: seznam, přidat (`bench add MPH-1V 50-57`, `bench add CGA-1V`), odebrat |
 | `disk [list\|mount\|eject\|flush]` | disky PMD32-SD a diskety RPD-1: `disk mount pmd A CPM.PMD`, `disk eject rpd B` |
 | `tape [load\|new\|eject\|rewind\|wp]` | kazeta DSM-1 |
-| `ramdisk [flush\|save\|load\|verify\|stop]` | RAM disk: emulovaný (cache, zápis změn na SD); fyzická ZRD-1V jako bus master: záloha a nahrání (`.bin`, `.hex` na SD) |
+| `ramdisk [flush\|save\|load\|verify\|stop]` | RAM disk: emulovaný (cache, zápis změn na SD); záloha, nahrání a porovnání se souborem na SD (`.bin`, `.hex`): fyzická ZRD-1V jako bus master, nebo emulovaný RAM disk na jejím portu |
 | `time [sync\|set\|rtc]` | systémový čas, NTP, hodiny RTC |
 | `wifi [scan\|connect]` | stav Wi-Fi, sítě v dosahu, nové připojení |
 | `net` | síťová hra NET: relay, spojení, místnost, odeslané a neodeslané zprávy, počty příkazů A0–A9 |
@@ -295,7 +299,7 @@ nápověda neukazuje.
 | Složka | Obsah |
 |---|---|
 | `firmware/` | hlavní program (`main.c`, příkazy konzole `commands.c`, API webu `web_api.c`, stránka `web/index.html`), sestavení (CMake), nastavení VS Code |
-| `common/` | moduly: sběrnice (`dpi_bus`, `devio`, PIO), Repository API (`repo`, `repo_fs`), síť (`wifi`, `net`, `netgame`, `ntp`), karty (`cards`, `dpp1`, `pmd32`, `ide1`, `dsm1`, `dsp1`, `tape`, `ramdisk`, `rtc72421`, `rtc1`, `rpd1`), `config`, `usb`, `systime`, bus master `bm`, `zrd`, `zrdhw`, konzole `shell`, `telnet`, web server `web`, hloubka zásobníků `stackmon` |
+| `common/` | moduly: sběrnice (`dpi_bus`, `devio`, PIO), Repository API (`repo`, `repo_fs`), síť (`wifi`, `net`, `netgame`, `ntp`), karty (`cards`, `dpp1`, `pmd32`, `ide1`, `dsm1`, `dsp1`, `tape`, `ramdisk`, `rdhex`, `rtc72421`, `rtc1`, `rpd1`, `printer`), `config`, `usb`, `systime`, bus master `bm`, `zrd`, `zrdhw`, konzole `shell`, `telnet`, web server `web`, hloubka zásobníků `stackmon` |
 | `lib/no-OS-FatFS/` | knihovna FatFs pro SD kartu (git submodul) |
 | `cpm/` | `DPI.COM` pro CP/M (z88dk) |
 | `tests/z80/` | testy emulace pro CP/M (z88dk) |
@@ -332,7 +336,6 @@ nápověda neukazuje.
   obnoví po probuzení USB a když se zastaví SOF; `usb` ukáže čítače.
 - Nastavení pro sestavy s DRAM, kde procesor nesmí čekat dlouho (`[bus] dram`).
 - Další karty podle [docs/emulace_karet.md](docs/emulace_karet.md): RMD-1, RKD-1 … (FDC-1 a MFC-1A ne: potřebují DMA)
-- RAM disk (emulovaný i fyzický) stáhnout a nahrát přes web a konzoli jako Intel HEX.
 - Joystick z Bluetooth gamepadu (Xbox) jako registr JOY karty MPH-1V nebo vstup JPR-1S.
 - Podrobný plán a otevřené otázky: [docs/plan_faze2.md](docs/plan_faze2.md).
 

@@ -83,6 +83,10 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
   fyzickou JPR-1V, DPI jen poslouchá (hook cyklů jádra 1 → kruh 1 KB → úlohy `/PRINT/LST-*.TXT`, `[printer]
   line=raw:9100` živě). Ověřeno ^P DIR: soubor a TCP shodné. `bus log port <hex>` pro libovolný port. Martinův
   `DPI.INI` má teď `[printer] port=03h, line=raw:9100` (předchozí verze v `DPI.BAK`).
+- **2026-10-17 večer, RAM disk v HEXu** (`common/rdhex.c`, `docs/funkce/ramdisk_hex.md`): `GET|PUT /api/v1/ramdisk`
+  (HEX, `format=bin`), tlačítka na Disks & tape, `ramdisk save|load|verify` pro emulovaný RAM disk, když sedí na
+  portu fyzické (jinak jako dřív bus master). Čte a píše přes cache (`ramdisk_read/write`). Formát shodný se
+  vzorem (10 093 645 B). Fyzická karta přes web zatím nevyzkoušená (není v rámu). `bus log` zmenšen na 1 KB.
 - **Screenshoty webu** pro README jsou v `docs/img/` (`web_*`). Headless Chrome dává ostré PNG
   (`chrome --headless=new --window-size=1440,900 --virtual-time-budget=6000 --screenshot=... http://IP/#files`,
   `--force-device-scale-factor=2` pro detail). Název Wi-Fi na obrázku vadit nevadí (Martin 2026-10-17, síť není

@@ -89,8 +89,9 @@ Karty (pořadí):
 Nejdou: FDC-1, MFC-1A (DMA). ROM-1 jde, ale nemá software.
 
 Nápady Martina 2026-10-17:
-- **RAM disk v HEXu přes web a konzoli:** stažení a nahrání obsahu RAM disku (emulovaného i fyzické ZRD-1V přes BM)
-  jako Intel HEX s Extended Address záznamy po 64 KB, jako vzorové `.HEX` obrazy RAM disků, které máme.
+- ~~**RAM disk v HEXu přes web a konzoli**~~ **hotovo 2026-10-17** (`funkce/ramdisk_hex.md`): emulovaný přímo
+  (web 11 s / 19 s za 4 MB, konzole se souborem na SD), fyzická ZRD-1V přes soubor na SD a bus master (tlačítka
+  webu, s kartou v rámu zatím nevyzkoušeno).
 - **MIKOS a MIKOS/D** potřebují původní JPR-1 (8080, porty v paměti, klávesnice na kartě), případně JPR-1X nebo
   JPR-1S; na JPR-1A/1Z/1ZI/1V (karty pro CP/M) nejdou. SAPIemu (jen čteno) má MIKOS ve všech sestavách s JPR-1
   a REM-1 (`machines/zps/ZPS-2_MIKOS*.sapi`, ROM `roms/mikos/`). Test RPD-1 s MIKOS/D a kazety MIKOS na DSM-1 tedy až

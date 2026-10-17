@@ -36,6 +36,7 @@
 #include "rpd1.h"
 #include "zrd.h"
 #include "zrdhw.h"
+#include "rdhex.h"
 #include "commands.h"
 #include "stackmon.h"
 #include "vsys.h"
@@ -45,7 +46,7 @@
 #include "printer.h"
 #include "pico/stdio_usb.h"
 
-#define LOG_SIZE 4096u
+#define LOG_SIZE 1024u                  // 'bus log': a few lines of text (static RAM is taken from the heap)
 
 // ---- cycle hook (core 1): per-port statistics and the BFh log ----
 
@@ -802,6 +803,7 @@ static bool real_card_shadowed(void) {      // the emulation answers on the port
 }
 static void ramdisk_show(void) {
     ramdisk_print();
+    if (ramdisk_on()) rdhex_print();
     if (!real_card_shadowed() || zrdhw_busy() || sh_detail()) zrdhw_print();
 }
 static void c_ramdisk(int argc, char **argv, char *raw) {
@@ -1045,22 +1047,42 @@ static void c_bus_log(int argc, char **argv, char *raw) { (void)raw; cmd_log(arg
 static void zrdhw(const char *cmd, int argc, char **argv) {
     zrdhw_command(cmd, argc > 0 ? argv[0] : NULL, argc > 1 ? argv[1] : NULL, argc > 2 ? argv[2] : NULL);
 }
+// The emulation sits on the port of the real card (the real one is out of the rack): save, load and verify work
+// with the emulated RAM disk (common/rdhex.c), else with the real card as bus master (common/zrdhw.c).
 static bool real_card_free(void) {
-    if (!real_card_shadowed()) return true;
-    printf("the RAM disk on %02Xh is emulated: its image is on the SD card already ('ramdisk flush' writes the\n"
-           "changes now). save, load and verify work with a real ZRD-1V in the rack (the emulation off in DPI.INI).\n",
-           ramdisk_base());
-    return false;
+    return !real_card_shadowed();
+}
+static void emulated(const char *why) {
+    if (why) printf("%s\n", why);
 }
 static void c_ramdisk_stop(int argc, char **argv, char *raw) {
     UNUSED;
+    if (rdhex_busy()) {
+        rdhex_stop();
+        ramdisk_show();
+        return;
+    }
     static char stop[] = "stop";
     char *a[] = {stop};
     zrdhw("zrdhw", 1, a);
 }
-static void c_ramdisk_save(int argc, char **argv, char *raw) { (void)raw; if (real_card_free()) zrdhw("zrdsave", argc, argv); }
-static void c_ramdisk_load(int argc, char **argv, char *raw) { (void)raw; if (real_card_free()) zrdhw("zrdload", argc, argv); }
-static void c_ramdisk_verify(int argc, char **argv, char *raw) { (void)raw; if (real_card_free()) zrdhw("zrdverify", argc, argv); }
+static void c_ramdisk_save(int argc, char **argv, char *raw) {
+    (void)raw;
+    if (real_card_free()) zrdhw("zrdsave", argc, argv);
+    else if (argc > 1) printf("the emulated RAM disk is saved whole: ramdisk save [file]\n");
+    else emulated(rdhex_save(argc ? argv[0] : NULL));
+}
+static void c_ramdisk_load(int argc, char **argv, char *raw) {
+    (void)raw;
+    if (real_card_free()) zrdhw("zrdload", argc, argv);
+    else if (argc > 1) printf("a HEX file has its addresses, a .bin goes from 000000: ramdisk load <file>\n");
+    else emulated(rdhex_load(argc ? argv[0] : NULL));
+}
+static void c_ramdisk_verify(int argc, char **argv, char *raw) {
+    (void)raw;
+    if (real_card_free()) zrdhw("zrdverify", argc, argv);
+    else emulated(rdhex_verify(argc ? argv[0] : NULL));
+}
 static void c_bus_in(int argc, char **argv, char *raw) { (void)raw; zrdhw("bmin", argc, argv); }
 static void c_bus_out(int argc, char **argv, char *raw) { (void)raw; zrdhw("bmout", argc, argv); }
 // the old names: zrdhw [stop], zrdsave, zrdload, zrdverify, bmin, bmout; zrddump and zrdput for tools/zrd.py
@@ -1102,12 +1124,12 @@ static const sh_cmd_t cmds[] = {
 
     {"ramdisk", NULL, "RAM disk: the emulated one, the real card and its job", U, c_ramdisk, NULL},
     {"ramdisk flush", NULL, "emulated: changed blocks to the SD card now", U, c_ramdisk_flush, NULL},
-    {"ramdisk save", "[file] [addr len]", "real card: back up to the SD card (.bin, .hex)", U, c_ramdisk_save,
-     "ramdisk save ZRMD/BACKUP.BIN"},
-    {"ramdisk load", "<file> [addr]", "real card: load a file from the SD card", U, c_ramdisk_load,
-     "ramdisk load ZRMD/BACKUP.BIN"},
-    {"ramdisk verify", "<file> [addr]", "real card: compare with a file", U, c_ramdisk_verify, NULL},
-    {"ramdisk stop", NULL, "real card: stop the job running", U, c_ramdisk_stop, NULL},
+    {"ramdisk save", "[file] [addr len]", "the RAM disk to the SD card (.hex Intel HEX, else raw)", U, c_ramdisk_save,
+     "ramdisk save ZRMD/BACKUP.HEX"},
+    {"ramdisk load", "<file> [addr]", "a file from the SD card into the RAM disk", U, c_ramdisk_load,
+     "ramdisk load ZRMD/BACKUP.HEX"},
+    {"ramdisk verify", "<file> [addr]", "compare the RAM disk with a file", U, c_ramdisk_verify, NULL},
+    {"ramdisk stop", NULL, "stop the job running", U, c_ramdisk_stop, NULL},
     {"zrd", "[flush]", "= ramdisk", U | A, c_ramdisk, NULL},
 
     {"time", NULL, "system time, NTP, RTC card", U, c_time, NULL},
