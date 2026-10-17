@@ -983,3 +983,17 @@ Analogově 1,5625 MS/s (640 ns), okna po 2 s, export binárně (skripty ve scrat
   straně sběrnice) čtou 0, GP0–7 (PB, všechny buffery vypnuté) 0.
 - VSYS 4,70 V (z USB přes diodu Pico).
 - **Zbývá:** totéž na DPI-1L (zapnuté SAPI, vypnuté SAPI, mimo rám): kontrola musí projít.
+
+## 2026-10-17 noc: DPI-1L s firmwarem po kroku 1 pro DPI-1 (regrese)
+
+- Nahráno `load.py firmware` za běhu SAPI. `dpi`: **board check OK**. Přečtené piny při zapnutém SAPI `7C0C00`
+  a po dalším nahrání `7C0F00`: GP18–22 = 1 (pull-upy 1k na JPR-1V u RDY a /HOLD, /HLDA a /RES buzené, /RTL přes
+  10k), GP8–11 jsou adresa A0–A3 v daném okamžiku. Od DPI-1 (`400F00`) se liší hlavně v GP18–21.
+- `status`: SAPI running, Wi-Fi, SD, NTP a karty (DSM-1, RPD-1, RMD-1, DSP-1, IDE-1, Repository) jako dřív.
+- **/RTL přes `dpi_bus_rtl()`:** `load.py --reset and` resetoval SAPI, ECMON v menu (01h asi 60 600 čtení/s).
+- `load.py --reset serial --com COM18 --boot 1 --show`: ECMON volba 1, **CP/M se zavedl, `A>` na COM18**
+  (emulovaná DSM-1), „PMD32-SD OK“ (emulovaná IDE-1), RPD-1 načetla stopy. (`--boot` jde jen se sériovou konzolí,
+  s `--reset and` zůstane ECMON v menu.)
+- Web: `/api/v1/status` má `"board":"DPI-1L","board_ok":true`, stránka v headless Chrome ukazuje „DPI-1L · Overview“
+  a panel „DPI-1L · this card“.
+- **Zbývá:** kontrola desky DPI-1L při vypnutém SAPI (DPI jen z USB) a mimo rám.
