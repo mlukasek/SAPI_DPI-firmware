@@ -137,3 +137,6 @@ Znak z PC (USB i telnet) do emulovaného 8250 čekal po 35,8 minutách bez jedin
 `time_us_32` a starý čas vypadal jako budoucnost. Výpis ze SAPI do PC chodil, klávesy ne, Z80 čekal na portu 11h.
 Teď `rx_ready` platí, jen když je v budoucnosti nejvýš o dobu jednoho znaku. Stejně opraveno v DSP-1. Nejspíš to
 bylo i „COM18 po hodinách bez dat“ ze 16. 10. (`docs/mereni.md`).
+
+Ověřeno 2026-10-17 na DSM-1 (COM18, CP/M J. Bíby): po 37 minutách bez znaku z PC došel Enter a výzva `A>` se
+vrátila za 0,31 s. DSP-1 má stejný kód, samostatně nezkoušená.

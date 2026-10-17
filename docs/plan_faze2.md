@@ -70,8 +70,9 @@ přes relay `ws://api.mzpico.com/net`.
 - **Další úkoly firmwaru:**
   1. SD karta: SPI 12,5 MHz, zotavení po chybě (ukončovací token, FFh, znovu inicializace, opakování), zápis první
      chyby (operace, sektor, kód ovladače). CS je na zemi a volný GPIO na DPI-1L není.
-  2. COM18 (druhý USB CDC) po hodinách bez dat: **2026-10-17 nejspíš nalezeno** (`mereni.md`): znak z PC v DSM-1
-     po 35,8 min klidu čekal na přetečení `time_us_32`, opraveno v DSM-1 i DSP-1. Dříve: SOF zapnout i po probuzení USB (`tud_resume_cb`), počítadlo SOF
+  2. COM18 (druhý USB CDC) po hodinách bez dat: **2026-10-17 nalezeno a opraveno** (`mereni.md`): znak z PC v DSM-1
+     po 35,8 min klidu čekal na přetečení `time_us_32`, opraveno v DSM-1 i DSP-1. Ověřeno: po 37 min klidu došla
+     klávesa do CP/M za 0,31 s. Dříve: SOF zapnout i po probuzení USB (`tud_resume_cb`), počítadlo SOF
      a přenesených bajtů v `status`.
 - Hra: repo `github.com/mlukasek/SAPI-BomberNet` (veřejné), `BOMBNET.COM` na A: (RD60.BIN) i na SD.
 

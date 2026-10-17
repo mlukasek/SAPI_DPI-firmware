@@ -71,3 +71,6 @@ a přijatých znaků, maska přerušení.
 
 Stejná chyba jako u DSM-1 ([dsm1.md](dsm1.md)): po 35,8 minutách bez přijatého znaku čekal další znak z PC až
 36 minut. Opraveno (`rx_ready` nejvýš jeden znak dopředu).
+
+Ověřeno 2026-10-17 na DSM-1 (COM18, CP/M J. Bíby): po 37 minutách bez znaku z PC došel Enter a výzva `A>` se
+vrátila za 0,31 s. DSP-1 má stejný kód, samostatně nezkoušená.

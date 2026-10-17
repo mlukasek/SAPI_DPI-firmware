@@ -21,7 +21,8 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
 ## Stav (2026-10-17) a další krok
 
 - **Další krok:** sledovat SD kartu (nová Patriot 16 GB; při poruše nevypínat, `sd`, `sd probe`, analyzátor),
-  potvrdit opravu příjmu DSM-1 po 36 min klidu, CP/M R. Peřiny a ELIS s RMD-1, joystick z gamepadu až později.
+  CP/M R. Peřiny a ELIS s RMD-1, joystick z gamepadu až později. Oprava příjmu DSM-1 ověřená (klávesa po 37 min
+  klidu došla za 0,31 s).
 - **2026-10-17 noc:** RMD-1 (`[card.rmd]`, 40h, 1 MB, `common/ramdisk.c`: bloky za ZRD v jedné cache,
   `docs/karty/rmd1.md`, `tests/z80/rmdt.c`) ověřená ze Z80 a CP/M J. Bíby (MON271111 z PicoROM `rom.py jb-rpd`,
   boot z RPD-1, `IRMD40`, C:). SanDisk Ultra 32 GB potřetí zamrzla (MISO stále 1, napájení OK), teď Patriot VX V30
@@ -286,6 +287,9 @@ cmake -S . -B build -G Ninja && cmake --build build
   `reg pc`, `mdw <sp> 16`, adresy přes `arm-none-eabi-addr2line`.
 - Časy v `uint32_t` (`time_us_32`) porovnávat jen rozdílem od uloženého začátku. Žádné triky jako `since = now | 1`
   (13b: falešné zásahy watchdogu).
+- **Uložený čas „v budoucnosti“ (konec znaku, termín) po 2^31 µs = 35,8 min zestárne a znaménkový rozdíl ho ukáže
+  zase jako budoucnost.** Taková hodnota musí mít horní mez (např. nejvýš jeden znak dopředu), jinak se čeká až na
+  přetečení `time_us_32` (DSM-1/DSP-1 2026-10-17: klávesa z PC čekala až 36 min, `mereni.md`).
 - Sniffer vidí i vlastní cykly bus mastera: před `bm_end()` `sniffer_flush()`.
 - Port 63h je i MAP registr RAM-1V: zapisovat vždy s MAP bity, které tam nechal Z80 (neznámé = 00).
 - PIO port s FIFO: když je FIFO prázdná, vystavit poslední hodnotu (ARM nestíhá doplňovat při výpisu přes USB).
