@@ -13,6 +13,7 @@
 //   DELETE /api/v1/file?path=/X  delete a file or an empty folder
 //   POST /api/v1/rename?from=/X&to=/Y   rename or move a file or a folder
 //   POST /api/v1/mkdir?path=/X   a new folder
+//   GET  /api/v1/xfer?id=N       the CRC32 of what stream N (header X-Stream) sent: the page checks its download
 //   GET  /api/v1/ramdisk         the emulated RAM disk as Intel HEX (format=bin: raw), as the Z80 sees it now
 //   PUT  /api/v1/ramdisk         HEX (or format=bin) into it, only the bytes the file has (common/rdhex.c)
 //   POST /api/v1/cmd             a command line (body), the output as text (expert=1: as after 'expert',
@@ -24,6 +25,7 @@
 
 #include <stdarg.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <strings.h>
 
@@ -413,7 +415,8 @@ static void up_end(bool ok, web_resp_t *r, char *buf, size_t size) {
         config_log("web: %s uploaded, %lu B in %lu ms", up_path + 2, (unsigned long)up_got, (unsigned long)ms);
         jb_raw(&j, "{\"ok\":true,");
         jb_kv(&j, "path", up_path + 2);
-        jb_fmt(&j, ",\"size\":%lu,\"ms\":%lu}", (unsigned long)up_got, (unsigned long)ms);
+        jb_fmt(&j, ",\"size\":%lu,\"ms\":%lu,\"crc\":\"%08lX\"}", (unsigned long)up_got, (unsigned long)ms,
+               (unsigned long)web_upload_crc());
         json(r, 200, buf, j.n);
         return;
     }
@@ -644,6 +647,18 @@ static void handler(const web_req_t *q, web_resp_t *r, char *buf, size_t size) {
             jb_raw(&j, "}");
             json(r, st, buf, j.n);
         }
+    } else if (get && !strcmp(q->path, "/api/v1/xfer")) {
+        uint32_t bytes, crc;
+        bool complete;
+        web_query(q->query, "id", arg, sizeof(arg));
+        if (!web_stream_crc((uint32_t)strtoul(arg, NULL, 10), &bytes, &crc, &complete)) {
+            jb_raw(&j, "{\"error\":\"another download came after it\"}");
+            json(r, 404, buf, j.n);
+            return;
+        }
+        jb_fmt(&j, "{\"id\":%s,\"bytes\":%lu,\"crc\":\"%08lX\",\"complete\":%s}", arg, (unsigned long)bytes,
+               (unsigned long)crc, complete ? "true" : "false");
+        json(r, 200, buf, j.n);
     } else if ((get || put) && !strcmp(q->path, "/api/v1/ramdisk")) {
         char fmt[8] = "";
         web_query(q->query, "format", fmt, sizeof(fmt));

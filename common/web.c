@@ -44,6 +44,7 @@ static int s_conn = -1;
 static uint32_t s_gen, s_read;
 static int (*s_readfn)(void *buf, uint32_t n);
 static void (*s_done)(void);
+static uint32_t s_id, s_crc, s_len;     // the last stream: its number (X-Stream), the CRC32 of what was read
 
 // the upload: bytes [u_out, u_in) of the body wait in the ring; u_owed of them were not given back to the TCP
 // window yet (tcp_recved), which happens once they are put
@@ -54,6 +55,34 @@ static uint32_t u_gen, u_len, u_done;
 static bool u_failed, u_lost;
 static int (*u_put)(const void *buf, uint32_t n);
 static void (*u_end)(bool ok, web_resp_t *resp, char *buf, size_t size);
+static uint32_t u_crc;                  // CRC32 of the bytes put
+
+// CRC32 (IEEE, as zip and the page) with a table of 16: 2 steps per byte, 64 B instead of 1 KB of RAM
+uint32_t web_crc32(uint32_t crc, const void *buf, size_t n) {
+    static const uint32_t t[16] = {
+        0x00000000, 0x1DB71064, 0x3B6E20C8, 0x26D930AC, 0x76DC4190, 0x6B6B51F4, 0x4DB26158, 0x5005713C,
+        0xEDB88320, 0xF00F9344, 0xD6D6A3E8, 0xCB61B38C, 0x9B64C2B0, 0x86D3D2D4, 0xA00AE278, 0xBDBDF21C};
+    const uint8_t *p = buf;
+    crc = ~crc;
+    while (n--) {
+        crc ^= *p++;
+        crc = (crc >> 4) ^ t[crc & 15];
+        crc = (crc >> 4) ^ t[crc & 15];
+    }
+    return ~crc;
+}
+
+bool web_stream_crc(uint32_t id, uint32_t *bytes, uint32_t *crc, bool *complete) {
+    if (!id || id != s_id) return false;
+    *bytes = s_read;
+    *crc = s_crc;
+    *complete = s_read == s_len;
+    return true;
+}
+
+uint32_t web_upload_crc(void) {
+    return u_crc;
+}
 
 static uint32_t now_ms(void) {
     return to_ms_since_boot(get_absolute_time());
@@ -337,6 +366,7 @@ static void serve(conn_t *c) {
         u_end = resp.put_end;
         u_len = req.content_length;
         u_done = 0;
+        u_crc = 0;
         u_failed = false;
         cyw43_arch_lwip_begin();
         if (c->pcb && c->gen == u_gen && c->st == C_HEAD) {
@@ -352,9 +382,12 @@ static void serve(conn_t *c) {
 
 // the answer: headers and body (or stream) queued for send_more
 static void answer(conn_t *c, web_resp_t resp) {
-    static char disp[128];
+    static char disp[160];
+    uint32_t id = resp.read ? s_id + 1 : 0;
+    int d = 0;
     disp[0] = 0;
-    if (resp.filename) snprintf(disp, sizeof(disp), "Content-Disposition: attachment; filename=\"%s\"\r\n", resp.filename);
+    if (resp.filename) d = snprintf(disp, sizeof(disp), "Content-Disposition: attachment; filename=\"%s\"\r\n", resp.filename);
+    if (id) snprintf(disp + d, sizeof(disp) - (size_t)d, "X-Stream: %lu\r\n", (unsigned long)id);
     int n = snprintf(c->hdr, sizeof(c->hdr),
                      "HTTP/1.0 %d %s\r\nContent-Type: %s\r\nContent-Length: %u\r\n%s%sCache-Control: %s\r\n"
                      "Connection: close\r\n\r\n",
@@ -369,6 +402,9 @@ static void answer(conn_t *c, web_resp_t resp) {
             s_conn = (int)(c - conns);
             s_gen = c->gen;
             s_read = 0;
+            s_id = id;
+            s_crc = 0;
+            s_len = (uint32_t)resp.len;
             s_readfn = resp.read;
             s_done = resp.done;
             streaming = true;
@@ -405,7 +441,10 @@ static void upload_poll(void) {
         if (n > 2048) n = 2048;                                 // a little at a time: the emulated disks share the card
         uint32_t want = u_done < u_len ? u_len - u_done : 0;    // more than Content-Length is dropped
         uint32_t k = n < want ? n : want;
-        if (k && !u_failed && u_put(u_ring + i, k) < 0) u_failed = true;
+        if (k && !u_failed) {
+            u_crc = web_crc32(u_crc, u_ring + i, k);
+            if (u_put(u_ring + i, k) < 0) u_failed = true;
+        }
         u_out += n;
         u_done += k;
         cyw43_arch_lwip_begin();
@@ -450,6 +489,7 @@ static void stream_poll(void) {
         cyw43_arch_lwip_end();
         return;
     }
+    s_crc = web_crc32(s_crc, s_buf + s_read % WEB_STREAM_BUF, (uint32_t)r);
     s_read += (uint32_t)r;
 }
 

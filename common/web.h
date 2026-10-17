@@ -61,3 +61,10 @@ uint16_t web_port(void);                                // 0 = off
 bool web_streaming(void);                               // a stream (download) is running
 bool web_uploading(void);                               // an upload is running
 bool web_query(const char *query, const char *key, char *out, size_t size);   // a decoded parameter
+
+// A check of the whole transfer (2026-10-17): the CRC32 (as zip) of the body bytes the DPI sent or took. A stream
+// has the header X-Stream: <id>; afterwards web_stream_crc(id) gives what was sent, the page compares it with what
+// came. An upload: web_upload_crc() in put_end is the CRC32 of the bytes given to put, for the answer.
+uint32_t web_crc32(uint32_t crc, const void *buf, size_t n);  // crc = 0 at the start
+bool web_stream_crc(uint32_t id, uint32_t *bytes, uint32_t *crc, bool *complete);    // false: another stream
+uint32_t web_upload_crc(void);

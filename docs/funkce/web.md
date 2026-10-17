@@ -45,6 +45,7 @@ zařízení), Minnow Server (celá aplikace v čistém HTML/CSS/JS do 40 KB).
 | `DELETE /api/v1/file?path=/X` | smazání souboru nebo prázdné složky (409 = složka není prázdná nebo soubor otevřený kartou) |
 | `POST /api/v1/rename?from=/X&to=/Y` | přejmenování nebo přesun souboru či složky (409 = cíl existuje nebo je otevřený) |
 | `POST /api/v1/mkdir?path=/X` | nová složka (409 = existuje) |
+| `GET /api/v1/xfer?id=N` | CRC32 a počet bajtů, které poslal stream N (hlavička `X-Stream` u stažení souboru a RAM disku) |
 | `GET /api/v1/ramdisk[?format=bin]` | obsah emulovaného RAM disku jako Intel HEX (nebo binárně), jak ho vidí Z80 ([ramdisk_hex.md](ramdisk_hex.md)) |
 | `PUT /api/v1/ramdisk[?format=bin]` | soubor do emulovaného RAM disku: HEX jen svoje bajty na svoje adresy, BIN od 000000 |
 | `GET /api/v1/file?path=/X/Y` | stažení souboru (`Content-Disposition: attachment`); 409 = má ho otevřený emulovaná karta, 503 = karta je v PC nebo běží jiné stažení |
@@ -53,6 +54,24 @@ zařízení), Minnow Server (celá aplikace v čistém HTML/CSS/JS do 40 KB).
 Bloky `view` vznikají z `sh_head` a `sh_line` (`common/shell.c`, `shell_capture`): `[{"name","info","s","lines":
 [{"l","v","s"}]}]`, `s` 1 = v pořádku (konzole zeleně), 2 = problém (červeně). Výstup přes obyčejný `printf` se do
 JSON nedostane, proto výpisy používají `sh_line` (pravidlo v `docs/funkce/konzole.md`).
+
+## Kontrola celého přenosu (CRC32, 2026-10-17)
+
+Jednotlivé vrstvy mají vlastní kontroly:
+- Wi-Fi: CRC32 rámce a MIC u WPA2.
+- TCP: součet, číslování a opakování.
+- Intel HEX: součet na řádku.
+- SD karta: CRC7 příkazů a CRC16 každého bloku v režimu SPI (`SD_CRC_ENABLED`).
+
+Navíc se kontroluje celý soubor mezi prohlížečem a DPI:
+- **Stažení:** DPI počítá CRC32 bajtů, které čte do streamu (`web_crc32` v `common/web.c`, tabulka po 4 bitech,
+  64 B RAM). Odpověď má hlavičku `X-Stream: N`. Stránka počítá CRC32 toho, co přišlo, a pak se zeptá
+  `/api/v1/xfer?id=N`. Při neshodě soubor neuloží a ohlásí to červeně, při shodě je v hlášce „CRC32 … ok“.
+- **Nahrání:** DPI počítá CRC32 bajtů předaných k zápisu a vrátí ho v odpovědi (`"crc"`). Stránka ho porovná
+  s CRC32 souboru u sebe. Neshoda znamená nahrát znovu.
+
+Ověřeno: záloha ZRD-1V 10 MB (`755356FD`, stejné jako soubor v PC spočítaný v Pythonu), `DPI.INI`, náhodný
+soubor 300 KB nahraný a zpět, podvržené špatné CRC stránka odmítla.
 
 ## Bezpečnost
 

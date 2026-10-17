@@ -90,6 +90,7 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
   JS stránky zkoušet před předáním: headless Chrome s `--remote-debugging-port` a `tools/web_eval.mjs` (chyba
   `const url` zastínila parametr a Download HEX hned spadl; Martin ji našel první). Výsledek úloh RAM disku:
   `last job` zeleně/červeně, toast po doběhnutí (červený zůstane), `LOG.TXT`; mezisoubor v `/ZRMD` zůstává.
+  CRC32 celého přenosu webem (`web_crc32`, `X-Stream`, `/api/v1/xfer`, `"crc"` v odpovědi nahrání).
 - **Screenshoty webu** pro README jsou v `docs/img/` (`web_*`). Headless Chrome dává ostré PNG
   (`chrome --headless=new --window-size=1440,900 --virtual-time-budget=6000 --screenshot=... http://IP/#files`,
   `--force-device-scale-factor=2` pro detail). Název Wi-Fi na obrázku vadit nevadí (Martin 2026-10-17, síť není

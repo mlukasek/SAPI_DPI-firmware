@@ -509,9 +509,9 @@ static void web_put_end(bool ok, web_resp_t *r, char *buf, size_t size) {
     uint32_t ms = to_ms_since_boot(get_absolute_time()) - t0;
     int n;
     if (ok && p.bytes) {
-        n = snprintf(buf, size, "{\"ok\":true,\"bytes\":%lu,\"records\":%lu,\"from\":\"%06lX\",\"to\":\"%06lX\",\"ms\":%lu}",
-                     (unsigned long)p.bytes, (unsigned long)p.records, (unsigned long)p.lo, (unsigned long)(p.hi - 1),
-                     (unsigned long)ms);
+        n = snprintf(buf, size, "{\"ok\":true,\"bytes\":%lu,\"records\":%lu,\"from\":\"%06lX\",\"to\":\"%06lX\",\"ms\":%lu,"
+                     "\"crc\":\"%08lX\"}", (unsigned long)p.bytes, (unsigned long)p.records, (unsigned long)p.lo,
+                     (unsigned long)(p.hi - 1), (unsigned long)ms, (unsigned long)web_upload_crc());
         r->status = 200;
     } else {
         n = snprintf(buf, size, "{\"error\":\"%s\"}", ok ? "no data in the file" : p.err[0] ? p.err : "failed");

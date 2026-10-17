@@ -37,7 +37,8 @@ se všechno zapíše na SD (`ramdisk_flush`).
 - **Upload** nahraje soubor z PC: `.hex` jako Intel HEX, jinak binárně. Před nahráním se zeptá.
 
 **API:** `GET /api/v1/ramdisk[?format=bin]`, `PUT /api/v1/ramdisk[?format=bin]` (tělo = soubor, potřebuje
-Content-Length). Odpověď je `{"ok":true,"bytes":…,"records":…,"from":"000000","to":"3FFFFF","ms":…}`, chyba
+Content-Length). Odpověď je `{"ok":true,"bytes":…,"records":…,"from":"000000","to":"3FFFFF","ms":…,"crc":…}`
+(CRC32 přijatého souboru, stránka ho porovná se svým, [web.md](web.md)), chyba
 `{"error":"line 2: wrong checksum"}`.
 
 **Konzole** (soubory na SD kartě; `.hex` = Intel HEX, jinak binárně), když emulace sedí na portu fyzické karty

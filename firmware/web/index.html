@@ -1108,6 +1108,19 @@ function xferBox(name, cancel) {
   return { bar, info, end() { item.remove(); if (!xf.children.length) xf.remove(); } };
 }
 
+// CRC32 as zip and the DPI (web_crc32): the whole transfer is checked, not only each packet
+let crcTable = null;
+function crc32(crc, bytes) {
+  if (!crcTable) {
+    crcTable = new Uint32Array(256);
+    for (let i = 0; i < 256; i++) { let c = i; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; crcTable[i] = c >>> 0; }
+  }
+  crc = ~crc;
+  for (let i = 0; i < bytes.length; i++) crc = crcTable[(crc ^ bytes[i]) & 255] ^ (crc >>> 8);
+  return ~crc >>> 0;
+}
+const hex8 = n => (n >>> 0).toString(16).toUpperCase().padStart(8, '0');
+
 // an upload: XMLHttpRequest, as fetch does not tell how much of the body went out; true = done
 // url: another address than a file on the SD card (the RAM disk), the answer says what was written
 function upload(file, path, overwrite, url) {
@@ -1128,8 +1141,14 @@ function upload(file, path, overwrite, url) {
       let j = {};
       try { j = JSON.parse(x.responseText); } catch (e) {}
       const s = ((performance.now() - t0) / 1000).toFixed(1) + ' s';
-      if (x.status === 200 && j.from) end(true, size(j.bytes) + ' at ' + j.from + '–' + j.to + ' in ' + s);
-      else if (x.status === 200) end(true, size(file.size) + ' in ' + s);
+      let check = '';
+      if (x.status === 200 && j.crc) {                          // what the DPI took against the file here
+        const mine = hex8(crc32(0, new Uint8Array(await file.arrayBuffer())));
+        if (mine !== j.crc) { end(false, 'CRC32 differs: the file ' + mine + ', the DPI took ' + j.crc + '. Upload it again.'); return; }
+        check = ' · CRC32 ' + mine + ' ok';
+      }
+      if (x.status === 200 && j.from) end(true, size(j.bytes) + ' at ' + j.from + '–' + j.to + ' in ' + s + check);
+      else if (x.status === 200) end(true, size(file.size) + ' in ' + s + check);
       else end(false, j.error || x.responseText.trim() || 'HTTP ' + x.status);
     };
     x.onerror = () => end(false, 'the connection broke');
@@ -1149,11 +1168,12 @@ async function download(path, name, total, url) {
     const cd = /filename="([^"]+)"/.exec(r.headers.get('Content-Disposition') || '');
     if (url && cd) name = cd[1];
     const rd = r.body.getReader(), chunks = [];
-    let got = 0, shown = 0;
+    let got = 0, shown = 0, crc = 0;
     for (;;) {
       const { done, value } = await rd.read();
       if (done) break;
       chunks.push(value);
+      crc = crc32(crc, value);
       got += value.length;
       const now = performance.now();
       if (now - shown > 150 || got === total) {
@@ -1163,13 +1183,21 @@ async function download(path, name, total, url) {
       }
     }
     if (got !== total) throw new Error('only ' + size(got) + ' of ' + size(total) + ' came');
+    let check = '';
+    const sid = r.headers.get('X-Stream');                     // what the DPI sent against what came
+    if (sid) {
+      const x = await getJSON('/api/v1/xfer?id=' + sid).catch(() => null);
+      if (!x) check = ' · CRC32 not checked';
+      else if (x.bytes !== got || x.crc !== hex8(crc)) throw new Error('CRC32 differs: came ' + hex8(crc) + ', the DPI sent ' + x.crc + '. Not saved, download it again.');
+      else check = ' · CRC32 ' + x.crc + ' ok';
+    }
     const blobUrl = URL.createObjectURL(new Blob(chunks, { type: 'application/octet-stream' }));
     const a = h('a', { href: blobUrl, download: name });
     document.body.append(a);
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
-    toast(name + ': ' + size(got) + ' in ' + ((performance.now() - t0) / 1000).toFixed(1) + ' s', 'ok');
+    toast(name + ': ' + size(got) + ' in ' + ((performance.now() - t0) / 1000).toFixed(1) + ' s' + check, 'ok');
   } catch (e) {
     toast(name + ': ' + (e.name === 'AbortError' ? 'cancelled' : e.message), e.name === 'AbortError' ? '' : 'bad');
   }
