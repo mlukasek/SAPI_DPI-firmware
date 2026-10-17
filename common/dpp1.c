@@ -67,8 +67,6 @@ bool dpp1_init(void) {
         config_problem("DPI.INI [" SECTION "] type=%s: only DPP-1 here, card off", v);
         return false;
     }
-    if (config_get(SECTION, "enable", v, sizeof(v)) && (v[0] == '0' || !strcasecmp(v, "no") || !strcasecmp(v, "off")))
-        return false;
     if (config_get(SECTION, "base", v, sizeof(v))) {
         if (config_num(v, 0x38, &n) && (n & 7) == 0) base = (uint8_t)n;
         else config_problem("DPI.INI [" SECTION "] base=%s: 00h-38h in steps of 8 (switch S1), 28h kept", v);

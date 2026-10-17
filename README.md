@@ -63,6 +63,8 @@ beze změny. Propojky JP1/JP2 na DPI-1L zůstávají v poloze BM (software SAPI 
 | RTC-1 | A0h–AFh | týdenní hodiny (8255 nad čítačem dvousekund), 2× 8253, watchdog na /RTL; čas z NTP | [docs/karty/rtc1.md](docs/karty/rtc1.md) |
 | DSP-1 | 48h–4Ch | dva sériové kanály 8251 (USB nebo telnet / TCP), XMODEM programy J. Bíby | [docs/karty/dsp1.md](docs/karty/dsp1.md) |
 
+Kartu jde vypnout, aniž by se mazala z `DPI.INI` (`enable=0`, na webu tlačítko Turn off, v konzoli `card off`):
+nespustí se a nezabere porty, v rámu na webu je zašedlá a stejně snadno se se všemi parametry zapne zpátky.
 Porty jdou v `DPI.INI` přesunout, když v rámu sedí skutečná karta stejného typu. Fyzické karty se zapíšou do
 `[bench]` a DPI pak žádnou kartu nepustí na port, kde by s nimi kolidovala při čtení (dvě karty na datové sběrnici).
 
@@ -240,7 +242,8 @@ přehled. Výzva `DPI>` je běžný režim, po `expert` je `DPI#` a přibudou v�
 | Příkaz | Co dělá |
 |---|---|
 | `status` | přehled: SAPI, čas, Wi-Fi, SD karta, karty |
-| `cards`, `ports` | emulované karty a jejich stav; mapa portů, i fyzické karty z `[bench]` |
+| `cards`, `ports` | emulované karty a jejich stav (i vypnuté); mapa portů, i fyzické karty z `[bench]` |
+| `card on\|off <karta>` | vypnout nebo zapnout emulovanou kartu, nastavení zůstane (`enable=` v `DPI.INI`) |
 | `bench [add\|remove]` | fyzické karty v rámu: seznam, přidat (`bench add MPH-1V 50-57`, `bench add CGA-1V`), odebrat |
 | `disk [list\|mount\|eject\|flush]` | disky PMD32-SD a diskety RPD-1: `disk mount pmd A CPM.PMD`, `disk eject rpd B` |
 | `tape [load\|new\|eject\|rewind\|wp]` | kazeta DSM-1 |

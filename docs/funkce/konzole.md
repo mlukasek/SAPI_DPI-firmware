@@ -74,6 +74,7 @@ color=0
 | `sd` | `pc`, `sapi`; expert `spi`, `reinit`, `test`, `probe`, `stress` | SD karta ([sd.md](sd.md)) |
 | `config` | `file`, `log` | konfigurace, `DPI.INI`, `LOG.TXT` |
 | `sapi` | `reset` | běží SAPI, reset přes /RTL |
+| `card` | `on <karta>`, `off <karta>` | vypnout nebo zapnout emulovanou kartu (`enable=` v její sekci `DPI.INI`, nastavení zůstane), platí po `dpi restart` |
 | `lines` | | kdo je na které lince: DSM-1, DSP-1 (TCP port, adresa klienta, jak dlouho, USB COM port, DCD) a konzole (USB, telnet) |
 | `dpi` | `restart` | verze, doba běhu, takt, napájení VSYS (teď a rozsah od startu, `common/vsys.c`), po `expert` nejhlubší místo zásobníků obou jader (`common/stackmon.c`); restart jen DPI (soubory se nejdřív zapíšou, SAPI běží dál, COM porty na chvíli zmizí; emulované karty se snaží vrátit ve stavu, v jakém je SAPI nechalo, `common/warm.c`; jistý je reset SAPI) |
 | `repo` (expert) | `<cmd> [hex \| "text" …]`, `dir`, `list`, `get`, `put`, `big`, `in`, `out`, `fixture` | Repository API jako ze Z80 |

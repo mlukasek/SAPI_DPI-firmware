@@ -177,6 +177,11 @@ table.files tr:hover td { background: var(--panel2); }
 .pnl svg { display: block; flex: none; }
 .pnl .badge { writing-mode: vertical-rl; transform: rotate(180deg); background: #3d434a; color: #f2f4f6; border-radius: 3px;
               font: 600 10px/1 var(--mono); padding: 7px 3px; white-space: nowrap; }
+.card.offcard { opacity: .6; }
+.pnl.off { cursor: pointer; opacity: .42; filter: grayscale(1); position: relative; }
+.pnl.off:hover { opacity: .7; }
+.pnl.off::after { content: "OFF"; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) rotate(-90deg);
+                  font: 700 13px var(--mono); color: #fff; background: #3d434a; padding: 3px 8px; border-radius: 4px; }
 .pnl.emu { cursor: pointer; box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent2) 60%, transparent); }
 .pnl.emu .badge { background: var(--accent2); }
 .pnl.emu:hover { transform: translateY(-3px); }
@@ -576,6 +581,7 @@ function pageOverview(root) {
   const tiles = h('div', { class: 'grid' }), rack = h('div', { class: 'rack' });
   root.append(h('h2', {}, 'At a glance'), tiles, h('h2', {}, 'The rack'), rack,
     h('div', { class: 'legend' }, h('span', {}, h('i', { style: 'background:var(--accent2)' }), 'emulated by the DPI'),
+      h('span', {}, h('i', { style: 'background:#8a9097' }), 'emulated, turned off'),
       h('span', {}, h('i', { style: 'background:#3d434a' }), 'physical card (Rack)'),
       h('span', {}, 'click an emulated card for its details; the numbers are the I/O ports')));
   let bench = [];
@@ -671,9 +677,16 @@ function rackPanels(bench) {
   for (const c of phys) right.push(panel('phys', c.name, c.port, c.label, c.name + ' · physical · ' + c.v));
   const repo = S.cards.find(c => c.name === 'Repository');
   right.push(panel('dpi', 'DPI-1L', repo ? repo.port : 0xB0, repo ? hex2(repo.port) + 'h' : '', 'DPI-1L · this card'));
-  for (const c of S.cards.filter(c => c !== repo).sort((a, b) => a.port - b.port))
-    right.push(panel('emu', c.name, c.port, hex2(c.port) + 'h', c.name + ' · emulated by the DPI · ' + hex2(c.port) + 'h',
+  const shown = { 'card.zrd': 'RAM disk', 'card.rtc': 'RTC 72421' };          // as the cards that run are named
+  const emu = S.cards.filter(c => c !== repo).map(c => ({ ...c, on: true }))
+    .concat((S.off || []).map(c => ({ name: shown[c.section] || c.name, type: c.name, port: c.port, on: false })))
+    .sort((a, b) => a.port - b.port);
+  for (const c of emu) {
+    if (c.on) right.push(panel('emu', c.name, c.port, hex2(c.port) + 'h', c.name + ' · emulated by the DPI · ' + hex2(c.port) + 'h',
       () => { location.hash = 'cards/' + encodeURIComponent(c.name); }));
+    else right.push(panel('off', c.name, c.port, hex2(c.port) + 'h', c.type + ' · off (DPI.INI enable=0) · click to turn it on',
+      () => cardSwitch(c.type, true)));
+  }
   return h('div', { class: 'rack-in' }, right.reverse());
 }
 
@@ -690,6 +703,21 @@ function sdTile(tile) {
 // Not "Eject" in Windows: it holds the whole USB device of the DPI, the COM ports too, until the cable is plugged in
 // again (problem code 47; a new connection from the DPI does not help, tried 2026-10-17)
 const lendSD = () => confirmDo('Lend the SD card to the PC', 'The card becomes a USB disk of the PC (a USB cable to the PC is needed). The emulated disks of SAPI are away until it comes back: "Take the card back" on the page SD card & USB, or sd sapi in the console. Do not use "Eject" or "Safely remove" in Windows: Windows then switches off the whole USB of the DPI, the COM ports too, until the cable is plugged in again.', 'Lend', 'sd pc');
+
+// a card on or off: enable= in its section of DPI.INI, used at the next start of the DPI
+async function cardSwitch(name, on) {
+  const how = await dialog((on ? 'Turn on ' : 'Turn off ') + name, h('div', {},
+    h('p', {}, on ? name + ' comes back with all its settings in DPI.INI.'
+                  : name + ' stops answering SAPI; its settings stay in DPI.INI (enable=0), and Turn on brings it back.'),
+    h('p', { class: 'sub' }, 'It applies when the DPI starts again. The other cards try to keep their state over the restart; a reset of SAPI is the sure way.')),
+    [{ label: 'Cancel', value: 0 }, { label: 'Only write DPI.INI', value: 1 },
+     { label: (on ? 'Turn on' : 'Turn off') + ' and restart', value: 2, cls: on ? 'primary' : 'danger' }]);
+  if (!how) return;
+  const t = (await cmd('card ' + (on ? 'on ' : 'off ') + name, { quiet: true })).trim();
+  if (!/enable=/.test(t)) { toast(t, 'bad'); return; }
+  if (how === 2) { cmd('dpi restart', { quiet: true }).catch(() => {}); toast('restarting the DPI …'); }
+  else toast(t, 'ok');
+}
 
 async function restartDPI() {
   const yes = await dialog('Restart the DPI', h('p', {}, 'The DPI writes its files to the SD card and starts again. SAPI keeps running; the emulated cards are away for a few seconds and try to come back as SAPI left them, so CP/M at its prompt usually goes on. An operation in progress is lost; Reset SAPI afterwards is the sure way.'),
@@ -713,7 +741,22 @@ function pageCards(root) {
     lines.innerHTML = '';
     l.forEach(b => lines.append(blockCard(b)));
     box.innerHTML = '';
-    for (const b of v) box.append(blockCard(b, { id: 'card-' + b.name, chip: b.name === 'Repository' ? '' : 'emu' }));
+    const done = new Set();
+    for (const b of v) {
+      if (b.name === 'Off') continue;                       // below, with buttons
+      const can = !/^(Repository|PMD32-SD|Tape)$/i.test(b.name) && !done.has(b.name);
+      done.add(b.name);
+      box.append(blockCard(b, { id: 'card-' + b.name, chip: b.name === 'Repository' ? '' : 'emu',
+        after: can ? h('div', { class: 'row', style: 'margin-top:10px;justify-content:flex-end' },
+          h('button', { class: 'btn sm', onclick: () => cardSwitch(b.name, false) }, 'Turn off')) : null }));
+    }
+    for (const c of (S && S.off) || []) {
+      box.append(h('section', { class: 'card offcard' },
+        h('header', {}, h('h3', {}, c.name), h('span', { class: 'chip' }, hex2(c.port) + 'h, off')),
+        h('p', { class: 'sub' }, 'Turned off in DPI.INI [' + c.section + '] with enable=0; its settings are kept.'),
+        h('div', { class: 'row', style: 'margin-top:10px;justify-content:flex-end' },
+          h('button', { class: 'btn sm primary', onclick: () => cardSwitch(c.name, true) }, 'Turn on'))));
+    }
     if (first && want) {
       first = false;
       const el = [...box.children].find(c => c.id === 'card-' + want) || [...box.children].find(c => c.id.startsWith('card-' + want.split(' ')[0]))

@@ -6,6 +6,8 @@
 //   [card.dsm]  DSM-1 or DSM-1V serial card (common/dsm1.c), the PC side on the second USB serial port
 //   [card.zrd]  ZRD-1V or ZRMD-1 RAM disk (common/ramdisk.c), a 4 MB image on the SD card with a cache
 // The Z80 side of every card runs on core 1 (devio), files and protocols on core 0 (cards_poll).
+// enable=0 in a card's section turns it off with all its keys kept (2026-10-17): it is not started, takes no
+// port, and the web shows it greyed; 'card on|off <card>' writes the key, the next start of the DPI uses it.
 
 #pragma once
 
@@ -14,6 +16,13 @@
 #include "dpi_lock.h"
 
 void cards_init(void);                  // after config_load and devio_init, before devio_start
+// The cards turned off with enable=0: i < cards_off(); name from type=, port from base= (or the default).
+int cards_off(void);
+const char *cards_off_name(int i);
+uint8_t cards_off_port(int i);
+const char *cards_off_section(int i);
+// 'card on|off <card>': the card by its name (DSM-1, dsm, card.dsm, RAM disk, zrd ...); NULL = done, else why not
+const char *cards_enable(const char *which, bool on, const char **section);
 void cards_bench(void);                 // DPI.INI [bench]: ports of the physical cards (before anything maps ports)
 void cards_port_check(const char *name);    // after a devio_card(name) and its devio_map: log, off on a collision
 void cards_poll(void);                  // main loop

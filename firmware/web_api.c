@@ -41,6 +41,7 @@
 #include "commands.h"
 #include "repo.h"
 #include "web_api.h"
+#include "cards.h"
 #include "vsys.h"
 #include "pmd32.h"
 #include "rpd1.h"
@@ -153,7 +154,15 @@ static void status(jb_t *j) {
         if (i) jb_raw(j, ",");
         jb_str(j, config_problem_text(i));
     }
-    jb_fmt(j, "],\"problems_n\":%d,\"cards\":[", config_problems());
+    jb_fmt(j, "],\"problems_n\":%d,\"off\":[", config_problems());
+    for (int i = 0; i < cards_off(); i++) {                          // turned off with enable=0
+        jb_raw(j, i ? ",{" : "{");
+        jb_kv(j, "name", cards_off_name(i));
+        jb_raw(j, ",");
+        jb_kv(j, "section", cards_off_section(i));
+        jb_fmt(j, ",\"port\":%u}", cards_off_port(i));
+    }
+    jb_raw(j, "],\"cards\":[");
     const char *name[24];
     uint8_t first[24];
     int n = devio_cards(name, first, 24);

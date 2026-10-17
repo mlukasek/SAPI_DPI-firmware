@@ -632,8 +632,31 @@ static void c_cards(int argc, char **argv, char *raw) {
         sh_head("Repository", "%02Xh-%02Xh", dpi_config.repo_port, dpi_config.repo_port + 1);
         sh_line("for SAPI", "files on the SD card, time, Wi-Fi, TCP and DNS, NET (DPI.COM, games)");
     }
+    if (cards_off()) {
+        sh_head("Off", "in DPI.INI with enable=0 ('card on <card>', then 'dpi restart')");
+        for (int i = 0; i < cards_off(); i++) {
+            char k[20];
+            snprintf(k, sizeof(k), "%s", cards_off_name(i));
+            sh_line(k, "%02Xh, [%s]", cards_off_port(i), cards_off_section(i));
+        }
+    }
     sh_hint("'bench' shows the physical cards in the rack%s", sh_detail() ? "" : ", 'expert' adds registers and counters");
 }
+
+// card on|off <card>: enable=1|0 in its section of DPI.INI, used at the next start
+static void card_switch(bool on, char *raw) {
+    while (*raw == ' ') raw++;
+    if (!*raw) {
+        printf("usage: card %s <card>   (DPP-1, IDE-1, DSM-1, zrd, rtc, RPD-1, RTC-1, DSP-1)\n", on ? "on" : "off");
+        return;
+    }
+    const char *section = "";
+    const char *why = cards_enable(raw, on, &section);
+    if (why) printf("%s\n", why);
+    else printf("[%s] enable=%d in DPI.INI: 'dpi restart' turns the card %s\n", section, on ? 1 : 0, on ? "on" : "off");
+}
+static void c_card_on(int argc, char **argv, char *raw) { (void)argc, (void)argv; card_switch(true, raw); }
+static void c_card_off(int argc, char **argv, char *raw) { (void)argc, (void)argv; card_switch(false, raw); }
 
 // bench: the physical cards in the rack (DPI.INI [bench]), applied by 'dpi restart'
 static void c_bench(int argc, char **argv, char *raw) { UNUSED; cards_bench_print(); }
@@ -1005,6 +1028,8 @@ static void c_zrdput(int argc, char **argv, char *raw) { (void)raw; zrdhw("zrdpu
 static const sh_cmd_t cmds[] = {
     {"status", NULL, "overview: SAPI, time, Wi-Fi, SD card, cards", U, c_status, NULL},
     {"cards", NULL, "the emulated cards and their state", U, c_cards, NULL},
+    {"card on", "<card>", "turn an emulated card on again (enable=1, after dpi restart)", U, c_card_on, "card on dsp"},
+    {"card off", "<card>", "turn an emulated card off, its keys kept (enable=0)", U, c_card_off, "card off dsp"},
     {"ports", NULL, "who answers on which port (emulated, [bench])", U, c_ports, NULL},
     {"bench", NULL, "the physical cards in the rack (DPI.INI [bench])", U, c_bench, NULL},
     {"bench add", "<name> [ports] [writes]", "a physical card (no ports: CGA-1V)", U, c_bench_add,

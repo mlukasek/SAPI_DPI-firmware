@@ -116,7 +116,6 @@ bool ide1_init(void) {
         config_problem("DPI.INI [" SECTION "] type=%s: only IDE-1 here, card off", v);
         return false;
     }
-    if (config_get(SECTION, "enable", v, sizeof(v)) && !yes(v) && v[0]) return false;
     if (config_get(SECTION, "ide_base", v, sizeof(v))) {
         if (config_num(v, 0xFC, &n) && (n & 3) == 0) ide_base = (uint8_t)n;
         else config_problem("DPI.INI [" SECTION "] ide_base=%s: a multiple of 4, 58h kept", v);

@@ -69,6 +69,10 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
   půjčení hned skončí); restart DPI ani nové připojení z DPI nepomůže, jen kabel. Web, `DPI.COM` i dokumentace
   teď říkají vracet tlačítkem / `sd sapi`. Pojistka: vrácení do 3 s po zápisu z PC odpoví busy. `DPI.COM` nově
   přeložený (z88dk), poslaný XMODEMem na A: (`dpi.com` je v `.gitignore`).
+- **2026-10-17, vypínání karet:** `enable=0` v sekci karty kontroluje jedno místo (`common/cards.c`, tabulka
+  `card_list`: jméno, sekce, zkratka, klíč a výchozí port); vypnutá karta se nespustí, `cards_off*()` ji dají webu
+  (`status` → `off`) a `cards`. `card on|off` zapíše `enable=1|0` (SETCONFIG). Web: zašedlý panel v rámu, tlačítka
+  na Cards, dialog s restartem DPI. Náhled stránky bez hesla: scratchpad `mock.py` (falešné API).
 - **Screenshoty webu** pro README jsou v `docs/img/` (`web_*`). Headless Chrome dává ostré PNG
   (`chrome --headless=new --window-size=1440,900 --virtual-time-budget=6000 --screenshot=... http://IP/#files`,
   `--force-device-scale-factor=2` pro detail). **Na obrázku nesmí být název Wi-Fi** (dlaždice Wi-Fi na Overview,

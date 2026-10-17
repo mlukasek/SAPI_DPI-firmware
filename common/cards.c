@@ -26,6 +26,7 @@
 #include "zrdhw.h"
 #include "devio.h"
 #include "cards.h"
+#include "repo_fs.h"
 
 #define PMD_SECTION "pmd32"
 
@@ -318,23 +319,95 @@ void cards_port_check(const char *name) {
 }
 
 // one card: its ports are checked as it maps them
-static void card(const char *name, bool (*init)(void)) {
-    devio_card(name);
-    init();
-    cards_port_check(name);
+// the emulated cards: the name for messages, the section of DPI.INI, a short name for 'card on|off', where the
+// port of a card that is off comes from (its key, or the default)
+static const struct {
+    const char *name, *section, *alias, *base_key;
+    uint8_t base;
+    bool (*init)(void);
+} card_list[] = {
+    {"DPP-1", "card.dpp", "dpp", "base", 0x28, dpp1_init},
+    {"IDE-1", "card.ide", "ide", "ide_base", 0x58, ide1_init},
+    {"DSM-1", "card.dsm", "dsm", "base", 0x10, dsm1_init},
+    {"RAM disk", "card.zrd", "zrd", "base", 0x60, ramdisk_init},
+    {"RTC 72421", "card.rtc", "rtc", "base", 0x70, rtc72421_init},
+    {"RPD-1", "card.rpd", "rpd", NULL, 0x20, rpd1_init},
+    {"RTC-1", "card.rtc1", "rtc1", "base", 0xA0, rtc1_init},
+    {"DSP-1", "card.dsp", "dsp", NULL, 0x48, dsp1_init},
+};
+#define CARDS (sizeof(card_list) / sizeof(card_list[0]))
+
+static struct {
+    char name[16];
+    uint8_t port;
+    const char *section;
+} off[CARDS];
+static int n_off;
+
+static bool turned_off(const char *section) {
+    char v[8];
+    return config_get(section, "enable", v, sizeof(v)) &&
+           (v[0] == '0' || !strcasecmp(v, "no") || !strcasecmp(v, "off") || !strcasecmp(v, "false"));
+}
+
+static void card(int i) {
+    static char v[24];
+    if (!config_get(card_list[i].section, "type", v, sizeof(v)) || !v[0]) return;     // not configured
+    if (turned_off(card_list[i].section)) {
+        uint32_t n = card_list[i].base;
+        static char b[8];
+        if (card_list[i].base_key && config_get(card_list[i].section, card_list[i].base_key, b, sizeof(b))) {
+            if (!config_num(b, 0xFF, &n)) n = card_list[i].base;
+        }
+        snprintf(off[n_off].name, sizeof(off[0].name), "%s", v);
+        off[n_off].port = (uint8_t)n;
+        off[n_off].section = card_list[i].section;
+        n_off++;
+        config_log("%s %02Xh: off (DPI.INI [%s] enable=0)", v, (unsigned)n, card_list[i].section);
+        return;
+    }
+    devio_card(card_list[i].name);
+    card_list[i].init();
+    cards_port_check(card_list[i].name);
 }
 
 void cards_init(void) {
     cards_bench();
-    card("DPP-1", dpp1_init);
-    card("IDE-1", ide1_init);
-    card("DSM-1", dsm1_init);
-    card("RAM disk", ramdisk_init);
-    card("RTC 72421", rtc72421_init);
-    card("RPD-1", rpd1_init);
-    card("RTC-1", rtc1_init);
-    card("DSP-1", dsp1_init);
+    for (size_t i = 0; i < CARDS; i++) card((int)i);
     zrdhw_init();               // the real RAM disk as bus master (not a card of ours)
+}
+
+int cards_off(void) {
+    return n_off;
+}
+
+const char *cards_off_name(int i) {
+    return i >= 0 && i < n_off ? off[i].name : "";
+}
+
+uint8_t cards_off_port(int i) {
+    return i >= 0 && i < n_off ? off[i].port : 0;
+}
+
+const char *cards_off_section(int i) {
+    return i >= 0 && i < n_off ? off[i].section : "";
+}
+
+const char *cards_enable(const char *which, bool on, const char **section) {
+    for (size_t i = 0; i < CARDS; i++) {
+        static char type[24];
+        bool has = config_get(card_list[i].section, "type", type, sizeof(type)) && type[0];
+        if (strcasecmp(which, card_list[i].name) && strcasecmp(which, card_list[i].section) &&
+            strcasecmp(which, card_list[i].alias) && !(has && !strcasecmp(which, type))) {
+            continue;
+        }
+        if (section) *section = card_list[i].section;
+        if (!has) return "this card is not in DPI.INI (no type=)";
+        // enable=1 is the default: written as 1 so that the line stays where the user sees it
+        if (repo_config_set(card_list[i].section, "enable", on ? "1" : "0")) return "DPI.INI could not be written";
+        return NULL;
+    }
+    return "no such card: DPP-1, IDE-1, DSM-1, RAM disk (zrd), RTC 72421 (rtc), RPD-1, RTC-1, DSP-1";
 }
 
 void cards_poll(void) {
