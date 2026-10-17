@@ -9,7 +9,7 @@ add_library(dpi_common INTERFACE)
 if(DPI_BOARD STREQUAL "DPI1")
     set(DPI_BUS_C ${CMAKE_CURRENT_LIST_DIR}/dpi_bus_dpi1.c)
     set(DPI_SNIFFER_C ${CMAKE_CURRENT_LIST_DIR}/sniffer_dpi1.c)
-    set(DPI_SNIFFER_PIO ${CMAKE_CURRENT_LIST_DIR}/sniff1.pio)
+    set(DPI_SNIFFER_PIO ${CMAKE_CURRENT_LIST_DIR}/sniff1.pio ${CMAKE_CURRENT_LIST_DIR}/devio1.pio)
 else()
     set(DPI_BUS_C ${CMAKE_CURRENT_LIST_DIR}/dpi_bus_dpi1l.c)
     set(DPI_SNIFFER_C ${CMAKE_CURRENT_LIST_DIR}/sniffer.c)
@@ -27,8 +27,10 @@ target_sources(dpi_common INTERFACE
 )
 target_include_directories(dpi_common INTERFACE ${CMAKE_CURRENT_LIST_DIR})
 
-# pioasm: io_cycle.pio -> io_cycle.pio.h (DPI-1L), sniff1.pio -> sniff1.pio.h (DPI-1)
-pico_generate_pio_header(dpi_common ${DPI_SNIFFER_PIO})
+# pioasm: io_cycle.pio -> io_cycle.pio.h (DPI-1L); sniff1.pio, devio1.pio (DPI-1)
+foreach(pio_file ${DPI_SNIFFER_PIO})
+    pico_generate_pio_header(dpi_common ${pio_file})
+endforeach()
 
 target_link_libraries(dpi_common INTERFACE
     pico_stdlib

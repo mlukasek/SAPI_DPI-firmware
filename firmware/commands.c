@@ -1050,47 +1050,66 @@ static void c_bus_led(int argc, char **argv, char *raw) {
     if (!dpi_bus_led(on)) printf("no LED of its own on this card (or the wrong board)\n");
 }
 #if defined(DPI_BOARD_DPI1)
-// bus cycles [all]: the cycles the sniffer takes per second, by kind (all: memory cycles too, for that second)
+// bus cycles [all]: the cycles per second, by kind (all: memory cycles too, measured for 100 ms; the emulated
+// ports do not answer meanwhile)
 static void c_bus_cycles(int argc, char **argv, char *raw) {
     UNUSED;
     bool all = argc > 0 && !strcmp(argv[0], "all");
+    uint32_t ms = all ? 100 : 1000, k = 1000 / ms;
     if (all) sniffer_mode_all(true);
     sniffer_counts_t a = sniffer_counts();
-    sleep_ms(1000);
+    sleep_ms(ms);
     sniffer_counts_t b = sniffer_counts();
     if (all) sniffer_mode_all(false);
-    printf("per second: M1 %lu, memory reads %lu, writes %lu, IN %lu, OUT %lu\n", (unsigned long)(b.m1 - a.m1),
-           (unsigned long)(b.mem_r - a.mem_r), (unsigned long)(b.mem_w - a.mem_w), (unsigned long)(b.io_r - a.io_r),
-           (unsigned long)(b.io_w - a.io_w));
-    printf("lost (FIFO full) %lu, broken %lu, cut off %lu (since the start: %lu, %lu, %lu)\n",
+    printf("per second: M1 %lu, memory reads %lu, writes %lu, IN %lu, OUT %lu%s\n", (unsigned long)((b.m1 - a.m1) * k),
+           (unsigned long)((b.mem_r - a.mem_r) * k), (unsigned long)((b.mem_w - a.mem_w) * k),
+           (unsigned long)((b.io_r - a.io_r) * k), (unsigned long)((b.io_w - a.io_w) * k),
+           all ? " (100 ms, emulated ports off meanwhile)" : "");
+    printf("lost (FIFO full) %lu, broken %lu, cut off %lu, watchdog %lu (since the start: %lu, %lu, %lu, %lu)\n",
            (unsigned long)(b.lost - a.lost), (unsigned long)(b.broken - a.broken), (unsigned long)(b.cut - a.cut),
-           (unsigned long)b.lost, (unsigned long)b.broken, (unsigned long)b.cut);
+           (unsigned long)(b.watchdog - a.watchdog), (unsigned long)b.lost, (unsigned long)b.broken,
+           (unsigned long)b.cut, (unsigned long)b.watchdog);
+    if (sh_detail() && b.cut) {
+        const volatile uint32_t *pc = sniffer_cut_pcs();
+        printf("cut off at the program counter:");
+        for (int i = 0; i < 32; i++) {
+            if (pc[i]) printf(" %d:%lu", i, (unsigned long)pc[i]);
+        }
+        printf("\n");
+    }
 }
 
 // bus trace <addr> [n]: arm a trace from the next /M1 fetch at addr; bus trace: show it
 static void c_bus_trace(int argc, char **argv, char *raw) {
     UNUSED;
     if (argc > 0) {
-        int n = argc > 1 ? atoi(argv[1]) : 64;
+        bool out = !strcmp(argv[0], "out") && argc > 1;
+        int n = argc > (out ? 2 : 1) ? atoi(argv[out ? 2 : 1]) : 64;
         bool any = !strcmp(argv[0], "any");
-        uint32_t addr = any ? SNIFFER_TRACE_ANY : strtoul(argv[0], NULL, 16) & 0xFFFFu;
+        uint32_t addr = out ? SNIFFER_TRACE_OUT | (strtoul(argv[1], NULL, 16) & 0xFFu)
+                      : any ? SNIFFER_TRACE_ANY : strtoul(argv[0], NULL, 16) & 0xFFFFu;
         sniffer_trace_arm(addr, n);
-        if (any) printf("armed: %d cycles from the next /M1 fetch ('bus trace' shows them)\n", n);
+        if (out) printf("armed: %d cycles around the next OUT to %02lXh ('bus trace' shows them)\n", n,
+                        (unsigned long)(addr & 0xFFu));
+        else if (any) printf("armed: %d cycles from the next /M1 fetch ('bus trace' shows them)\n", n);
         else printf("armed: %d cycles from the next /M1 fetch at %04lXh ('bus trace' shows them)\n", n,
                     (unsigned long)addr);
+        printf("for at most 1 s the emulated ports do not answer\n");
         return;
     }
     const uint32_t *w;
     int n = sniffer_trace_get(&w);
     if (n < 0) {
-        printf("armed, the fetch has not come yet\n");
+        printf(sniffer_mode_is_all() ? "armed, the trigger has not come yet\n"
+                                     : "the trigger did not come within 1 s (or nothing armed)\n");
         return;
     }
+    int pre = sniffer_trace_pre();
     for (int i = 0; i < n; i++) {
         uint32_t c = w[i];
         const char *k = !(c & DPI1_CYC_MR) ? (!(c & DPI1_CYC_M1) ? "M1 " : "MR ") : !(c & DPI1_CYC_MW) ? "MW "
                       : !(c & DPI1_CYC_IOR) ? "IN " : "OUT";
-        printf("%3d %s %04X %02X\n", i, k, dpi_cycle_addr(c), dpi_cycle_data(c));
+        printf("%4d %s %04X %02X%s\n", i - pre, k, dpi_cycle_addr(c), dpi_cycle_data(c), i == pre ? "  <-" : "");
     }
 }
 #endif

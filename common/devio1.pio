@@ -1,0 +1,88 @@
+; DPI-1 port framework (docs/dpi1.md, step 3): ONE state machine serves every I/O cycle of the Z80, in order.
+;
+; On the DPI-1L the PIO looks a port up in a table by DMA. Here the RX FIFO is needed for the cycles themselves
+; (order for the trackers), so the decision is core 1's, and the Z80 is held meanwhile:
+;   /IOR or /IOW falls -> WAIT on at once (about 25 ns), A0-A7 through U1 (and D0-D7 through U3 for a write) ->
+;   one word to core 1 -> core 1 answers -> WAIT off. Core 1 answers a foreign port within ~200 ns, before the Z80
+;   samples /WAIT (~320 ns after the strobe, casovani.md), so normally no wait state is added.
+;
+; Words to core 1:  read  /IOW:/IOR << 8 | A0-A7                    (< 400h)
+;                   write /IOW:/IOR << 16 | A0-A7 << 8 | D0-D7       (>= 10000h)
+; Answers:          read  bits 0-7 the byte, bit 8 = drive it (0: not our port, or SAPI off: only release WAIT)
+;                   write any word = done (the handler has run)
+;
+; Pins: IN base GP0, IN_COUNT 17. OUT base GP0, 8 pins (PB0-7). SET base GP18 (WAIT, 1 = RDY low). Side-set 4 bits
+; (no delay left but 1): GP8 ~OE_AL, GP9 ~OE_AH, GP10 ~OE_D, GP11 DIR_D (1 = bus -> Pico).
+;   C  = 1111 everything closed       AL = 1110 U1 open
+;   DI = 1011 U3 open, bus -> Pico    C0 = 0111 closed, DIR_D = 0       DO = 0011 U3 open, Pico -> bus
+; JMP pin GP14 (/IOR). Y = 3 (both strobes high, set by the ARM).
+; A gate is open for 10 cycles (40 ns at 250 MHz) before PB is read (sniff1.pio: 16 ns were too short).
+; The program fills all 32 instruction words of its PIO block.
+
+.pio_version 1
+.program devio1
+.side_set 4
+
+.wrap_target
+public start:
+    wait 1 pin 14           side 0b1111     ; after a cycle: both strobes high again
+    wait 1 pin 15           side 0b1111
+public idle:
+    mov osr, pins           side 0b1111
+    out null, 14            side 0b1111
+    out x, 2                side 0b1111     ; /IOW:/IOR
+    jmp x!=y, cycle         side 0b1111
+    jmp idle                side 0b1111
+public cycle:
+    set pins, 1             side 0b1110 [1] ; WAIT on, U1 open
+    mov isr, x              side 0b1110 [1] ; /IOW:/IOR starts the word. MOV, not IN: whatever a cycle that was
+                                            ; given up ("release" from the write path) left in ISR is gone
+                                            ; (2026-10-18: it made "OUT 46h, 11h" out of the next IN 11h)
+    nop                     side 0b1110 [1]
+    nop                     side 0b1110 [1]
+    nop                     side 0b1110 [1]
+    in pins, 8              side 0b1111     ; A0-A7
+    jmp pin, write          side 0b1011 [1] ; /IOR high: a write (or a glitch); U3 opens (bus -> Pico)
+    push noblock            side 0b1111     ; read: to core 1
+public read_wait:
+    pull block              side 0b1111     ; the answer
+    out pins, 8             side 0b1111     ; the byte onto the PB output latches (not driven yet)
+    out x, 1                side 0b1111     ; drive it?
+    jmp !x, release         side 0b1111
+    mov pindirs, ~null      side 0b0111     ; PB driven by the Pico, U3 still closed, DIR_D = 0
+    set pins, 0             side 0b0011     ; U3 drives D0-D7, WAIT off
+public driving:
+    wait 1 pin 14           side 0b0011     ; until /IOR rises: the Z80 has taken the byte
+    mov pindirs, null       side 0b0111     ; U3 closed, PB inputs again
+    jmp start               side 0b1111     ; DIR_D = 1
+write:
+    mov osr, pins           side 0b1011 [1]
+    out null, 15            side 0b1011 [1]
+    out x, 1                side 0b1011 [1] ; /IOW now, ~60 ns after the cycle was found
+    jmp x--, release        side 0b1011     ; high: only a glitch on a strobe, no cycle (2026-10-18: such
+                                            ; "writes" reached the emulated cards)
+    in pins, 8              side 0b1111     ; D0-D7 (U3 open for 9 cycles)
+    push noblock            side 0b1111     ; write: to core 1
+public write_wait:
+    pull block              side 0b1111     ; done
+public release:
+    set pins, 0             side 0b1111     ; WAIT off, then the wrap to start
+.wrap
+
+
+% c-sdk {
+static inline void devio1_program_init(PIO pio, uint sm, uint offset) {
+    pio_sm_config c = devio1_program_get_default_config(offset);
+    sm_config_set_in_pins(&c, 0);                    // GP0 = PB0
+    sm_config_set_in_pin_count(&c, 17);              // GP0-16
+    sm_config_set_out_pins(&c, 0, 8);                // PB0-7
+    sm_config_set_set_pins(&c, 18, 1);               // WAIT
+    sm_config_set_sideset_pin_base(&c, 8);           // GP8-11: the gates and DIR_D
+    sm_config_set_jmp_pin(&c, 14);                   // /IOR
+    sm_config_set_in_shift(&c, false, false, 32);    // ISR shifts left, no autopush
+    sm_config_set_out_shift(&c, true, false, 32);    // OSR shifts right
+    sm_config_set_clkdiv(&c, 1.0f);
+    pio_sm_init(pio, sm, offset + devio1_offset_start, &c);
+    pio_sm_exec(pio, sm, pio_encode_set(pio_y, 3) | pio_encode_sideset(4, 0xFu));   // Y = both strobes high
+}
+%}

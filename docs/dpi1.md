@@ -137,8 +137,14 @@ zkontroluje (bod 8). Každý krok samostatně, chování DPI-1L se nesmí změni
      ECMON v RAM (`mereni.md`). ARM si PB půjčuje mezi cykly (`sniffer_pb_take`): asi 0,01 % cyklů se pak rozbije,
      v kroku 3 to převezme PIO.
 3. **PIO pro DPI-1.** Jeden automat vlastní PB.
-   - Klid: hlídá stroby GP12–15, čte U6, zapisuje latche z fronty.
-   - Cyklus: ~OE_AL → A0–7 → tabulka DMA (stejně jako devio) → WAIT přes `set` na GP18 → data přes U3 → adresa a data
-     do FIFO pro jádro 1.
+   **Hotovo a ověřeno 2026-10-18** (`common/devio1.pio`, `sniffer_dpi1.c`, `devio.c` větev DPI-1, `mereni.md`):
+   - WAIT na každém cyklu I/O hned po strobu, A0–A7 (u zápisu i D0–D7) do FIFO, rozhoduje jádro 1 (tabulka portů):
+     cizí port jen uvolní WAIT, náš IN dostane bajt přes U3, náš OUT čeká na obsluhu. Žádné odložené zápisy.
+   - Ze Z80 ověřené IDE-1 (disky B:, C: z obrazu na SD DPI-1) a Repository API (`DPI.COM` INFO, PUT bez chyby).
+   - ARM si PB půjčuje (U6, U9) jen mezi cykly a drží přitom WAIT; cyklus čekající na jádro 1 se nikdy nepřerušuje.
+   - **Zbývá:** jeden čekací takt navíc na každém I/O cyklu (jádro 1 nestihne odpovědět do ~320 ns), asi 4 %
+     ve smyčkách plných I/O. Zrychlení: rozhodnutí „náš/cizí“ bez jádra 1 (DMA tabulka jako DPI-1L, s druhou
+     kopií slova pro jádro 1), nebo rychlejší cesta jádra 1. Dále čtení U6 v PIO (dnes půjčka PB 1× za ms
+     zastaví Z80 asi na 1 µs) a zachycení krátkého pulzu /RES.
 4. **Bus master DPI-1** se stejným API `bm` (pak `zrdhw` beze změny), potom přímé nahrání do RAM bez zavaděče.
 5. Později: emulace paměti, /M1, MAP1/2, NMI.

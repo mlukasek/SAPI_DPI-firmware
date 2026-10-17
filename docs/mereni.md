@@ -1061,4 +1061,31 @@ Analogově 1,5625 MS/s (640 ns), okna po 2 s, export binárně (skripty ve scrat
     kterých padne půjčka PB pro čtení U6 1× za ms);
   - po resetu `bus stats`: zkoušení PMD32-SD (2C–2Fh), HDD (58–5Bh), zavádění ze ZRMD-1 (60–63h).
 - **Fetch po resetu na 0000h na sběrnici není** (trace na 0000h se nespustil ani dvakrát, reset přitom proběhl).
-  Nejspíš JPR-1V čte ROM lokálně bez /MR na sběrnici. Ověřit ve schématu JPR-1V.
+  **Martin potvrdil:** boot ROM na JPR-1V je lokální, ze sběrnice ji nezměníš (ani nevidíš).
+
+## 2026-10-18 noc: emulace portů na DPI-1 (krok 3, `common/devio1.pio`)
+
+- Jeden automat drží WAIT na **každém** cyklu I/O (asi 25 ns po strobu), přečte A0–A7 (a u zápisu D0–D7) a pošle
+  slovo jádru 1. To odpoví: cizí port jen uvolní WAIT, náš IN dostane bajt (U3, DIR_D = 0), náš OUT nejdřív obsluhu.
+  Pořadí I/O cyklů zachované (jeden FIFO). Program má 32 instrukcí, trace/`bus cycles all` dočasně vymění program.
+- **Chyby nalezené cestou (opravené):**
+  1. Automat běžel už od `devio_init`, jádro 1 až od `devio_start`: při startu DPI každý I/O cyklus čekal, hlídání ho
+     po 32 µs přerušilo (321 přerušení na PC 15 a 30). Teď `sniffer_start()` až s jádrem 1.
+  2. Zákmit nebo pozdě nalezený cyklus: cesta „zápis“ bez kontroly /IOW → falešné zápisy. Teď se /IOW kontroluje
+     ~60 ns po začátku. Pak ale v ISR zůstal port přerušeného cyklu a další `IN 11h` se z něj stal „`OUT 46h, 11h`“
+     (`0x84611`, 5–14× za s, ověřeno: trace v režimu „vše“ žádný OUT na 46h neviděl). Teď `mov isr, x` na začátku.
+  3. Vzájemné zablokování zámku odpovědí s časovačem hlídání: watchdog drží zámek jen s vypnutými přerušeními.
+  4. **Půjčka PB pro ARM (čtení U6 1× za ms) přerušovala cykly čekající na jádro 1** (Repository API čeká na SD):
+     `DPI.COM` dostal nebuzenou sběrnici, SAPI spadlo. Takový cyklus se teď nepřerušuje, čtení U6 vrátí poslední hodnotu.
+  5. **Během půjčky PB automat stál a cyklus I/O, který přišel, proběhl bez WAIT:** OUTy se ztrácely, IN našich
+     portů četl nebuzenou sběrnici (soubory přes `DPI PUT` kratší a jiné, `B:DPI.COM` se nenačetl, pády). Teď ARM
+     během půjčky drží WAIT sám (Z80 stojí ~1 µs v dalším cyklu) a pustí ho, jen když žádný I/O cyklus nečeká.
+- **Ověřeno ze Z80 (CP/M ze ZRMD-1, konzole COM17):** „INIT HDD DPI-1 IDE disk“ (emulovaná IDE-1 na DPI-1), `DIR B:`
+  opakovaně stejně; `A:DPI INFO` a `B:DPI INFO` → `Card: DPI-1 v0.2 (REVD 0.2 'D', board 00)`, adresář, volné
+  místo SD; `DPI PUT A:DPI.COM` → na SD **bajt po bajtu shodné s `cpm/dpi.com`** (12 672 B); dvakrát
+  `DPI PUT B:DPI.COM` → obě kopie shodné (12 160 B). Watchdog 0, přerušení 0, ztráty 0.
+- **Cena WAIT na každém I/O:** CP/M čeká na klávesu (smyčka `IN 11h`, 25 T): 153 100 IN/s s devio1 proti
+  159 550 IN/s v režimu „vše“ (bez WAIT), tedy +0,26 µs = **jeden čekací takt na každý I/O cyklus**. Jádro 1
+  u cizího portu odpoví až po vzorkování WAIT (~320 ns). Zrychlit: rozhodnutí v PIO/DMA (jako DPI-1L), viz dpi1.md.
+- Po nahrání firmwaru picotoolem bez `dpi keep` emulovaný 8255 IDE-1 ztratí mód (CW 9B) a ovladač HDD v CP/M visí
+  ve čtení stavu (FFh). Nahrávat s `dpi keep` předem, nebo resetovat SAPI (známá past).

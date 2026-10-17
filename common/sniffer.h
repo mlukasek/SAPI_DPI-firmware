@@ -35,29 +35,51 @@ void sniffer_start_irq(sniffer_callback_t callback);
 // Cycles lost because the FIFO was found full
 uint32_t sniffer_overflows(void);
 
-// ---- DPI-1 only (sniffer_dpi1.c, sniff1.pio) ----
+// ---- DPI-1 only (sniffer_dpi1.c: the PIO block of the bus, devio1.pio and sniff1.pio) ----
 
-// I/O cycles only (the default: the framework and the trackers need these) or all cycles, memory too (more than
-// a million a second at 4 MHz: core 1 may not keep up, see sniffer_counts().lost).
+// The I/O mode (devio1, the default): every I/O cycle waits (WAIT) until core 1 has answered it. Core 1:
+#define DPI1_EV_NONE    0
+#define DPI1_EV_READ    1       // *w = port; answer dpi1_bus_answer(0x100 | byte) to drive it, 0 if not ours
+#define DPI1_EV_WRITE   2       // *w = port << 8 | data; answer (any word) once the handler has run
+#define DPI1_EV_CYCLE   3       // *w = a cycle word (the 'all' mode); nothing to answer
+int dpi1_bus_poll(uint32_t *w);
+bool dpi1_bus_answer(uint32_t a);   // false: too late (the watchdog answered, or the cycle was cut off)
+// Core 0 main loop: a cycle has waited 50 ms for core 1 -> WAIT off without data (true when that happened);
+// also ends the 'all' mode (trace full, or 1 s over).
+bool dpi1_bus_watchdog(void);
+
+// The 'all' mode (sniff1): every cycle, memory too, as cycle words, for at most 1 s. The emulated ports do NOT
+// answer meanwhile (no WAIT, no data).
 void sniffer_mode_all(bool all);
+bool sniffer_mode_is_all(void);
 
 // PB0-7 for the ARM (status register, latches): the state machine is stopped between two cycles with every gate
-// closed. A cycle that does not end within ~5 us (SAPI off: all strobes low) is cut off. Interrupts must be off.
-void sniffer_pb_take(void);
+// closed and PB goes to the SIO (inputs). A cycle that does not end within ~30 us (SAPI off: all strobes low) is
+// cut off, except one that waits for core 1: then false, no PB (try again later). Interrupts must be off.
+// sniffer_pb_give() only after a true.
+bool sniffer_pb_take(void);
 void sniffer_pb_give(void);
 
 typedef struct {
     uint32_t m1, mem_r, mem_w, io_r, io_w;  // cycles taken (memory ones in the 'all' mode only)
     uint32_t lost;                          // FIFO found full
-    uint32_t broken;                        // an address without data or the other way round, or a cycle that
-                                            // ended before its data were read
+    uint32_t broken;                        // 'all' mode: an address without data or the other way round, or a
+                                            // cycle that ended before its data were read
     uint32_t cut;                           // cycles cut off by sniffer_pb_take()
+    uint32_t watchdog;                      // cycles released by the watchdog (core 1 did not answer)
 } sniffer_counts_t;
 sniffer_counts_t sniffer_counts(void);
+const volatile uint32_t *sniffer_cut_pcs(void);     // [32]: cut-offs by the program counter of the state machine
 
 // Trace: the 'n' cycles (all kinds) from the next /M1 fetch at 'addr' on (SNIFFER_TRACE_ANY: at any address;
-// n up to SNIFFER_TRACE_MAX). sniffer_trace_arm() switches to the 'all' mode, the trace switches back when full.
+// n up to SNIFFER_TRACE_MAX). sniffer_trace_arm() switches to the 'all' mode; back to the I/O mode when the trace
+// is full or after 1 s (dpi1_bus_watchdog).
+// SNIFFER_TRACE_OUT | port: from an OUT to that port. The trace starts with up to 32 cycles from before the trigger
+// (sniffer_trace_pre() says how many).
 #define SNIFFER_TRACE_MAX 256
 #define SNIFFER_TRACE_ANY 0x10000u
+#define SNIFFER_TRACE_OUT 0x20000u
 void sniffer_trace_arm(uint32_t addr, int n);
+int sniffer_trace_pre(void);
+void sniffer_start(void);           // the state machine runs from now on (devio_start, together with core 1)
 int sniffer_trace_get(const uint32_t **words);  // cycle words captured so far; < 0 while armed and not started

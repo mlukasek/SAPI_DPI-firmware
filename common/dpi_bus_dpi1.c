@@ -55,7 +55,10 @@ void dpi_bus_init_board(void) {
 // if U6 drives, the result does not depend on 'pre'.
 static uint8_t __not_in_flash_func(status_after)(uint8_t pre) {
     uint32_t s = save_and_disable_interrupts();
-    sniffer_pb_take();
+    if (!sniffer_pb_take()) {
+        restore_interrupts(s);
+        return 0xFFu;
+    }
     gpio_put_masked(PB_MASK, (uint32_t)pre << DPI_PIN_PB0);
     gpio_set_dir_out_masked(PB_MASK);
     busy_wait_at_least_cycles(SETTLE_CYCLES);
@@ -71,22 +74,33 @@ static uint8_t __not_in_flash_func(status_after)(uint8_t pre) {
 }
 
 uint8_t __not_in_flash_func(dpi1_status)(void) {
+    static uint8_t last = 0xFFu;
     if (!idle) return 0xFFu;
     uint32_t s = save_and_disable_interrupts();
-    sniffer_pb_take();                  // the sniffer stopped between two cycles, its gates closed
-    gpio_put(DPI_PIN_OE_ST, 0);
+    if (!sniffer_pb_take()) {           // the Z80 waits for core 1 (repository): the last value read
+        restore_interrupts(s);
+        return last;
+    }
+    gpio_put(DPI_PIN_OE_ST, 0);         // the state machine stopped between two cycles, its gates closed
     busy_wait_at_least_cycles(SETTLE_CYCLES);
     uint32_t in = gpio_get_all();
     gpio_put(DPI_PIN_OE_ST, 1);
     sniffer_pb_give();
     restore_interrupts(s);
-    return (uint8_t)(in >> DPI_PIN_PB0);
+    last = (uint8_t)(in >> DPI_PIN_PB0);
+    return last;
 }
 
 void __not_in_flash_func(dpi1_latch_write)(uint8_t value) {
     if (!idle) return;
-    uint32_t s = save_and_disable_interrupts();
-    sniffer_pb_take();
+    uint32_t s, t0 = time_us_32();
+    while (true) {                      // PB may be busy while the Z80 waits for core 1: try again, up to 100 ms
+        s = save_and_disable_interrupts();
+        if (sniffer_pb_take()) break;
+        restore_interrupts(s);
+        if (time_us_32() - t0 > 100000u) return;
+        busy_wait_us(20);
+    }
     gpio_put_masked(PB_MASK, (uint32_t)value << DPI_PIN_PB0);   // every gate is closed: PB is ours
     gpio_set_dir_out_masked(PB_MASK);
     busy_wait_at_least_cycles(SETTLE_CYCLES);
@@ -115,6 +129,7 @@ uint32_t dpi_bus_read(void) {
 
 static repeating_timer_t monitor_timer;
 static volatile bool monitor_on;
+volatile bool dpi1_alive;
 static volatile bool ok;                // the condition held at the last sample ...
 static volatile uint32_t ok_since_us;   // ... continuously since then
 static volatile dpi_res_listener_t res_listener;
@@ -129,6 +144,7 @@ static bool monitor_callback(repeating_timer_t *t) {
     bool now_ok = res;
     if (now_ok && !ok) ok_since_us = time_us_32();
     ok = now_ok;
+    dpi1_alive = now_ok;
     if (res != res_was) {
         res_was = res;
         dpi_res_listener_t l = res_listener;

@@ -67,6 +67,10 @@
 #define DPI1_S_CFG1     0x40u   // CFG1: 0 = JP1 fitted
 #define DPI1_S_CFG2     0x80u   // CFG2: 0 = JP2 fitted
 
+// The bus has power and SAPI is out of reset, at the last sample of the monitor (1 ms; without the 200 ms of
+// dpi_bus_sapi_running()). Core 1 drives D0-D7 only then.
+extern volatile bool dpi1_alive;
+
 // Read the status register: ~OE_ST low for about 100 ns, interrupts off meanwhile. 0xFF before the board check.
 uint8_t dpi1_status(void);
 
