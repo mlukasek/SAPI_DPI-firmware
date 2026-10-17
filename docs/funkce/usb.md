@@ -34,7 +34,9 @@ porýpat se v ní a vrátit ji DPI. Modul `common/usb`.
   - **„Vysunout“ ve Windows:** Windows „bezpečně odeberou“ **celé** zařízení DPI-1L včetně konzole COM14 (i se dvěma
     LUNy jako čtečka karet, vyzkoušeno). Disku nic nepošlou, jen se ho přestanou ptát. DPI to pozná, když 5 s
     nepřijde žádný příkaz (`PC_IDLE_MS`; Windows se ptají TEST UNIT READY asi 1× za sekundu, i když disk nepoužívají),
-    a kartu si vezme. Konzole se vrátí až po přepojení kabelu;
+    a kartu si vezme. Konzole se vrátí až po přepojení kabelu: Windows zařízení drží jako „připravené k odebrání“
+    (Správce zařízení: kód 47) a nové připojení z DPI ani restart DPI nepomůže (vyzkoušeno 2026-10-17, port zůstal
+    zablokovaný). Na webu vracet tlačítkem „Take the card back“ (stránka SD card & USB), ne vysunutím ve Windows;
   - odpojením USB.
 - Zápůjčky a vrácení (i s důvodem) se zapisují do `/DPI/LOG.TXT`.
 - Pico je napájené ze sběrnice SAPI, takže ho přepojení USB nerestartuje.

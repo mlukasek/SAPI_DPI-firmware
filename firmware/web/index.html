@@ -687,7 +687,9 @@ function sdTile(tile) {
       used != null ? h('div', { class: 'bar', style: 'margin-top:8px' }, h('i', { style: 'width:' + Math.max(1, used * 100).toFixed(1) + '%' })) : null),
     [h('button', { class: 'btn', onclick: lendSD }, 'Lend to the PC')]);
 }
-const lendSD = () => confirmDo('Lend the SD card to the PC', 'The card becomes a USB disk of the PC. The emulated disks of SAPI are away until it comes back ("Eject" in Windows, or "Take it back" here).', 'Lend', 'sd pc');
+// Not "Eject" in Windows: it holds the whole USB device of the DPI, the COM ports too, until the cable is plugged in
+// again (problem code 47; a new connection from the DPI does not help, tried 2026-10-17)
+const lendSD = () => confirmDo('Lend the SD card to the PC', 'The card becomes a USB disk of the PC (a USB cable to the PC is needed). The emulated disks of SAPI are away until it comes back: "Take the card back" on the page SD card & USB, or sd sapi in the console. Do not use "Eject" or "Safely remove" in Windows: Windows then switches off the whole USB of the DPI, the COM ports too, until the cable is plugged in again.', 'Lend', 'sd pc');
 
 async function restartDPI() {
   const yes = await dialog('Restart the DPI', h('p', {}, 'The DPI writes its files to the SD card and starts again. SAPI keeps running; the emulated cards are away for a few seconds and try to come back as SAPI left them, so CP/M at its prompt usually goes on. An operation in progress is lost; Reset SAPI afterwards is the sure way.'),

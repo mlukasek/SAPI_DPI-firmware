@@ -321,8 +321,9 @@ pod tagem **`kroky-01-21`** (`git checkout kroky-01-21`), měření z nich v [do
 
 - **Pico na první DPI-1L má RP2350 A2.** Erratum E9: interní pull-down nepoužívat, plovoucí vstup může zůstat na
   asi 2,2 V. Firmware žádné pull-down nepoužívá.
-- **„Vysunout“ SD kartu ve Windows** odpojí celé USB zařízení DPI i s konzolí. Kartu proto vracejte příkazem
-  `sd sapi` nebo `DPI SDCARD SAPI`, jinak pomůže jen přepojení kabelu.
+- **„Vysunout“ SD kartu ve Windows** odpojí celé USB zařízení DPI i s konzolí (kód 47 ve Správci zařízení) a další
+  půjčení karty pak hned skončí. Kartu proto vracejte na webu tlačítkem „Take the card back“, příkazem `sd sapi`
+  nebo `DPI SDCARD SAPI`. Po vysunutí pomůže jen přepojení USB kabelu, restart DPI ne.
 - **Ladění (F5) s GDB z toolchainu 15_2_Rel1 padá** („no response from gdb“): GDB odpovídá až po 3–10 s.
   `firmware/.vscode/launch.json` proto používá GDB z `14_2_Rel1`, který je potřeba mít také nainstalovaný.
 - **Takt 250 MHz** (VREG 1,15 V) kvůli odezvě na sběrnici. Výš se Pico nepřetaktovává.
