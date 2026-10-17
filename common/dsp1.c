@@ -161,8 +161,13 @@ static void run(chan_t *c, int i) {
         if (b >= 0) {
             c->rx_shift = (uint8_t)b;
             c->rx_busy = true;
-            uint32_t start = (int32_t)(now - c->rx_ready) > 0 ? now : c->rx_ready;
-            c->rx_done = start + char_us(c);
+            // the next character starts when the last one has been received, at most one character time from
+            // now: a line idle for 35.8 min made the old rx_ready look like the future (signed difference), and a
+            // character from the PC then waited until time_us_32 wrapped, up to 36 min (2026-10-17)
+            uint32_t ch_us = char_us(c);
+            int32_t ahead = (int32_t)(c->rx_ready - now);
+            uint32_t start = ahead > 0 && (uint32_t)ahead <= ch_us ? c->rx_ready : now;
+            c->rx_done = start + ch_us;
             c->rx_ready = c->rx_done;
         }
     }

@@ -953,3 +953,16 @@ Analogově 1,5625 MS/s (640 ns), okna po 2 s, export binárně (skripty ve scrat
   pak nahrával a pak „z“. /RTL ale CPU v resetu nedrží, sestupná hrana udělá jediný pulz /RES asi po 20 ms (viz
   2026-10-14), takže Z80 nastartoval ze staré ROM ještě během nahrávání. Můj závěr „reset z PicoROM k SAPI nedošel“
   byl chybný (Martin to opravil). `rom.py` teď nejdřív nahraje a pak resetuje (low 150 ms, z).
+
+## 2026-10-17 noc: znak z PC nedošel do DSM-1 po 36 minutách klidu (opraveno)
+
+- **Projev:** CP/M J. Bíby na COM18 vypisoval, ale na klávesy nereagoval. USB bajty přijalo (`usb`: „from the PC“
+  rostlo), DSM-1 je nepřevzala („received“ stálo, DR 0), Z80 čekal na portu 11h.
+- **Příčina:** `common/dsm1.c` (a stejně `dsp1.c`) začíná příjem dalšího znaku v čase `rx_ready` (konec minulého
+  znaku), porovnaném se znaménkem: `(int32_t)(now - rx_ready) > 0 ? now : rx_ready`. Když linka nepřijala nic
+  déle než 2^31 µs (35,8 min), starý `rx_ready` vypadal jako budoucnost, konec příjmu se posunul do minulosti, která
+  se tvářila jako budoucnost, a znak čekal, až `time_us_32` přeteče (až dalších 36 min). DPI běželo 1 h 19 min,
+  poslední znak z PC přišel před víc než 36 min.
+- **Oprava:** `rx_ready` smí být v budoucnosti nejvýš o dobu jednoho znaku, jinak platí teď. Stejná past jako
+  v CLAUDE.md (časy jen rozdílem od uloženého začátku), tady v kombinaci s dlouhým klidem.
+- Nejspíš i vysvětlení „druhý USB port (COM18) po hodinách bez dat“ ze 16. 10.: výpis ze SAPI chodil, klávesy ne.
