@@ -66,10 +66,10 @@ void __not_in_flash_func(zrd_track)(const io_cycle_t *c) {
 }
 
 void __not_in_flash_func(zrd_track_pins)(uint32_t pins) {
-    uint8_t port = (uint8_t)(pins >> DPI_PIN_A0);
+    uint8_t port = dpi_cycle_port(pins);
     if ((port & 0xFCu) != ZRD_DATA) return;             // the quick test first: this runs for every bus cycle
-    io_cycle_t c = {.addr = port, .data = (uint8_t)(pins >> DPI_PIN_D0),
-                    .kind = ((pins >> DPI_PIN_IOW) & 1u) ? 'R' : 'W', .t_us = time_us_32()};
+    io_cycle_t c = {.addr = port, .data = dpi_cycle_data(pins),
+                    .kind = dpi_cycle_is_write(pins) ? 'W' : 'R', .t_us = time_us_32()};
     zrd_track(&c);
 }
 

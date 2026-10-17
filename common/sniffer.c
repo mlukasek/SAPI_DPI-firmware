@@ -31,9 +31,9 @@ void sniffer_flush(void) {
 
 static inline void unpack(uint32_t pins, io_cycle_t *out) {
     out->t_us = time_us_32();
-    out->data = (uint8_t)(pins >> DPI_PIN_D0);
-    out->addr = (uint8_t)(pins >> DPI_PIN_A0);
-    out->kind = ((pins >> DPI_PIN_IOR) & 1u) ? 'W' : 'R';   // /IOR low in the snapshot = a read
+    out->data = dpi_cycle_data(pins);
+    out->addr = dpi_cycle_port(pins);
+    out->kind = dpi_cycle_is_read(pins) ? 'R' : 'W';
 }
 
 bool sniffer_poll(io_cycle_t *out, bool want_reads, bool want_writes) {

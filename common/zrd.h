@@ -28,7 +28,7 @@ void zrd_set_base(uint8_t base);
 uint8_t zrd_base(void);
 
 // Feed every captured I/O cycle of the Z80 here: zrd_track from the sniffer callback (interrupt context), or
-// zrd_track_pins with the raw pin snapshot from the devio cycle hook (core 1).
+// zrd_track_pins with the cycle word from the devio cycle hook (core 1).
 void zrd_track(const io_cycle_t *c);
 void zrd_track_pins(uint32_t pins);
 

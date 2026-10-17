@@ -280,11 +280,11 @@ static inline void __not_in_flash_func(one_cycle)(uint32_t pins) {
         if (hook) {
             hook(pins);
         }
-        if (!((pins >> DPI_PIN_IOW) & 1u)) {                        // /IOW low: a write
-            uint8_t port = (uint8_t)(pins >> DPI_PIN_A0);
+        if (dpi_cycle_is_write(pins)) {
+            uint8_t port = dpi_cycle_port(pins);
             devio_write_fn w = write_fn[port];
             if (w && !(table[port] & T_WRITE)) {
-                w(port, (uint8_t)(pins >> DPI_PIN_D0));
+                w(port, dpi_cycle_data(pins));
                 n_writes++;
             }
         }
@@ -338,7 +338,7 @@ static void __not_in_flash_func(devio_core1_loop)(void) {
         }
         if (flags & 1u) {                                           // the PIO holds a read of our port
             if (posted_writes) drain();                             // posted writes that came before it first
-            uint8_t port = (uint8_t)(sio_hw->gpio_in >> DPI_PIN_A0); // the Z80 holds A0-A7 during WAIT
+            uint8_t port = dpi_cycle_port(sio_hw->gpio_in);         // the Z80 holds A0-A7 during WAIT
             devio_read_fn r = read_fn[port];
             uint8_t v = r ? r(port) : 0xFFu;
             if (answer(0, sm_r, read_word(v))) {
@@ -347,10 +347,10 @@ static void __not_in_flash_func(devio_core1_loop)(void) {
         } else if (flags & 2u) {                                    // the PIO holds a write to our port
             if (posted_writes) drain();
             uint32_t in = sio_hw->gpio_in;                          // the Z80 holds A0-A7 and D0-D7 during WAIT
-            uint8_t port = (uint8_t)(in >> DPI_PIN_A0);
+            uint8_t port = dpi_cycle_port(in);                      // (on the DPI-1L the pins are a cycle word)
             devio_write_fn w = write_fn[port];
             if (w) {
-                w(port, (uint8_t)(in >> DPI_PIN_D0));
+                w(port, dpi_cycle_data(in));
             }
             if (answer(1, sm_w, 0)) {
                 n_wait_writes++;

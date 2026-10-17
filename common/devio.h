@@ -21,7 +21,7 @@
 
 typedef uint8_t (*devio_read_fn)(uint8_t port);
 typedef void (*devio_write_fn)(uint8_t port, uint8_t data);
-typedef void (*devio_cycle_fn)(uint32_t pins);          // every captured cycle (raw sniffer snapshot)
+typedef void (*devio_cycle_fn)(uint32_t pins);          // every captured cycle (cycle word, dpi_bus.h)
 
 #define DEVIO_WRITE_WAIT 1u     // devio_map flag: the Z80 waits in the OUT until the write handler is done
 

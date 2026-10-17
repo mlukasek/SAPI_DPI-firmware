@@ -34,6 +34,15 @@
 #define DPI_PIN_COUNT   23u                             // GP0..GP22
 #define DPI_BUS_MASK    ((1u << DPI_PIN_COUNT) - 1u)    // 0x007FFFFF
 
+// --- one bus cycle in a 32-bit word (the "cycle word") ---
+// The sniffer and devio pass cycles around as one word. Its layout belongs to the board: on the DPI-1L it is the pin
+// snapshot itself (bits 0-7 D0-D7, 8-15 A0-A7, 16 /IOR, 17 /IOW), the DPI-1 will put together its own in the PIO.
+// Read it only with these (inline, so core 1 pays nothing for them).
+static inline uint8_t dpi_cycle_port(uint32_t w) { return (uint8_t)(w >> DPI_PIN_A0); }
+static inline uint8_t dpi_cycle_data(uint32_t w) { return (uint8_t)(w >> DPI_PIN_D0); }
+static inline bool dpi_cycle_is_read(uint32_t w) { return !((w >> DPI_PIN_IOR) & 1u); }     // /IOR low: IN
+static inline bool dpi_cycle_is_write(uint32_t w) { return !((w >> DPI_PIN_IOW) & 1u); }    // /IOW low: OUT
+
 // Configure all bus pins as passive inputs: no pull resistors, Schmitt trigger on,
 // output value 0 (so an open-drain pin is ready to be pulled low later by changing direction only).
 void dpi_bus_init_passive(void);

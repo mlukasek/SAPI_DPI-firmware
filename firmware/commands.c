@@ -59,15 +59,15 @@ static volatile bool log_reads;             // 'bus log port XX in': what was on
 
 void __not_in_flash_func(commands_cycle)(uint32_t pins) {
     zrd_track_pins(pins);               // the real RAM disk: what the Z80 left in its registers (bus master)
-    uint8_t port = (uint8_t)(pins >> DPI_PIN_A0);
-    if (!((pins >> DPI_PIN_IOR) & 1u)) {
+    uint8_t port = dpi_cycle_port(pins);
+    if (dpi_cycle_is_read(pins)) {
         port_r[port]++;
-        if (log_reads && port == log_port && log_n < LOG_SIZE) log_buf[log_n++] = (uint8_t)(pins >> DPI_PIN_D0);
+        if (log_reads && port == log_port && log_n < LOG_SIZE) log_buf[log_n++] = dpi_cycle_data(pins);
     } else {
         port_w[port]++;
-        printer_cycle(port, (uint8_t)(pins >> DPI_PIN_D0));
+        printer_cycle(port, dpi_cycle_data(pins));
         if (!log_reads && port == log_port && log_n < LOG_SIZE) {
-            log_buf[log_n++] = (uint8_t)(pins >> DPI_PIN_D0);
+            log_buf[log_n++] = dpi_cycle_data(pins);
         }
     }
 }
