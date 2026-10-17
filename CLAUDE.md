@@ -277,7 +277,8 @@ cmake -S . -B build -G Ninja && cmake --build build
 - **Halda má jen ~15 KB** (od konce statické RAM po zásobníky). Bere si z ní FatFs (dlouhá jména, 512 B na každé
   volání), `tcpser` (2 KB na TCP server linky) a `f_mkdir` až 32 KB. Každý statický buffer ji zmenšuje. Když dojde,
   FatFs vrací 17 (`FR_NOT_ENOUGH_CORE`) a vypadá to jako chybějící soubory (`SECRET.INI missing`, bez Wi-Fi,
-  2026-10-17 při kruhu tiskárny 4 KB). Kontrola: `dpi` po `expert`, řádek `heap`.
+  2026-10-17 při kruhu tiskárny 4 KB). Kontrola: `dpi` po `expert`, řádek `heap`; mapa paměti `python tools/memmap.py`,
+  `docs/funkce/pamet.md`.
 - Pro Clauda: v heredocu Bash se zpětná lomítka v Pythonu kazí (cesty `..\X`), takové úpravy dělat nástrojem Edit.
   Výpisy stavů nefiltrovat grepem podle části řádku (schovalo to náběh /RES a vedlo k mylnému závěru).
 
