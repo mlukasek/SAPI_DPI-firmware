@@ -44,11 +44,12 @@ static volatile bool posted_writes;     // some port has posted writes: drain th
 static volatile uint32_t n_reads, n_writes, n_wait_writes, n_recoveries, n_loops;
 
 #if defined(DPI_BOARD_DPI1)
-// DPI-1 (docs/dpi1.md, step 3): the PIO (devio1.pio, sniffer_dpi1.c) holds EVERY I/O cycle with WAIT and passes it
-// to core 1, in order. Core 1 answers at once: a foreign port only releases WAIT (normally before the Z80 looks,
-// so no wait state), a read of ours gets its byte, a write of ours runs its handler first. So every write of ours
-// waits (DEVIO_WRITE_WAIT or not); there are no posted writes. Then the cycle goes to the hook (statistics, bus
-// log, printer, ZRD tracker). A read of a foreign port goes there with data FFh: its byte is not read.
+// DPI-1 (docs/dpi1.md, step 3): the PIO (devio1.pio, sniffer_dpi1.c) passes every I/O cycle to core 1, in order,
+// through a ring. A table (dpi1_bus_port, kept by devio_map) lets the PIO release a foreign read at once, by DMA,
+// before the Z80 looks at WAIT. Our reads and every write wait: core 1 gives the byte, or reads D0-D7 from PB and
+// runs the handler of our port (DEVIO_WRITE_WAIT or not: no posted writes). Then the cycle goes to the hook
+// (statistics, bus log, printer, ZRD tracker). A read of a foreign port goes there with data FFh: its byte is not
+// read.
 void devio_init(void) {
     sniffer_init();
 }
@@ -72,6 +73,8 @@ static void __not_in_flash_func(devio_core1_loop)(void) {
                 dpi1_bus_answer(0);
             }
             w = rd | (uint32_t)port << 8 | (uint32_t)d << 24;
+        } else if (ev == DPI1_EV_READ_SEEN) {
+            w = rd | v << 8 | 0xFFu << 24;  // a foreign read, already over
         } else if (ev == DPI1_EV_WRITE) {
             uint8_t port = (uint8_t)(v >> 8);
             devio_write_fn wf = write_fn[port];
@@ -207,6 +210,9 @@ void devio_map(uint8_t first, uint8_t last, devio_read_fn read, devio_write_fn w
         write_fn[p] = write;
         table[p] = (read ? T_READ : 0u) | ((write && (flags & DEVIO_WRITE_WAIT)) ? T_WRITE : 0u);
         if (write && !(flags & DEVIO_WRITE_WAIT)) posted_writes = true;
+#if defined(DPI_BOARD_DPI1)
+        dpi1_bus_port((uint8_t)p, read != NULL);
+#endif
     }
 }
 
@@ -216,6 +222,9 @@ void devio_unmap(uint8_t first, uint8_t last) {
         table[p] = 0;
         write_fn[p] = NULL;
         read_fn[p] = NULL;      // a read already waiting for core 1 then gets FFh
+#if defined(DPI_BOARD_DPI1)
+        dpi1_bus_port((uint8_t)p, false);
+#endif
     }
 }
 

@@ -142,9 +142,10 @@ zkontroluje (bod 8). Každý krok samostatně, chování DPI-1L se nesmí změni
      cizí port jen uvolní WAIT, náš IN dostane bajt přes U3, náš OUT čeká na obsluhu. Žádné odložené zápisy.
    - Ze Z80 ověřené IDE-1 (disky B:, C: z obrazu na SD DPI-1) a Repository API (`DPI.COM` INFO, PUT bez chyby).
    - ARM si PB půjčuje (U6, U9) jen mezi cykly a drží přitom WAIT; cyklus čekající na jádro 1 se nikdy nepřerušuje.
-   - **Zbývá:** jeden čekací takt navíc na každém I/O cyklu (jádro 1 nestihne odpovědět do ~320 ns), asi 4 %
-     ve smyčkách plných I/O. Zrychlení: rozhodnutí „náš/cizí“ bez jádra 1 (DMA tabulka jako DPI-1L, s druhou
-     kopií slova pro jádro 1), nebo rychlejší cesta jádra 1. Dále čtení U6 v PIO (dnes půjčka PB 1× za ms
-     zastaví Z80 asi na 1 µs) a zachycení krátkého pulzu /RES.
+   - **Rozhodnutí náš/cizí v PIO + DMA** (2026-10-18): U1 otevřený v klidu, slovo cyklu do kruhu v RAM (DMA A,
+     jádro 1 čte odtud), bajt tabulky (DMA B, C) je adresa pro `out pc`. Cizí IN už nemá čekací takt (CP/M
+     159 551 IN/s = jako bez WAIT). Zápisy dál čekají na jádro 1 (data čte z PB), tedy 1 čekací takt na OUT.
+   - **Zbývá:** čtení U6 v PIO (dnes půjčka PB 1× za ms zastaví Z80 asi na 1 µs), zachycení krátkého pulzu /RES,
+     změřit RDY analyzátorem, rozbité cykly v režimu „vše“ (0,2 %).
 4. **Bus master DPI-1** se stejným API `bm` (pak `zrdhw` beze změny), potom přímé nahrání do RAM bez zavaděče.
 5. Později: emulace paměti, /M1, MAP1/2, NMI.

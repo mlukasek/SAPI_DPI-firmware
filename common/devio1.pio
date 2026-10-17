@@ -1,23 +1,25 @@
-; DPI-1 port framework (docs/dpi1.md, step 3): ONE state machine serves every I/O cycle of the Z80, in order.
+; DPI-1 port framework (docs/dpi1.md, step 3): ONE state machine serves every I/O cycle of the Z80, in order, and
+; a table decides "ours or foreign" without core 1, by DMA, as on the DPI-1L (2026-10-18; before, core 1 decided and
+; every I/O cycle of the system got one wait state).
 ;
-; On the DPI-1L the PIO looks a port up in a table by DMA. Here the RX FIFO is needed for the cycles themselves
-; (order for the trackers), so the decision is core 1's, and the Z80 is held meanwhile:
-;   /IOR or /IOW falls -> WAIT on at once (about 25 ns), A0-A7 through U1 (and D0-D7 through U3 for a write) ->
-;   one word to core 1 -> core 1 answers -> WAIT off. Core 1 answers a foreign port within ~200 ns, before the Z80
-;   samples /WAIT (~320 ns after the strobe, casovani.md), so normally no wait state is added.
+; Per I/O cycle the PIO pushes one word: table base | x << 8 | A0-A7, x = 1 a read, 2 a write (3: both strobes low,
+; the bus without power). Three DMA channels (sniffer_dpi1.c):
+;   A: the word into a ring in RAM (core 1 reads the cycles from there, in order), then B:
+;   B: the same word from the ring into the read address of C (a trigger), then A again;
+;   C: one byte of the table at that address into the TX FIFO.
+; The byte is the next address of the program ('out pc'): a foreign read only lets WAIT go, our read waits for its
+; byte from core 1, a write waits for core 1 (it reads D0-D7 from PB itself while U3 is open, runs the handler of an
+; own port, takes the data for the trackers of a foreign one).
+; Answer of core 1 to our read: bits 0-7 the byte, bits 8-12 the address to go on: 'drive' (or 'release': SAPI off).
 ;
-; Words to core 1:  read  /IOW:/IOR << 8 | A0-A7                    (< 400h)
-;                   write /IOW:/IOR << 16 | A0-A7 << 8 | D0-D7       (>= 10000h)
-; Answers:          read  bits 0-7 the byte, bit 8 = drive it (0: not our port, or SAPI off: only release WAIT)
-;                   write any word = done (the handler has run)
+; U1 (A0-A7) is open while the program waits for a cycle: the port is on PB before the strobe falls, nothing to wait
+; for. From the strobe to the push: about 20 ns; to the table byte: about 100 ns more (DMA).
 ;
 ; Pins: IN base GP0, IN_COUNT 17. OUT base GP0, 8 pins (PB0-7). SET base GP18 (WAIT, 1 = RDY low). Side-set 4 bits
-; (no delay left but 1): GP8 ~OE_AL, GP9 ~OE_AH, GP10 ~OE_D, GP11 DIR_D (1 = bus -> Pico).
+; (1 delay bit left): GP8 ~OE_AL, GP9 ~OE_AH, GP10 ~OE_D, GP11 DIR_D (1 = bus -> Pico).
 ;   C  = 1111 everything closed       AL = 1110 U1 open
 ;   DI = 1011 U3 open, bus -> Pico    C0 = 0111 closed, DIR_D = 0       DO = 0011 U3 open, Pico -> bus
-; JMP pin GP14 (/IOR). Y = 3 (both strobes high, set by the ARM).
-; A gate is open for 10 cycles (40 ns at 250 MHz) before PB is read (sniff1.pio: 16 ns were too short).
-; The program fills all 32 instruction words of its PIO block.
+; JMP pin GP14 (/IOR). Y = table base >> 10 (the table is aligned to 1 KB). The program fills all 32 words.
 
 .pio_version 1
 .program devio1
@@ -25,53 +27,50 @@
 
 .wrap_target
 public start:
-    wait 1 pin 14           side 0b1111     ; after a cycle: both strobes high again
-    wait 1 pin 15           side 0b1111
+    wait 1 pin 14           side 0b1110     ; after a cycle: both strobes high again (U1 open meanwhile)
+    wait 1 pin 15           side 0b1110
 public idle:
-    mov osr, pins           side 0b1111
-    out null, 14            side 0b1111
-    out x, 2                side 0b1111     ; /IOW:/IOR
-    jmp x!=y, cycle         side 0b1111
-    jmp idle                side 0b1111
+    mov osr, ~pins          side 0b1110
+    out null, 14            side 0b1110
+    out x, 2                side 0b1110     ; inverted /IOW:/IOR: 1 a read, 2 a write, 0 nothing
+    jmp !x, idle            side 0b1110
 public cycle:
-    set pins, 1             side 0b1110 [1] ; WAIT on, U1 open
-    mov isr, x              side 0b1110 [1] ; /IOW:/IOR starts the word. MOV, not IN: whatever a cycle that was
-                                            ; given up ("release" from the write path) left in ISR is gone
-                                            ; (2026-10-18: it made "OUT 46h, 11h" out of the next IN 11h)
-    nop                     side 0b1110 [1]
-    nop                     side 0b1110 [1]
-    nop                     side 0b1110 [1]
-    in pins, 8              side 0b1111     ; A0-A7
-    jmp pin, write          side 0b1011 [1] ; /IOR high: a write (or a glitch); U3 opens (bus -> Pico)
-    push noblock            side 0b1111     ; read: to core 1
+    set pins, 1             side 0b1110     ; WAIT on
+    mov isr, y              side 0b1110     ; table base >> 10 (MOV: ISR empty whatever came before)
+    in x, 2                 side 0b1110
+    jmp pin, write          side 0b1110     ; /IOR high: a write (or a glitch)
+    in pins, 8              side 0b1111     ; A0-A7: base | 1 << 8 | port
+    push noblock            side 0b1111     ; -> DMA: the ring, the table byte -> TX
+    pull block              side 0b1111
+    out pc, 5               side 0b1111     ; foreign: release; ours: read_wait
+write:
+    in pins, 8              side 0b1111 [1] ; A0-A7 (U1 closes)
+    mov osr, ~pins          side 0b1011 [1] ; U3 opens (bus -> Pico)
+    out null, 15            side 0b1011
+    out x, 1                side 0b1011     ; /IOW low now?
+    jmp !x, release         side 0b1011     ; no: a glitch on a strobe, or found too late; nothing pushed
+    push noblock            side 0b1011     ; base | 2 << 8 | port
+    pull block              side 0b1011
+    out pc, 5               side 0b1011     ; write_wait
+public write_wait:
+    pull block              side 0b1011     ; core 1 has read D0-D7 from PB and run the handler
+    jmp release             side 0b1011
 public read_wait:
-    pull block              side 0b1111     ; the answer
-    out pins, 8             side 0b1111     ; the byte onto the PB output latches (not driven yet)
-    out x, 1                side 0b1111     ; drive it?
-    jmp !x, release         side 0b1111
+    pull block              side 0b1111     ; core 1: the byte, and where to go on
+    out pins, 8             side 0b1111     ; onto the PB output latches (not driven yet)
+    out pc, 5               side 0b1111     ; drive, or release
+public drive:
     mov pindirs, ~null      side 0b0111     ; PB driven by the Pico, U3 still closed, DIR_D = 0
     set pins, 0             side 0b0011     ; U3 drives D0-D7, WAIT off
-public driving:
     wait 1 pin 14           side 0b0011     ; until /IOR rises: the Z80 has taken the byte
     mov pindirs, null       side 0b0111     ; U3 closed, PB inputs again
-    jmp start               side 0b1111     ; DIR_D = 1
-write:
-    mov osr, pins           side 0b1011 [1]
-    out null, 15            side 0b1011 [1]
-    out x, 1                side 0b1011 [1] ; /IOW now, ~60 ns after the cycle was found
-    jmp x--, release        side 0b1011     ; high: only a glitch on a strobe, no cycle (2026-10-18: such
-                                            ; "writes" reached the emulated cards)
-    in pins, 8              side 0b1111     ; D0-D7 (U3 open for 9 cycles)
-    push noblock            side 0b1111     ; write: to core 1
-public write_wait:
-    pull block              side 0b1111     ; done
 public release:
-    set pins, 0             side 0b1111     ; WAIT off, then the wrap to start
+    set pins, 0             side 0b1111     ; WAIT off, DIR_D = 1; then the wrap to start
 .wrap
 
 
 % c-sdk {
-static inline void devio1_program_init(PIO pio, uint sm, uint offset) {
+static inline void devio1_program_init(PIO pio, uint sm, uint offset, uint32_t table_base) {
     pio_sm_config c = devio1_program_get_default_config(offset);
     sm_config_set_in_pins(&c, 0);                    // GP0 = PB0
     sm_config_set_in_pin_count(&c, 17);              // GP0-16
@@ -83,6 +82,9 @@ static inline void devio1_program_init(PIO pio, uint sm, uint offset) {
     sm_config_set_out_shift(&c, true, false, 32);    // OSR shifts right
     sm_config_set_clkdiv(&c, 1.0f);
     pio_sm_init(pio, sm, offset + devio1_offset_start, &c);
-    pio_sm_exec(pio, sm, pio_encode_set(pio_y, 3) | pio_encode_sideset(4, 0xFu));   // Y = both strobes high
+    // Y = table base >> 10
+    pio_sm_put(pio, sm, table_base >> 10);
+    pio_sm_exec(pio, sm, pio_encode_pull(false, true) | pio_encode_sideset(4, 0xFu));
+    pio_sm_exec(pio, sm, pio_encode_mov(pio_y, pio_osr) | pio_encode_sideset(4, 0xFu));
 }
 %}

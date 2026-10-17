@@ -2,16 +2,22 @@
 //
 // One state machine in a PIO block of its own owns the gates of the buffers (GP8-11), WAIT (GP18) and, while it
 // answers a read, PB0-7. It runs one of two programs:
-//   devio1.pio (normal, "I/O mode"): every I/O cycle goes to core 1, which answers it (port framework, devio.c);
+//   devio1.pio (normal, "I/O mode"): every I/O cycle; a byte table decides ours/foreign by DMA, core 1 answers our
+//              reads and every write (port framework, devio.c);
 //   sniff1.pio ("all" mode, for a while only: bus trace, bus cycles all): every cycle, memory too, as cycle words;
 //              the emulated ports do not answer meanwhile.
 // devio1 fills all 32 instruction words of the block, so the two programs take turns.
+// DMA A copies every word of the RX FIFO into a ring in RAM; core 1 reads the cycles from there, in order. In the I/O
+// mode A chains to B (the word from the ring into the read address of C) and C copies the table byte into the TX
+// FIFO; in the 'all' mode A runs alone, endless.
 // The ARM borrows PB between two cycles with sniffer_pb_take() (status register U6, latch U9).
 
 #include "pico/stdlib.h"
 #include "hardware/pio.h"
 #include "hardware/gpio.h"
 #include "hardware/sync.h"
+#include "hardware/dma.h"
+#include "hardware/structs/sio.h"
 #include "dpi_bus.h"
 #include "dpi_lock.h"
 #include "sniffer.h"
@@ -30,6 +36,15 @@
 
 static PIO pio;
 static uint sm, offset;
+static uint ch_a, ch_b, ch_c;           // DMA: RX -> ring (A), ring -> C (B), table byte -> TX (C)
+#define RING_BITS 10                    // 256 words, aligned to 1 KB
+#define RING_N    (1u << (RING_BITS - 2))
+static uint32_t ring[RING_N] __attribute__((aligned(1u << RING_BITS)));
+static volatile uint32_t ring_gen;      // changes when the DMA starts again at ring[0] (mode switch)
+// The table (devio1.pio): index x << 8 | port (x: 1 read, 2 write, 3 both strobes low), the next program address
+static uint8_t table[1024] __attribute__((aligned(1024)));
+static bool read_ours[256];             // devio_map: our read ports (the table is built from it)
+static uint8_t pc_release, pc_read_wait, pc_write_wait, pc_drive;
 static bool started;                    // sniffer_start() done: the state machine runs (except when lent)
 static volatile bool all;               // sniff1 loaded (else devio1)
 static volatile uint32_t all_since;
@@ -52,9 +67,58 @@ static volatile int trace_pre;          // how many cycles of the trace came bef
 
 // ---- loading the programs ----
 
+static void dma_stop(void) {
+    for (int k = 0; k < 2; k++) {       // twice: a chained channel may have just been triggered by the other
+        dma_channel_abort(ch_a);
+        dma_channel_abort(ch_b);
+        dma_channel_abort(ch_c);
+    }
+}
+
+static void dma_start(bool lookup) {
+    dma_channel_config ca = dma_channel_get_default_config(ch_a);
+    channel_config_set_transfer_data_size(&ca, DMA_SIZE_32);
+    channel_config_set_read_increment(&ca, false);
+    channel_config_set_write_increment(&ca, true);
+    channel_config_set_ring(&ca, true, RING_BITS);
+    channel_config_set_dreq(&ca, pio_get_dreq(pio, sm, false));
+    channel_config_set_chain_to(&ca, lookup ? ch_b : ch_a);
+    channel_config_set_high_priority(&ca, true);
+    if (lookup) {
+        dma_channel_config cb = dma_channel_get_default_config(ch_b);
+        channel_config_set_transfer_data_size(&cb, DMA_SIZE_32);
+        channel_config_set_read_increment(&cb, true);
+        channel_config_set_write_increment(&cb, false);
+        channel_config_set_ring(&cb, false, RING_BITS);         // follows A through the ring
+        channel_config_set_chain_to(&cb, ch_a);
+        channel_config_set_high_priority(&cb, true);
+        dma_channel_configure(ch_b, &cb, &dma_hw->ch[ch_c].al3_read_addr_trig, ring, 1, false);
+        dma_channel_config cc = dma_channel_get_default_config(ch_c);
+        channel_config_set_transfer_data_size(&cc, DMA_SIZE_8);  // the byte appears in all 4 lanes of TXF
+        channel_config_set_read_increment(&cc, false);
+        channel_config_set_write_increment(&cc, false);
+        channel_config_set_high_priority(&cc, true);
+        dma_channel_configure(ch_c, &cc, &pio->txf[sm], table, 1, false);
+    }
+    ring_gen++;
+    dma_channel_configure(ch_a, &ca, ring, &pio->rxf[sm], lookup ? 1u : dma_encode_endless_transfer_count(), true);
+}
+
 static void start_io(void) {
     offset = pio_add_program(pio, &devio1_program);
-    devio1_program_init(pio, sm, offset);
+    devio1_program_init(pio, sm, offset, (uint32_t)table);
+    // the table holds program addresses: they move with the offset
+    pc_release = (uint8_t)(offset + devio1_offset_release);
+    pc_read_wait = (uint8_t)(offset + devio1_offset_read_wait);
+    pc_write_wait = (uint8_t)(offset + devio1_offset_write_wait);
+    pc_drive = (uint8_t)(offset + devio1_offset_drive);
+    for (uint p = 0; p < 256; p++) {
+        table[p] = pc_release;
+        table[0x100 | p] = read_ours[p] ? pc_read_wait : pc_release;
+        table[0x200 | p] = pc_write_wait;   // every write goes to core 1 (handlers, trackers)
+        table[0x300 | p] = pc_release;      // both strobes low: no power
+    }
+    dma_start(true);
     all = false;
 }
 
@@ -64,8 +128,14 @@ static void start_all(void) {
     pio->instr_mem[offset + sniff1_offset_mode_skip] = pio_encode_out(pio_null, 12) | ALL_CLOSED;   // all strobes
     pio->instr_mem[offset + sniff1_offset_mode_bits] = pio_encode_out(pio_x, 4) | ALL_CLOSED;
     have_addr = false;
+    dma_start(false);
     all_since = time_us_32();
     all = true;
+}
+
+void dpi1_bus_port(uint8_t port, bool ours) {
+    read_ours[port] = ours;
+    if (pio && !all) table[0x100 | port] = ours ? pc_read_wait : pc_release;
 }
 
 void sniffer_init(void) {
@@ -85,6 +155,9 @@ void sniffer_init(void) {
         if ((GATES | WAIT_MASK | PB_MASK) & (1u << pin)) pio_gpio_init(pio, pin);
     }
     gpio_set_drive_strength(DPI_PIN_WAIT, GPIO_DRIVE_STRENGTH_8MA);   // into the 74LS05 with 1k to GND
+    ch_a = (uint)dma_claim_unused_channel(true);
+    ch_b = (uint)dma_claim_unused_channel(true);
+    ch_c = (uint)dma_claim_unused_channel(true);
     start_io();
 }
 
@@ -125,6 +198,7 @@ bool __not_in_flash_func(sniffer_pb_take)(void) {
             if (!all) {
                 pio_sm_set_pins_with_mask(pio, sm, WAIT_MASK, WAIT_MASK);          // WAIT on
                 held = true;
+                pio_sm_exec(pio, sm, pio_encode_nop() | IO_CLOSED);    // U1 (open while devio1 waits) closed
             }
             break;
         }
@@ -195,6 +269,7 @@ void sniffer_mode_all(bool want) {
     if (!pio || want == all) return;
     uint32_t s;
     if (!take_wait(&s, 100000u)) return;    // core 1 busy for 100 ms: try again later
+    dma_stop();
     pio_remove_program(pio, all ? &sniff1_program : &devio1_program, offset);
     pio_sm_clear_fifos(pio, sm);
     if (want) start_all();
@@ -279,34 +354,63 @@ static inline int __not_in_flash_func(poll_all)(uint32_t v, uint32_t *word) {
     return DPI1_EV_CYCLE;
 }
 
+// Core 1: the next cycle from the ring
+static uint rd;                         // the next ring entry (core 1)
+static uint32_t rd_gen;
+
 int __not_in_flash_func(dpi1_bus_poll)(uint32_t *word) {
-    if (pio_sm_is_rx_fifo_empty(pio, sm)) return DPI1_EV_NONE;
-    if (pio_sm_is_rx_fifo_full(pio, sm)) n_lost++;
-    uint32_t v = pio->rxf[sm];
+    uint32_t gen = ring_gen;
+    if (gen != rd_gen) {                // the DMA started at ring[0] again
+        rd_gen = gen;
+        rd = 0;
+        have_addr = false;
+    }
+    uint wr = ((uint32_t)dma_hw->ch[ch_a].write_addr - (uint32_t)ring) / 4u % RING_N;
+    if (rd == wr) return DPI1_EV_NONE;
+    uint32_t v = ring[rd];
+    rd = (rd + 1u) % RING_N;
     if (all) return poll_all(v, word);
-    if (v >= 0x10000u) {                // devio1: a write, /IOW:/IOR << 16 | port << 8 | data
+    uint port = v & 0xFFu, x = (v >> 8) & 3u;
+    if (x == 1u) {                      // a read
+        n_io_r++;
+        *word = port;
+        return table[0x100 | port] == pc_read_wait ? DPI1_EV_READ : DPI1_EV_READ_SEEN;
+    }
+    if (x == 2u) {                      // a write: the PIO holds it at write_wait, U3 open: D0-D7 on PB
         n_io_w++;
-        *word = v & 0xFFFFu;
+        uint32_t t0 = time_us_32();
+        while (pio_sm_get_pc(pio, sm) != pc_write_wait || !pio_sm_is_tx_fifo_empty(pio, sm)) {
+            if (time_us_32() - t0 > 20u) {  // not there (cut off meanwhile): the write is lost
+                n_broken++;
+                return DPI1_EV_NONE;
+            }
+        }
+        *word = port << 8 | ((sio_hw->gpio_in >> DPI_PIN_PB0) & 0xFFu);
         return DPI1_EV_WRITE;
     }
-    n_io_r++;                           // a read, /IOW:/IOR << 8 | port
-    *word = v & 0xFFu;
-    return DPI1_EV_READ;
+    return DPI1_EV_NONE;                // both strobes low: the bus has no power
 }
 
 // Is the state machine still waiting for this answer? (not cut off, not answered by the watchdog)
 static inline bool __not_in_flash_func(waiting)(void) {
-    uint pc = pio_sm_get_pc(pio, sm) - offset;
-    return !all && (pc == devio1_offset_read_wait || pc == devio1_offset_write_wait) &&
-           pio_sm_is_tx_fifo_empty(pio, sm);
+    uint pc = pio_sm_get_pc(pio, sm);
+    return !all && (pc == pc_read_wait || pc == pc_write_wait) && pio_sm_is_tx_fifo_empty(pio, sm);
 }
 
+// a = 0x100 | byte: drive it; 0: do not (a write: any). To devio1: the byte and the address to go on.
+// Core 1 may be quicker than the DMA that sends devio1 to read_wait: wait for it, at most 20 us (then the cycle was
+// cut off or answered by the watchdog).
 bool __not_in_flash_func(dpi1_bus_answer)(uint32_t a) {
-    dpi_lock(&answer_lock);
-    bool w = waiting();
-    if (w) pio_sm_put(pio, sm, a);
-    dpi_unlock(&answer_lock);
-    return w;
+    uint32_t word = (a & 0xFFu) | (uint32_t)((a & 0x100u) ? pc_drive : pc_release) << 8;
+    uint32_t t0 = time_us_32();
+    while (true) {
+        dpi_lock(&answer_lock);
+        bool w = waiting();
+        if (w) pio_sm_put(pio, sm, word);
+        dpi_unlock(&answer_lock);
+        if (w) return true;
+        if (time_us_32() - t0 > 20u) return false;
+    }
 }
 
 bool dpi1_bus_watchdog(void) {
@@ -348,14 +452,14 @@ bool dpi1_bus_watchdog(void) {
 bool __not_in_flash_func(sniffer_poll_raw)(uint32_t *word) {
     if (!all) return false;             // the I/O mode: core 1 takes the cycles with dpi1_bus_poll and answers them
     uint32_t w;
-    while (true) {
+    for (int i = 0; i < 8; i++) {
         int ev = dpi1_bus_poll(&w);
-        if (ev == DPI1_EV_NONE && pio_sm_is_rx_fifo_empty(pio, sm)) return false;
         if (ev == DPI1_EV_CYCLE) {
             *word = w;
             return true;
         }
     }
+    return false;
 }
 
 uint32_t sniffer_overflows(void) {

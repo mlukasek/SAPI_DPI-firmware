@@ -47,6 +47,8 @@ v `docs/mereni.md`. Údaje doplňovat s datem.
 | rámec `devio`: RDY v L (odezva jádra 1) | 424–656 ns, /IOR 1 112 ns = 2 čekací takty | 13b_devio |
 | rámec `devio` při 250 MHz: IN i OUT s WAIT, jednoduché zařízení | /IOR, /IOW 864 ns = 1 čekací takt | 13d |
 | Repository API při 250 MHz: IN stavu, OUT dat | 1 120 ns = 2 čekací takty | 13d |
+| **DPI-1**, rozhodnutí náš/cizí na jádru 1 (WAIT na každém I/O) | +1 čekací takt na každém I/O cyklu systému (CP/M `IN 11h`: 153 100/s místo 159 550/s) | 2026-10-18, `29b601d` |
+| **DPI-1**, rozhodnutí v PIO + DMA tabulce (`devio1.pio`) | cizí IN bez čekacího taktu: 159 551 IN/s = stejně jako bez WAIT (159 530/s); RDY na osciloskopu zatím neměřeno | 2026-10-18 |
 | Repository API při 150 MHz (bez WAIT v OUT): RDY na čtení | medián 1,34 µs | 13d |
 | Repository API: RDY při práci s kartou (OPEN, zápis stránky 4 KB, CLOSE) | 1,3–8,1 ms | 13d |
 | **bus master: /IOW a /IOR z Pico** | **680–696 ns** (nastaveno 600 ns), adresa a data 100 ns předem | 09_bm_io |

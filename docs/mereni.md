@@ -1089,3 +1089,18 @@ Analogově 1,5625 MS/s (640 ns), okna po 2 s, export binárně (skripty ve scrat
   u cizího portu odpoví až po vzorkování WAIT (~320 ns). Zrychlit: rozhodnutí v PIO/DMA (jako DPI-1L), viz dpi1.md.
 - Po nahrání firmwaru picotoolem bez `dpi keep` emulovaný 8255 IDE-1 ztratí mód (CW 9B) a ovladač HDD v CP/M visí
   ve čtení stavu (FFh). Nahrávat s `dpi keep` předem, nebo resetovat SAPI (známá past).
+
+## 2026-10-18 noc: DPI-1, rozhodnutí náš/cizí v PIO a DMA (bez čekacího taktu)
+
+- `devio1.pio` nově: U1 (A0–A7) otevřený v klidu (port je na PB dřív než strobe), slovo `základ | x<<8 | port`
+  (x 1 čtení, 2 zápis) do RX; DMA A ho zkopíruje do kruhu (256 slov, jádro 1 čte cykly odtud v pořadí), B z kruhu do
+  adresy čtení C, C bajt tabulky (1 KB, adresy programu) do TX; `out pc, 5`: cizí IN rovnou uvolní WAIT, náš IN čeká
+  na bajt jádra 1, zápis na jádro 1 (to si D0–D7 přečte z PB, U3 otevřený). Program 32 instrukcí.
+- Souběh: jádro 1 bylo u našeho IN rychlejší než DMA a odpověď by zahodilo (automat ještě nebyl v `read_wait`):
+  `dpi1_bus_answer` teď na automat počká (nejvýš 20 µs).
+- **Výsledek:** CP/M `IN 11h` 159 551/s = stejně jako bez WAIT (159 530/s), dřív 153 100/s (jeden čekací takt).
+- **Ze Z80 znovu ověřeno:** `DIR B:`, `A:DPI INFO`, `B:DPI INFO`, `PUT A:DPI.COM` = `cpm/dpi.com` (MD5 53a3c5…),
+  `PUT B:DPI.COM` dvakrát (jednou spuštěné z B:) = kopie z předchozí verze (c7f87a…). Watchdog, přerušení,
+  rozbité 0.
+- Režim „vše“ přes kruh DMA: 0 ztrát, ale asi 240 rozbitých cyklů za 100 ms (0,2 %, s RX FIFO dřív < 0,01 %).
+  Jen ladicí nástroj; příčina zatím neznámá.

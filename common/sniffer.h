@@ -37,12 +37,15 @@ uint32_t sniffer_overflows(void);
 
 // ---- DPI-1 only (sniffer_dpi1.c: the PIO block of the bus, devio1.pio and sniff1.pio) ----
 
-// The I/O mode (devio1, the default): every I/O cycle waits (WAIT) until core 1 has answered it. Core 1:
+// The I/O mode (devio1, the default): a table decides by DMA; our reads and every write wait (WAIT) until core 1
+// has answered. Core 1:
 #define DPI1_EV_NONE    0
-#define DPI1_EV_READ    1       // *w = port; answer dpi1_bus_answer(0x100 | byte) to drive it, 0 if not ours
+#define DPI1_EV_READ    1       // our port: *w = port; answer dpi1_bus_answer(0x100 | byte) to drive it, 0 not to
 #define DPI1_EV_WRITE   2       // *w = port << 8 | data; answer (any word) once the handler has run
 #define DPI1_EV_CYCLE   3       // *w = a cycle word (the 'all' mode); nothing to answer
+#define DPI1_EV_READ_SEEN 4     // a foreign read, the PIO did not wait: *w = port, nothing to answer
 int dpi1_bus_poll(uint32_t *w);
+void dpi1_bus_port(uint8_t port, bool read_ours);  // devio_map: is a read of this port ours (the table of devio1)
 bool dpi1_bus_answer(uint32_t a);   // false: too late (the watchdog answered, or the cycle was cut off)
 // Core 0 main loop: a cycle has waited 50 ms for core 1 -> WAIT off without data (true when that happened);
 // also ends the 'all' mode (trace full, or 1 s over).
