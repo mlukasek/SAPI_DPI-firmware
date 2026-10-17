@@ -894,3 +894,26 @@ Podrobně v [funkce/sd.md](funkce/sd.md). Firmware `7767ed2` a dál (diagnostika
 - 12 MHz proti 24 MHz: o 38 % méně operací, 4 MB zápis 3,5 s proti 1,8 s. Výchozí zůstává 25 MHz (`[sd] spi_mhz`).
 - USB: `usb` ukazuje SOF, uspání a probuzení, DTR a bajty druhého CDC. SOF se zapne znovu po probuzení a když 100 ms
   nechodí (`restarted`), `usb reconnect` = nové vyjmenování bez restartu Pica.
+
+## 2026-10-17: napájení SD karty analyzátorem (bod 4 plánu)
+
+Saleae Logic Pro 16 na liště J4 DPI-1L (Martin zapojil zezadu): kanál 15 SCK (GP26), 14 MOSI (GP27), 13 MISO (GP28)
+digitálně, 12 3V3 a 11 VSYS analogově. DPI bez USB napájení, jen ze sběrnice SAPI. Zapojení ověřené dekódováním
+SPI (režim 0): na MOSI příkazy karty (CMD17, CMD18, CMD12), na MISO datové tokeny FEh, SCK 25 MHz (perioda 40 ns).
+Analogově 1,5625 MS/s (640 ns), okna po 2 s, export binárně (skripty ve scratchpadu: `sd_check.py`,
+`spi_decode.py`, `power_cap.py`).
+
+| Zátěž | 3V3 nejníž | 3V3 průměr | VSYS nejníž | VSYS průměr |
+|---|---|---|---|---|
+| klid (3 okna) | 3,270 V | 3,277 V | 4,790 V | 4,820 V |
+| `sd stress 90` (4 MB zápis, pak náhodné 4KB zápisy a čtení) + ping 1400 B (25 oken) | 3,239 V | 3,275 V | 4,729 V | 4,811 V |
+| `tools/sd_soak.py` 5× XMODEM na A: (RAM disk, 78 336 zápisů Z80, 45 bloků na SD) + ping 1400 B (45 oken) | 3,239 V | 3,272 V | 4,744 V | 4,819 V |
+
+- `sd stress`: 32 122 operací (16 170 zápisů, 125 MB), 0 špatných bloků, 0 chyb karty; nejdelší operace 10 ms.
+- `sd_soak`: 5 z 5 kol v pořádku, SD bez chyb. Ping 400 z 400 (průměr 3 ms, nejvíc 190 ms).
+- **3V3 nikdy neklesla pod 3,24 V**, karta potřebuje 2,7–3,6 V: rezerva přes 0,5 V. Napájení jako příčinu
+  dvou zamrznutí karty z 2026-10-16 (za běhu přestala odpovídat, pomohlo jen vypnutí) proto vylučujeme, aspoň při
+  téhle zátěži. Porucha se během měření neobjevila.
+- VSYS ze sběrnice 4,73–4,86 V (ADC DPI ukazuje totéž, `dpi`).
+- Mimochodem: SAPI bylo dvakrát nalezeno v menu ECMONu (čte jen port 01), aniž by se restartovalo DPI; příčina
+  nejasná (reset zvenku?), CP/M po nabootování běžel bez chyb.

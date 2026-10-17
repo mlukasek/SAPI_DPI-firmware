@@ -213,6 +213,10 @@ s Unicardem NOBOMI. Popis je v README kroků `13a`–`16_usb`, `cpm/README.md` a
 
 Martin je do večera jen vzdáleně, na hardwaru se nic nedělá. Až bude u SAPI:
 
+Výsledek 2026-10-17 (`mereni.md`): 3V3 karty při zápisech a vysílání Wi-Fi nejníž 3,24 V, VSYS 4,73 V; napájení
+jako příčina vyloučené. Porucha karty se neobjevila. Zbývá: při další poruše nevypínat (bod 5), případně ji
+zkusit vyvolat dlouhým během se záznamem SPI, nebo pro rezervu snížit takt (`[sd] spi_mhz=12`).
+
 1. **Saleae Logic Pro 16 na lišty J3/J4 DPI-1L** (odpojit z DKS-1). Zapojení:
 
    | Kanál | Signál | Pin Pica | Režim |
