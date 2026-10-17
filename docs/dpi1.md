@@ -120,7 +120,7 @@ zkontroluje (bod 8). Každý krok samostatně, chování DPI-1L se nesmí změni
      To se pro DPI-1 píše znovu v krocích 3 a 4.
    - Zbývá: API pro HOLD/HLDA, INT0, LED a tlačítko (až s krokem 2, na DPI-1L pro ně zatím nic není).
    - **Ověřeno 2026-10-17** ([mereni.md](mereni.md)): DPI-1L se SAPI zapnutým (`7C0C00`) i vypnutým (`300000`)
-     check OK, `rtl`, CP/M z RPD-1, karty a web jako dřív. Nová DPI-1 mimo SAPI (jen USB) → WRONG BOARD (`400F00`),
+     check OK, mimo rám taky (`3C0000`), `rtl`, CP/M z RPD-1, karty a web jako dřív. Nová DPI-1 mimo SAPI (jen USB) → WRONG BOARD (`400F00`),
      sběrnice nedotčená.
 2. **Oživení DPI-1** (po vzoru fáze 1 DPI-1L): nulování U9, padtest, LED přes latch, čtení U6 (BTN, CFG, /RES),
    pasivní sniffer. Měřit na lištách J3–J8.

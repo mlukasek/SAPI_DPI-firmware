@@ -999,4 +999,7 @@ Analogově 1,5625 MS/s (640 ns), okna po 2 s, export binárně (skripty ve scrat
 - **SAPI vypnuté, DPI-1L v rámu, jen z USB** (`dpi restart`): **board check OK**, piny `300000`: GP22 (/RTL přes
   330 R + 100 R na vybitých 20 µF) = 0, GP8–11 (A0–A3) = 0, GP18–19 = 0 (pull-upy 1k bez napájení), GP20–21
   (/HLDA, /RES plavou) = 1 s vnitřním pull-upem. Od podpisu DPI-1 (`400F00`) se liší v GP8–11, GP20, GP21 a GP22.
-- Mimo rám (piny plavou) neměřeno. Vnitřní pull-upy na GP18–21 tam dají 1, tedy taky ne DPI-1.
+- **DPI-1L mimo rám, jen z USB** (`dpi restart`): **board check OK**, piny `3C0000`: GP18–21 = 1 (plavou, vnitřní
+  pull-up), GP22 a GP8–11 = 0 (vnitřní pull-down, E9 se tu neprojevilo). Od DPI-1 se liší v GP8–11, GP18–21 a GP22.
+  `pins` po kontrole (bez pull) ukazuje GP18–21 pořád 1: plovoucí vstup si drží náboj.
+- Pro srovnání: DPI-1 byla při svém měření taky mimo rám (jen USB), DPI-1L v rámu měřena při zapnutém i vypnutém SAPI.
