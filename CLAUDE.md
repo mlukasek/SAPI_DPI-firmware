@@ -88,7 +88,8 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
   portu fyzické (jinak jako dřív bus master). Čte a píše přes cache (`ramdisk_read/write`). Formát shodný se
   vzorem (10 093 645 B). Fyzická karta přes web zatím nevyzkoušená (není v rámu). `bus log` zmenšen na 1 KB.
   JS stránky zkoušet před předáním: headless Chrome s `--remote-debugging-port` a `tools/web_eval.mjs` (chyba
-  `const url` zastínila parametr a Download HEX hned spadl; Martin ji našel první).
+  `const url` zastínila parametr a Download HEX hned spadl; Martin ji našel první). Výsledek úloh RAM disku:
+  `last job` zeleně/červeně, toast po doběhnutí (červený zůstane), `LOG.TXT`; mezisoubor v `/ZRMD` zůstává.
 - **Screenshoty webu** pro README jsou v `docs/img/` (`web_*`). Headless Chrome dává ostré PNG
   (`chrome --headless=new --window-size=1440,900 --virtual-time-budget=6000 --screenshot=... http://IP/#files`,
   `--force-device-scale-factor=2` pro detail). Název Wi-Fi na obrázku vadit nevadí (Martin 2026-10-17, síť není

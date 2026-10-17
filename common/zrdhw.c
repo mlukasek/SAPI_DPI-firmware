@@ -44,6 +44,7 @@ static struct {
 
 static uint8_t buf[CHUNK], back[CHUNK];
 static char last[200];                  // the result of the last job ('ramdisk')
+static bool last_bad;                   // it stopped, or the compare found differences (red on the web)
 static char text[CHUNK * 3];            // HEX lines of one chunk (32 bytes = 77 characters)
 
 static uint32_t crc32_update(uint32_t crc, const uint8_t *p, uint32_t n) {
@@ -87,7 +88,8 @@ static void finish(const char *err) {
                  job.kind == J_SAVE ? "saved to" : "loaded from", job.name, (unsigned long)job.bytes, (unsigned long)ms,
                  (unsigned long)job.crc, job.kind == J_LOAD ? ", every 4 KB read back (reset SAPI if CP/M had another image)" : "");
     }
-    printf("\n[zrd] %s\n", last);       // nobody may be listening: 'ramdisk' shows it again
+    last_bad = err || job.diffs;
+    config_log("ZRD-1V: %s", last);     // the console, and /DPI/LOG.TXT; 'ramdisk' shows it again
     job.kind = J_NONE;
 }
 
@@ -400,7 +402,7 @@ void zrdhw_print(void) {
     } else {
         sh_line("job", "none");
     }
-    if (last[0]) sh_line("last job", "%s", last);
+    if (last[0]) sh_line("last job", "%s%s%s", last_bad ? sh_red() : sh_green(), last, sh_off());
     if (s.accesses) {
         sh_line("Z80", "%lu accesses, the last %lu ms ago", (unsigned long)s.accesses,
                 (unsigned long)((time_us_32() - s.last_access_us) / 1000u));

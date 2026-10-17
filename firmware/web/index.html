@@ -284,6 +284,7 @@ input.f:focus { outline: 2px solid color-mix(in srgb, var(--accent) 50%, transpa
          padding: 10px 14px; max-width: 440px; box-shadow: var(--shadow); font: 12.5px/1.45 var(--mono); white-space: pre-wrap; }
 .toast.bad { border-left-color: var(--bad); }
 .toast.ok { border-left-color: var(--good); }
+.toast.sticky { cursor: pointer; }
 #problems .prob { border: 1px solid var(--bad); background: color-mix(in srgb, var(--bad) 12%, var(--panel)); border-radius: 10px;
                   padding: 10px 14px; margin: 0 0 16px; }
 #problems .prob b { color: var(--bad); }
@@ -387,10 +388,12 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem('dpi.' + k); return v == null ? d : v; } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem('dpi.' + k, v); } catch (e) {} },
 };
-function toast(msg, kind) {
-  const t = h('div', { class: 'toast ' + (kind || '') }, msg);
+// sticky: stays until clicked (the result of a long job the user may not be looking at)
+function toast(msg, kind, sticky) {
+  const t = h('div', { class: 'toast ' + (kind || '') + (sticky ? ' sticky' : ''), title: sticky ? 'click to close' : '' }, msg);
   $('#toasts').append(t);
-  setTimeout(() => t.remove(), kind === 'bad' ? 8000 : 4000);
+  if (sticky) t.onclick = () => t.remove();
+  else setTimeout(() => t.remove(), kind === 'bad' ? 8000 : 4000);
 }
 
 // ---------------------------------------------------------------- the API
@@ -803,6 +806,7 @@ function pageMedia(root) {
       d && (d.meta || d.changed) ? h('div', { class: 'meta' }, [d.meta, d.changed ? 'changes not on the SD card yet' : ''].filter(Boolean).join(' · ')) : null),
     h('div', { class: 'acts' }, actions));
 
+  const seen = new Map();             // the last result of each RAM disk, as drawn before
   async function draw() {
     const [v, tv, rv] = await Promise.all([view('disk', expert).catch(() => []), view('tape', expert).catch(() => []), view('ramdisk', expert).catch(() => [])]);
     disks.innerHTML = '';
@@ -843,6 +847,12 @@ function pageMedia(root) {
         b.lines.filter(l => l.l !== 'tape').length ? h('div', { style: 'margin-top:12px' }, kv(b.lines.filter(l => l.l !== 'tape'))) : null));
     }
 
+    // a job of the RAM disk has ended (its 'last job' line changed): say so, a failure stays until clicked
+    for (const b of rv) {
+      const l = b.lines.find(x => x.l === 'last job'), key = b.name + ' ' + b.info;
+      if (l && seen.has(key) && seen.get(key) !== l.v) toast(b.name + ': ' + l.v, l.s === 2 ? 'bad' : 'ok', l.s === 2);
+      seen.set(key, l ? l.v : '');
+    }
     rd.innerHTML = '';
     for (const b of rv) {
       const real = b.info.includes('real card');

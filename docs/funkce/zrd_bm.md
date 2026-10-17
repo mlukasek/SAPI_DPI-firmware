@@ -32,7 +32,7 @@ Když DPI na portu fyzické karty emuluje RAM disk, `ramdisk save|load|verify` p
 
 | Příkaz | Co dělá |
 |---|---|
-| `ramdisk`, `ramdisk stop` | běžící úloha a výsledek poslední, přístupy Z80; po `expert` i registry, jak je nechal Z80, a časy poslední relace |
+| `ramdisk`, `ramdisk stop` | běžící úloha a výsledek poslední (červeně chyba nebo rozdíly, i v `LOG.TXT`), přístupy Z80; po `expert` i registry, jak je nechal Z80, a časy poslední relace |
 | `ramdisk save [soubor] [addr len]` | RAM disk → SD; `.hex` = Intel HEX, jinak binárně. Bez jména `/ZRMD/ZRDnnn.BIN` (první volné číslo) |
 | `ramdisk load <soubor> [addr]` | SD → RAM disk, každé 4 KB přečtené zpět a porovnané. U `.hex` se `addr` přičte k adresám záznamů |
 | `ramdisk verify <soubor> [addr]` | jen porovnání: počet rozdílných bajtů a první z nich |

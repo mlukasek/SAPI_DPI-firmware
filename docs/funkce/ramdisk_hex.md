@@ -48,7 +48,7 @@ Content-Length). Odpověď je `{"ok":true,"bytes":…,"records":…,"from":"0000
 - `ramdisk stop` úlohu zastaví. Nedokončený `save` soubor smaže.
 
 Úlohy běží po kouscích v hlavní smyčce (4 × 512 B za průchod), karty a konzole jedou dál. `ramdisk` ukazuje
-průběh (`job`) a poslední výsledek (`last`), výsledek jde i do `LOG.TXT`. Přenosy se vylučují, naráz běží jen
+průběh (`job`) a poslední výsledek (`last job`), výsledek jde i do `LOG.TXT`. Přenosy se vylučují, naráz běží jen
 jeden (web nebo konzole).
 
 Na SAPI by RAM disk během nahrávání neměl nikdo používat: CP/M by viděl napůl nový obsah. Po nahrání nového
@@ -62,8 +62,17 @@ Přenos jde přes soubor na SD kartě. DPI kartu čte a zapisuje jako bus master
 - **Upload** nahraje soubor do `/ZRMD` a spustí `ramdisk load`, které každé 4 KB přečte zpět a porovná.
 - V konzoli totéž: `ramdisk save|load|verify`, a navíc rozsah adres.
 
-Fyzická karta se 2026-10-17 nedala vyzkoušet (je mimo rám, na 60h běží emulace). Webová tlačítka pro ni volají
-ověřené příkazy konzole.
+Soubor v `/ZRMD` po stažení zůstává jako záloha (Martin 2026-10-17). Ověřeno týž den s fyzickou kartou v rámu:
+Download HEX (`ZRD-20261017-1615.HEX`), `verify` proti němu 0 rozdílů za 13 s.
+
+## Výsledek úlohy
+
+- Na kartě RAM disku (Disks & tape) je řádek **last job**: zeleně v pořádku, **červeně**, když úloha skončila
+  chybou nebo porovnání našlo rozdíly. V konzoli `ramdisk` stejně barevně.
+- Když úloha doběhne, web ukáže **toast**: zelený zmizí sám, červený zůstane, dokud na něj neklikneš. Funguje to,
+  když je otevřená stránka Disks & tape (ta se obnovuje sama).
+- Výsledek jde do `/DPI/LOG.TXT` (Configuration → log): `ZRD-1V: …` u fyzické karty, `RAM disk: …` u emulované.
+- Load fyzické karty ověřuje sám (každé 4 KB přečte zpět), při neshodě se zastaví s „read back differs“.
 
 ## Změřeno (2026-10-17, emulovaný RAM disk 4 MB, Wi-Fi −52 dBm)
 

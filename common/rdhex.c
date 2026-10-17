@@ -264,6 +264,7 @@ static bool raw_put(const uint8_t *buf, uint32_t n) {
 // ---- the result ----
 
 static char last[160];
+static bool last_bad;                   // failed, or the compare found differences (red on the web)
 
 static void result(const char *what, const char *name, bool ok) {
     uint32_t ms = to_ms_since_boot(get_absolute_time()) - t0;
@@ -287,6 +288,7 @@ static void result(const char *what, const char *name, bool ok) {
                  (unsigned long)p.lo, (unsigned long)(p.hi - 1), (unsigned long)(ms / 1000),
                  (unsigned long)(ms % 1000 / 100));
     }
+    last_bad = !ok || (p.compare && p.diffs) || (ok && busy != T_SAVE && busy != T_WEB_GET && !p.bytes);
     config_log("RAM disk: %s", last);
 }
 
@@ -442,7 +444,7 @@ void rdhex_print(void) {
     } else if (busy == T_WEB_GET || busy == T_WEB_PUT) {
         sh_line("job", "%s on the web", busy == T_WEB_GET ? "a download" : "an upload");
     }
-    if (last[0]) sh_line("last", "%s", last);
+    if (last[0]) sh_line("last job", "%s%s%s", last_bad ? sh_red() : sh_green(), last, sh_off());
 }
 
 // ---- web ----
