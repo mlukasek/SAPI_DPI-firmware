@@ -293,8 +293,8 @@ Další kroky:
 - 2026-10-17 odpoledne: vypínání karet (`enable=0`, web Disable/Enable), `dpi restart` odpoví před restartem
   (Chrome opakoval POST a DPI se restartovalo dokola), pojistka při vracení SD karty, ECMON pro IDE-1
   (`rom.py ecmon-ide`), popisky linek a ZRD/DPI v rámu na webu;
-- vzácné zavření spojení bez odpovědi (1 z 296): nejspíš souběh času v `web_poll`, opraveno 2026-10-17 (ověřit
-  delším testem);
+- ~~vzácné zavření spojení bez odpovědi (1 z 296)~~: souběh času v `web_poll`, opraveno 2026-10-17; ověřeno 10 min
+  zátěže (každých 0,5 s stránka 19 KB nebo `/api/v1/status`): 1148 z 1148 v pořádku, DPI se nerestartovalo;
 - ~~sledovat, jak rychle se DPI po startu připojí k Wi-Fi~~ změřeno 2026-10-17 (bez USB, napájení ze sběrnice):
   web odpovídá 6 s po restartu, vždy na první pokus (poznámka o „wrong password“ při prvním pokusu už neplatí).
   Fáze: start DPI 1,2 s, připojení k routeru 2,9 s (hledání sítě na všech kanálech a WPA2), DHCP 1,9 s (router
