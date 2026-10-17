@@ -1,4 +1,4 @@
-"""Put a ROM image into the PicoROM in the JPR-1V socket, with SAPI held in reset meanwhile.
+"""Put a ROM image into the PicoROM in the JPR-1V socket, then reset SAPI so that it starts the new image.
 
     python tools/rom.py ecmon              # ECMON back (E:/SAPI_GIT/PicoROM/ECMON_2k_Martin.bin), PMD32-SD on DPP-1 2Ch
     python tools/rom.py ecmon-ide          # ECMON for IDE-1: PMD32-SD on 5Ch ([card.ide] pmd=1, DPP-1 off)
@@ -6,14 +6,19 @@
     python tools/rom.py porttest           # z80/porttest.bin (also: repotest, iotest, inttest, setopt3)
     python tools/rom.py path/to/image.bin
 
-Why the reset: if the image changes while the Z80 runs from it, the Z80 executes a half-written program for a
-moment and may overwrite RAM. On 2026-10-15 that wiped ECMON's signature (AA 55 00 at F792h) and its boot choice
-(003Bh); ECMON then stayed in its menu until 3 was chosen again (docs/mereni.md).
-Sequence: reset low, upload, reset z (SAPI starts the new image).
+The reset pin of the PicoROM drives /RTL. /RTL does not hold the Z80 in reset: its falling edge discharges 20 uF
+on the JPR-1V, about 20 ms later the JPR-1V makes one short /RES pulse (synchronised with /M1), and the capacitor
+needs about 1 s through 10k before the next reset makes sense (docs/mereni.md 2026-10-14, SAPI_DPI-1L docs/navrh.md).
+So the Z80 can not be held while the image changes: upload first, then reset (low 150 ms, then z).
+Until 2026-10-17 this did reset low, upload, reset z: the reset came 20 ms after "low", during the upload, and the
+Z80 started the OLD image (ECMON booted CP/M again instead of the new monitor). While the image changes the Z80 runs
+a half-written program for a moment; on 2026-10-15 that wiped ECMON's signature (AA 55 00 at F792h) and its boot
+choice (003Bh), the reset afterwards starts clean, but RAM may have been overwritten (load.py --boot N sets 003Bh).
 PicoROM keeps the file name as the image name and refuses a long one ("payload too large", e.g.
 JPR-1ZI_ECMON_2k_IDE-1_Martin.bin, after the data went in): the image is uploaded from a copy with a short name.
 """
 import os
+import time
 import shutil
 import subprocess
 import sys
@@ -53,9 +58,11 @@ def main():
         short = os.path.join(tempfile.mkdtemp(), stem[-15:] + '.bin')
         shutil.copyfile(image, short)
         image = short
-    steps = [['reset', NAME, 'low'], ['upload', NAME, image, '16KBit'], ['reset', NAME, 'z']]
+    steps = [['upload', NAME, image, '16KBit'], ['reset', NAME, 'low'], ['reset', NAME, 'z']]
     for s in steps:
         r = subprocess.run([PICOROM] + s, capture_output=True, text=True)
+        if s[-1] == 'low':
+            time.sleep(0.15)            # /RTL low >= 100 ms: the 20 uF discharges, /RES pulses about 20 ms after the edge
         if r.returncode != 0:
             subprocess.run([PICOROM, 'reset', NAME, 'z'], capture_output=True)   # never leave SAPI in reset
             sys.exit('picorom %s failed: %s' % (' '.join(s), r.stderr.strip() or r.stdout.strip()))

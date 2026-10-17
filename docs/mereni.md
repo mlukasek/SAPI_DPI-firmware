@@ -949,5 +949,7 @@ Analogově 1,5625 MS/s (640 ns), okna po 2 s, export binárně (skripty ve scrat
 
 - MON271111 (`rom.py jb-rpd`) z PicoROM, bootovací disketa `r1_rmd1m_271111` v A: emulovaného RPD-1, Z6 v B:,
   RMD-1 1 MB na 40h jako C:. Boot, `IRMD40`, PIP 41 souborů na C:, programy z C:; podrobně `karty/rmd1.md`.
-- Reset z PicoROM (`rom.py`) k SAPI nedošel: vede přes DKS-1, která v rámu není. Staré CP/M z RAM běželo dál,
-  dokud DPI nedalo `sapi reset` (/RTL).
+- `rom.py` nastartoval napoprvé starý ECMON (CP/M ze ZRMD-1 místo monitoru J. Bíby). Příčina: dával reset „low“,
+  pak nahrával a pak „z“. /RTL ale CPU v resetu nedrží, sestupná hrana udělá jediný pulz /RES asi po 20 ms (viz
+  2026-10-14), takže Z80 nastartoval ze staré ROM ještě během nahrávání. Můj závěr „reset z PicoROM k SAPI nedošel“
+  byl chybný (Martin to opravil). `rom.py` teď nejdřív nahraje a pak resetuje (low 150 ms, z).

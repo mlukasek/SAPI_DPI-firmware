@@ -255,8 +255,8 @@ cmake -S . -B build -G Ninja && cmake --build build
  Na Picu nepoužívat `fwrite` na stdout (zůstane v bufferu newlibu), jen `printf`.
   Dlouhé příkazy spouštět s `--timeout` a raději v pozadí. Pozor: když Pico zamrzne s otevřeným COM14, Windows
   port odmítá (chyba 31) až do odpojení USB.
-- PicoROM, ECMON, kanály Saleae, COM porty: `docs/pracoviste.md`. **Do PicoROM jen přes `tools/rom.py`** (SAPI drženo
-  v resetu), **po testech `python tools/rom.py ecmon`**. ECMON v menu (01h asi 60 000/s): volba 3 přes COM17.
+- PicoROM, ECMON, kanály Saleae, COM porty: `docs/pracoviste.md`. **Do PicoROM jen přes `tools/rom.py`** (nejdřív
+  nahraje, pak reset přes /RTL), **po testech `python tools/rom.py ecmon`**. ECMON v menu (01h asi 60 000/s): volba 3 přes COM17.
   Saleae: `tools/logic_capture.py` (Logic 2 musí běžet, automation port 10430), rozbory `tools/*_timing.py`.
 - Po nahrání firmwaru s `zrd` dát `rtl`, aby Pico vidělo nastavení 61h–63h při bootu CP/M. **Ale přes `tools/load.py
   --reset and`, ne hned:** po připojení Pico k USB ovladač serenum na asi 4 s aktivuje DTR na COM17. DCD je pak aktivní a ECMON po
@@ -285,6 +285,9 @@ cmake -S . -B build -G Ninja && cmake --build build
 - PIO port s FIFO: když je FIFO prázdná, vystavit poslední hodnotu (ARM nestíhá doplňovat při výpisu přes USB).
 - Na PC: `pyserial` `s.read(n)` blokuje celý timeout portu, na „čekání na ticho“ používat `in_waiting`.
   Souvislý proud výpisu přes USB stdio občas ztratí znaky: přenos po úsecích s kontrolním součtem a opakováním.
+- **/RTL CPU v resetu nedrží** (Martin 2026-10-17, `mereni.md` 2026-10-14): sestupná hrana vybije 20 µF na JPR-1V
+  a asi po 20 ms přijde jediný krátký pulz /RES; pak /RTL uvolnit (z) a nechat kondenzátor nabít (τ ≈ 200 ms,
+  další reset až za ~1 s). „Reset low, něco udělat, reset z“ tedy nic nedrží: Z80 běží dál už 20 ms po hraně.
 - **Halda má jen ~15 KB** (od konce statické RAM po zásobníky). Bere si z ní FatFs (dlouhá jména, 512 B na každé
   volání), `tcpser` (2 KB na TCP server linky) a `f_mkdir` až 32 KB. Každý statický buffer ji zmenšuje. Když dojde,
   FatFs vrací 17 (`FR_NOT_ENOUGH_CORE`) a vypadá to jako chybějící soubory (`SECRET.INI missing`, bez Wi-Fi,
