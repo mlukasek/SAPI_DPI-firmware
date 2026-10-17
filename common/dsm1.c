@@ -10,6 +10,7 @@
 #include "pico/stdlib.h"
 #include "devio.h"
 #include "dpi_lock.h"
+#include "warm.h"
 #include "config.h"
 #include "usb.h"
 #include "serline.h"
@@ -222,6 +223,37 @@ void dsm1_reset(void) {
     dpi_unlock(&lock);
 }
 
+// over a restart of the DPI (warm.h): the frame and the modem control the BIOS set
+typedef struct {
+    uint8_t modem_ctrl, word_bits;
+    bool no_parity, two_stop, even;
+} kept_t;
+
+static void keep_save(void *buf) {
+    kept_t *k = buf;
+    dpi_lock(&lock);
+    for (int i = 0; i < 2; i++) {
+        k[i].modem_ctrl = ch[i].modem_ctrl;
+        k[i].word_bits = (uint8_t)ch[i].word_bits;
+        k[i].no_parity = ch[i].no_parity;
+        k[i].two_stop = ch[i].two_stop;
+        k[i].even = ch[i].even;
+    }
+    dpi_unlock(&lock);
+}
+
+static void keep_restore(const void *buf) {
+    const kept_t *k = buf;
+    for (int i = 0; i < 2; i++) {
+        if (!ch[i].on || k[i].word_bits < 5 || k[i].word_bits > 8) continue;
+        ch[i].modem_ctrl = k[i].modem_ctrl;
+        ch[i].word_bits = k[i].word_bits;
+        ch[i].no_parity = k[i].no_parity;
+        ch[i].two_stop = k[i].two_stop;
+        ch[i].even = k[i].even;
+    }
+}
+
 // ---- configuration ----
 
 static bool config_channel(chan_t *c, const char *base_key, const char *baud_key, const char *backend_key,
@@ -271,6 +303,9 @@ bool dsm1_init(void) {
         ch[1].on = false;
     }
     on = true;
+    static char tag[24];
+    snprintf(tag, sizeof(tag), "%s %02Xh %02Xh", dsm1v ? "DSM-1V" : "DSM-1", ch[0].base, ch[1].on ? ch[1].base : 0);
+    warm_keep(tag, 2 * sizeof(kept_t), keep_save, keep_restore);
     for (int i = 0; i < 2; i++) {
         if (!ch[i].on) continue;
         static char label[24], s[80];

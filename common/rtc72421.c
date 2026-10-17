@@ -8,6 +8,7 @@
 #include "pico/stdlib.h"
 #include "devio.h"
 #include "dpi_lock.h"
+#include "warm.h"
 #include "config.h"
 #include "systime.h"
 #include "rtc72421.h"
@@ -27,6 +28,39 @@ static bool hold, stop, mode24 = true, dirty;   // dirty: written digits not yet
 static uint8_t cd, ce, cf = 0x04;       // 24 h, running: RTC421.COM then shows the time without asking for INIT
 static uint8_t w_adj;                   // weekday register - weekday of the date: the chip counts W on its own
 static uint32_t irq_mark;               // the period in which the IRQ flag was cleared
+
+// over a restart of the DPI (warm.h): set with RTC421.COM, the card keeps its own time and mode
+typedef struct {
+    uint32_t offset;
+    uint8_t cd, ce, cf, w_adj;
+    bool hold, stop, mode24;
+} kept_t;
+
+static void keep_save(void *buf) {
+    kept_t *k = buf;
+    dpi_lock(&lock);
+    k->offset = offset;
+    k->cd = cd;
+    k->ce = ce;
+    k->cf = cf;
+    k->w_adj = w_adj;
+    k->hold = hold;
+    k->stop = stop;
+    k->mode24 = mode24;
+    dpi_unlock(&lock);
+}
+
+static void keep_restore(const void *buf) {
+    const kept_t *k = buf;
+    offset = k->offset;
+    cd = k->cd;
+    ce = k->ce;
+    cf = k->cf;
+    w_adj = k->w_adj;
+    hold = k->hold;
+    stop = k->stop;
+    mode24 = k->mode24;
+}
 
 static void __not_in_flash_func(card_now)(uint32_t *sec, uint32_t *us) {
     systime_local(sec, us);
@@ -185,6 +219,9 @@ bool rtc72421_init(void) {
     }
     systime_init();
     irq_mark = period();
+    static char tag[24];
+    snprintf(tag, sizeof(tag), "RTC 72421 %02Xh", base);
+    warm_keep(tag, sizeof(kept_t), keep_save, keep_restore);
     on = true;
     devio_map(base, (uint8_t)(base + 15), rtc_read, rtc_write, DEVIO_WRITE_WAIT);
     config_log("RTC 72421 on %02Xh-%02Xh", base, base + 15);

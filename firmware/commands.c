@@ -693,8 +693,8 @@ static void c_dpi_restart(int argc, char **argv, char *raw) {
         return;
     }
     printf("restarting the DPI: the files go to the SD card first; SAPI keeps running, the emulated cards are\n"
-           "away for about 2 s and come back as SAPI left them; both COM ports come back (the terminal may need to\n"
-           "connect again)\n");
+           "away for about 2 s and try to come back as SAPI left them (reset SAPI to be sure); both COM ports come\n"
+           "back (the terminal may need to connect again)\n");
     dpi_sd_leaving();                   // RAM disk, diskettes, tape, disks: written and closed
     warm_save_now();                    // the cards as they are now, for the start (warm.h)
     stdio_flush();
@@ -758,6 +758,14 @@ static void c_ramdisk(int argc, char **argv, char *raw) {
     (void)raw;
     if (argc && sh_is(argv[0], "flush")) ramdisk_flush();       // the old 'zrd flush'
     ramdisk_show();
+}
+// before new firmware (tools/load.py): changes to the SD card, the state of the cards to /DPI/WARM.BIN (warm.h)
+static void c_dpi_keep(int argc, char **argv, char *raw) {
+    UNUSED;
+    static char b[8] = "flush";
+    rpd1_command(b);
+    if (ramdisk_on()) ramdisk_flush();
+    printf("%s\n", warm_save_file() ? "the state of the cards is in /DPI/WARM.BIN" : "no state written");
 }
 static void c_ramdisk_flush(int argc, char **argv, char *raw) {
     UNUSED;
@@ -1108,6 +1116,7 @@ static const sh_cmd_t cmds[] = {
     {"bmin", "<port>", "= bus in", E | A, c_bus_in, NULL},
     {"bmout", "<port> <value>", "= bus out", E | A, c_bus_out, NULL},
     {"zrddump", "<addr> <len>", "tools/zrd.py: RAM disk as hex lines", P, c_zrddump, NULL},
+    {"dpi keep", NULL, "tools/load.py: changes and the state of the cards to the SD card", P, c_dpi_keep, NULL},
     {"zrdput", "<addr> <hex> <sum>", "tools/zrd.py: a piece into the RAM disk", P, c_zrdput, NULL},
 
     {"usb", NULL, "USB: the two COM ports, the SD card as a USB disk", U, c_usb, NULL},

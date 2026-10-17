@@ -7,7 +7,9 @@
 // (__uninitialized_ram, 10 times a second, a few hundred bytes), and the next start gives it back to a card of
 // the same name on the same port (the tag), if the copy is whole (checksum) and of this layout (WARM_VERSION).
 // After a power cut the copy is gone (the checksum fails) and SAPI starts from its reset anyway.
-// Not kept: an operation in progress (a sector being moved, a PMD32-SD command); at a prompt nothing is lost.
+// It is an attempt, not a guarantee (a reset of SAPI is): not kept is an operation in progress (a sector being
+// moved, a PMD32-SD command, a character on a line), RAM disk changes not yet on the SD card when the restart
+// came without warning (new firmware), and any state a card does not hand over.
 
 #pragma once
 
@@ -22,3 +24,7 @@ void warm_keep(const char *tag, size_t len, void (*save)(void *buf), void (*rest
 void warm_restore(void);                // after the cards started, before devio_start
 void warm_poll(void);                   // main loop
 void warm_save_now(void);               // before an intentional restart
+// New firmware over USB (picotool): the boot ROM in BOOTSEL mode overwrites that RAM (2026-10-17, measured), so
+// tools/load.py first asks 'dpi keep', which writes the copy to /DPI/WARM.BIN as well. The start takes it from
+// RAM, else from the file, and always deletes the file: an old one is never used.
+bool warm_save_file(void);

@@ -4,12 +4,14 @@
 #include <string.h>
 
 #include "pico/stdlib.h"
+#include "ff.h"
 #include "config.h"
 #include "warm.h"
 
 #define MAGIC 0x4D524157u               // "WARM"
 #define BLOB 512
-#define KEEPS 8
+#define KEEPS 12
+#define WARM_FILE "0:/DPI/WARM.BIN"
 
 typedef struct {
     char tag[24];
@@ -31,6 +33,7 @@ static struct {
 static int n_keeps;
 static uint32_t next_ms;
 
+
 static uint32_t crc32(const uint8_t *p, size_t n) {
     uint32_t c = 0xFFFFFFFFu;
     while (n--) {
@@ -38,6 +41,11 @@ static uint32_t crc32(const uint8_t *p, size_t n) {
         for (int k = 0; k < 8; k++) c = (c >> 1) ^ (0xEDB88320u & (0u - (c & 1u)));
     }
     return ~c;
+}
+
+static bool valid(void) {
+    return copy.magic == MAGIC && copy.version == WARM_VERSION && copy.used <= BLOB &&
+           crc32(copy.blob, copy.used) == copy.crc;
 }
 
 void warm_keep(const char *tag, size_t len, void (*save)(void *buf), void (*restore)(const void *buf)) {
@@ -51,10 +59,19 @@ void warm_keep(const char *tag, size_t len, void (*save)(void *buf), void (*rest
 
 void warm_restore(void) {
     memcpy(&copy, kept, sizeof(copy));
-    if (copy.magic != MAGIC || copy.version != WARM_VERSION || copy.used > BLOB || crc32(copy.blob, copy.used) != copy.crc) {
-        return;                         // after a power cut, or another layout: the cards start from reset
+    const char *from = "RAM";
+    static FIL f;
+    if (f_open(&f, WARM_FILE, FA_READ) == FR_OK) {           // 'dpi keep' before new firmware over USB
+        if (!valid()) {
+            UINT br = 0;
+            f_read(&f, &copy, sizeof(copy), &br);
+            from = "/DPI/WARM.BIN";
+        }
+        f_close(&f);
+        f_unlink(WARM_FILE);                                 // used once at most
     }
-    static char names[96];
+    if (!valid()) return;               // after a power cut, or another layout: the cards start from reset
+    static char names[256];
     names[0] = 0;
     int n = 0;
     for (size_t at = 0; at + sizeof(rec_t) <= copy.used;) {
@@ -71,7 +88,7 @@ void warm_restore(void) {
         }
         at += r.len;
     }
-    if (n) config_log("restart: the cards keep their state (%s)", names);
+    if (n) config_log("restart: the cards keep their state, from %s (%s)", from, names);
 }
 
 static void snapshot(void) {
@@ -106,4 +123,14 @@ void warm_poll(void) {
 
 void warm_save_now(void) {
     if (n_keeps) snapshot();
+}
+
+bool warm_save_file(void) {
+    if (!n_keeps) return false;
+    snapshot();
+    static FIL f;
+    if (f_open(&f, WARM_FILE, FA_WRITE | FA_CREATE_ALWAYS) != FR_OK) return false;
+    UINT bw = 0;
+    FRESULT fr = f_write(&f, &copy, sizeof(copy), &bw);
+    return f_close(&f) == FR_OK && fr == FR_OK && bw == sizeof(copy);
 }

@@ -182,9 +182,11 @@ a ladění přes Debug Probe (F5).
 - **Debug Probe (SWD):** úloha Flash nebo F5 ve VS Code. UART z Debug Probe použít nejde, GP0/GP1 jsou datová
   sběrnice. Konzole je vždy na USB.
 
-Po nahrání firmwaru nebo restartu DPI **SAPI resetovat nemusíte**: emulované karty si přes restart drží stav, který
-jim SAPI nastavilo (obvody 8255, poloha hlav RPD-1), a CP/M běží dál. Ztratí se jen rozdělaná operace, třeba
-právě kopírovaný soubor. Po vypnutí napájení začíná všechno od resetu, jako na skutečném SAPI.
+**Po nahrání firmwaru nebo restartu DPI je jistota reset SAPI** (na webu tlačítko RESET, v konzoli `sapi reset`).
+DPI se snaží, aby to nebylo nutné: emulované karty si přes restart drží stav, který jim SAPI nastavilo (obvody
+8255, adresu RAM disku, polohu hlav RPD-1, nastavení UARTů), a CP/M u výzvy obvykle běží dál. Záruka to ale
+není: ztratí se rozdělaná operace (sektor, příkaz PMD32-SD, přenos), RAM disk nezapíše změny, které ještě neodešly
+na SD kartu (nahrání firmwaru přijde bez varování), a program může spoléhat na stav, který karta nepředává.
 
 ## První spuštění
 
@@ -283,7 +285,7 @@ nápověda neukazuje.
 
 | Skript | Co dělá |
 |---|---|
-| `load.py` | nahraje firmware (picotool) a resetuje SAPI s konzolí CP/M na AND-1V nebo na sériové lince, `--boot N` zvolí systém v ECMONu |
+| `load.py` | před nahráním pošle DPI `dpi keep` (změny na SD, stav karet), nahraje firmware (picotool) a resetuje SAPI s konzolí CP/M na AND-1V nebo na sériové lince, `--boot N` zvolí systém v ECMONu |
 | `web_embed.py` | stránku webu zabalí do firmwaru (gzip, C pole; spouští CMake) |
 | `mdns_claim.py` | z PC se vydává za `<jméno>.local` (test, jak DPI řeší obsazené jméno) |
 | `dpi_console.py` | pošle příkazy do konzole DPI a vypíše odpověď (sám přepne `expert`, `--user` ne) |

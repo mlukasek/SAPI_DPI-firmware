@@ -15,6 +15,7 @@
 #include "ff.h"
 #include "devio.h"
 #include "dpi_lock.h"
+#include "warm.h"
 #include "config.h"
 #include "ramdisk.h"
 #include "sdhealth.h"
@@ -294,6 +295,18 @@ void ramdisk_flush(void) {
     f_sync(&fil);
 }
 
+// over a restart of the DPI (warm.h): the address the Z80 set
+static void keep_save(void *buf) {
+    dpi_lock(&lock);
+    memcpy(buf, &addr, sizeof(addr));
+    dpi_unlock(&lock);
+}
+
+static void keep_restore(const void *buf) {
+    memcpy(&addr, buf, sizeof(addr));
+    addr &= 0x3FFFFF;
+}
+
 void ramdisk_reset(void) {
     if (!on) return;
     if (zrmd) {                         // ZRMD-1: /RES clears the A16-A21 latch; ZRD-1V keeps everything
@@ -369,6 +382,9 @@ bool ramdisk_init(void) {
         if (config_num(v, 0xFC, &n) && (n & 3) == 0) base = (uint8_t)n;
         else config_problem("DPI.INI [" SECTION "] base=%s: a multiple of 4, 60h kept", v);
     }
+    static char tag[24];
+    snprintf(tag, sizeof(tag), "%s %02Xh", zrmd ? "ZRMD-1" : "ZRD-1V", base);
+    warm_keep(tag, sizeof(addr), keep_save, keep_restore);
     strcpy(v, "/RAMDISK/RD.BIN");
     config_get(SECTION, "image", v, sizeof(v));
     snprintf(path_, sizeof(path_), "0:/%s", v[0] == '/' ? v + 1 : v);

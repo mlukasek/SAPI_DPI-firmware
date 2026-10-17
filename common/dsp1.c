@@ -8,6 +8,7 @@
 #include "pico/stdlib.h"
 #include "devio.h"
 #include "dpi_lock.h"
+#include "warm.h"
 #include "config.h"
 #include "usb.h"
 #include "serline.h"
@@ -203,6 +204,32 @@ static int sa1(const char *key, const char *def, int lo) {
     return low_digit(def, lo);
 }
 
+// over a restart of the DPI (warm.h): an 8251 takes its mode once after a reset
+typedef struct {
+    uint8_t mode, cmd, expect;
+} kept_t;
+
+static void keep_save(void *buf) {
+    kept_t *k = buf;
+    dpi_lock(&lock);
+    for (int i = 0; i < 2; i++) {
+        k[i].mode = ch[i].mode;
+        k[i].cmd = ch[i].cmd;
+        k[i].expect = (uint8_t)ch[i].expect;
+    }
+    dpi_unlock(&lock);
+}
+
+static void keep_restore(const void *buf) {
+    const kept_t *k = buf;
+    for (int i = 0; i < 2; i++) {
+        if (!ch[i].on || k[i].expect > 3) continue;
+        ch[i].mode = k[i].mode;
+        ch[i].cmd = k[i].cmd;
+        ch[i].expect = k[i].expect;
+    }
+}
+
 bool dsp1_init(void) {
     char v[16];
     uint32_t n;
@@ -227,6 +254,9 @@ bool dsp1_init(void) {
     }
     mask_port = sel[2] < 0 ? 0 : (uint8_t)(high | sel[2]);
     on = true;
+    static char tag[24];
+    snprintf(tag, sizeof(tag), "DSP-1 %02Xh %02Xh", ch[0].on ? ch[0].port : 0, ch[1].on ? ch[1].port : 0);
+    warm_keep(tag, 2 * sizeof(kept_t), keep_save, keep_restore);
     for (int i = 0; i < 2; i++) {
         chan_t *c = &ch[i];
         if (!c->on) continue;

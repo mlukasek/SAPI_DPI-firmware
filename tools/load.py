@@ -107,6 +107,19 @@ def top_port(s):
     return port
 
 
+def flush_first(port):
+    """Before new firmware: the changed RPD-1 tracks and RAM disk blocks to the SD card, and the state of the cards
+    to /DPI/WARM.BIN (common/warm.c: the boot ROM in BOOTSEL mode overwrites the RAM copy). Skipped when the console
+    is not there."""
+    try:
+        s = serial.Serial(port, 115200, timeout=0.05)
+    except serial.SerialException:
+        return
+    with s:
+        time.sleep(0.2)
+        command(s, 'dpi keep', timeout=8.0)            # also /DPI/WARM.BIN: BOOTSEL overwrites the RAM copy
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('step', nargs='?', help='project directory (firmware) or .elf; omit to only reset')
@@ -120,6 +133,7 @@ def main():
     loaded_at = None
     if a.step:
         elf = find_elf(a.step)
+        flush_first(a.port)
         r = subprocess.run([PICOTOOL, 'load', '-x', elf, '--ser', PICO_SERIAL, '-f'], capture_output=True, text=True)
         if r.returncode != 0:
             sys.exit('picotool failed:\n' + r.stdout[-500:] + r.stderr[-500:])

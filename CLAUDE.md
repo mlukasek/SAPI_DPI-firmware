@@ -35,8 +35,9 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
   Noc: konzole webu barevně (`POST /api/v1/cmd?color=1`, převod ANSI na stránce), příkazy po jednom, `cls`/Ctrl+L;
   logo = karta DPI-1L (`SAPI_DPI-1L/docs/DPI-1L_ikona.svg`); Overview kreslí rám jako čelní panely (jako SAPIemu,
   `rackPanels` v `index.html`). Náhled stránky bez nahrání firmwaru: lokální server, který `/api` přeposílá do DPI.
-  Restart DPI za běhu SAPI dřív smazal stav emulovaných karet (8255 IDE-1 → CP/M visel); od 2026-10-17 ho drží
-  `common/warm.c` (viz níže), reset SAPI po nahrání už není potřeba.
+  Restart DPI za běhu SAPI dřív smazal stav emulovaných karet (8255 IDE-1 → CP/M visel); od 2026-10-17 se ho
+  `common/warm.c` snaží udržet (viz níže). **Je to snaha, ne záruka: v dokumentaci vždy uvádět, že jistý je reset
+  SAPI** (Martin 17. 10.).
 - **2026-10-17, soubory a mDNS** ([docs/funkce/web.md](docs/funkce/web.md)): stránka Files (procházení, stažení
   přes `GET /api/v1/file`, proud kruhem 8 KB v `common/web.c`). `dpi.local` funguje: pád z 16. byl
   `LWIP_ASSERT` (chybělo `LWIP_NUM_NETIF_CLIENT_DATA`), ne zásobník. Ale mDNS má rámce do 2 KB (první měření
@@ -58,9 +59,11 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
   `dpi`, dlaždice DPI na webu, log po 25 s). Ráno 17. 10. ~12 startů DPI bez zjevné příčiny, bez USB napájení:
   podezření na podpětí ze sběrnice, ověřit podle `start (brown-out …)` a VSYS.
 - **2026-10-17, stav karet přes restart DPI** (`common/warm.c`): karty předají registry (`warm_keep(tag, len,
-  save, restore)`: 8255 DPP-1, IDE-1, RTC-1 přes `i8255_save/restore`; RPD-1 stopy hlav, výběr, čítače), hlavní
+  save, restore)`: 8255 DPP-1, IDE-1, RTC-1 přes `i8255_save/restore`; RPD-1 stopy hlav, výběr, čítače; adresa
+  RAM disku; RTC 72421 řídicí registry a posun; DSM-1 UART; DSP-1 8251 mode/command), hlavní
   smyčka je 10× za s kopíruje do `__uninitialized_ram` s CRC, start je vrátí kartě se stejným tagem (jméno a
-  port). **Při změně toho, co karta předává, zvýšit `WARM_VERSION`.** Test: scratchpad `warm_test.py` (CP/M
+  port). **Při změně toho, co karta předává, zvýšit `WARM_VERSION`.** Nahrání přes picotool (BOOTSEL) RAM
+  přepíše: `load.py` posílá napřed `dpi keep` (flush + `/DPI/WARM.BIN`), start bere RAM, jinak soubor, a soubor maže. Test: scratchpad `warm_test.py` (CP/M
   přes telnet, DIR před a po `dpi restart` nebo `--flash`).
 - **Screenshoty webu** pro README jsou v `docs/img/` (`web_*`). Headless Chrome dává ostré PNG
   (`chrome --headless=new --window-size=1440,900 --virtual-time-budget=6000 --screenshot=... http://IP/#files`,
