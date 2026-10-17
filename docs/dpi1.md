@@ -104,7 +104,7 @@ Na desce nezávisí: Repository API, FatFs, síť, web, USB, konzole, konfigurac
 Deska se volí **při překladu** (`DPI_BOARD=DPI1L|DPI1`, viz [plan.md](plan.md)) a firmware ji při startu
 zkontroluje (bod 8). Každý krok samostatně, chování DPI-1L se nesmí změnit.
 
-1. **Abstrakce desky.** Hotovo 2026-10-17 (commity `6e21f8c`, `f11e436`), **na DPI-1L zatím neověřeno** (DPI bylo vypnuté).
+1. **Abstrakce desky.** Hotovo a ověřeno 2026-10-17 (commity `6e21f8c`, `f11e436`, `8bc16d4`).
    - `cmake -DDPI_BOARD=DPI1L|DPI1` (výchozí DPI1L, DPI1 zatím skončí hláškou), `common/board.h`: `DPI_BOARD_NAME`
      a `DPI_BOARD_REVD` místo „DPI-1L“ v textech (konzole, USB, mDNS, telnet, REV/REVD/INFO, IDE, web přes
      `"board"` v `/api/v1/status`).
@@ -119,8 +119,9 @@ zkontroluje (bod 8). Každý krok samostatně, chování DPI-1L se nesmí změni
    - Na piny DPI-1L sahá už jen nastavení PIO v `devio.c` (`devio_init`, `read_word`, `bm_bus_taken`) a `bm.c`.
      To se pro DPI-1 píše znovu v krocích 3 a 4.
    - Zbývá: API pro HOLD/HLDA, INT0, LED a tlačítko (až s krokem 2, na DPI-1L pro ně zatím nic není).
-   - **Ověřit na DPI-1L:** `dpi` (board check OK), `status`, web (jméno, dlaždice), `rtl`, CP/M a karty jako dřív.
-     Pro bod 8 změřit, co čtou piny při zapnutém i vypnutém SAPI a mimo rám (`dpi` po `expert`).
+   - **Ověřeno 2026-10-17** ([mereni.md](mereni.md)): DPI-1L se SAPI zapnutým (`7C0C00`) i vypnutým (`300000`)
+     check OK, `rtl`, CP/M z RPD-1, karty a web jako dřív. Nová DPI-1 mimo SAPI (jen USB) → WRONG BOARD (`400F00`),
+     sběrnice nedotčená.
 2. **Oživení DPI-1** (po vzoru fáze 1 DPI-1L): nulování U9, padtest, LED přes latch, čtení U6 (BTN, CFG, /RES),
    pasivní sniffer. Měřit na lištách J3–J8.
 3. **PIO pro DPI-1.** Jeden automat vlastní PB.

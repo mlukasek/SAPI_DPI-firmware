@@ -22,8 +22,10 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
 
 - **2026-10-17 pozdě večer, příprava na DPI-1** ([docs/dpi1.md](docs/dpi1.md)): krok 1 (abstrakce desky) hotový
   v kódu, `-DDPI_BOARD=DPI1L|DPI1`, `common/board.h` (jméno, kontrola desky při startu), slovo cyklu
-  `dpi_cycle_*` v `dpi_bus.h`, /RTL přes `dpi_bus_rtl()`. **Ještě nenahráno do DPI-1L** (DPI bylo vypnuté):
-  ověřit podle dpi1.md, krok 1. Pozor: část souborů je v repu s CRLF, Python s `newline=''` je přepíše na LF.
+  `dpi_cycle_*` v `dpi_bus.h`, /RTL přes `dpi_bus_rtl()`. Ověřeno na DPI-1L (SAPI zapnuté i vypnuté) a na nové
+  DPI-1 mimo SAPI (WRONG BOARD, `docs/mereni.md`). **Nová DPI-1:** Pico na USB jako COM8 + COM19 (sériové
+  DA5F6BF6147BD3F7), RP2350 A2, má firmware DPI-1L, který sběrnici nechá být. Další krok: 2 (oživení DPI-1).
+  Pozor: část souborů je v repu s CRLF, Python s `newline=''` je přepíše na LF.
 
 - **Další krok:** sledovat SD kartu (nová Patriot 16 GB; při poruše nevypínat, `sd`, `sd probe`, analyzátor),
   CP/M R. Peřiny a ELIS s RMD-1, joystick z gamepadu až později. Oprava příjmu DSM-1 ověřená (klávesa po 37 min

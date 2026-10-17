@@ -996,4 +996,7 @@ Analogově 1,5625 MS/s (640 ns), okna po 2 s, export binárně (skripty ve scrat
   s `--reset and` zůstane ECMON v menu.)
 - Web: `/api/v1/status` má `"board":"DPI-1L","board_ok":true`, stránka v headless Chrome ukazuje „DPI-1L · Overview“
   a panel „DPI-1L · this card“.
-- **Zbývá:** kontrola desky DPI-1L při vypnutém SAPI (DPI jen z USB) a mimo rám.
+- **SAPI vypnuté, DPI-1L v rámu, jen z USB** (`dpi restart`): **board check OK**, piny `300000`: GP22 (/RTL přes
+  330 R + 100 R na vybitých 20 µF) = 0, GP8–11 (A0–A3) = 0, GP18–19 = 0 (pull-upy 1k bez napájení), GP20–21
+  (/HLDA, /RES plavou) = 1 s vnitřním pull-upem. Od podpisu DPI-1 (`400F00`) se liší v GP8–11, GP20, GP21 a GP22.
+- Mimo rám (piny plavou) neměřeno. Vnitřní pull-upy na GP18–21 tam dají 1, tedy taky ne DPI-1.
