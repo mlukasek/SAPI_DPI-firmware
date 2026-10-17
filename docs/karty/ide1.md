@@ -45,7 +45,9 @@ pmd=0                   ; 1 = PMD32-SD na 5Ch (ECMON pro IDE-1); pak [card.dpp] 
 - **Nový obraz:** `f_expand` (souvislé místo, nic se nezapisuje) a E5h jen do prvních 24 KB každého 8MB slotu, kde
   má BIOS adresář CP/M (DRM 767). Všech 16 disků tak začíná prázdných. 128 MB je hotových za 0,86 s.
 - PMD32-SD na DPP-1 (výchozí, ECMON v PicoROM): `[card.dpp] pmd_channel=2`, `[card.ide] pmd=0`.
-  Na IDE-1: `pmd_channel=0`, `pmd=1` a v PicoROM `JPR-1ZI_ECMON_2k_IDE-1_Martin.bin` (od verze pro DPP se liší
+  Na IDE-1: `pmd=1`, DPP-1 vypnutá (`[card.dpp] enable=0`, nebo `pmd_channel=0`) a v PicoROM ECMON pro IDE-1
+  (`python tools/rom.py ecmon-ide`, ze `JPR-1ZI_ECMON_2k_IDE-1_Martin.zip`; ověřeno znovu 2026-10-17: A:–E: a restart
+  DPI). S ECMONem pro DPP-1 je pak D: „Bdos Err On D: Select“. `JPR-1ZI_ECMON_2k_IDE-1_Martin.bin` (od verze pro DPP se liší
   12 bajty).
 
 ## Konzole

@@ -1,6 +1,7 @@
 """Put a ROM image into the PicoROM in the JPR-1V socket, with SAPI held in reset meanwhile.
 
-    python tools/rom.py ecmon              # ECMON back (E:/SAPI_GIT/PicoROM/ECMON_2k_Martin.bin)
+    python tools/rom.py ecmon              # ECMON back (E:/SAPI_GIT/PicoROM/ECMON_2k_Martin.bin), PMD32-SD on DPP-1 2Ch
+    python tools/rom.py ecmon-ide          # ECMON for IDE-1: PMD32-SD on 5Ch ([card.ide] pmd=1, DPP-1 off)
     python tools/rom.py porttest           # z80/porttest.bin (also: repotest, iotest, inttest, setopt3)
     python tools/rom.py path/to/image.bin
 
@@ -16,10 +17,12 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import zipfile
 
 PICOROM = 'E:/SAPI_GIT/PicoROM/picorom.exe'
 NAME = 'SAPI_P28-01'
 ECMON = 'E:/SAPI_GIT/PicoROM/ECMON_2k_Martin.bin'
+ECMON_IDE_ZIP = 'E:/SAPI_GIT/SAPI-karty/JPR-1ZI/ROM_PROM/JPR-1ZI_ECMON_2k_IDE-1_Martin.zip'
 Z80 = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'z80')
 
 
@@ -29,6 +32,12 @@ def main():
     arg = sys.argv[1]
     if arg == 'ecmon':
         image = ECMON
+    elif arg == 'ecmon-ide':                # out of the zip of the JPR-1ZI repository
+        with zipfile.ZipFile(ECMON_IDE_ZIP) as z:
+            name = [n for n in z.namelist() if n.lower().endswith('.bin')][0]
+            image = os.path.join(tempfile.mkdtemp(), 'ECMON_IDE-1.bin')
+            with open(image, 'wb') as f:
+                f.write(z.read(name))
     elif os.path.exists(arg):
         image = arg
     else:
