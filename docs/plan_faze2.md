@@ -281,10 +281,12 @@ Další kroky:
   volba 3, `DIR`, `DPI INFO`), půjčení SD do PC (`sd pc`: disk F: SAPI_DPI-1L, čtení souboru, `sd sapi` bez chyb;
   Windows při připojení zapíše 8 sektorů). Zbývá hláška na pozadí na USB (`bg_test` potřebuje první odpověď NTP
   po startu);
-- **restart DPI za běhu SAPI (nahrání firmwaru, `dpi restart`) smaže stav emulovaných karet.** Zjištěno
-  2026-10-16: 8255 karty IDE-1 se vrátil do výchozího stavu (CW 9B), BIOS CP/M ho nastavuje jen při startu, takže
-  `DIR B:` zůstal viset ve smyčce na 58h/5Ah. Pomohl reset SAPI. Nápad: stav karet (8255, řadiče) držet přes
-  restart v neinicializované RAM, nebo po restartu DPI resetovat SAPI (/RTL), volbou v `DPI.INI`;
+- ~~restart DPI za běhu SAPI smaže stav emulovaných karet~~ **vyřešeno 2026-10-17** (`common/warm.c`): změřeno
+  před opravou B: (IDE) a D:, E: (PMD32 přes DPP-1) visely, A: (RAM disk) šel. Stav 8255 karet DPP-1, IDE-1,
+  RTC-1 a poloha hlav a registry RPD-1 se drží v neinicializované RAM (snímek 10× za s, CRC, `WARM_VERSION`) a po
+  startu se vrátí kartě stejného jména na stejném portu. Ověřeno po `dpi restart` i po nahrání firmwaru přes
+  Debug Probe: A:, B:, D:, E: a RPD-1 B:, C: (ECMON 1) fungují dál. Neověřeno: nahrání přes picotool (BOOTSEL
+  po USB může RAM přepsat, pak by karty začaly od resetu jako dřív);
 - linky DSM-1/DSP-1 na USB i telnetu naráz, `lines`, problémy `DPI.INI` na webu (2026-10-17 dopoledne);
 - vzácné zavření spojení bez odpovědi (1 z 296): nejspíš souběh času v `web_poll`, opraveno 2026-10-17 (ověřit
   delším testem);

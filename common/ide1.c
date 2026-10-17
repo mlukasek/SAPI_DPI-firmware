@@ -11,6 +11,7 @@
 #include "pico/stdlib.h"
 #include "devio.h"
 #include "dpi_lock.h"
+#include "warm.h"
 #include "i8255.h"
 #include "config.h"
 #include "cards.h"
@@ -91,6 +92,21 @@ static bool yes(const char *v) {
     return v[0] == '1' || !strcasecmp(v, "yes") || !strcasecmp(v, "on") || !strcasecmp(v, "true");
 }
 
+// over a restart of the DPI (warm.h)
+static void keep_save(void *buf) {
+    i8255_kept_t *k = buf;
+    dpi_lock(&lock);
+    i8255_save(&ppi_ide, &k[0]);
+    i8255_save(&ppi_pmd, &k[1]);
+    dpi_unlock(&lock);
+}
+
+static void keep_restore(const void *buf) {
+    const i8255_kept_t *k = buf;
+    i8255_restore(&ppi_ide, &k[0]);
+    i8255_restore(&ppi_pmd, &k[1]);
+}
+
 bool ide1_init(void) {
     static char v[64], image[64] = "/IDE/SAPI_HDD.IMG";
     uint32_t n, create_mb = 128;
@@ -119,6 +135,9 @@ bool ide1_init(void) {
 
     i8255_init(&ppi_ide);
     i8255_init(&ppi_pmd);
+    static char tag[24];
+    snprintf(tag, sizeof(tag), "IDE-1 %02Xh %02Xh 8255", ide_base, pmd_base);
+    warm_keep(tag, 2 * sizeof(i8255_kept_t), keep_save, keep_restore);
     ide_disk_init(&lock);
     disk = image[0] && ide_disk_open(image, ro, create_mb);
     on = true;

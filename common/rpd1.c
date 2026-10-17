@@ -22,6 +22,7 @@
 #include "rpd1.h"
 #include "sdhealth.h"
 #include "shell.h"
+#include "warm.h"
 
 #define SECTION "card.rpd"
 #define TRACKS 77
@@ -445,6 +446,36 @@ static void __not_in_flash_func(rpd_write)(uint8_t port, uint8_t data) {
     dpi_unlock(&lock);                  // 3Fh: test interrupt (not used by the software)
 }
 
+// over a restart of the DPI (warm.h): the BIOS knows on which track it left each head
+typedef struct {
+    int16_t track[DRIVES];
+    int8_t sel;
+    uint8_t drive_ctrl, ctrl;
+    counter_t cnt[3];
+} kept_t;
+
+static void keep_save(void *buf) {
+    kept_t *k = buf;
+    dpi_lock(&lock);
+    for (int i = 0; i < DRIVES; i++) k->track[i] = drv[i].track;
+    k->sel = (int8_t)sel;
+    k->drive_ctrl = drive_ctrl;
+    k->ctrl = ctrl;
+    memcpy(k->cnt, cnt, sizeof(cnt));
+    dpi_unlock(&lock);
+}
+
+static void keep_restore(const void *buf) {
+    const kept_t *k = buf;
+    for (int i = 0; i < DRIVES; i++) {
+        if (k->track[i] >= 0 && k->track[i] < TRACKS) drv[i].track = k->track[i];
+    }
+    sel = k->sel >= 0 && k->sel < DRIVES ? k->sel : 0;
+    drive_ctrl = k->drive_ctrl;
+    ctrl = k->ctrl;
+    memcpy(cnt, k->cnt, sizeof(cnt));
+}
+
 void rpd1_reset(void) {
     if (!on) return;
     dpi_lock(&lock);
@@ -574,6 +605,7 @@ bool rpd1_init(void) {
         const char *e = mount(i, v, wp);
         if (e) config_log("RPD-1 drive %c: %s: %s", 'A' + i, v, e);
     }
+    warm_keep("RPD-1 20h", sizeof(kept_t), keep_save, keep_restore);
     on = true;
     rpd1_reset();
     devio_map(0x20, 0x25, rpd_read, rpd_write, DEVIO_WRITE_WAIT);

@@ -690,7 +690,7 @@ function sdTile(tile) {
 const lendSD = () => confirmDo('Lend the SD card to the PC', 'The card becomes a USB disk of the PC. The emulated disks of SAPI are away until it comes back ("Eject" in Windows, or "Take it back" here).', 'Lend', 'sd pc');
 
 async function restartDPI() {
-  const yes = await dialog('Restart the DPI', h('p', {}, 'The DPI writes its files to the SD card and starts again. SAPI keeps running; the emulated cards are away for a few seconds and start afresh, so a program using them (CP/M with its disks) may need Reset SAPI then.'),
+  const yes = await dialog('Restart the DPI', h('p', {}, 'The DPI writes its files to the SD card and starts again. SAPI keeps running; the emulated cards are away for a few seconds and come back as SAPI left them (CP/M goes on). Only an operation in progress, such as a file being copied, is lost.'),
     [{ label: 'Cancel', value: false }, { label: 'Restart', value: true, cls: 'danger' }]);
   if (!yes) return;
   cmd('dpi restart', { quiet: true }).catch(() => {});

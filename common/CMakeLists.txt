@@ -101,6 +101,7 @@ target_link_libraries(dpi_usb INTERFACE
 add_library(dpi_cards INTERFACE)
 target_sources(dpi_cards INTERFACE
     ${CMAKE_CURRENT_LIST_DIR}/i8255.c      # 8255 as seen by the Z80 (from SAPIemu)
+    ${CMAKE_CURRENT_LIST_DIR}/warm.c       # the state of the cards over a restart of the DPI
     ${CMAKE_CURRENT_LIST_DIR}/pmd32.c      # PMD32-SD floppy emulator (from SAPIemu, firmware v3.2)
     ${CMAKE_CURRENT_LIST_DIR}/dpp1.c       # DPP-1 card: ports, DPI.INI [card.dpp]
     ${CMAKE_CURRENT_LIST_DIR}/ide_disk.c   # IDE disk (from SAPIemu): registers on core 1, sectors on core 0

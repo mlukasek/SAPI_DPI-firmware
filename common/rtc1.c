@@ -13,6 +13,7 @@
 #include "devio.h"
 #include "dpi_bus.h"
 #include "dpi_lock.h"
+#include "warm.h"
 #include "i8255.h"
 #include "config.h"
 #include "systime.h"
@@ -264,6 +265,17 @@ void rtc1_reset(void) {
     dpi_unlock(&lock);
 }
 
+// over a restart of the DPI (warm.h)
+static void keep_save(void *buf) {
+    dpi_lock(&lock);
+    i8255_save(&ppi, buf);
+    dpi_unlock(&lock);
+}
+
+static void keep_restore(const void *buf) {
+    i8255_restore(&ppi, buf);
+}
+
 bool rtc1_init(void) {
     char v[32];
     uint32_t n;
@@ -283,6 +295,9 @@ bool rtc1_init(void) {
     systime_init();
     i8255_init(&ppi);
     for (int i = 0; i < 3; i++) user[i].rl = sys[i].rl = 3;
+    static char tag[24];
+    snprintf(tag, sizeof(tag), "RTC-1 %02Xh 8255", base);
+    warm_keep(tag, sizeof(i8255_kept_t), keep_save, keep_restore);
     on = true;
     devio_map(base, (uint8_t)(base + 15), rtc1_read, rtc1_write, DEVIO_WRITE_WAIT);
     config_log("RTC-1 on %02Xh-%02Xh%s", base, base + 15, watchdog ? "" : ", watchdog off");

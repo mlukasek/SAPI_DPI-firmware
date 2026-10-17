@@ -38,6 +38,7 @@
 #include "commands.h"
 #include "stackmon.h"
 #include "vsys.h"
+#include "warm.h"
 #include "serline.h"
 #include "telnet.h"
 #include "pico/stdio_usb.h"
@@ -692,8 +693,10 @@ static void c_dpi_restart(int argc, char **argv, char *raw) {
         return;
     }
     printf("restarting the DPI: the files go to the SD card first; SAPI keeps running, the emulated cards are\n"
-           "away for about 2 s, both COM ports come back (the terminal may need to connect again)\n");
+           "away for about 2 s and come back as SAPI left them; both COM ports come back (the terminal may need to\n"
+           "connect again)\n");
     dpi_sd_leaving();                   // RAM disk, diskettes, tape, disks: written and closed
+    warm_save_now();                    // the cards as they are now, for the start (warm.h)
     stdio_flush();
     sleep_ms(200);
     watchdog_reboot(0, 0, 10);

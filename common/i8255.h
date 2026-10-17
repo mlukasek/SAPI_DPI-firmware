@@ -18,6 +18,15 @@ typedef struct {
     uint8_t pins_a, pins_b, pins_c;     // levels on the input pins (set by the peripheral, FFh = open)
 } i8255_t;
 
+// What the Z80 set, for warm.c: the control word, the output latches, the interrupt enables. Not the pins and
+// the handshake flags: the peripheral sets those (pmd32.c, ide1.c) and starts from its idle state.
+typedef struct {
+    uint8_t ctrl, out_a, out_b, out_c;
+    uint8_t inte;                       // bit 0 INTE1, 1 INTE2, 2 INTE_B
+} i8255_kept_t;
+void i8255_save(const i8255_t *p, i8255_kept_t *k);
+void i8255_restore(i8255_t *p, const i8255_kept_t *k);
+
 void i8255_init(i8255_t *p);                    // power on: pins open (FFh), then reset
 void i8255_reset(i8255_t *p);                   // /RES: mode 0, all ports inputs
 uint8_t i8255_read(i8255_t *p, int reg);        // reg 0..3 = PA, PB, PC, control (reads FFh)

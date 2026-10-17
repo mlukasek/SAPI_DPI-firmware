@@ -36,6 +36,7 @@
 #include "web.h"
 #include "stackmon.h"
 #include "vsys.h"
+#include "warm.h"
 
 // ---- SD card ----
 
@@ -106,6 +107,7 @@ int main(void) {
         cards_port_check("Repository API");
     }
     cards_init();                   // emulated cards configured in DPI.INI (DPP-1, IDE-1, PMD32-SD)
+    warm_restore();                 // after a restart of the DPI: the cards as SAPI left them (warm.h)
     devio_start();                  // core 1
     commands_init(sd);              // the console: its commands, DPI.INI [console] color
     telnet_init();                  // the console over telnet, DPI.INI [console] telnet
@@ -120,6 +122,7 @@ int main(void) {
         t = loop_mark(0, t);
         wifi_poll();                // Wi-Fi state, retry after a failed connection
         vsys_poll();                // VSYS once a second (vsys.h)
+        warm_poll();                // the state of the cards, for the next start (warm.h)
         ntp_poll();                 // NTP once Wi-Fi is up, then every hour
         t = loop_mark(1, t);
         netgame_poll();             // NET: ends a pending CREATE/JOIN, 10 s timeout

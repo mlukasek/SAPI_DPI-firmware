@@ -8,6 +8,7 @@
 #include "pico/stdlib.h"
 #include "devio.h"
 #include "dpi_lock.h"
+#include "warm.h"
 #include "i8255.h"
 #include "config.h"
 #include "cards.h"
@@ -43,6 +44,21 @@ void dpp1_reset(void) {
     dpi_unlock(&lock);
 }
 
+// over a restart of the DPI (warm.h)
+static void keep_save(void *buf) {
+    i8255_kept_t *k = buf;
+    dpi_lock(&lock);
+    i8255_save(&ppi[0], &k[0]);
+    i8255_save(&ppi[1], &k[1]);
+    dpi_unlock(&lock);
+}
+
+static void keep_restore(const void *buf) {
+    const i8255_kept_t *k = buf;
+    i8255_restore(&ppi[0], &k[0]);
+    i8255_restore(&ppi[1], &k[1]);
+}
+
 bool dpp1_init(void) {
     static char v[40];
     uint32_t n;
@@ -63,6 +79,9 @@ bool dpp1_init(void) {
     }
     i8255_init(&ppi[0]);
     i8255_init(&ppi[1]);
+    static char tag[24];
+    snprintf(tag, sizeof(tag), "DPP-1 %02Xh 8255", base);
+    warm_keep(tag, 2 * sizeof(i8255_kept_t), keep_save, keep_restore);
     on = true;
     if (pmd_channel) {
         char where[24];

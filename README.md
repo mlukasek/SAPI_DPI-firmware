@@ -182,8 +182,9 @@ a ladění přes Debug Probe (F5).
 - **Debug Probe (SWD):** úloha Flash nebo F5 ve VS Code. UART z Debug Probe použít nejde, GP0/GP1 jsou datová
   sběrnice. Konzole je vždy na USB.
 
-**Po nahrání firmwaru nebo restartu DPI resetujte i SAPI** (na webu tlačítko RESET, v konzoli `sapi reset`).
-Emulované obvody 8255 jinak nemají nastavení, které BIOS dělá jen při startu.
+Po nahrání firmwaru nebo restartu DPI **SAPI resetovat nemusíte**: emulované karty si přes restart drží stav, který
+jim SAPI nastavilo (obvody 8255, poloha hlav RPD-1), a CP/M běží dál. Ztratí se jen rozdělaná operace, třeba
+právě kopírovaný soubor. Po vypnutí napájení začíná všechno od resetu, jako na skutečném SAPI.
 
 ## První spuštění
 
@@ -306,9 +307,6 @@ nápověda neukazuje.
   obnoví po probuzení USB a když se zastaví SOF; `usb` ukáže čítače.
 - Nastavení pro sestavy s DRAM, kde procesor nesmí čekat dlouho (`[bus] dram`).
 - Další karty podle [docs/emulace_karet.md](docs/emulace_karet.md): RMD-1, RKD-1, tiskárna LST: … (FDC-1 a MFC-1A ne: potřebují DMA)
-- **Stav emulovaných karet přes restart DPI:** po nahrání firmwaru nebo `dpi restart` začnou emulované karty
-  od nuly a CP/M, které je už nastavilo, se zasekne (8255 karty IDE-1). Teď pomůže reset SAPI; nápad je stav
-  držet v paměti, která restart přežije, nebo SAPI resetovat samo.
 - Podrobný plán a otevřené otázky: [docs/plan_faze2.md](docs/plan_faze2.md).
 
 ## Historie vývoje

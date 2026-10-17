@@ -140,3 +140,22 @@ void __not_in_flash_func(i8255_strobe_a)(i8255_t *p, uint8_t data) {
     p->in_a = data;
     p->ibf_a = true;
 }
+
+void i8255_save(const i8255_t *p, i8255_kept_t *k) {
+    k->ctrl = p->ctrl;
+    k->out_a = p->out_a;
+    k->out_b = p->out_b;
+    k->out_c = p->out_c;
+    k->inte = (uint8_t)((p->inte1 ? 1 : 0) | (p->inte2 ? 2 : 0) | (p->inte_b ? 4 : 0));
+}
+
+void i8255_restore(i8255_t *p, const i8255_kept_t *k) {
+    if (!(k->ctrl & 0x80)) return;                      // not a control word: keep the reset state
+    p->ctrl = k->ctrl;
+    p->out_a = k->out_a;
+    p->out_b = k->out_b;
+    p->out_c = k->out_c;
+    p->inte1 = k->inte & 1;
+    p->inte2 = (k->inte & 2) != 0;
+    p->inte_b = (k->inte & 4) != 0;
+}
