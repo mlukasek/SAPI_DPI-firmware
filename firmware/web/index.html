@@ -1153,12 +1153,12 @@ async function download(path, name, total, url) {
       }
     }
     if (got !== total) throw new Error('only ' + size(got) + ' of ' + size(total) + ' came');
-    const url = URL.createObjectURL(new Blob(chunks, { type: 'application/octet-stream' }));
-    const a = h('a', { href: url, download: name });
+    const blobUrl = URL.createObjectURL(new Blob(chunks, { type: 'application/octet-stream' }));
+    const a = h('a', { href: blobUrl, download: name });
     document.body.append(a);
     a.click();
     a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
     toast(name + ': ' + size(got) + ' in ' + ((performance.now() - t0) / 1000).toFixed(1) + ' s', 'ok');
   } catch (e) {
     toast(name + ': ' + (e.name === 'AbortError' ? 'cancelled' : e.message), e.name === 'AbortError' ? '' : 'bad');
