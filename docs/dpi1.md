@@ -124,6 +124,12 @@ zkontroluje (bod 8). Každý krok samostatně, chování DPI-1L se nesmí změni
      sběrnice nedotčená.
 2. **Oživení DPI-1** (po vzoru fáze 1 DPI-1L): nulování U9, padtest, LED přes latch, čtení U6 (BTN, CFG, /RES),
    pasivní sniffer. Měřit na lištách J3–J8.
+   **Hotovo 2026-10-18** (commity `26c3f38`, `120a2b6`, [mereni.md](mereni.md)), kromě snifferu:
+   - sestavení `-DDPI_BOARD=DPI1` (`build-dpi1/`): `dpi_bus_dpi1.c` (U6 `dpi1_status`, U9 `dpi1_latch_write`,
+     monitor /RES 1× za ms, /RTL a LED přes U9), devio a bm v něm zatím vypnuté (tabulky portů a karty zůstávají);
+   - mimo SAPI: U6 budí PB (test s nabitím PB na 00 a FF), ~BTN, CFG1, CFG2;
+   - v SAPI: „SAPI running“, U6 (/RES, /HLDA, /AEN, MAP1, MAP2), stroby živé, LED D3 přes U9, **reset přes /RTL**;
+   - padtest je zatím jen pro DPI-1L.
 3. **PIO pro DPI-1.** Jeden automat vlastní PB.
    - Klid: hlídá stroby GP12–15, čte U6, zapisuje latche z fronty.
    - Cyklus: ~OE_AL → A0–7 → tabulka DMA (stejně jako devio) → WAIT přes `set` na GP18 → data přes U3 → adresa a data

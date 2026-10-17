@@ -1034,3 +1034,9 @@ Analogově 1,5625 MS/s (640 ns), okna po 2 s, export binárně (skripty ve scrat
 - **Reset přes /RTL (bit RTL v U9, 74LS05):** COM17 otevřený (DCD), `rtl` (100 ms): **SAPI resetováno, za 2,3 s
   ECMON a CP/M ze ZRMD-1 na COM17, `A>`** („PMD32-SD nenalezen“, INIT HDD: emulace disků je na DPI-1L, ta v rámu
   není). DPI-1 potom zase „SAPI running“. Scratchpad `rtl_watch.py`.
+- **LED D3:** `bus led on` (U9 = `80`) → svítí, `bus led off` (U9 = `00`) → zhasla. D4 (3,3 V) svítí trvale.
+  Latch U9 (HCT273, CLK_CTL) a jeho výstup Q7 jsou tím ověřené, /RTL (Q2 přes 74LS05) resetem výše.
+- USB odpojené a znovu připojené: Pico se nerestartovalo (napájí ho sběrnice), konzole zase COM8. VSYS ze sběrnice
+  4,87 V (jen z USB 4,65 V).
+- **Krok 2 je hotový, kromě pasivního snifferu.** Neověřené zůstává: /HLDA = 0 (bez /HOLD), MAP1/MAP2 zápisem
+  z U11, /INT0, /INT1, /HOLD (přijdou s kroky 3 a 4) a zachycení krátkého pulzu /RES (monitor čte U6 jen 1× za ms).
