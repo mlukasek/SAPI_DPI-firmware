@@ -70,7 +70,8 @@ přes relay `ws://api.mzpico.com/net`.
 - **Další úkoly firmwaru:**
   1. SD karta: SPI 12,5 MHz, zotavení po chybě (ukončovací token, FFh, znovu inicializace, opakování), zápis první
      chyby (operace, sektor, kód ovladače). CS je na zemi a volný GPIO na DPI-1L není.
-  2. COM18 (druhý USB CDC) po hodinách bez dat: SOF zapnout i po probuzení USB (`tud_resume_cb`), počítadlo SOF
+  2. COM18 (druhý USB CDC) po hodinách bez dat: **2026-10-17 nejspíš nalezeno** (`mereni.md`): znak z PC v DSM-1
+     po 35,8 min klidu čekal na přetečení `time_us_32`, opraveno v DSM-1 i DSP-1. Dříve: SOF zapnout i po probuzení USB (`tud_resume_cb`), počítadlo SOF
      a přenesených bajtů v `status`.
 - Hra: repo `github.com/mlukasek/SAPI-BomberNet` (veřejné), `BOMBNET.COM` na A: (RD60.BIN) i na SD.
 
@@ -227,6 +228,11 @@ s Unicardem NOBOMI. Popis je v README kroků `13a`–`16_usb`, `cpm/README.md` a
 - Formát záznamu ZRMD na SD: shodný s obrazy autora (lineární 4 MB, jako SAPIemu).
 
 ## Další postup: SD karta, COM18, analyzátor (rozhodnuto 2026-10-16)
+
+**2026-10-17 večer:** SD karta (SanDisk Ultra 32 GB) potřetí zamrzla při zápisu obrazu RMD-1. Za živa: `sd probe`
+jen FFh, analyzátor 3V3 3,23–3,30 V, SCK a MOSI běží, MISO stále 1. Karta vyměněna za Patriot VX V30 16 GB, s ní
+1 MB zápisů RMD-1 bez chyby. Sledovat. Kdyby se porucha vrátila i s jinou kartou: nižší takt (`[sd] spi_mhz=12`),
+v další revizi desky CS na GPIO nebo spínané napájení karty.
 
 Martin je do večera jen vzdáleně, na hardwaru se nic nedělá. Až bude u SAPI:
 

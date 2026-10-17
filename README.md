@@ -329,7 +329,7 @@ nápověda neukazuje.
 | `xmodem_tcp.py` | XMODEM přes TCP s emulovanou sériovou kartou (DSP-1, DSM-1): protistrana `DOPCP`/`DOCPMP` |
 | `tape.py` | kazety DSM-1: nahrávka WAV ↔ `.DTP` |
 | `net_peer.py` | druhý hráč NET na PC (test síťové hry) |
-| `rom.py` | PicoROM: ECMON nebo testovací ROM do patice ROM na JPR-1V |
+| `rom.py` | PicoROM: ECMON, monitor J. Bíby (`jb-rpd`) nebo testovací ROM do patice ROM na JPR-1V, pak reset SAPI přes /RTL |
 | `logic_capture.py`, `*_timing.py` | záznam a vyhodnocení analyzátoru Saleae Logic |
 | `zrd.py` | fyzická ZRD-1V ↔ PC po konzoli (`.bin`, `.hex`), porovnání obrazů |
 | `sd_soak.py` | zátěž SD skutečnou prací: XMODEM na disk A: dokola, po každém kole stav SD |
@@ -338,14 +338,16 @@ nápověda neukazuje.
 
 ## Plány
 
-- **SD karta:** dvakrát přestala za běhu odpovídat (chyba FatFs 1), pomohlo jen vypnutí. CS karty je na DPI-1L
-  trvale na zemi. Firmware má diagnostiku a zotavení z lehčích chyb ([docs/funkce/sd.md](docs/funkce/sd.md)),
-  zátěžové testy poruchu nevyvolaly. Analyzátor napájení vyloučil (3V3 karty při zátěži nejníž 3,24 V,
-  [docs/mereni.md](docs/mereni.md)).
-- **Druhý COM port USB** (linka DSM-1) jednou po hodinách přestal přenášet, pomohl restart DPI. Firmware ho teď
-  obnoví po probuzení USB a když se zastaví SOF; `usb` ukáže čítače.
+- **SD karta:** SanDisk Ultra 32 GB třikrát přestala za běhu odpovídat, vždy při zápisu (chyba FatFs 1), pomohlo jen
+  vypnutí. CS karty je na DPI-1L trvale na zemi. Analyzátor vyloučil napájení (3V3 při zátěži nejníž 3,24 V) a při
+  třetí poruše ukázal, že karta dostává takt i příkazy a nikdy nebudí MISO: zamrzlý řadič karty. Od 2026-10-17 je
+  v DPI Patriot VX V30 16 GB, sleduje se, jestli se porucha vrátí ([docs/mereni.md](docs/mereni.md),
+  [docs/funkce/sd.md](docs/funkce/sd.md)).
+- **Druhý COM port USB** (linka DSM-1) „po hodinách bez dat“: nejspíš vyřešeno 2026-10-17. Znak z PC v DSM-1
+  a DSP-1 po 35,8 minutách klidu na lince čekal až dalších 36 minut (čas příjmu porovnaný se znaménkem); opraveno.
 - Nastavení pro sestavy s DRAM, kde procesor nesmí čekat dlouho (`[bus] dram`).
-- Další karty podle [docs/emulace_karet.md](docs/emulace_karet.md): RMD-1, RKD-1 … (FDC-1 a MFC-1A ne: potřebují DMA)
+- Další karty podle [docs/emulace_karet.md](docs/emulace_karet.md): RKD-1 … (FDC-1 a MFC-1A ne: potřebují DMA).
+  RMD-1 hotová, zbývá vyzkoušet CP/M R. Peřiny a ELIS.
 - Joystick z Bluetooth gamepadu (Xbox) jako registr JOY karty MPH-1V nebo vstup JPR-1S.
 - Podrobný plán a otevřené otázky: [docs/plan_faze2.md](docs/plan_faze2.md).
 

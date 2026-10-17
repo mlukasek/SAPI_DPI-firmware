@@ -20,8 +20,14 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
 
 ## Stav (2026-10-17) a další krok
 
-- **Další krok (Martin 2026-10-17):** spolehlivost SD karty (při další poruše nevypínat, `plan_faze2.md`), další
-  karty (RMD-1), joystick z Bluetooth gamepadu až později. ZRD-1V je zpět v rámu (emulace `enable=0`).
+- **Další krok:** sledovat SD kartu (nová Patriot 16 GB; při poruše nevypínat, `sd`, `sd probe`, analyzátor),
+  potvrdit opravu příjmu DSM-1 po 36 min klidu, CP/M R. Peřiny a ELIS s RMD-1, joystick z gamepadu až později.
+- **2026-10-17 noc:** RMD-1 (`[card.rmd]`, 40h, 1 MB, `common/ramdisk.c`: bloky za ZRD v jedné cache,
+  `docs/karty/rmd1.md`, `tests/z80/rmdt.c`) ověřená ze Z80 a CP/M J. Bíby (MON271111 z PicoROM `rom.py jb-rpd`,
+  boot z RPD-1, `IRMD40`, C:). SanDisk Ultra 32 GB potřetí zamrzla (MISO stále 1, napájení OK), teď Patriot VX V30
+  16 GB. Oprava DSM-1/DSP-1: znak z PC čekal po 35,8 min klidu až 36 min. `rom.py`: nejdřív nahrát, pak reset
+  (/RTL je jen pulz). `bus log port XX in` zaznamená čtení. z88dk (sccz80): inline asm součet a `?:` s `&&`
+  v `printf` dávaly špatné výsledky, v testech psát jednoduše.
 
 - **2026-10-16 večer, konzole** ([docs/funkce/konzole.md](docs/funkce/konzole.md)): `common/shell` +
   `firmware/commands.c`. Výzva `DPI>` / `DPI#` (`expert`), nápověda z tabulky, `?`, Tab, historie, barvy

@@ -66,3 +66,8 @@ a přijatých znaků, maska přerušení.
 | `DOPCP C:RTC421.MAC` (X2, 48h, raw TCP 2325) | 110 paketů za 27 s, data shodná s originálem (14 009 B bez výplně ^Z) |
 | `DOCPMP B:T.MAC` z PC, pak `DOPCP B:T.MAC` | PC → SAPI (disketa B: na RPD-1) → PC beze změny, 33 s a 27 s |
 | `DOPCPX3 C:RTC421.COM` (X3, 4Ah, port 2326) | 1408 B za 6 s, shodné |
+
+## Oprava příjmu po dlouhém klidu (2026-10-17)
+
+Stejná chyba jako u DSM-1 ([dsm1.md](dsm1.md)): po 35,8 minutách bez přijatého znaku čekal další znak z PC až
+36 minut. Opraveno (`rx_ready` nejvýš jeden znak dopředu).

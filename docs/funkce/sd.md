@@ -50,3 +50,12 @@ a po každém kole kontroluje `sd`.
 takt nic nedokazuje a zpomaluje, výchozí zůstává 25 MHz. Při příští poruše `sd` ukáže první chybu a hlášku
 ovladače, `sd probe` stav karty. Další možnost: Saleae na lištách DPI-1L, analogově 3,3 V Pica a digitálně
 SCK, MOSI a MISO. Ukázalo by, jestli při zápisu nebo vysílání Wi-Fi neklesá napájení karty.
+
+## Třetí porucha a výměna karty (2026-10-17)
+
+- SanDisk Ultra microSDHC 32 GB (class 10) přestala odpovídat potřetí, zase při zápisu (obraz RMD-1 přes cache).
+  `sd`: 90 pokusů o obnovu bez úspěchu. `sd probe`: na CMD0, CMD12 i datový blok jen FFh, karta nedrží DO ani v 0.
+- Analyzátor na J4 za živa: 3V3 3,23–3,30 V, VSYS 4,73–4,82 V, SCK a MOSI běží (obnova na 400 kHz), **MISO 10 s
+  trvale v 1**. Karta má napájení a dostává příkazy, ale nic nevysílá: zamrzlý řadič karty.
+- Martin dal do DPI **Patriot VX Series V30 UHS class 10 16 GB** se stejnými daty („DPI-PAT16GB“, SPI 24 MHz).
+  Hned potom 1 MB zápisů Z80 do RMD-1 přes SD bez chyby. Podrobně `docs/mereni.md`.

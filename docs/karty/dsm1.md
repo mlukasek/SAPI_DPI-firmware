@@ -129,3 +129,11 @@ fyzická DSM-1V na 10h a 14h a emulace na 18h a 1Ch. Při změně stačí
 | `tape.py wav2dtp` na nahrávkách z archivu (TOOL 80, TOOL 48, BASIC EX) | 30, 58 a 30 bloků, všechny kontrolní součty MIKOS OK, 0 chyb rámce |
 | přehrání TOOL 80 do Z80 (program `TAPET R` pod CP/M) | 30 bloků, 8250 bajtů, 30 součtů OK, 0 přetečení, v reálném čase |
 | nahrání 3 bloků (`TAPET W`), převinutí, přehrání | 3 bloky, 204 bajtů, soubor na PC odpovídá tomu, co Z80 poslal |
+
+## Oprava příjmu po dlouhém klidu (2026-10-17)
+
+Znak z PC (USB i telnet) do emulovaného 8250 čekal po 35,8 minutách bez jediného přijatého znaku až dalších
+36 minut: začátek příjmu se počítal od `rx_ready` (konec minulého znaku) se znaménkovým rozdílem časů
+`time_us_32` a starý čas vypadal jako budoucnost. Výpis ze SAPI do PC chodil, klávesy ne, Z80 čekal na portu 11h.
+Teď `rx_ready` platí, jen když je v budoucnosti nejvýš o dobu jednoho znaku. Stejně opraveno v DSP-1. Nejspíš to
+bylo i „COM18 po hodinách bez dat“ ze 16. 10. (`docs/mereni.md`).
