@@ -98,6 +98,7 @@ type=DSM-1              ; DSM-1V: dva kanály, bez kazety
 base=10h
 baud=9600
 backend=usb             ; usb (druhý COM port) | telnet:2323 | raw:2324 | none | usb,telnet:2323; DCD = PC připojené
+charset=utf-8           ; telnet: KOI-8čs2 <-> UTF-8 pro terminál (karty/dsm1.md); USB a raw beze změny
 tape=/TAPE/TOOL80.DTP   ; kazeta (jen DSM-1), tape_wp=1
 
 [card.zrd]              ; ZRD-1V / ZRMD-1 (karty/ramdisk.md)

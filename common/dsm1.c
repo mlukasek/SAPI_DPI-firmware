@@ -276,6 +276,9 @@ bool dsm1_init(void) {
         static char label[24], s[80];
         snprintf(label, sizeof(label), "%s line %c, %02Xh", dsm1v ? "DSM-1V" : "DSM-1", 'A' + i, ch[i].base);
         serline_open(&ch[i].line, SECTION, i ? "backend_b" : "backend", ch[i].backend, label);
+        static char cs[16];
+        if (!config_get(SECTION, i ? "charset_b" : "charset", cs, sizeof(cs))) cs[0] = 0;
+        serline_charset(&ch[i].line, SECTION, i ? "charset_b" : "charset", cs);
         devio_map(ch[i].base, (uint8_t)(ch[i].base + 3), dsm_read, dsm_write, DEVIO_WRITE_WAIT);
         serline_side(&ch[i].line, s, sizeof(s));
         config_log("%s channel %c on %02Xh-%02Xh, %lu Bd, PC side: %s", dsm1v ? "DSM-1V" : "DSM-1", 'A' + i,

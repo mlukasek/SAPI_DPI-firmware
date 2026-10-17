@@ -35,6 +35,15 @@ Kazeta je v souborech `.DTP` (formát „bajty s mezerami“, rozhodl Martin 202
 - **Kdo je na lince:** příkaz `lines` (i na webu na stránkách Cards a Network) ukáže u každé linky TCP port
   s adresou klienta a dobou spojení, stav USB COM portu a DCD.
 
+### Čeština: `charset=utf-8`
+
+SAPI píše česká písmena v KOI-8čs2 (C0h–FFh: jména souborů z `DPI DIR`, texty programů), terminál na PC
+(Tera Term, PuTTY) čeká UTF-8 a bez převodu je vynechá. `charset=utf-8` u linky (`charset_b` pro DSM-1V B,
+u DSP-1 `charset_x2`, `charset_x3`) převádí na straně **telnetu** oběma směry: písmeno KOI-8čs2 jde do terminálu
+jako UTF-8, napsané písmeno z terminálu do SAPI v KOI-8čs2, a které KOI-8čs2 nemá, v ASCII podobě (ß jako ss).
+USB COM port a raw zůstávají bajt po bajtu (XMODEM). Semigrafika 80h–BFh přijde jako `_`. V terminálu nastavit
+kódování UTF-8 (Tera Term: Setup → General → Language UTF-8 a Terminal → Coding UTF-8).
+
 ### Telnet nebo raw
 
 Pro práci v CP/M **telnet**. DPI terminálu řekne, ať neopakuje znaky sám a posílá každou klávesu hned, a Enter
@@ -61,6 +70,7 @@ type=DSM-1V             ; DSM-1 (kanál a kazeta) nebo DSM-1V (dva kanály)
 base=18h                ; kanál A: 10h, 14h, 18h, 1Ch
 baud=9600               ; DSM-1 výchozí 600, DSM-1V 115200
 backend=usb             ; usb | telnet:2323 | raw:2324 | none | usb,telnet:2323 (obojí)
+charset=utf-8           ; telnet strana: KOI-8čs2 <-> UTF-8 (výchozí none: bajty, jak jsou)
 base_b=1Ch              ; DSM-1V kanál B (bez něj vypnutý)
 baud_b=115200
 backend_b=telnet:2323   ; USB má jen jeden kanál; jen DSM-1V, u DSM-1 se nečte

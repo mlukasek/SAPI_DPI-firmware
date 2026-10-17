@@ -234,6 +234,10 @@ bool dsp1_init(void) {
         snprintf(label, sizeof(label), "DSP-1 %s, %02Xh", c->name, c->port);
         if (!config_get(SECTION, bk_keys[i], bk, sizeof(bk))) bk[0] = 0;
         serline_open(&c->line, SECTION, bk_keys[i], bk, label);
+        static const char *const cs_keys[2] = {"charset_x2", "charset_x3"};
+        static char cs[16];
+        if (!config_get(SECTION, cs_keys[i], cs, sizeof(cs))) cs[0] = 0;
+        serline_charset(&c->line, SECTION, cs_keys[i], cs);
         devio_map(c->port, (uint8_t)(c->port + 1), dsp_read, dsp_write, DEVIO_WRITE_WAIT);
         serline_side(&c->line, s, sizeof(s));
         config_log("DSP-1 %s on %02Xh-%02Xh, %lu Bd at x16, PC side %s", c->name, c->port, c->port + 1,

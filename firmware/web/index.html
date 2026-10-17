@@ -1116,8 +1116,10 @@ function iniCheck(text) {
   const c = ini.console || {}, w = ini.web || {};
   take(c.telnet === undefined || c.telnet === '' ? 23 : +c.telnet, '[console] telnet');
   take(w.port === undefined || w.port === '' ? 80 : +w.port, '[web] port');
-  const line = (s, k) => {
-    const v = (ini[s] || {})[k];
+  const line = (s, k, cs) => {
+    const v = (ini[s] || {})[k], c = (ini[s] || {})[cs];
+    if (c && !/^(utf-?8|koi8|none)$/i.test(c)) bad.push('[' + s + '] ' + cs + '=' + c + ': utf-8 or none');
+    else if (c && /^utf/i.test(c) && !/telnet:/i.test(v || '')) bad.push('[' + s + '] ' + cs + '=' + c + ': only for a telnet line (' + k + '=' + (v || '') + ')');
     if (!v || /^none$/i.test(v)) return;
     for (const part of v.split(/[,+]/).map(x => x.trim()).filter(Boolean)) {
       const t = /^(telnet|raw):(\d+)$/i.exec(part);
@@ -1127,10 +1129,10 @@ function iniCheck(text) {
     }
   };
   if (ini['card.dsm'] && ini['card.dsm'].type) {
-    line('card.dsm', 'backend');
-    if (/^DSM-1V$/i.test(ini['card.dsm'].type)) line('card.dsm', 'backend_b');
+    line('card.dsm', 'backend', 'charset');
+    if (/^DSM-1V$/i.test(ini['card.dsm'].type)) line('card.dsm', 'backend_b', 'charset_b');
   }
-  if (ini['card.dsp'] && ini['card.dsp'].type) { line('card.dsp', 'backend_x2'); line('card.dsp', 'backend_x3'); }
+  if (ini['card.dsp'] && ini['card.dsp'].type) { line('card.dsp', 'backend_x2', 'charset_x2'); line('card.dsp', 'backend_x3', 'charset_x3'); }
   if (usb.length > 1) bad.push('the USB COM port is one: ' + usb.join(' and ') + ' (the second gets nothing)');
   return bad;
 }
