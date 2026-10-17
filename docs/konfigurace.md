@@ -97,7 +97,7 @@ drive_b=1618_1.8SD
 type=DSM-1              ; DSM-1V: dva kanály, bez kazety
 base=10h
 baud=9600
-backend=usb             ; usb (druhý COM port) | telnet:2323 | raw:2324 | none; DCD = PC připojené
+backend=usb             ; usb (druhý COM port) | telnet:2323 | raw:2324 | none | usb,telnet:2323; DCD = PC připojené
 tape=/TAPE/TOOL80.DTP   ; kazeta (jen DSM-1), tape_wp=1
 
 [card.zrd]              ; ZRD-1V / ZRMD-1 (karty/ramdisk.md)
@@ -133,6 +133,14 @@ Skutečně hotové jsou `[card.dpp]`, `[card.ide]`, `[pmd32]`, `[card.dsm]`, `[c
 jméno sekce. `[bench]` jde upravit i z konzole (`bench add`, `bench remove`, platí po `dpi restart`).
 
 ### Pravidla
+
+- **Problémy při startu** (2026-10-17): chybná hodnota, kolize I/O portů s jinou kartou nebo s `[bench]`, TCP port
+  použitý dvakrát (linky DSM-1 a DSP-1, `[console] telnet`, `[web] port`), USB COM port chtěný dvěma linkami,
+  chybějící obraz. Firmware je zapíše do logu a drží do dalšího startu: na webu **červený pruh nad každou
+  stránkou**, v konzoli řádek `problems` ve `status`, výpis v `config` a hláška po připojení. Editor `DPI.INI`
+  na webu kontroluje TCP porty, USB a hodnoty linek už **před uložením**. Kolize I/O portů ukáže až start.
+- Log začíná řádkem `start (…)` s důvodem: zapnutí (SAPI zapnuté, nebo Debug Probe), `dpi restart` či nový
+  firmware, výpadek napětí (brown-out).
 
 - Neznámý `type` nebo chybný parametr: karta se nespustí, chyba se vypíše na konzoli a uloží do logu na SD.
   Ostatní karty běží.

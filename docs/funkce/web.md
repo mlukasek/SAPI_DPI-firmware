@@ -17,14 +17,15 @@ i tmavý vzhled podle systému (přepínač vpravo nahoře). Logo je karta DPI-1
 | Stránka | Co na ní je |
 |---|---|
 | Overview | dlaždice SAPI (reset), DPI (verze, doba běhu, restart), čas (NTP), Wi-Fi (signál), SD karta (jmenovka, obsazení, půjčit do PC), USB; **rám SAPI** jako čelní panely karet jako v sestavě Libora Lasoty (a v SAPIemu): zprava zdroj ZDR (kontrolka, tlačítko RESET), fyzické karty z `[bench]` (JPR první), DPI-1L, pak karty, které DPI emuluje (tyrkysový štítek, klik otevře detail). DPI nezná pozice v rámu, pod panely jsou proto porty |
-| Cards | výpis `cards` jako karty, s `expert` i registry |
+| Cards | pod kartami **Lines**: kdo je na sériových linkách, DCD; tlačítko pro registry a čítače (= přepínač expert); výpis `cards` jako karty, s `expert` i registry |
 | Disks & tape | mechaniky PMD32-SD A–D a RPD-1 A–B: vložit (výběr ze souborů na SD, ochrana proti zápisu), vyměnit, vysunout; kazeta DSM-1: nahrát, převinout, chránit, vysunout, nová; RAM disk: zapsat změny, u fyzické ZRD-1V záloha, nahrání, porovnání |
 | Files | soubory na SD kartě: procházení složek (adresa `#files/DPI/...`, funguje Zpět), velikost a datum, stažení s průběhem a zrušením. Soubor, který má emulovaná karta otevřený pro zápis (vložená disketa, disk IDE, RAM disk, kazeta), má místo tlačítka značku „in use“ (nejdřív vysunout; obraz s ochranou proti zápisu stáhnout jde). **Nahrání** tlačítkem Upload (i víc souborů) nebo přetažením na seznam, s průběhem a zrušením; existující soubor jen po potvrzení „Replace“. U každé položky přejmenování (tužka) a smazání (koš, s potvrzením; složka jen prázdná), nahoře New folder. Složka `/DPI` tlačítka nemá |
 | Ports | mapa všech 256 portů 16 × 16: emulované, fyzické, jen zápis, kolize; pod ní rozsahy |
 | Rack | fyzické karty (`bench`): přidat, změnit, odebrat, restart DPI pro použití |
 | Network | `wifi` a `net`, hledání sítí, nové připojení |
 | SD card & USB | `sd` a `usb`, půjčit kartu do PC a vrátit |
-| Configuration | hodnoty v použití; **editor `DPI.INI`** (Save uloží starou verzi jako `/DPI/DPI.BAK`, konce řádků CRLF zachová; změna platí po Restart DPI); celý log |
+| (každá stránka) | **červený pruh**, když něco z `DPI.INI` při startu neprošlo (kolize portů, chybná hodnota), s odkazy na editor a log; vedle nadpisu „loading …“, když odpověď DPI trvá déle než 350 ms |
+| Configuration | hodnoty v použití; **editor `DPI.INI`** (před uložením kontrola TCP portů, USB a hodnot linek; Save uloží starou verzi jako `/DPI/DPI.BAK`, konce řádků CRLF zachová; změna platí po Restart DPI); celý log |
 | Console | příkazová řádka v prohlížeči s historií (šipky), rychlá tlačítka, barvy jako v terminálu; příkazy jdou po jednom v pořadí zadání, `cls`, `clear` nebo Ctrl+L smaže výpis (jen na stránce) |
 
 Inspirace (rešerše 2026-10-16): FujiNet (web na zařízení pro nastavení a vkládání obrazů disků), Ultimate 64 /

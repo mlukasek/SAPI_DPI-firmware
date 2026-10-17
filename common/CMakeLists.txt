@@ -106,6 +106,7 @@ target_sources(dpi_cards INTERFACE
     ${CMAKE_CURRENT_LIST_DIR}/cards.c      # all cards: init, poll, reset, console; the PMD32-SD unit [pmd32]
     ${CMAKE_CURRENT_LIST_DIR}/dsm1.c       # DSM-1 / DSM-1V serial card, DPI.INI [card.dsm]
     ${CMAKE_CURRENT_LIST_DIR}/tcpser.c     # a serial line over TCP (telnet, raw) for the cards
+    ${CMAKE_CURRENT_LIST_DIR}/serline.c    # the PC side of a card's line: USB COM port, TCP, or both
     ${CMAKE_CURRENT_LIST_DIR}/tape.c       # DSM-1 cassette: .DTP tapes on the SD card
     ${CMAKE_CURRENT_LIST_DIR}/ramdisk.c    # ZRD-1V / ZRMD-1 RAM disk: image + 4 KB block cache, read-ahead
     ${CMAKE_CURRENT_LIST_DIR}/systime.c    # system time: AON timer (UTC), time zone, published for core 1

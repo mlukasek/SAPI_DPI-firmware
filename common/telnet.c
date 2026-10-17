@@ -48,14 +48,14 @@ void telnet_init(void) {
     char v[16];
     uint32_t n = 23;
     if (config_get("console", "telnet", v, sizeof(v)) && v[0] && !config_num(v, 65535, &n)) {
-        config_log("DPI.INI [console] telnet=%s: a port or 0, 23 kept", v);
+        config_problem("DPI.INI [console] telnet=%s: a port or 0, 23 kept", v);
         n = 23;
     }
     port = (uint16_t)n;
-    if (!port) return;
+    if (!port || !config_tcp_port(port, "the telnet console ([console] telnet)")) return;
     term = shell_term(&io);
     srv = term ? tcpser_open(port, true) : NULL;
-    if (!srv) config_log("telnet console: port %u could not be opened", port);
+    if (!srv) config_problem("telnet console: port %u could not be opened", port);
 }
 
 uint16_t telnet_port(void) {
@@ -111,4 +111,8 @@ void telnet_poll(void) {
     }
     shell_term_poll(term);                              // also when nobody is in: notices the end of a session
     tcpser_poll(srv);
+}
+
+const char *telnet_peer(void) {
+    return srv ? tcpser_peer(srv) : "";
 }

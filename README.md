@@ -57,7 +57,7 @@ beze změny. Propojky JP1/JP2 na DPI-1L zůstávají v poloze BM (software SAPI 
 | RPD-1 | 20h–25h, 3Ch–3Fh | řadič 8" disket bez DMA: disketa se točí podle času Pico, obrazy `.8SD`, v CP/M disky B: a C: (ECMON volba 1) | [docs/karty/rpd1.md](docs/karty/rpd1.md) |
 | DPP-1 + PMD32-SD | 28h–2Fh | emulátor disket PMD32-SD, v CP/M disky D: a E: z obrazů `.2MB` a `.8SD` | [docs/karty/dpp1.md](docs/karty/dpp1.md) |
 | IDE-1 | 58h–5Fh | disk IDE z obrazu (B: a C: v BIOSu ECBIHD), PMD32-SD i na IDE-1 | [docs/karty/ide1.md](docs/karty/ide1.md) |
-| DSM-1 / DSM-1V | 10h–17h | sériová linka na druhém COM portu USB nebo přes telnet, kazeta jako soubor `.DTP` | [docs/karty/dsm1.md](docs/karty/dsm1.md) |
+| DSM-1 / DSM-1V | 10h–17h | sériová linka na druhém COM portu USB, přes telnet, nebo obojí naráz (CP/M přes Wi-Fi bez USB), kazeta jako soubor `.DTP` | [docs/karty/dsm1.md](docs/karty/dsm1.md) |
 | ZRD-1V / ZRMD-1 | 60h–63h | RAM disk 4 MB z obrazu na SD, cache 192 KB s předčítáním: CP/M i demo Bad Apple (3 MB videa) z něj běží plynule | [docs/karty/ramdisk.md](docs/karty/ramdisk.md) |
 | RTC ze ZRMD-1 | 70h–7Fh | hodiny Epson RTC-72421 s časem z NTP | [docs/karty/rtc.md](docs/karty/rtc.md) |
 | RTC-1 | A0h–AFh | týdenní hodiny (8255 nad čítačem dvousekund), 2× 8253, watchdog na /RTL; čas z NTP | [docs/karty/rtc1.md](docs/karty/rtc1.md) |
@@ -248,6 +248,7 @@ přehled. Výzva `DPI>` je běžný režim, po `expert` je `DPI#` a přibudou v�
 | `sapi [reset]` | běží SAPI, reset přes /RTL |
 | `dpi [restart]` | verze, doba běhu (po `expert` i hloubka zásobníků obou jader); restart jen DPI (SAPI běží dál) |
 | `usb` | oba COM porty (k čemu je druhý, např. DSM-1 10h), SD karta jako USB disk |
+| `lines` | kdo je na sériových linkách (USB, telnet s adresou klienta) a kdo drží DCD |
 | `help`, `expert`, `user`, `color on\|off` | nápověda, vývojářské příkazy zapnout a vypnout, barvy |
 
 Po `expert`:

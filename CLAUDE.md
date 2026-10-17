@@ -49,6 +49,11 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
   `f_mkdir` chce 32 KB a čeká NULL, SDK místo toho volalo `panic("Out of memory")` a DPI stálo.
   Obsazené jméno mDNS (druhé DPI se stejným `[web] name`): DPI přejde na `dpi-2`, `dpi-3` ... (lwIP to samo
   neumí), test `tools/mdns_claim.py dpi`.
+- **2026-10-17 dopoledne, linky a problémy:** `common/serline.c` (PC strana linek DSM-1 a DSP-1, `usb,telnet:N`
+  obojí naráz), `lines` (kdo je na lince, DCD), telnet převádí CR LF na CR (PuTTY: `DIR` končil po první položce),
+  `config_problem` + `config_tcp_port` (kolize a chyby `DPI.INI` drží firmware do dalšího startu: červený pruh na
+  webu, `status`, `config`), editor `DPI.INI` kontroluje porty před uložením, „loading …“ u nadpisu webu, důvod
+  startu v logu (`start (power on|restart …)`; restart Debug Probe se hlásí jako power on).
 - **Screenshoty webu** pro README jsou v `docs/img/` (`web_*`). Headless Chrome dává ostré PNG
   (`chrome --headless=new --window-size=1440,900 --virtual-time-budget=6000 --screenshot=... http://IP/#files`,
   `--force-device-scale-factor=2` pro detail). **Na obrázku nesmí být název Wi-Fi** (dlaždice Wi-Fi na Overview,

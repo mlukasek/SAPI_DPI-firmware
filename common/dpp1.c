@@ -48,18 +48,18 @@ bool dpp1_init(void) {
     uint32_t n;
     if (!config_get(SECTION, "type", v, sizeof(v))) return false;
     if (strcasecmp(v, "DPP-1") != 0) {
-        config_log("DPI.INI [" SECTION "] type=%s: only DPP-1 here, card off", v);
+        config_problem("DPI.INI [" SECTION "] type=%s: only DPP-1 here, card off", v);
         return false;
     }
     if (config_get(SECTION, "enable", v, sizeof(v)) && (v[0] == '0' || !strcasecmp(v, "no") || !strcasecmp(v, "off")))
         return false;
     if (config_get(SECTION, "base", v, sizeof(v))) {
         if (config_num(v, 0x38, &n) && (n & 7) == 0) base = (uint8_t)n;
-        else config_log("DPI.INI [" SECTION "] base=%s: 00h-38h in steps of 8 (switch S1), 28h kept", v);
+        else config_problem("DPI.INI [" SECTION "] base=%s: 00h-38h in steps of 8 (switch S1), 28h kept", v);
     }
     if (config_get(SECTION, "pmd_channel", v, sizeof(v))) {
         if (v[0] >= '0' && v[0] <= '2' && !v[1]) pmd_channel = v[0] - '0';
-        else config_log("DPI.INI [" SECTION "] pmd_channel=%s: 0, 1 or 2; 2 kept", v);
+        else config_problem("DPI.INI [" SECTION "] pmd_channel=%s: 0, 1 or 2; 2 kept", v);
     }
     i8255_init(&ppi[0]);
     i8255_init(&ppi[1]);

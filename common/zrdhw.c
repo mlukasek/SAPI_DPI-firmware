@@ -588,7 +588,7 @@ void zrdhw_init(void) {
     bm_init();
     if (config_get("bus", "zrd_port", v, sizeof(v))) {
         if (config_num(v, 0xFC, &n) && !(n & 3)) zrd_set_base((uint8_t)n);
-        else config_log("DPI.INI [bus] zrd_port=%s: a multiple of 4, 60h kept", v);
+        else config_problem("DPI.INI [bus] zrd_port=%s: a multiple of 4, 60h kept", v);
     }
 }
 

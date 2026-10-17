@@ -42,5 +42,14 @@ bool config_num(const char *v, uint32_t max, uint32_t *out);
 void config_print(void);                        // console: the values in use
 void config_print_file(bool log);               // console: /DPI/DPI.INI, or /DPI/LOG.TXT (never SECRET.INI)
 void config_log(const char *fmt, ...);          // console + /DPI/LOG.TXT (one line)
+// Something in DPI.INI did not work (a wrong value, a port that collides, an image that is not there): logged as
+// config_log, and kept, so that the web (a red bar) and 'status' show it until the next start.
+void config_problem(const char *fmt, ...);
+int config_problems(void);                      // how many since the start
+const char *config_problem_text(int i);         // the first CONFIG_PROBLEMS of them
+#define CONFIG_PROBLEMS 8
+// A TCP server port for who ("DSM-1 line A, 10h"): false and a problem when another one has it already. who
+// stays valid (a literal or a static).
+bool config_tcp_port(uint16_t port, const char *who);
 bool config_password_set(void);                 // [web] password in SECRET.INI (web and telnet)
 bool config_password_ok(const char *given);     // true also when no password is set

@@ -12,23 +12,19 @@
 #include "dpi_lock.h"
 #include "config.h"
 #include "usb.h"
-#include "tcpser.h"
+#include "serline.h"
 #include "tape.h"
 #include "dsm1.h"
 #include "shell.h"
 
 #define SECTION "card.dsm"
 
-enum { BK_NONE, BK_USB, BK_TCP };
-
 typedef struct {
     bool on;
     uint8_t base;
     uint32_t baud;
-    int backend;
-    tcpser_t *tcp;                      // BK_TCP
-    uint16_t tcp_port;
-    bool telnet;
+    serline_t line;                     // the PC side
+    char backend[48];                   // its DPI.INI value
     // registers (lock): the Z80 side on core 1, the line on core 0
     uint8_t modem_ctrl;
     bool dr, tbre, pe, fe, oe;
@@ -53,21 +49,16 @@ static chan_t *__not_in_flash_func(find)(uint8_t port) {
     return ch[0].on && ch[0].base == b ? &ch[0] : &ch[1];
 }
 
-static bool connected(const chan_t *c) {
-    if (c->backend == BK_USB) return usb_serial_connected();
-    if (c->backend == BK_TCP) return c->tcp && tcpser_connected(c->tcp);
-    return false;
+static bool connected(chan_t *c) {
+    return serline_connected(&c->line);
 }
 
 static void pc_write(chan_t *c, uint8_t b) {
-    if (c->backend == BK_USB) usb_serial_write(b);
-    else if (c->backend == BK_TCP && c->tcp) tcpser_write(c->tcp, b);
+    serline_write(&c->line, b);
 }
 
 static int pc_read(chan_t *c) {
-    if (c->backend == BK_USB) return usb_serial_read();
-    if (c->backend == BK_TCP && c->tcp) return tcpser_read(c->tcp);
-    return -1;
+    return serline_read(&c->line);
 }
 
 static volatile bool dcd[2];            // copied by core 0 (the backend state is not for core 1)
@@ -217,7 +208,7 @@ void dsm1_poll(void) {
     for (int i = 0; i < 2; i++) {
         if (!ch[i].on) continue;
         run(&ch[i], i);
-        if (ch[i].tcp) tcpser_poll(ch[i].tcp);
+        serline_poll(&ch[i].line);
     }
 }
 
@@ -234,44 +225,21 @@ void dsm1_reset(void) {
 // ---- configuration ----
 
 static bool config_channel(chan_t *c, const char *base_key, const char *baud_key, const char *backend_key,
-                           uint32_t default_baud, bool usb_taken) {
+                           uint32_t default_baud) {
     static char v[40];
     uint32_t n;
     if (!config_get(SECTION, base_key, v, sizeof(v)) || !v[0]) return false;
     if (!config_num(v, 0x1C, &n) || (n != 0x10 && n != 0x14 && n != 0x18 && n != 0x1C)) {
-        config_log("DPI.INI [" SECTION "] %s=%s: 10h, 14h, 18h or 1Ch", base_key, v);
+        config_problem("DPI.INI [" SECTION "] %s=%s: 10h, 14h, 18h or 1Ch", base_key, v);
         return false;
     }
     c->base = (uint8_t)n;
     c->baud = default_baud;
     if (config_get(SECTION, baud_key, v, sizeof(v))) {
         if (config_num(v, 230400, &n) && n >= 50) c->baud = n;
-        else config_log("DPI.INI [" SECTION "] %s=%s: 50-230400, %lu kept", baud_key, v, (unsigned long)c->baud);
+        else config_problem("DPI.INI [" SECTION "] %s=%s: 50-230400, %lu kept", baud_key, v, (unsigned long)c->baud);
     }
-    c->backend = BK_NONE;
-    bool has = config_get(SECTION, backend_key, v, sizeof(v)) && v[0];
-    if (has && !strcasecmp(v, "usb")) {
-        if (usb_taken || !usb_serial_claim("DSM-1")) {
-            config_log("DPI.INI [" SECTION "] %s=usb: the USB serial port is taken (%s)", backend_key,
-                       usb_taken ? "channel A" : usb_serial_owner());
-        } else {
-            static char what[32];
-            snprintf(what, sizeof(what), "%s line %c, %02Xh", cassette_card ? "DSM-1" : "DSM-1V",
-                     c == &ch[0] ? 'A' : 'B', c->base);
-            usb_serial_describe(what);
-            c->backend = BK_USB;
-        }
-    } else if (has && (!strncasecmp(v, "telnet:", 7) || !strncasecmp(v, "raw:", 4))) {
-        c->telnet = (v[0] | 0x20) == 't';
-        if (config_num(strchr(v, ':') + 1, 65535, &n) && n) {
-            c->tcp_port = (uint16_t)n;
-            c->backend = BK_TCP;
-        } else {
-            config_log("DPI.INI [" SECTION "] %s=%s: telnet:port or raw:port", backend_key, v);
-        }
-    } else if (has && strcasecmp(v, "none")) {
-        config_log("DPI.INI [" SECTION "] %s=%s: usb, telnet:port, raw:port or none", backend_key, v);
-    }
+    if (!config_get(SECTION, backend_key, c->backend, sizeof(c->backend))) c->backend[0] = 0;
     c->word_bits = 8;
     c->no_parity = true;
     c->tbre = true;
@@ -284,7 +252,7 @@ bool dsm1_init(void) {
     if (!config_get(SECTION, "type", v, sizeof(v))) return false;
     bool dsm1v = !strcasecmp(v, "DSM-1V");
     if (!dsm1v && strcasecmp(v, "DSM-1")) {
-        config_log("DPI.INI [" SECTION "] type=%s: DSM-1 or DSM-1V, card off", v);
+        config_problem("DPI.INI [" SECTION "] type=%s: DSM-1 or DSM-1V, card off", v);
         return false;
     }
     cassette_card = !dsm1v;
@@ -294,37 +262,26 @@ bool dsm1_init(void) {
         tape_load(v, wp);
     }
     uint32_t def = dsm1v ? 115200 : 600;
-    if (!config_channel(&ch[0], "base", "baud", "backend", def, false)) {
-        config_log("DPI.INI [" SECTION "]: no channel base, card off");
+    if (!config_channel(&ch[0], "base", "baud", "backend", def)) {
+        config_problem("DPI.INI [" SECTION "]: no channel base, card off");
         return false;
     }
-    if (dsm1v && config_channel(&ch[1], "base_b", "baud_b", "backend_b", def, ch[0].backend == BK_USB) &&
-        ch[1].base == ch[0].base) {
-        config_log("DPI.INI [" SECTION "]: channels A and B on the same base, B off");
+    if (dsm1v && config_channel(&ch[1], "base_b", "baud_b", "backend_b", def) && ch[1].base == ch[0].base) {
+        config_problem("DPI.INI [" SECTION "]: channels A and B on the same base, B off");
         ch[1].on = false;
     }
     on = true;
     for (int i = 0; i < 2; i++) {
         if (!ch[i].on) continue;
-        if (ch[i].backend == BK_USB) usb_serial_start();
-        if (ch[i].backend == BK_TCP) {
-            ch[i].tcp = tcpser_open(ch[i].tcp_port, ch[i].telnet);
-            if (!ch[i].tcp) config_log("DSM-1 %c: TCP port %u cannot listen", 'A' + i, ch[i].tcp_port);
-        }
+        static char label[24], s[80];
+        snprintf(label, sizeof(label), "%s line %c, %02Xh", dsm1v ? "DSM-1V" : "DSM-1", 'A' + i, ch[i].base);
+        serline_open(&ch[i].line, SECTION, i ? "backend_b" : "backend", ch[i].backend, label);
         devio_map(ch[i].base, (uint8_t)(ch[i].base + 3), dsm_read, dsm_write, DEVIO_WRITE_WAIT);
-        config_log("%s channel %c on %02Xh-%02Xh, %lu Bd, PC side: %s %u", dsm1v ? "DSM-1V" : "DSM-1", 'A' + i,
-                   ch[i].base, ch[i].base + 3, (unsigned long)ch[i].baud, ch[i].backend == BK_USB ? "USB serial" :
-                   ch[i].backend == BK_TCP ? (ch[i].telnet ? "telnet port" : "raw TCP port") : "none", ch[i].tcp_port);
+        serline_side(&ch[i].line, s, sizeof(s));
+        config_log("%s channel %c on %02Xh-%02Xh, %lu Bd, PC side: %s", dsm1v ? "DSM-1V" : "DSM-1", 'A' + i,
+                   ch[i].base, ch[i].base + 3, (unsigned long)ch[i].baud, s);
     }
     return true;
-}
-
-// what is on the other end of the line
-static void side(const chan_t *c, char *b, size_t n) {
-    if (c->backend == BK_USB) snprintf(b, n, "to the second USB COM port%s", connected(c) ? " (open)" : "");
-    else if (c->backend == BK_TCP) snprintf(b, n, "to %s port %u%s", c->telnet ? "telnet" : "TCP", c->tcp_port,
-                                            connected(c) ? " (connected)" : "");
-    else snprintf(b, n, "not connected");
 }
 
 bool dsm1_has_tape(void) {
@@ -339,10 +296,11 @@ void dsm1_print(void) {
     for (int i = 0; i < 2; i++) {
         chan_t *c = &ch[i];
         if (!c->on) continue;
-        char label[12], s[64];
+        char label[12];
+        static char s[96];
         snprintf(label, sizeof(label), "line %c", 'A' + i);
-        side(c, s, sizeof(s));
-        sh_line(label, "%lu Bd %d%c%d %s, %lu B sent, %lu B received", (unsigned long)c->baud, c->word_bits,
+        serline_side(&c->line, s, sizeof(s));
+        sh_line(label, "%lu Bd %d%c%d to %s, %lu B sent, %lu B received", (unsigned long)c->baud, c->word_bits,
                 c->no_parity ? 'N' : (c->even ? 'E' : 'O'), c->two_stop ? 2 : 1, s, (unsigned long)c->sent,
                 (unsigned long)c->received);
         if (sh_detail()) {

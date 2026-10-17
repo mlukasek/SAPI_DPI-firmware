@@ -558,7 +558,7 @@ bool rpd1_init(void) {
     uint32_t n;
     if (!config_get(SECTION, "type", v, sizeof(v))) return false;
     if (strcasecmp(v, "RPD-1")) {
-        config_log("DPI.INI [" SECTION "] type=%s: RPD-1, card off", v);
+        config_problem("DPI.INI [" SECTION "] type=%s: RPD-1, card off", v);
         return false;
     }
     if (config_get(SECTION, "folder", v, sizeof(v)) && v[0]) snprintf(folder, sizeof(folder), "%s", v);

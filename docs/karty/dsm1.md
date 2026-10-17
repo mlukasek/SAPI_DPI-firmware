@@ -28,7 +28,30 @@ Kazeta je v souborech `.DTP` (formát „bajty s mezerami“, rozhodl Martin 202
   Reset do BOOTSEL přes 1200 Bd zůstal jen na konzoli (rozhraní 0).
 - **`telnet:port`, `raw:port`:** TCP server na adrese DPI v Wi-Fi, jeden klient. DCD je aktivní, dokud je připojený.
   Telnet pošle `IAC WILL ECHO` a `IAC WILL SGA` (znakový režim, bez místní ozvěny), z příchozích dat vyřadí příkazy
-  IAC, `IAC IAC` je FFh a `CR NUL` je CR (`common/tcpser.c`). Raw posílá bajty, jak jsou.
+  IAC, `IAC IAC` je FFh, `CR NUL` i `CR LF` jsou CR (`common/tcpser.c`). Raw posílá bajty, jak jsou.
+- **`usb,telnet:port`** (nebo `usb,raw:port`, 2026-10-17): obojí naráz (`common/serline.c`). Co SAPI pošle, jde
+  na USB i do TCP, přijímá se z obou, DCD je aktivní, když je připojené aspoň jedno. S USB kabelem tedy COM18,
+  bez něj telnet přes Wi-Fi, nic se nepřepíná. DSP-1 umí totéž.
+- **Kdo je na lince:** příkaz `lines` (i na webu na stránkách Cards a Network) ukáže u každé linky TCP port
+  s adresou klienta a dobou spojení, stav USB COM portu a DCD.
+
+### Telnet nebo raw
+
+Pro práci v CP/M **telnet**. DPI terminálu řekne, ať neopakuje znaky sám a posílá každou klávesu hned, a Enter
+převede na CR. **Raw** je pro přenos souborů (XMODEM, `tools/xmodem_tcp.py`), kde se nesmí měnit žádný bajt.
+
+- **PuTTY:** Connection type **Telnet**. V raw režimu PuTTY sám opakuje psané znaky a posílá celý řádek až po
+  Enteru zakončený CR LF: `DIR` se vypíše dvakrát a LF zastaví výpis po první položce (`DIR` v CP/M končí při
+  stisku klávesy). Kdo chce raw, nastaví v PuTTY Terminal → Local echo a Local line editing na **Force off**.
+- **Tera Term:** Telnet i raw (TCP port, bez telnetu) fungují, Enter posílá CR.
+- Do 2026-10-17 předával telnet CR LF beze změny a PuTTY mělo stejný problém jako v raw (oprava v `tcpser.c`).
+
+### CP/M přes Wi-Fi bez USB
+
+1. `DPI.INI` (na webu Configuration → DPI.INI): `[card.dsm] backend=usb,telnet:2324`, Save, Restart DPI.
+2. Terminál na `dpi.local`, port 2324, Telnet. Port 23 je konzole DPI, ne linka SAPI.
+3. Reset SAPI (web, tlačítko RESET na zdroji v rámu). BIOS při startu uvidí DCD a dá konzoli CP/M na linku.
+   ECMON se po zapnutí ptá na systém: `3`.
 
 ## `DPI.INI`
 
@@ -37,10 +60,10 @@ Kazeta je v souborech `.DTP` (formát „bajty s mezerami“, rozhodl Martin 202
 type=DSM-1V             ; DSM-1 (kanál a kazeta) nebo DSM-1V (dva kanály)
 base=18h                ; kanál A: 10h, 14h, 18h, 1Ch
 baud=9600               ; DSM-1 výchozí 600, DSM-1V 115200
-backend=usb             ; usb | telnet:2323 | raw:2324 | none
+backend=usb             ; usb | telnet:2323 | raw:2324 | none | usb,telnet:2323 (obojí)
 base_b=1Ch              ; DSM-1V kanál B (bez něj vypnutý)
 baud_b=115200
-backend_b=telnet:2323   ; USB má jen jeden kanál
+backend_b=telnet:2323   ; USB má jen jeden kanál; jen DSM-1V, u DSM-1 se nečte
 ```
 
 **2026-10-15 večer Martin fyzickou DSM-1V vyndal a emulovaná DSM-1 běží na 10h:** konzole ECMONu a CP/M na COM18

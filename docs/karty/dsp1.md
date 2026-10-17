@@ -36,7 +36,7 @@ type=DSP-1
 ;high=4                 ; SA2: horní číslice portů
 ;ch2=X8                 ; X0, X8 nebo none (SA1); ch1=XA (X2, XA, none); mask=XC (X4, XC, none)
 ;rate_x2=0              ; N kanálu 2 (SA3), rate_x3 kanálu 1 (SA4)
-backend_x2=raw:2325     ; usb | telnet:port | raw:port | none
+backend_x2=raw:2325     ; usb | telnet:port | raw:port | none | usb,raw:port (obojí, dsm1.md)
 backend_x3=raw:2326
 ;cts=1                  ; connected = jen s připojeným terminálem
 ```

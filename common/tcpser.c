@@ -1,6 +1,7 @@
 // A serial line over TCP, see tcpser.h. lwIP raw API; the callbacks run in the async context on core 0, the main
 // loop takes the lwIP lock (cyw43_arch_lwip_begin) for its calls.
 
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -16,6 +17,8 @@ struct tcpser {
     uint8_t rx[RING], tx[RING];
     volatile uint16_t rx_head, rx_tail, tx_head, tx_tail;
     int iac;                            // telnet: 0 normal, 1 after IAC, 2 option byte follows, 3 after CR
+    char peer[16];                      // the client's IP address
+    uint32_t since;
 };
 
 static void put_rx(tcpser_t *t, uint8_t b) {
@@ -35,9 +38,9 @@ static void telnet_byte(tcpser_t *t, uint8_t b) {
     case 2:
         t->iac = 0;
         return;
-    case 3:                             // CR NUL = CR, CR LF = CR LF
+    case 3:                             // CR NUL = CR, CR LF = CR (the end of a line in telnet, RFC 854)
         t->iac = 0;
-        if (b == 0) return;
+        if (b == 0 || b == '\n') return;
         break;
     }
     if (b == 255) { t->iac = 1; return; }
@@ -84,6 +87,8 @@ static err_t on_accept(void *arg, struct tcp_pcb *pcb, err_t err) {
     t->rx_head = t->rx_tail = 0;
     t->tx_tail = t->tx_head;            // what was sent to nobody is gone
     t->iac = 0;
+    snprintf(t->peer, sizeof(t->peer), "%s", ipaddr_ntoa(&pcb->remote_ip));
+    t->since = to_ms_since_boot(get_absolute_time());
     tcp_arg(pcb, t);
     tcp_recv(pcb, on_recv);
     tcp_err(pcb, on_err);
@@ -159,4 +164,12 @@ void tcpser_poll(tcpser_t *t) {
         t->tx_tail = t->tx_head;
     }
     cyw43_arch_lwip_end();
+}
+
+const char *tcpser_peer(tcpser_t *t) {
+    return t && t->client ? t->peer : "";
+}
+
+uint32_t tcpser_since(tcpser_t *t) {
+    return t ? t->since : 0;
 }

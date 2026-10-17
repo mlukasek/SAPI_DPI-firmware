@@ -10,13 +10,12 @@
 #include "dpi_lock.h"
 #include "config.h"
 #include "usb.h"
-#include "tcpser.h"
+#include "serline.h"
 #include "dsp1.h"
 #include "shell.h"
 
 #define SECTION "card.dsp"
 
-enum { BK_NONE, BK_USB, BK_TCP };
 enum { ST_TXRDY = 0x01, ST_RXRDY = 0x02, ST_TXE = 0x04, ST_PE = 0x08, ST_OE = 0x10, ST_FE = 0x20, ST_DSR = 0x80 };
 enum { CMD_TXEN = 0x01, CMD_RXE = 0x04, CMD_ER = 0x10, CMD_IR = 0x40 };
 
@@ -25,10 +24,7 @@ typedef struct {
     uint8_t port;                       // data port (control = port + 1)
     const char *name;                   // X2 / X3
     int rate;                           // N of SA3 / SA4
-    int backend;
-    tcpser_t *tcp;
-    uint16_t tcp_port;
-    bool telnet;
+    serline_t line;                     // the PC side
     // 8251 (lock)
     uint8_t mode, cmd;
     int expect;                         // 0 = mode instruction next, 1 = command, 2/3 = sync characters
@@ -118,9 +114,8 @@ static uint32_t char_us(const chan_t *c) {
     return (uint32_t)(((uint64_t)frame_bits(c) * factor[c->mode & 3] * 1000000u + txc - 1) / txc);
 }
 
-static bool connected(const chan_t *c) {
-    if (c->backend == BK_USB) return usb_serial_connected();
-    if (c->backend == BK_TCP) return c->tcp && tcpser_connected(c->tcp);
+static bool connected(chan_t *c) {
+    return serline_connected(&c->line);
     return false;
 }
 
@@ -146,8 +141,7 @@ static void run(chan_t *c, int i) {
     }
     dpi_unlock(&lock);
     if (done) {
-        if (c->backend == BK_USB) usb_serial_write(out);
-        else if (c->backend == BK_TCP && c->tcp) tcpser_write(c->tcp, out);
+        serline_write(&c->line, out);
         c->sent++;
     }
     // receiver: a character from the PC is on the line for one frame before RxRDY, the next one only after the Z80
@@ -162,7 +156,7 @@ static void run(chan_t *c, int i) {
         c->received++;
     }
     if (!c->rx_busy && (c->cmd & CMD_RXE) && !c->rxrdy) {
-        int b = c->backend == BK_USB ? usb_serial_read() : (c->backend == BK_TCP && c->tcp) ? tcpser_read(c->tcp) : -1;
+        int b = serline_read(&c->line);
         if (b >= 0) {
             c->rx_shift = (uint8_t)b;
             c->rx_busy = true;
@@ -178,7 +172,7 @@ void dsp1_poll(void) {
     for (int i = 0; i < 2; i++) {
         if (!ch[i].on) continue;
         run(&ch[i], i);
-        if (ch[i].tcp) tcpser_poll(ch[i].tcp);
+        serline_poll(&ch[i].line);
     }
 }
 
@@ -205,33 +199,8 @@ static int sa1(const char *key, const char *def, int lo) {
     if (!config_get(SECTION, key, v, sizeof(v)) || !v[0]) return low_digit(def, lo);
     int d = low_digit(v, lo);
     if (d != -2) return d;
-    config_log("DPI.INI [" SECTION "] %s=%s: X%X, X%X or none, %s kept", key, v, 2 * lo, 2 * lo + 8, def);
+    config_problem("DPI.INI [" SECTION "] %s=%s: X%X, X%X or none, %s kept", key, v, 2 * lo, 2 * lo + 8, def);
     return low_digit(def, lo);
-}
-
-static void config_backend(chan_t *c, const char *key) {
-    static char v[40];
-    c->backend = BK_NONE;
-    if (!config_get(SECTION, key, v, sizeof(v)) || !v[0] || !strcasecmp(v, "none")) return;
-    if (!strcasecmp(v, "usb")) {
-        if (usb_serial_claim("DSP-1")) {
-            static char what[24];
-            snprintf(what, sizeof(what), "DSP-1 %s, %02Xh", c->name, c->port);
-            usb_serial_describe(what);
-            c->backend = BK_USB;
-        } else config_log("DPI.INI [" SECTION "] %s=usb: the USB serial port is taken (%s)", key, usb_serial_owner());
-        return;
-    }
-    uint32_t n;
-    char *colon = strchr(v, ':');
-    if (colon && config_num(colon + 1, 65535, &n) && n &&
-        (!strncasecmp(v, "telnet:", 7) || !strncasecmp(v, "raw:", 4))) {
-        c->backend = BK_TCP;
-        c->tcp_port = (uint16_t)n;
-        c->telnet = (v[0] | 0x20) == 't';
-        return;
-    }
-    config_log("DPI.INI [" SECTION "] %s=%s: usb, telnet:port, raw:port or none", key, v);
 }
 
 bool dsp1_init(void) {
@@ -239,7 +208,7 @@ bool dsp1_init(void) {
     uint32_t n;
     if (!config_get(SECTION, "type", v, sizeof(v))) return false;
     if (strcasecmp(v, "DSP-1")) {
-        config_log("DPI.INI [" SECTION "] type=%s: DSP-1, card off", v);
+        config_problem("DPI.INI [" SECTION "] type=%s: DSP-1, card off", v);
         return false;
     }
     if (config_get(SECTION, "high", v, sizeof(v)) && config_num(v, 15, &n)) high = (uint8_t)(n << 4);
@@ -255,20 +224,20 @@ bool dsp1_init(void) {
         c->on = true;
         c->port = (uint8_t)(high | sel[i]);
         if (config_get(SECTION, rate_keys[i], v, sizeof(v)) && config_num(v, 6, &n)) c->rate = (int)n;
-        config_backend(c, bk_keys[i]);
     }
     mask_port = sel[2] < 0 ? 0 : (uint8_t)(high | sel[2]);
     on = true;
     for (int i = 0; i < 2; i++) {
         chan_t *c = &ch[i];
         if (!c->on) continue;
-        if (c->backend == BK_USB) usb_serial_start();
-        if (c->backend == BK_TCP) c->tcp = tcpser_open(c->tcp_port, c->telnet);
+        static char label[24], bk[48], s[80];
+        snprintf(label, sizeof(label), "DSP-1 %s, %02Xh", c->name, c->port);
+        if (!config_get(SECTION, bk_keys[i], bk, sizeof(bk))) bk[0] = 0;
+        serline_open(&c->line, SECTION, bk_keys[i], bk, label);
         devio_map(c->port, (uint8_t)(c->port + 1), dsp_read, dsp_write, DEVIO_WRITE_WAIT);
-        config_log("DSP-1 %s on %02Xh-%02Xh, %lu Bd at x16, PC side %s %u", c->name, c->port, c->port + 1,
-                   (unsigned long)((c->rate >= 6 ? 3200u : 153600u >> c->rate) / 16),
-                   c->backend == BK_USB ? "USB serial" : c->backend == BK_TCP ? (c->telnet ? "telnet port" : "raw TCP port")
-                                                                              : "none", c->tcp_port);
+        serline_side(&c->line, s, sizeof(s));
+        config_log("DSP-1 %s on %02Xh-%02Xh, %lu Bd at x16, PC side %s", c->name, c->port, c->port + 1,
+                   (unsigned long)((c->rate >= 6 ? 3200u : 153600u >> c->rate) / 16), s);
     }
     if (sel[2] >= 0) devio_map(mask_port, mask_port, dsp_read, dsp_write, DEVIO_WRITE_WAIT);
     return true;
@@ -282,13 +251,11 @@ void dsp1_print(void) {
     for (int i = 0; i < 2; i++) {
         chan_t *c = &ch[i];
         if (!c->on) continue;
-        char label[12], s[48];
+        char label[12];
+        static char s[96];
         snprintf(label, sizeof(label), "%s %02Xh", c->name, c->port);
-        if (c->backend == BK_USB) snprintf(s, sizeof(s), "to the second USB COM port%s", connected(c) ? " (open)" : "");
-        else if (c->backend == BK_TCP) snprintf(s, sizeof(s), "to %s port %u%s", c->telnet ? "telnet" : "TCP", c->tcp_port,
-                                                connected(c) ? " (connected)" : "");
-        else snprintf(s, sizeof(s), "not connected");
-        sh_line(label, "%s, %lu B sent, %lu B received", s, (unsigned long)c->sent, (unsigned long)c->received);
+        serline_side(&c->line, s, sizeof(s));
+        sh_line(label, "to %s, %lu B sent, %lu B received", s, (unsigned long)c->sent, (unsigned long)c->received);
         if (sh_detail()) {
             snprintf(label, sizeof(label), "%s 8251", c->name);
             sh_line(label, "mode %02X, command %02X, %s", c->mode, c->cmd, cts[i] ? "CTS ready" : "CTS not ready");

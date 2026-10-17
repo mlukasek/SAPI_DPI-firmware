@@ -145,8 +145,13 @@ static void status(jb_t *j) {
     jb_raw(j, "},\"usb\":{");
     jb_fmt(j, "\"pc\":%s,\"port2_open\":%s,", usb_pc() ? "true" : "false", usb_serial_connected() ? "true" : "false");
     jb_kv(j, "port2", usb_serial_what() ? usb_serial_what() : "");
-    jb_fmt(j, "},\"telnet\":%u,\"telnet_in\":%s,\"password\":%s,\"cards\":[", telnet_port(),
+    jb_fmt(j, "},\"telnet\":%u,\"telnet_in\":%s,\"password\":%s,\"problems\":[", telnet_port(),
            telnet_connected() ? "true" : "false", config_password_set() ? "true" : "false");
+    for (int i = 0; i < config_problems() && i < CONFIG_PROBLEMS; i++) {     // what did not work (config_problem)
+        if (i) jb_raw(j, ",");
+        jb_str(j, config_problem_text(i));
+    }
+    jb_fmt(j, "],\"problems_n\":%d,\"cards\":[", config_problems());
     const char *name[24];
     uint8_t first[24];
     int n = devio_cards(name, first, 24);
@@ -530,7 +535,7 @@ static void done_json(jb_t *j, web_resp_t *r, char *buf, int st, const char *msg
 
 // console commands a GET may run: they only show
 static const char *const views[] = {"status", "cards", "ports", "bench", "disk", "tape", "ramdisk", "time", "wifi",
-                                    "net", "sd", "config", "usb", "sapi", "dpi"};
+                                    "net", "sd", "config", "usb", "sapi", "dpi", "lines"};
 
 static bool is_view(const char *cmd) {
     for (size_t i = 0; i < sizeof(views) / sizeof(views[0]); i++) {
@@ -655,10 +660,10 @@ void web_api_init(void) {
     char v[16];
     uint32_t port = 80;
     if (config_get("web", "port", v, sizeof(v)) && v[0] && !config_num(v, 65535, &port)) {
-        config_log("DPI.INI [web] port=%s: a port or 0, 80 kept", v);
+        config_problem("DPI.INI [web] port=%s: a port or 0, 80 kept", v);
         port = 80;
     }
-    if (!port) return;
-    if (!web_init((uint16_t)port, handler)) config_log("web: port %lu could not be opened", (unsigned long)port);
+    if (!port || !config_tcp_port((uint16_t)port, "the web ([web] port)")) return;
+    if (!web_init((uint16_t)port, handler)) config_problem("web: port %lu could not be opened", (unsigned long)port);
     else wifi_mdns_http((uint16_t)port);      // announced once Wi-Fi is up
 }

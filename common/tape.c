@@ -72,7 +72,7 @@ bool tape_load(const char *p, bool w) {
     if (!open_file()) {
         wp = true;                      // a read-only file?
         if (!open_file()) {
-            config_log("tape: %s is not a DPI tape (.DTP)", path_);
+            config_problem("tape: %s is not a DPI tape (.DTP)", path_);
             return false;
         }
     }
@@ -95,7 +95,7 @@ bool tape_new(const char *p) {
         fr = f_open(&f, path_, FA_WRITE | FA_CREATE_NEW);
     }
     if (fr != FR_OK) {
-        config_log("tape: %s cannot be created (FatFs %d)", path_, fr);
+        config_problem("tape: %s cannot be created (FatFs %d)", path_, fr);
         return false;
     }
     UINT bw;
@@ -252,7 +252,7 @@ void tape_sd_back(void) {
     card_away = false;
     if (loaded && !open_file()) {
         loaded = false;
-        config_log("tape: %s cannot be opened again", path_);
+        config_problem("tape: %s cannot be opened again", path_);
     }
 }
 

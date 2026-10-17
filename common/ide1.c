@@ -97,21 +97,21 @@ bool ide1_init(void) {
     bool ro = false;
     if (!config_get(SECTION, "type", v, sizeof(v))) return false;
     if (strcasecmp(v, "IDE-1") != 0) {
-        config_log("DPI.INI [" SECTION "] type=%s: only IDE-1 here, card off", v);
+        config_problem("DPI.INI [" SECTION "] type=%s: only IDE-1 here, card off", v);
         return false;
     }
     if (config_get(SECTION, "enable", v, sizeof(v)) && !yes(v) && v[0]) return false;
     if (config_get(SECTION, "ide_base", v, sizeof(v))) {
         if (config_num(v, 0xFC, &n) && (n & 3) == 0) ide_base = (uint8_t)n;
-        else config_log("DPI.INI [" SECTION "] ide_base=%s: a multiple of 4, 58h kept", v);
+        else config_problem("DPI.INI [" SECTION "] ide_base=%s: a multiple of 4, 58h kept", v);
     }
     if (config_get(SECTION, "pmd_base", v, sizeof(v))) {
         if (config_num(v, 0xFC, &n) && (n & 3) == 0) pmd_base = (uint8_t)n;
-        else config_log("DPI.INI [" SECTION "] pmd_base=%s: a multiple of 4, 5Ch kept", v);
+        else config_problem("DPI.INI [" SECTION "] pmd_base=%s: a multiple of 4, 5Ch kept", v);
     }
     if (config_get(SECTION, "image", v, sizeof(v))) strcpy(image, v);
     if (config_get(SECTION, "create_mb", v, sizeof(v)) && !config_num(v, 2048, &create_mb)) {
-        config_log("DPI.INI [" SECTION "] create_mb=%s: 0-2048, 128 kept", v);
+        config_problem("DPI.INI [" SECTION "] create_mb=%s: 0-2048, 128 kept", v);
         create_mb = 128;
     }
     if (config_get(SECTION, "readonly", v, sizeof(v))) ro = yes(v);

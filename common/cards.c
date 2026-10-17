@@ -37,7 +37,7 @@ static char pmd_where[32];
 bool pmd32_connect(i8255_t *ppi, dpi_lock_t *lock, const char *where) {
     static char v[80], card[24] = "0:/PMD32";
     if (pmd_on) {
-        config_log("PMD32-SD is connected to %s already, not to %s", pmd_where, where);
+        config_problem("PMD32-SD is connected to %s already, not to %s", pmd_where, where);
         return false;
     }
     if (config_get(PMD_SECTION, "card", v, sizeof(v)) && v[0]) {
@@ -53,7 +53,7 @@ bool pmd32_connect(i8255_t *ppi, dpi_lock_t *lock, const char *where) {
         snprintf(k, sizeof(k), "wp_%c", 'a' + d);
         bool wp = config_get(PMD_SECTION, k, w, sizeof(w)) && w[0] == '1';
         int r = pmd32_mount(d, v, wp);
-        if (r) config_log("PMD32-SD %c: %s: %s", 'A' + d, v, pmd32_result_text(r));
+        if (r) config_problem("PMD32-SD %c: %s: %s", 'A' + d, v, pmd32_result_text(r));
     }
     pmd32_mount_default();
     pmd_on = true;
@@ -165,7 +165,7 @@ static void bench_list(const char *key, bool read) {
         if (dash) *dash = 0;
         uint32_t a, b;
         if (!port_hex(item, &a) || !port_hex(dash ? dash + 1 : item, &b) || b < a) {
-            config_log("DPI.INI [bench] %s: '%s' is not a port or a range (hex, e.g. 10-17)", key, item);
+            config_problem("DPI.INI [bench] %s: '%s' is not a port or a range (hex, e.g. 10-17)", key, item);
             continue;
         }
         devio_bench((uint8_t)a, (uint8_t)b, read, name);
@@ -309,8 +309,12 @@ const char *cards_bench_add(const char *name, const char *ports, bool writes) {
 
 void cards_port_check(const char *name) {
     int errors = devio_card_done();
-    for (int i = 0; i < devio_messages(); i++) config_log("%s", devio_message(i));
-    if (errors) config_log("%s is OFF the bus: a port collides (DPI.INI [bench] or the card's base), see 'ports'", name);
+    for (int i = 0; i < devio_messages(); i++) {             // collisions are problems, warnings only notes
+        const char *m = devio_message(i);
+        if (!strncmp(m, "warning", 7)) config_log("%s", m);
+        else config_problem("%s", m);
+    }
+    if (errors) config_problem("%s is OFF the bus: a port collides (DPI.INI [bench] or the card's base), see 'ports'", name);
 }
 
 // one card: its ports are checked as it maps them

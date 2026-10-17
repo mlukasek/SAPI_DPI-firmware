@@ -285,6 +285,7 @@ Další kroky:
   2026-10-16: 8255 karty IDE-1 se vrátil do výchozího stavu (CW 9B), BIOS CP/M ho nastavuje jen při startu, takže
   `DIR B:` zůstal viset ve smyčce na 58h/5Ah. Pomohl reset SAPI. Nápad: stav karet (8255, řadiče) držet přes
   restart v neinicializované RAM, nebo po restartu DPI resetovat SAPI (/RTL), volbou v `DPI.INI`;
+- linky DSM-1/DSP-1 na USB i telnetu naráz, `lines`, problémy `DPI.INI` na webu (2026-10-17 dopoledne);
 - vzácné zavření spojení bez odpovědi (1 z 296): nejspíš souběh času v `web_poll`, opraveno 2026-10-17 (ověřit
   delším testem);
 - sledovat, jak rychle se DPI po startu připojí k Wi-Fi.

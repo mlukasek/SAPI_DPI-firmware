@@ -298,7 +298,7 @@ bool ide_disk_open(const char *p, bool ro, uint32_t create_mb) {
                    (unsigned long)(to_ms_since_boot(get_absolute_time()) - t), fr);
     }
     if (!open_image()) {
-        config_log("IDE: no image %s, the disk is not attached", path_);
+        config_problem("IDE: no image %s, the disk is not attached", path_);
         return false;
     }
     dpi_lock(lock);
@@ -375,7 +375,7 @@ void ide_disk_sd_leaving(void) {
 
 void ide_disk_sd_back(void) {
     card_away = false;
-    if (present && !open_image()) config_log("IDE: %s cannot be opened again", path_);
+    if (present && !open_image()) config_problem("IDE: %s cannot be opened again", path_);
 }
 
 void ide_disk_print(void) {

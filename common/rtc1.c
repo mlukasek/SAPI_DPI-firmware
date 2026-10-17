@@ -269,12 +269,12 @@ bool rtc1_init(void) {
     uint32_t n;
     if (!config_get(SECTION, "type", v, sizeof(v))) return false;
     if (strcasecmp(v, "RTC-1")) {
-        config_log("DPI.INI [" SECTION "] type=%s: RTC-1, card off", v);
+        config_problem("DPI.INI [" SECTION "] type=%s: RTC-1, card off", v);
         return false;
     }
     if (config_get(SECTION, "base", v, sizeof(v))) {
         if (config_num(v, 0xF0, &n) && (n & 15) == 0) base = (uint8_t)n;
-        else config_log("DPI.INI [" SECTION "] base=%s: a multiple of 16, A0h kept", v);
+        else config_problem("DPI.INI [" SECTION "] base=%s: a multiple of 16, A0h kept", v);
     }
     if (config_get(SECTION, "phi2_khz", v, sizeof(v)) && config_num(v, 10000, &n) && n) {
         phi2_q16 = ((uint64_t)n << 16) / 1000u;

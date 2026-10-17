@@ -1,6 +1,8 @@
 // A serial line over TCP for emulated cards (step 19): a server on the DPI's Wi-Fi address with one client at a
 // time. telnet: the client is told WILL ECHO and WILL SUPPRESS-GO-AHEAD (character mode, no local echo), IAC
-// sequences are taken out, IAC IAC is 255, CR NUL is CR. raw: the bytes as they are. Core 0 (lwIP).
+// sequences are taken out, IAC IAC is 255, CR NUL and CR LF are CR (the Enter of a telnet client: PuTTY sends
+// CR LF, and the LF reached CP/M as one more key, which stops DIR after its first line). raw: the bytes as they
+// are. Core 0 (lwIP).
 
 #pragma once
 
@@ -14,3 +16,5 @@ int tcpser_read(tcpser_t *t);                           // -1 = nothing
 bool tcpser_write(tcpser_t *t, uint8_t b);              // false = no room (or no client: dropped, true)
 bool tcpser_connected(tcpser_t *t);
 void tcpser_poll(tcpser_t *t);                          // main loop: push what was written
+const char *tcpser_peer(tcpser_t *t);                   // the client's IP address ("" = none)
+uint32_t tcpser_since(tcpser_t *t);                     // ms since boot when the client came

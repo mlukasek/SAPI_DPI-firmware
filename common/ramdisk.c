@@ -329,7 +329,7 @@ void ramdisk_sd_back(void) {
     drop_cache();                       // the PC may have changed the image
     open_ = f_open(&fil, path_, readonly ? FA_READ : (FA_READ | FA_WRITE)) == FR_OK;
     away = false;
-    if (!open_) config_log("RAM disk: %s cannot be opened again", path_);
+    if (!open_) config_problem("RAM disk: %s cannot be opened again", path_);
 }
 
 // ---- configuration ----
@@ -362,12 +362,12 @@ bool ramdisk_init(void) {
     if (!config_get(SECTION, "type", v, sizeof(v))) return false;
     if (!strcasecmp(v, "ZRMD-1")) zrmd = true;
     else if (strcasecmp(v, "ZRD-1V")) {
-        config_log("DPI.INI [" SECTION "] type=%s: ZRD-1V or ZRMD-1, card off", v);
+        config_problem("DPI.INI [" SECTION "] type=%s: ZRD-1V or ZRMD-1, card off", v);
         return false;
     }
     if (config_get(SECTION, "base", v, sizeof(v))) {
         if (config_num(v, 0xFC, &n) && (n & 3) == 0) base = (uint8_t)n;
-        else config_log("DPI.INI [" SECTION "] base=%s: a multiple of 4, 60h kept", v);
+        else config_problem("DPI.INI [" SECTION "] base=%s: a multiple of 4, 60h kept", v);
     }
     strcpy(v, "/RAMDISK/RD.BIN");
     config_get(SECTION, "image", v, sizeof(v));
@@ -390,7 +390,7 @@ bool ramdisk_init(void) {
     open_ = f_open(&fil, path_, readonly ? FA_READ : (FA_READ | FA_WRITE)) == FR_OK;
     sd_health_track(&fil);              // after a recovery of the card the image goes on (sdhealth.h)
     if (!open_) {
-        config_log("RAM disk: no image %s, card off", path_);
+        config_problem("RAM disk: no image %s, card off", path_);
         return false;
     }
     nblk = (uint32_t)((f_size(&fil) + BLK - 1) >> BLK_SHIFT);

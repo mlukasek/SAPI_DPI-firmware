@@ -272,6 +272,16 @@ input.f:focus { outline: 2px solid color-mix(in srgb, var(--accent) 50%, transpa
          padding: 10px 14px; max-width: 440px; box-shadow: var(--shadow); font: 12.5px/1.45 var(--mono); white-space: pre-wrap; }
 .toast.bad { border-left-color: var(--bad); }
 .toast.ok { border-left-color: var(--good); }
+#problems .prob { border: 1px solid var(--bad); background: color-mix(in srgb, var(--bad) 12%, var(--panel)); border-radius: 10px;
+                  padding: 10px 14px; margin: 0 0 16px; }
+#problems .prob b { color: var(--bad); }
+#problems .prob ul { margin: 6px 0 8px; padding-left: 20px; font: 12.5px/1.5 var(--mono); }
+#problems .prob .row { align-items: center; }
+#problems .prob a.btn { text-decoration: none; }
+/* a request that takes long: "loading" next to the title */
+#title.busy::after { content: "loading …"; margin-left: 12px; font: 500 12px var(--sans); color: var(--muted); vertical-align: middle;
+                     animation: blink 1s ease-in-out infinite alternate; }
+@keyframes blink { from { opacity: .35; } to { opacity: 1; } }
 .offline { position: fixed; inset: 0 0 auto 0; background: var(--bad); color: #fff; text-align: center; padding: 6px; font-weight: 600; z-index: 25; }
 
 @media (max-width: 860px) {
@@ -310,6 +320,7 @@ input.f:focus { outline: 2px solid color-mix(in srgb, var(--accent) 50%, transpa
       <label class="switch" title="developer details and commands, as 'expert' in the console"><input type="checkbox" id="expert">expert</label>
       <button class="iconbtn" id="theme" title="light / dark"></button>
     </div>
+    <div id="problems"></div>
     <div id="page"></div>
   </main>
 </div>
@@ -375,8 +386,17 @@ let password = store.get('pw', '');
 let expert = store.get('expert', '0') === '1';
 let offline = false;
 
+let pending = 0, busyTimer = null;
+function busy(d) {
+  pending = Math.max(0, pending + d);
+  if (pending && !busyTimer) busyTimer = setTimeout(() => $('#title').classList.add('busy'), 350);
+  if (!pending) { clearTimeout(busyTimer); busyTimer = null; $('#title').classList.remove('busy'); }
+}
 async function api(path, opts = {}) {
-  const r = await fetch(path, { ...opts, headers: { 'X-DPI': '1', 'X-Password': password, ...(opts.headers || {}) } });
+  busy(1);
+  let r;
+  try { r = await fetch(path, { ...opts, headers: { 'X-DPI': '1', 'X-Password': password, ...(opts.headers || {}) } }); }
+  finally { busy(-1); }
   if (r.status === 401) { await askPassword(); return api(path, opts); }
   return r;
 }
@@ -470,6 +490,23 @@ function blockCard(b, opts = {}) {
 
 // ---------------------------------------------------------------- status: the header and the overview
 let S = null, misses = 0;
+// what in DPI.INI did not work when the DPI started (config_problem in the firmware): until the next start
+let problemsShown = '';
+function drawProblems() {
+  const key = JSON.stringify(S.problems || []);
+  if (key === problemsShown) return;
+  problemsShown = key;
+  const box = $('#problems');
+  box.innerHTML = '';
+  if (!S.problems_n) return;
+  const more = S.problems_n - S.problems.length;
+  box.append(h('div', { class: 'prob' },
+    h('b', {}, S.problems_n === 1 ? '1 problem with DPI.INI' : S.problems_n + ' problems with DPI.INI'), ' when the DPI started: these parts are off.',
+    h('ul', {}, S.problems.map(t => h('li', {}, t)), more > 0 ? h('li', {}, more + ' more in the log') : null),
+    h('div', { class: 'row' }, h('a', { class: 'btn sm', href: '#config/ini' }, 'Edit DPI.INI'), h('a', { class: 'btn sm', href: '#config/log' }, 'Log'),
+      h('span', { class: 'sub' }, 'After a change: Restart DPI.'))));
+}
+
 async function refreshStatus() {
   try {
     S = await getJSON('/api/v1/status');
@@ -492,6 +529,7 @@ async function refreshStatus() {
   foot.innerHTML = '';
   foot.append(h('div', {}, 'firmware ' + S.fw), h('div', {}, S.wifi.host ? 'http://' + S.wifi.host + '.local/' : ''),   // mDNS
               h('div', {}, S.telnet ? 'telnet ' + (S.wifi.ip || '') + ' ' + S.telnet : ''), h('div', {}, S.password ? 'password set' : 'no password'));
+  drawProblems();
   if (current.status) current.status();
 }
 const signal = rssi => h('span', { class: 'signal', title: rssi + ' dBm' },
@@ -660,13 +698,17 @@ async function restartDPI() {
 
 // ---- cards
 function pageCards(root) {
-  const box = h('div', { class: 'grid wide' });
-  root.append(box, h('p', { class: 'note' }, expert ? 'With the registers and counters (expert).' : 'Switch on "expert" for the registers and counters.'));
+  const box = h('div', { class: 'grid wide' }), lines = h('div', { class: 'grid wide', style: 'margin-top:16px' });
+  root.append(box, h('div', { class: 'row', style: 'margin-top:14px;align-items:center' },
+    h('button', { class: 'btn sm', onclick: () => { setExpert(!expert); go(); } }, expert ? 'Hide the registers' : 'Show the registers and counters'),
+    h('span', { class: 'sub' }, 'the same as the switch "expert" at the top right')), lines);
   const want = decodeURIComponent(location.hash.split('/')[1] || '');
   let first = true;
   every(async () => {
-    const v = await view('cards', expert).catch(e => { toast(e.message, 'bad'); return null; });
+    const [v, l] = await Promise.all([view('cards', expert).catch(e => { toast(e.message, 'bad'); return null; }), view('lines').catch(() => [])]);
     if (!v) return;
+    lines.innerHTML = '';
+    l.forEach(b => lines.append(blockCard(b)));
     box.innerHTML = '';
     for (const b of v) box.append(blockCard(b, { id: 'card-' + b.name, chip: b.name === 'Repository' ? '' : 'emu' }));
     if (first && want) {
@@ -832,9 +874,10 @@ function pageNetwork(root) {
     h('button', { class: 'btn', onclick: async () => { scan.style.display = ''; scan.textContent = 'scanning (up to 10 s) …'; scan.textContent = await cmd('wifi scan', { quiet: true }); } }, 'Scan for networks'),
     h('button', { class: 'btn', onclick: () => cmd('wifi connect') }, 'Connect again')), scan);
   every(async () => {
-    const [w, n] = await Promise.all([view('wifi', expert).catch(() => []), view('net', expert).catch(() => [])]);
+    const [w, n, l] = await Promise.all([view('wifi', expert).catch(() => []), view('net', expert).catch(() => []), view('lines').catch(() => [])]);
     box.innerHTML = '';
     w.forEach(b => box.append(blockCard(b)));
+    l.forEach(b => box.append(blockCard(b)));
     n.forEach(b => box.append(blockCard(b, { title: 'NET' })));
   });
 }
@@ -1009,7 +1052,7 @@ async function download(path, name, total) {
 // ---- configuration
 function pageConfig(root) {
   const tabs = [['config', 'In use'], ['config file', 'DPI.INI'], ['config log', 'Log']];
-  let tab = 0;
+  let tab = { ini: 1, log: 2 }[location.hash.split('/')[1]] || 0;
   const bar = h('div', { class: 'tabs' }), out = h('div', {});
   root.append(bar, out, h('p', { class: 'note' }, 'The DPI reads DPI.INI at the start: a change applies after Restart DPI. Saving keeps the old file as DPI.BAK. The passwords are not in DPI.INI.'));
   async function draw() {
@@ -1032,6 +1075,11 @@ function pageConfig(root) {
       const put = (p, body) => api('/api/v1/file?path=' + encodeURIComponent(p) + '&overwrite=1', { method: 'PUT', body });
       async function save() {
         if (ta.value === text.replace(/\r\n/g, '\n')) { toast('DPI.INI: no change'); return; }
+        const bad = iniCheck(ta.value);
+        if (bad.length && !await dialog('DPI.INI: ' + (bad.length === 1 ? 'a problem' : bad.length + ' problems'),
+          h('div', {}, h('ul', { style: 'margin:0 0 8px;padding-left:20px' }, bad.map(t => h('li', {}, t))),
+            h('p', { class: 'sub' }, 'With this the DPI would leave something off at the start.')),
+          [{ label: 'Back to the text', value: false, cls: 'primary' }, { label: 'Save anyway', value: true, cls: 'danger' }])) return;
         let w = await put('/DPI/DPI.BAK', text);               // the old one first
         if (w.ok) w = await put('/DPI/DPI.INI', crlf ? ta.value.replace(/\n/g, '\r\n') : ta.value);
         if (!w.ok) { toast('DPI.INI: ' + ((await w.json().catch(() => ({}))).error || 'HTTP ' + w.status), 'bad'); return; }
@@ -1044,6 +1092,46 @@ function pageConfig(root) {
     else out.append(h('pre', { class: 'out' }, await cmd(tabs[tab][0], { quiet: true })));
   }
   draw();
+}
+
+// DPI.INI before it is saved: the TCP ports of the lines, the console and the web used twice, the USB COM port
+// wanted by two lines, a line value that is not one (the firmware checks it all again at the start)
+function iniCheck(text) {
+  const ini = {};
+  let sec = '';
+  for (const raw of text.split('\n')) {
+    const line = raw.replace(/;.*$/, '').trim();
+    const m = /^\[(.+)\]$/.exec(line);
+    if (m) { sec = m[1].trim().toLowerCase(); ini[sec] = ini[sec] || {}; continue; }
+    const kv = /^([^=]+)=(.*)$/.exec(line);
+    if (kv && sec) ini[sec][kv[1].trim().toLowerCase()] = kv[2].trim().replace(/^"(.*)"$/, '$1');
+  }
+  const bad = [], tcp = new Map(), usb = [];
+  const take = (port, who) => {
+    if (!port) return;
+    if (tcp.has(port)) bad.push('TCP port ' + port + ': ' + tcp.get(port) + ' and ' + who);
+    else tcp.set(port, who);
+  };
+  const c = ini.console || {}, w = ini.web || {};
+  take(c.telnet === undefined || c.telnet === '' ? 23 : +c.telnet, '[console] telnet');
+  take(w.port === undefined || w.port === '' ? 80 : +w.port, '[web] port');
+  const line = (s, k) => {
+    const v = (ini[s] || {})[k];
+    if (!v || /^none$/i.test(v)) return;
+    for (const part of v.split(/[,+]/).map(x => x.trim()).filter(Boolean)) {
+      const t = /^(telnet|raw):(\d+)$/i.exec(part);
+      if (/^usb$/i.test(part)) usb.push('[' + s + '] ' + k);
+      else if (t) take(+t[2], '[' + s + '] ' + k);
+      else bad.push('[' + s + '] ' + k + '=' + v + ': usb, telnet:port, raw:port, none, or usb,telnet:port');
+    }
+  };
+  if (ini['card.dsm'] && ini['card.dsm'].type) {
+    line('card.dsm', 'backend');
+    if (/^DSM-1V$/i.test(ini['card.dsm'].type)) line('card.dsm', 'backend_b');
+  }
+  if (ini['card.dsp'] && ini['card.dsp'].type) { line('card.dsp', 'backend_x2'); line('card.dsp', 'backend_x3'); }
+  if (usb.length > 1) bad.push('the USB COM port is one: ' + usb.join(' and ') + ' (the second gets nothing)');
+  return bad;
 }
 
 // ---- console

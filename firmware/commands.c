@@ -37,6 +37,9 @@
 #include "zrdhw.h"
 #include "commands.h"
 #include "stackmon.h"
+#include "serline.h"
+#include "telnet.h"
+#include "pico/stdio_usb.h"
 
 #define LOG_PORT 0xBF
 #define LOG_SIZE 4096u
@@ -557,12 +560,29 @@ static const char *sapi_short(void) {
     return b;
 }
 
+// what did not work as DPI.INI asks (config_problem), red
+static void print_problems(void) {
+    int n = config_problems();
+    if (!n) return;
+    sh_head("Problems", "%s%d at the start: something in DPI.INI did not work%s", sh_red(), n, sh_off());
+    for (int i = 0; i < n && i < CONFIG_PROBLEMS; i++) {
+        char k[4];
+        snprintf(k, sizeof(k), "%d", i + 1);
+        sh_line(k, "%s%s%s", sh_red(), config_problem_text(i), sh_off());
+    }
+    if (n > CONFIG_PROBLEMS) sh_line("...", "%d more in 'config log'", n - CONFIG_PROBLEMS);
+}
+
 static void banner(void) {
     printf("\n%sDPI-1L%s firmware v%d.%d   SAPI %s", sh_bold(), sh_off(), DPI_VERSION_MAJOR, DPI_VERSION_MINOR,
            sapi_short());
     printf("   SD card %s", sd_short());
     printf("\nWi-Fi %s", wifi_short());
     printf("\ncards %s\n", card_list(6));
+    if (config_problems()) {
+        printf("%s%d problem%s with DPI.INI at the start: 'config'%s\n", sh_red(), config_problems(),
+               config_problems() == 1 ? "" : "s", sh_off());
+    }
     sh_hint("Type help or ? for the commands.");
 }
 
@@ -584,7 +604,10 @@ static void c_status(int argc, char **argv, char *raw) {
     if (usb_serial_what()) sh_line("USB", "console, %s (second COM port)", usb_serial_what());
     else sh_line("USB", "console");
     sh_line("cards", "%s", card_list(sh_json() ? 0 : 2 + SH_LABEL + 1));
-    sh_hint("  details: cards, ports, disk, tape, ramdisk, wifi, sd, net, time, usb");
+    if (config_problems()) {
+        sh_line("problems", "%s%d with DPI.INI at the start ('config' shows them)%s", sh_red(), config_problems(), sh_off());
+    }
+    sh_hint("  details: cards, ports, lines, disk, tape, ramdisk, wifi, sd, net, time, usb");
 }
 
 // ---- the commands of the table ----
@@ -827,7 +850,22 @@ static void c_sd_stress(int argc, char **argv, char *raw) {
 static void c_usb(int argc, char **argv, char *raw) { UNUSED; usb_print(); }
 static void c_usb_reconnect(int argc, char **argv, char *raw) { UNUSED; usb_reconnect(); usb_print(); }
 
-static void c_config(int argc, char **argv, char *raw) { UNUSED; config_print(); }
+static void c_config(int argc, char **argv, char *raw) {
+    UNUSED;
+    print_problems();
+    config_print();
+}
+// who is on the other end of each line: the emulated serial cards, the console
+static void c_lines(int argc, char **argv, char *raw) {
+    UNUSED;
+    sh_head("Lines", "who is on the PC side");
+    serline_print_all();
+    sh_line("console USB", "%s", stdio_usb_connected() ? "open" : usb_pc() ? "closed" : "no PC");
+    if (telnet_port()) {
+        const char *p = telnet_peer();
+        sh_line("console tel.", "telnet %u (%s%s)", telnet_port(), p[0] ? (telnet_connected() ? "" : "password? ") : "nobody", p);
+    }
+}
 static void c_config_file(int argc, char **argv, char *raw) { UNUSED; config_print_file(false); }
 static void c_config_log(int argc, char **argv, char *raw) { UNUSED; config_print_file(true); }
 static void c_sapi(int argc, char **argv, char *raw) {
@@ -1062,6 +1100,7 @@ static const sh_cmd_t cmds[] = {
     {"zrdput", "<addr> <hex> <sum>", "tools/zrd.py: a piece into the RAM disk", P, c_zrdput, NULL},
 
     {"usb", NULL, "USB: the two COM ports, the SD card as a USB disk", U, c_usb, NULL},
+    {"lines", NULL, "who is on each serial line (USB, telnet), DCD", U, c_lines, NULL},
     {"usb reconnect", NULL, "a new enumeration (both COM ports blink)", E, c_usb_reconnect, NULL},
 };
 
@@ -1081,6 +1120,7 @@ static const sh_group_t groups[] = {
     {"sapi", "SAPI: running, reset"},
     {"dpi", "the DPI: firmware, up time, restart"},
     {"usb", "USB: the two COM ports, the SD card as a USB disk"},
+    {"lines", "who is on each serial line (USB, telnet), DCD"},
     {"repo", "Repository API as from the Z80, tests"},
     {"bus", "bus pins, port counters, BFh log, bus master cycles"},
 };

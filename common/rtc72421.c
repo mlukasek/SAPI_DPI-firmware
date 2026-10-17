@@ -176,12 +176,12 @@ bool rtc72421_init(void) {
     if (!config_get(SECTION, "type", v, sizeof(v))) return false;
     if (strcasecmp(v, "RTC-72421") && strcasecmp(v, "72421") && strcasecmp(v, "ZRMD-1") &&
         strcasecmp(v, "ZRMD-1-RTC")) {
-        config_log("DPI.INI [" SECTION "] type=%s: RTC-72421 or ZRMD-1, card off", v);
+        config_problem("DPI.INI [" SECTION "] type=%s: RTC-72421 or ZRMD-1, card off", v);
         return false;
     }
     if (config_get(SECTION, "base", v, sizeof(v))) {
         if (config_num(v, 0xF0, &n) && (n & 15) == 0) base = (uint8_t)n;
-        else config_log("DPI.INI [" SECTION "] base=%s: a multiple of 16, 70h kept", v);
+        else config_problem("DPI.INI [" SECTION "] base=%s: a multiple of 16, 70h kept", v);
     }
     systime_init();
     irq_mark = period();

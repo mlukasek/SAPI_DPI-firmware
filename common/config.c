@@ -7,6 +7,8 @@
 #include <strings.h>
 
 #include "pico/stdlib.h"
+#include "hardware/structs/powman.h"
+#include "hardware/watchdog.h"
 #include "ff.h"
 #include "ini.h"
 #include "config.h"
@@ -77,6 +79,66 @@ void config_log(const char *fmt, ...) {
     f_close(&f);
 }
 
+// ---- problems ----
+
+static char problems[CONFIG_PROBLEMS][120];
+static int n_problems;
+
+void config_problem(const char *fmt, ...) {
+    static char line[120];
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(line, sizeof(line), fmt, ap);
+    va_end(ap);
+    if (n_problems < CONFIG_PROBLEMS) snprintf(problems[n_problems], sizeof(problems[0]), "%s", line);
+    n_problems++;
+    config_log("%s", line);
+}
+
+int config_problems(void) {
+    return n_problems;
+}
+
+const char *config_problem_text(int i) {
+    return i >= 0 && i < n_problems && i < CONFIG_PROBLEMS ? problems[i] : NULL;
+}
+
+static struct {
+    uint16_t port;
+    const char *who;
+} tcp_users[12];
+
+bool config_tcp_port(uint16_t port, const char *who) {
+    size_t i;
+    for (i = 0; i < sizeof(tcp_users) / sizeof(tcp_users[0]) && tcp_users[i].port; i++) {
+        if (tcp_users[i].port == port) {
+            config_problem("TCP port %u: %s is off, %s has the port", port, who, tcp_users[i].who);
+            return false;
+        }
+    }
+    if (i < sizeof(tcp_users) / sizeof(tcp_users[0])) {
+        tcp_users[i].port = port;
+        tcp_users[i].who = who;
+    }
+    return true;
+}
+
+// why the DPI started. A restart by the watchdog (dpi restart, picotool, the Debug Probe) does not reach POWMAN
+// CHIP_RESET, which keeps the bits of the last chip reset (2026-10-17: POR still set after watchdog_reboot), so
+// the watchdog's own reason first.
+static const char *start_reason(void) {
+    if (watchdog_caused_reboot()) return "restart: dpi restart or new firmware (picotool)";
+    uint32_t r = powman_hw->chip_reset;
+    if (r & POWMAN_CHIP_RESET_HAD_POR_BITS) return "power on (SAPI switched on), or the debug probe";
+    if (r & POWMAN_CHIP_RESET_HAD_BOR_BITS) return "brown-out: the 3.3 V dropped";
+    if (r & POWMAN_CHIP_RESET_HAD_RUN_LOW_BITS) return "the RUN pin";
+    if (r & POWMAN_CHIP_RESET_HAD_GLITCH_DETECT_BITS) return "glitch detector";
+    if (r & POWMAN_CHIP_RESET_HAD_DP_RESET_REQ_BITS) return "debug probe";
+    if (r & POWMAN_CHIP_RESET_HAD_RESCUE_BITS) return "rescue";
+    if (r & POWMAN_CHIP_RESET_HAD_HZD_SYS_RESET_REQ_BITS) return "reset request (debugger, picotool)";
+    return "?";
+}
+
 // ---- values ----
 
 // the value of [section] key without an inline comment (" ; ..." or " # ..."); false if the key is missing
@@ -125,7 +187,7 @@ static bool parse_ip(const char *v, uint8_t ip[4]) {
 }
 
 static void bad(const char *section, const char *key, const char *value, const char *why) {
-    config_log("DPI.INI [%s] %s=%s: %s, default kept", section, key, value, why);
+    config_problem("DPI.INI [%s] %s=%s: %s, default kept", section, key, value, why);
 }
 
 static void read_values(void) {
@@ -239,7 +301,7 @@ bool config_load(bool sd) {
         printf("[config] /DPI: FatFs %d\n", fr);
         return false;
     }
-    config_log("start");
+    config_log("start (%s)", start_reason());
     move_old_secret();
     create_default();
     read_values();
