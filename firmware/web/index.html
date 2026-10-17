@@ -178,9 +178,10 @@ table.files tr:hover td { background: var(--panel2); }
 .pnl .badge { writing-mode: vertical-rl; transform: rotate(180deg); background: #3d434a; color: #f2f4f6; border-radius: 3px;
               font: 600 10px/1 var(--mono); padding: 7px 3px; white-space: nowrap; }
 .card.offcard { opacity: .6; }
-.pnl.off { cursor: pointer; opacity: .42; filter: grayscale(1); position: relative; }
-.pnl.off:hover { opacity: .7; }
-.pnl.off::after { content: "OFF"; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) rotate(-90deg);
+/* not transparent: the card guides of the frame must not show through */
+.pnl.off { cursor: pointer; filter: grayscale(1) brightness(.5); position: relative; }
+.pnl.off:hover { filter: grayscale(1) brightness(.75); }
+.pnl.off::after { content: "DISABLED"; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) rotate(-90deg);
                   font: 700 13px var(--mono); color: #fff; background: #3d434a; padding: 3px 8px; border-radius: 4px; }
 .pnl.emu { cursor: pointer; box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent2) 60%, transparent); }
 .pnl.emu .badge { background: var(--accent2); }
@@ -581,7 +582,7 @@ function pageOverview(root) {
   const tiles = h('div', { class: 'grid' }), rack = h('div', { class: 'rack' });
   root.append(h('h2', {}, 'At a glance'), tiles, h('h2', {}, 'The rack'), rack,
     h('div', { class: 'legend' }, h('span', {}, h('i', { style: 'background:var(--accent2)' }), 'emulated by the DPI'),
-      h('span', {}, h('i', { style: 'background:#8a9097' }), 'emulated, turned off'),
+      h('span', {}, h('i', { style: 'background:#8a9097' }), 'emulated, disabled'),
       h('span', {}, h('i', { style: 'background:#3d434a' }), 'physical card (Rack)'),
       h('span', {}, 'click an emulated card for its details; the numbers are the I/O ports')));
   let bench = [];
@@ -684,7 +685,7 @@ function rackPanels(bench) {
   for (const c of emu) {
     if (c.on) right.push(panel('emu', c.name, c.port, hex2(c.port) + 'h', c.name + ' · emulated by the DPI · ' + hex2(c.port) + 'h',
       () => { location.hash = 'cards/' + encodeURIComponent(c.name); }));
-    else right.push(panel('off', c.name, c.port, hex2(c.port) + 'h', c.type + ' · off (DPI.INI enable=0) · click to turn it on',
+    else right.push(panel('off', c.name, c.port, hex2(c.port) + 'h', c.type + ' · disabled (DPI.INI enable=0) · click to enable it',
       () => cardSwitch(c.type, true)));
   }
   return h('div', { class: 'rack-in' }, right.reverse());
@@ -706,12 +707,12 @@ const lendSD = () => confirmDo('Lend the SD card to the PC', 'The card becomes a
 
 // a card on or off: enable= in its section of DPI.INI, used at the next start of the DPI
 async function cardSwitch(name, on) {
-  const how = await dialog((on ? 'Turn on ' : 'Turn off ') + name, h('div', {},
+  const how = await dialog((on ? 'Enable ' : 'Disable ') + name, h('div', {},
     h('p', {}, on ? name + ' comes back with all its settings in DPI.INI.'
-                  : name + ' stops answering SAPI; its settings stay in DPI.INI (enable=0), and Turn on brings it back.'),
+                  : name + ' stops answering SAPI; its settings stay in DPI.INI (enable=0), and Enable brings it back.'),
     h('p', { class: 'sub' }, 'It applies when the DPI starts again. The other cards try to keep their state over the restart; a reset of SAPI is the sure way.')),
     [{ label: 'Cancel', value: 0 }, { label: 'Only write DPI.INI', value: 1 },
-     { label: (on ? 'Turn on' : 'Turn off') + ' and restart', value: 2, cls: on ? 'primary' : 'danger' }]);
+     { label: (on ? 'Enable' : 'Disable') + ' and restart', value: 2, cls: on ? 'primary' : 'danger' }]);
   if (!how) return;
   const t = (await cmd('card ' + (on ? 'on ' : 'off ') + name, { quiet: true })).trim();
   if (!/enable=/.test(t)) { toast(t, 'bad'); return; }
@@ -748,14 +749,14 @@ function pageCards(root) {
       done.add(b.name);
       box.append(blockCard(b, { id: 'card-' + b.name, chip: b.name === 'Repository' ? '' : 'emu',
         after: can ? h('div', { class: 'row', style: 'margin-top:10px;justify-content:flex-end' },
-          h('button', { class: 'btn sm', onclick: () => cardSwitch(b.name, false) }, 'Turn off')) : null }));
+          h('button', { class: 'btn sm', onclick: () => cardSwitch(b.name, false) }, 'Disable')) : null }));
     }
     for (const c of (S && S.off) || []) {
       box.append(h('section', { class: 'card offcard' },
-        h('header', {}, h('h3', {}, c.name), h('span', { class: 'chip' }, hex2(c.port) + 'h, off')),
-        h('p', { class: 'sub' }, 'Turned off in DPI.INI [' + c.section + '] with enable=0; its settings are kept.'),
+        h('header', {}, h('h3', {}, c.name), h('span', { class: 'chip' }, hex2(c.port) + 'h, disabled')),
+        h('p', { class: 'sub' }, 'Disabled in DPI.INI [' + c.section + '] with enable=0; its settings are kept.'),
         h('div', { class: 'row', style: 'margin-top:10px;justify-content:flex-end' },
-          h('button', { class: 'btn sm primary', onclick: () => cardSwitch(c.name, true) }, 'Turn on'))));
+          h('button', { class: 'btn sm primary', onclick: () => cardSwitch(c.name, true) }, 'Enable'))));
     }
     if (first && want) {
       first = false;

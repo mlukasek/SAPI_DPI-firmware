@@ -709,15 +709,27 @@ static void c_dpi(int argc, char **argv, char *raw) {
                 STACKMON_CORE1_SIZE);
     }
 }
+static absolute_time_t restart_at;
+static bool restart_due;
+
 static void c_dpi_restart(int argc, char **argv, char *raw) {
     UNUSED;
     if (usb_disk_state() == USB_DISK_PC) {
         printf("the SD card is on the PC: 'sd sapi' first\n");
         return;
     }
-    printf("restarting the DPI: the files go to the SD card first; SAPI keeps running, the emulated cards are\n"
-           "away for about 2 s and try to come back as SAPI left them (reset SAPI to be sure); both COM ports come\n"
-           "back (the terminal may need to connect again)\n");
+    printf("restarting the DPI in 1 s: the files go to the SD card first; SAPI keeps running, the emulated cards\n"
+           "are away for about 2 s and try to come back as SAPI left them (reset SAPI to be sure); both COM ports\n"
+           "come back (the terminal may need to connect again)\n");
+    // Later, from the main loop: the answer to the web goes out first. Restarting inside the request left the
+    // browser without an answer, and Chrome sent the same POST again as soon as the DPI was back, over and over
+    // for minutes (2026-10-17: a dozen restarts after 'Disable and restart' on the web).
+    restart_at = make_timeout_time_ms(1000);
+    restart_due = true;
+}
+
+void commands_poll(void) {
+    if (!restart_due || !time_reached(restart_at)) return;
     dpi_sd_leaving();                   // RAM disk, diskettes, tape, disks: written and closed
     warm_save_now();                    // the cards as they are now, for the start (warm.h)
     stdio_flush();

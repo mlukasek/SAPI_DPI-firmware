@@ -148,6 +148,7 @@ int main(void) {
         }
         t = loop_mark(5, t);
         shell_poll();
+        commands_poll();            // 'dpi restart' after its answer went out
         telnet_poll();
         web_poll();
         loop_mark(6, t);

@@ -63,7 +63,7 @@ beze změny. Propojky JP1/JP2 na DPI-1L zůstávají v poloze BM (software SAPI 
 | RTC-1 | A0h–AFh | týdenní hodiny (8255 nad čítačem dvousekund), 2× 8253, watchdog na /RTL; čas z NTP | [docs/karty/rtc1.md](docs/karty/rtc1.md) |
 | DSP-1 | 48h–4Ch | dva sériové kanály 8251 (USB nebo telnet / TCP), XMODEM programy J. Bíby | [docs/karty/dsp1.md](docs/karty/dsp1.md) |
 
-Kartu jde vypnout, aniž by se mazala z `DPI.INI` (`enable=0`, na webu tlačítko Turn off, v konzoli `card off`):
+Kartu jde vypnout, aniž by se mazala z `DPI.INI` (`enable=0`, na webu tlačítko Disable, v konzoli `card off`):
 nespustí se a nezabere porty, v rámu na webu je zašedlá a stejně snadno se se všemi parametry zapne zpátky.
 Porty jdou v `DPI.INI` přesunout, když v rámu sedí skutečná karta stejného typu. Fyzické karty se zapíšou do
 `[bench]` a DPI pak žádnou kartu nepustí na port, kde by s nimi kolidovala při čtení (dvě karty na datové sběrnici).

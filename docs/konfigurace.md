@@ -139,7 +139,7 @@ jméno sekce. `[bench]` jde upravit i z konzole (`bench add`, `bench remove`, pl
   `[card.rtc]`, `[card.rpd]`, `[card.rtc1]`, `[card.dsp]`). Karta se při startu nespustí a nezabere porty, všechny
   její klíče zůstanou; `enable=1` nebo smazání řádku ji vrátí. Platí po restartu DPI. Konzole `card off <karta>`,
   `card on <karta>` (jméno, typ, sekce nebo zkratka: `dsp`, `zrd`, `rtc` …), `cards` ukáže vypnuté karty zvlášť;
-  na webu tlačítko Turn off / Turn on na stránce Cards a klik na zašedlou kartu v rámu (nabídne i restart DPI).
+  na webu tlačítko Disable / Enable na stránce Cards a klik na zašedlou kartu v rámu (nabídne i restart DPI).
 
 - **Problémy při startu** (2026-10-17): chybná hodnota, kolize I/O portů s jinou kartou nebo s `[bench]`, TCP port
   použitý dvakrát (linky DSM-1 a DSP-1, `[console] telnet`, `[web] port`), USB COM port chtěný dvěma linkami,

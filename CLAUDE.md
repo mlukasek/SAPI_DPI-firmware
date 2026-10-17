@@ -73,6 +73,8 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
   `card_list`: jméno, sekce, zkratka, klíč a výchozí port); vypnutá karta se nespustí, `cards_off*()` ji dají webu
   (`status` → `off`) a `cards`. `card on|off` zapíše `enable=1|0` (SETCONFIG). Web: zašedlý panel v rámu, tlačítka
   na Cards, dialog s restartem DPI. Náhled stránky bez hesla: scratchpad `mock.py` (falešné API).
+  **`dpi restart` restartuje až 1 s po odpovědi** (`commands_poll`): restart uvnitř HTTP požadavku nechal
+  prohlížeč bez odpovědi a Chrome posílal stejný POST znovu po každém naběhnutí DPI (17. 10.: tucet restartů).
 - **Screenshoty webu** pro README jsou v `docs/img/` (`web_*`). Headless Chrome dává ostré PNG
   (`chrome --headless=new --window-size=1440,900 --virtual-time-budget=6000 --screenshot=... http://IP/#files`,
   `--force-device-scale-factor=2` pro detail). **Na obrázku nesmí být název Wi-Fi** (dlaždice Wi-Fi na Overview,
