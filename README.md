@@ -7,12 +7,14 @@ do sběrnice ARB-1C, bez dalších logických obvodů. Firmware z něj dělá:
 - **úložiště souborů na microSD** pro programy na SAPI, kompatibilní s Repository API karty Unicard;
 - **síťovou kartu**: TCP/DNS a síťová hra (NET) přes Wi-Fi;
 - **emulátor karet SAPI-1**: řadič disket, diskové jednotky, IDE disk, sériové karty, kazetu, RAM disk a hodiny, všechno
-  z obrazů na microSD a bez změny softwaru SAPI.
+  z obrazů na microSD a bez změny softwaru SAPI;
+- **tiskárnu**: co SAPI tiskne, uloží do souborů na microSD a pošle do PC;
+- **zálohu RAM disku** (emulovaného i fyzické ZRD-1V jako bus master) do PC a zpět, jako Intel HEX.
 
 Hardware karty je v repu [SAPI_DPI-1L](https://github.com/mlukasek/SAPI_DPI-1L) (KiCad, výrobní data).
 
 Kartu jde ovládat konzolí na USB, telnetem i z **webu** v prohlížeči (`http://dpi.local/`): stav, rám SAPI, výměna
-disket, správce souborů na SD, konfigurace.
+disket, stažení a nahrání RAM disku, správce souborů na SD, konfigurace.
 
 <p align="center">
   <img src="docs/img/DPI-1L_karta.png" alt="DPI-1L" width="300">
@@ -89,7 +91,7 @@ Porty jdou v `DPI.INI` přesunout, když v rámu sedí skutečná karta stejnéh
 ### Web a telnet
 
 Stránka v prohlížeči na `http://dpi.local/` (mDNS; `http://dpi/`, když router zná jména svých klientů, nebo IP
-adresa). Jeden soubor bez knihoven a bez písem z internetu (64 KB, ve firmwaru 19 KB gzip), světlý i tmavý vzhled,
+adresa). Jeden soubor bez knihoven a bez písem z internetu (97 KB, ve firmwaru 29 KB gzip), světlý i tmavý vzhled,
 funguje i na telefonu. Pohledy jsou výpisy příkazů konzole, které firmware posílá jako JSON, akce jsou příkazy
 konzole: web, telnet i USB tak říkají vždy totéž. Popis, API a poučení z vývoje v
 [docs/funkce/web.md](docs/funkce/web.md).
@@ -98,7 +100,7 @@ konzole: web, telnet i USB tak říkají vždy totéž. Popis, API a poučení z
 |---|---|
 | **Overview** | SAPI (reset), DPI (verze, restart), čas z NTP, Wi-Fi se signálem, SD karta, USB; **rám SAPI** jako čelní panely karet: zdroj ZDR s tlačítkem RESET, fyzické karty z `[bench]`, DPI-1L a karty, které emuluje (klik otevře detail), vypnuté karty zašedlé (klik je zapne), u linek DSM-1 a DSP-1 port a rychlost, u kazety KAZ, VSYS na dlaždici DPI |
 | **Cards** | stav emulovaných karet, po přepnutí *expert* i registry a čítače; **Disable / Enable** karty (nastavení zůstane v `DPI.INI`); kdo je na sériových linkách (DCD) |
-| **Disks & tape** | diskety PMD32-SD a RPD-1, kazeta DSM-1, RAM disk: vložit (výběr ze souborů na SD), vysunout, ochrana proti zápisu, zápis změn |
+| **Disks & tape** | diskety PMD32-SD a RPD-1, kazeta DSM-1: vložit (výběr ze souborů na SD), vysunout, ochrana proti zápisu, zápis změn; **RAM disk** stáhnout a nahrát (Intel HEX nebo BIN, emulovaný i fyzický), záloha, porovnání, výsledek úlohy zeleně nebo červeně a oznámení, když doběhne |
 | **Files** | **správce souborů na SD**: procházení složek, stažení a nahrání (tlačítko i přetažení myší, s průběhem), přejmenování, smazání, nová složka. Soubory, které má emulovaná karta otevřené, jsou označené *in use* |
 | **Ports** | mapa všech 256 portů: emulované karty, fyzické karty, kolize |
 | **Rack** | fyzické karty v rámu (`bench`) |
@@ -114,13 +116,16 @@ linky DSM-1 a DSP-1 s portem a rychlostí, fyzické karty z <code>[bench]</code>
 
 <p align="center">
   <img src="docs/img/web_files.png" alt="Správce souborů" width="410">
-  <img src="docs/img/web_disks.png" alt="Diskety a kazeta" width="410">
+  <img src="docs/img/web_disks.png" alt="Diskety, kazeta a RAM disk" width="410">
 </p>
 <p align="center"><img src="docs/img/web_console.jpg" alt="Konzole v prohlížeči" width="620"></p>
 
 - **Soubory bezpečně:** nahrávaný soubor jde do dočasného souboru a na své jméno se přejmenuje až celý, takže
   přerušený přenos starý soubor nepoškodí. Existující soubor se přepíše jen po potvrzení. Obraz, který má emulovaná
   karta otevřený, nejde stáhnout, přepsat ani smazat. Nahrání asi 0,8–1 MB/s, stažení asi 0,9 MB/s.
+- **Kontrola celého přenosu:** každé stažení i nahrání má CRC32 celého souboru, které spočítá DPI i prohlížeč.
+  Při neshodě se stažený soubor neuloží a web to ohlásí červeně. Wi-Fi, TCP, řádky Intel HEX i bloky SD karty
+  (CRC16) mají navíc vlastní kontroly ([docs/funkce/web.md](docs/funkce/web.md)).
 - **Jméno v síti** `[web] name` v `DPI.INI` (výchozí `dpi`). Když jsou v síti dvě DPI-1L se stejným jménem, druhé
   si samo vezme `dpi-2`, `dpi-3` …, zapíše to do logu a ukáže na webu.
 - **Telnet** `telnet dpi.local`: stejná konzole jako na USB, s nápovědou, Tabem, historií a barvami.
@@ -144,6 +149,8 @@ linky DSM-1 a DSP-1 s portem a rychlostí, fyzické karty z <code>[bench]</code>
   `cards`, fyzické v rámu `bench`), obrazy disků, RAM disk, Wi-Fi, čas, SD karta, restart DPI
   ([docs/funkce/konzole.md](docs/funkce/konzole.md)).
 - **Konfigurace** v `/DPI/DPI.INI`, log v `/DPI/LOG.TXT`. Ze SAPI jde číst i měnit (GETCONFIG/SETCONFIG).
+- **Paměť:** 497 KB z 512 KB RAM je statických (40 % cache RAM disku), halda má 15 KB. Mapu po funkcích
+  vypíše `python tools/memmap.py`, volnou haldu za běhu `dpi` po `expert` ([docs/funkce/pamet.md](docs/funkce/pamet.md)).
 
 ## Jak to funguje
 
@@ -313,6 +320,8 @@ nápověda neukazuje.
 |---|---|
 | `load.py` | před nahráním pošle DPI `dpi keep` (změny na SD, stav karet), nahraje firmware (picotool) a resetuje SAPI s konzolí CP/M na AND-1V nebo na sériové lince, `--boot N` zvolí systém v ECMONu |
 | `web_embed.py` | stránku webu zabalí do firmwaru (gzip, C pole; spouští CMake) |
+| `web_eval.mjs` | spustí JavaScript stránky webu v headless Chromu (Node): funkce stránky jde vyzkoušet bez klikání |
+| `memmap.py` | mapa paměti z překladu: RAM a flash po funkcích a modulech, halda, největší buffery |
 | `mdns_claim.py` | z PC se vydává za `<jméno>.local` (test, jak DPI řeší obsazené jméno) |
 | `dpi_console.py` | pošle příkazy do konzole DPI a vypíše odpověď (sám přepne `expert`, `--user` ne) |
 | `cpm_run.py`, `xmodem_send.py` | příkazy CP/M a přenos souborů XMODEMem přes sériovou linku SAPI |

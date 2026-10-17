@@ -8,6 +8,8 @@ Stav 2026-10-14. Karty v rámu se mění, před měřením ověřit.
   **Od 2026-10-15 večer jsou DSM-1V i ZRD-1V venku:** na 10h je emulovaná DSM-1 (DPI), terminál COM18 (druhý USB
   port DPI); na 60h emulovaná ZRD-1V (obraz `/RAMDISK/RD68.BIN` s Bad Apple, nebo `/RAMDISK/RD60.BIN` = kopie
   zálohy disku A: `/ZRMD/DPIBM.BIN`). Nově v rámu CGA-1V a MPH-1V (50h–57h).
+  **Od 2026-10-17 večer je ZRD-1V zpět v rámu** na 60h: `[bench] ZRD-1V:60-63`, emulace `[card.zrd] enable=0`.
+  Má svůj obsah (disk A: s `TAPET.COM`, bez `BOMBNET.COM`), záloha `/ZRMD/ZRD-20261017-1615.HEX`.
   Nástroje proto s `--port COM18` (`cpm_run.py`, `xmodem_send.py`) a `--com COM18` (`load.py`).
   MPH-1V teď v rámu není.
 - **Pasti z 2026-10-15 večer:**

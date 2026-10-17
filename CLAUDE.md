@@ -18,7 +18,10 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
 - **Všechna měření zapisovat** do `docs/mereni.md`, časy souhrnně do `docs/casovani.md`, poučení do `docs/funkce/` nebo `docs/karty/`.
 - Ptát se na nejasnosti, doporučení dávat jako první možnost. Chyby přiznat a opravit i v dokumentaci.
 
-## Stav (2026-10-16) a další krok
+## Stav (2026-10-17) a další krok
+
+- **Další krok (Martin 2026-10-17):** spolehlivost SD karty (při další poruše nevypínat, `plan_faze2.md`), další
+  karty (RMD-1), joystick z Bluetooth gamepadu až později. ZRD-1V je zpět v rámu (emulace `enable=0`).
 
 - **2026-10-16 večer, konzole** ([docs/funkce/konzole.md](docs/funkce/konzole.md)): `common/shell` +
   `firmware/commands.c`. Výzva `DPI>` / `DPI#` (`expert`), nápověda z tabulky, `?`, Tab, historie, barvy
@@ -86,7 +89,7 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
 - **2026-10-17 večer, RAM disk v HEXu** (`common/rdhex.c`, `docs/funkce/ramdisk_hex.md`): `GET|PUT /api/v1/ramdisk`
   (HEX, `format=bin`), tlačítka na Disks & tape, `ramdisk save|load|verify` pro emulovaný RAM disk, když sedí na
   portu fyzické (jinak jako dřív bus master). Čte a píše přes cache (`ramdisk_read/write`). Formát shodný se
-  vzorem (10 093 645 B). Fyzická karta přes web zatím nevyzkoušená (není v rámu). `bus log` zmenšen na 1 KB.
+  vzorem (10 093 645 B). Fyzická karta přes web ověřená týž den (Download HEX, verify 0 rozdílů). `bus log` 1 KB.
   JS stránky zkoušet před předáním: headless Chrome s `--remote-debugging-port` a `tools/web_eval.mjs` (chyba
   `const url` zastínila parametr a Download HEX hned spadl; Martin ji našel první). Výsledek úloh RAM disku:
   `last job` zeleně/červeně, toast po doběhnutí (červený zůstane), `LOG.TXT`; mezisoubor v `/ZRMD` zůstává.

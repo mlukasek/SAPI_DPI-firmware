@@ -13,6 +13,9 @@
 | [funkce/web.md](funkce/web.md) | web `http://dpi/` (stránky, API `/api/v1`, bezpečnost) a telnet konzole |
 | [funkce/sd.md](funkce/sd.md) | SD karta: chyby, zotavení za běhu, zátěžové testy, rychlost SPI |
 | [funkce/zrd_bm.md](funkce/zrd_bm.md) | bus master: záloha a nahrání fyzické ZRD-1V (SD, `.bin`, `.hex`, PC) |
+| [funkce/ramdisk_hex.md](funkce/ramdisk_hex.md) | RAM disk do PC a zpět přes web a konzoli: Intel HEX, BIN, emulovaný i fyzický, rychlosti |
+| [funkce/tiskarna.md](funkce/tiskarna.md) | tiskárna LST:: odposlech portu JPR 03h, úlohy do `/PRINT`, živě na TCP 9100 |
+| [funkce/pamet.md](funkce/pamet.md) | mapa paměti: RAM a flash po funkcích, halda, kde ušetřit |
 
 ## Emulované karty
 
