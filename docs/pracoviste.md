@@ -10,8 +10,8 @@ Stav 2026-10-14. Karty v rámu se mění, před měřením ověřit.
   zálohy disku A: `/ZRMD/DPIBM.BIN`). Nově v rámu CGA-1V a MPH-1V (50h–57h).
   **Od 2026-10-17 večer je v rámu fyzický RAM disk** na 60h, emulace `[card.zrd] enable=0`. Nejdřív ZRD-1V (záloha
   jejího obsahu `/ZRMD/ZRD-20261017-1615.HEX`, s `TAPET.COM`), pak **ZRMD-1** (`[bench] ZRMD-1:60-63`) s obsahem
-  `RD60.HEX` (= emulovaný disk A:, ověřeno `verify`, 0 rozdílů). Hodiny ZRMD-1 na 70h emulace nebere (`[card.rtc]
-  enable=0`).
+  `RD60.HEX` (= emulovaný disk A:, ověřeno `verify`, 0 rozdílů). Hodiny ZRMD-1 na 70h–7Fh jsou také v `[bench]`
+  (`ZRMD-1:60-63,ZRMD-1:70-7F`), emulace hodin `[card.rtc] enable=0` by se tam nepřipojila.
   Nástroje proto s `--port COM18` (`cpm_run.py`, `xmodem_send.py`) a `--com COM18` (`load.py`).
   MPH-1V teď v rámu není.
 - **Pasti z 2026-10-15 večer:**
