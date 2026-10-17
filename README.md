@@ -75,6 +75,13 @@ Porty jdou v `DPI.INI` přesunout, když v rámu sedí skutečná karta stejnéh
   64 KB, stejný formát jako obrazy autora), zpět s ověřením, porovnání se souborem. Do PC přes USB disk nebo po
   konzoli (`tools/zrd.py`). Popis v [docs/funkce/zrd_bm.md](docs/funkce/zrd_bm.md).
 
+### Tiskárna
+
+- Co SAPI tiskne na LST: (ECMON zapisuje znaky na port 03h karty JPR), DPI odposlouchá a uloží: **každá tisková
+  úloha je soubor** `/PRINT/LST-RRRRMMDD-HHMMSS.TXT` (UTF-8 z KOI-8čs2). Volitelně jde tisk zároveň **živě do PC**
+  (`nc dpi.local 9100`, telnet nebo USB COM port). Fyzická karta JPR dál obsluhuje porty, DPI na ně neodpovídá.
+  Bez tiskárny CP/M nečeká. Popis v [docs/funkce/tiskarna.md](docs/funkce/tiskarna.md).
+
 ### Web a telnet
 
 Stránka v prohlížeči na `http://dpi.local/` (mDNS; `http://dpi/`, když router zná jména svých klientů, nebo IP
@@ -263,9 +270,10 @@ přehled. Výzva `DPI>` je běžný režim, po `expert` je `DPI#` a přibudou v�
 | `sd [pc\|sapi]` | SD karta: chyby, hlášky ovladače; půjčit do PC jako USB disk, vrátit ([docs/funkce/sd.md](docs/funkce/sd.md)) |
 | `config [file\|log]` | konfigurace, obsah `DPI.INI`, log |
 | `sapi [reset]` | běží SAPI, reset přes /RTL |
-| `dpi [restart]` | verze, doba běhu (po `expert` i hloubka zásobníků obou jader); restart jen DPI (SAPI běží dál) |
+| `dpi [restart]` | verze, doba běhu (po `expert` i hloubka zásobníků obou jader a volná halda); restart jen DPI (SAPI běží dál) |
 | `usb` | oba COM porty (k čemu je druhý, např. DSM-1 10h), SD karta jako USB disk |
 | `lines` | kdo je na sériových linkách (USB, telnet s adresou klienta) a kdo drží DCD |
+| `printer [on\|off]` | tiskárna LST:: stav, úlohy v `/PRINT`, zapnout nebo vypnout zachytávání do restartu |
 | `help`, `expert`, `user`, `color on\|off` | nápověda, vývojářské příkazy zapnout a vypnout, barvy |
 
 Po `expert`:
@@ -273,7 +281,7 @@ Po `expert`:
 | Příkaz | Co dělá |
 |---|---|
 | `repo <cmd> [p …]`, `repo dir\|list\|get\|put\|big\|in\|out\|fixture` | Repository API z konzole (testy) |
-| `bus pins\|stats\|counters\|loop\|log\|in\|out` | piny sběrnice, porty za 1 s, čítače rámce, časy hlavní smyčky, log portu BFh, jeden cyklus bus masteru |
+| `bus pins\|stats\|counters\|loop\|log\|in\|out` | piny sběrnice, porty za 1 s, čítače rámce, časy hlavní smyčky, zápisy na port BFh (`bus log port 03` jiný port), jeden cyklus bus masteru |
 | `sd spi\|reinit\|test\|probe\|stress` | SD karta: takt SPI, zotavení, zkoušky |
 | `usb`, `usb reconnect` | navíc čítače druhého COM portu (SOF, uspání, DTR, bajty), nové vyjmenování |
 | `wifi drop <s>`, `net relay …`, `net get <host>` | zkouška ztráty Wi-Fi, jiná relay, HTTP GET přes TCP Repository |
@@ -318,11 +326,14 @@ nápověda neukazuje.
 
 - **SD karta:** dvakrát přestala za běhu odpovídat (chyba FatFs 1), pomohlo jen vypnutí. CS karty je na DPI-1L
   trvale na zemi. Firmware má diagnostiku a zotavení z lehčích chyb ([docs/funkce/sd.md](docs/funkce/sd.md)),
-  zátěžové testy poruchu nevyvolaly. Další krok: analyzátor na napájení a SPI karty.
+  zátěžové testy poruchu nevyvolaly. Analyzátor napájení vyloučil (3V3 karty při zátěži nejníž 3,24 V,
+  [docs/mereni.md](docs/mereni.md)).
 - **Druhý COM port USB** (linka DSM-1) jednou po hodinách přestal přenášet, pomohl restart DPI. Firmware ho teď
   obnoví po probuzení USB a když se zastaví SOF; `usb` ukáže čítače.
 - Nastavení pro sestavy s DRAM, kde procesor nesmí čekat dlouho (`[bus] dram`).
-- Další karty podle [docs/emulace_karet.md](docs/emulace_karet.md): RMD-1, RKD-1, tiskárna LST: … (FDC-1 a MFC-1A ne: potřebují DMA)
+- Další karty podle [docs/emulace_karet.md](docs/emulace_karet.md): RMD-1, RKD-1 … (FDC-1 a MFC-1A ne: potřebují DMA)
+- RAM disk (emulovaný i fyzický) stáhnout a nahrát přes web a konzoli jako Intel HEX.
+- Joystick z Bluetooth gamepadu (Xbox) jako registr JOY karty MPH-1V nebo vstup JPR-1S.
 - Podrobný plán a otevřené otázky: [docs/plan_faze2.md](docs/plan_faze2.md).
 
 ## Historie vývoje

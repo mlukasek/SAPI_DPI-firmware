@@ -71,6 +71,19 @@ Komentář za hodnotou (`;` nebo `#` po mezeře) se ignoruje.
 | po restartu `port=C0h` (Z80 program pod CP/M) | INFO odpovídá na C0h, B0h je volný |
 | `transport=tcp`, relay bez portu | 8766 |
 
+## Tiskárna (`[printer]`, 2026-10-17)
+
+```ini
+[printer]               ; tiskárna LST: odposlouchaná na portu JPR
+port=03h                ; off = bez zachytávání (výchozí)
+file=1                  ; úlohy do /PRINT
+pause=5                 ; sekundy bez znaku = konec úlohy
+charset=utf-8           ; soubor z KOI-8čs2 do UTF-8, raw = beze změny
+line=raw:9100           ; živě do PC (jako linky DSM-1), none = výchozí
+```
+
+Podrobně v [tiskarna.md](tiskarna.md).
+
 ## Fyzické karty v rámu a kolize portů (`[bench]`, 2026-10-15)
 
 ```ini

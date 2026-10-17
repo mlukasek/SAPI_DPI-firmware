@@ -37,6 +37,7 @@
 #include "stackmon.h"
 #include "vsys.h"
 #include "warm.h"
+#include "printer.h"
 
 // ---- SD card ----
 
@@ -107,6 +108,7 @@ int main(void) {
         cards_port_check("Repository API");
     }
     cards_init();                   // emulated cards configured in DPI.INI (DPP-1, IDE-1, PMD32-SD)
+    printer_init();                 // the printer LST: on the JPR port, DPI.INI [printer]
     warm_restore();                 // after a restart of the DPI: the cards as SAPI left them (warm.h)
     devio_start();                  // core 1
     commands_init(sd);              // the console: its commands, DPI.INI [console] color
@@ -131,6 +133,7 @@ int main(void) {
         sd_health_service();        // SD card: a recovery after errors
         t = loop_mark(3, t);
         cards_poll();               // PMD32-SD protocol (timeouts in ms), IDE sectors, RAM disk
+        printer_poll();             // print jobs into /PRINT
         t = loop_mark(4, t);
         static bool was_running;
         bool running = dpi_bus_sapi_running();

@@ -79,6 +79,10 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
   Martin zapojil zezadu). 3V3 při zátěži nejníž 3,24 V, VSYS 4,73 V, napájení jako příčina poruchy karty vyloučené
   (`docs/mereni.md`). Skripty ve scratchpadu: `sd_check.py` (ověření zapojení, dekódování SPI), `power_cap.py`.
   Screenshoty ze skutečného DPI přes proxy, která v odpovědích nahradí název Wi-Fi (`shotproxy.py`).
+- **2026-10-17 večer, tiskárna LST:** (`common/printer.c`, `docs/funkce/tiskarna.md`): ECMON tiskne `OUT 03h` na
+  fyzickou JPR-1V, DPI jen poslouchá (hook cyklů jádra 1 → kruh 1 KB → úlohy `/PRINT/LST-*.TXT`, `[printer]
+  line=raw:9100` živě). Ověřeno ^P DIR: soubor a TCP shodné. `bus log port <hex>` pro libovolný port. Martinův
+  `DPI.INI` má teď `[printer] port=03h, line=raw:9100` (předchozí verze v `DPI.BAK`).
 - **Screenshoty webu** pro README jsou v `docs/img/` (`web_*`). Headless Chrome dává ostré PNG
   (`chrome --headless=new --window-size=1440,900 --virtual-time-budget=6000 --screenshot=... http://IP/#files`,
   `--force-device-scale-factor=2` pro detail). Název Wi-Fi na obrázku vadit nevadí (Martin 2026-10-17, síť není
@@ -270,6 +274,10 @@ cmake -S . -B build -G Ninja && cmake --build build
 - PIO port s FIFO: když je FIFO prázdná, vystavit poslední hodnotu (ARM nestíhá doplňovat při výpisu přes USB).
 - Na PC: `pyserial` `s.read(n)` blokuje celý timeout portu, na „čekání na ticho“ používat `in_waiting`.
   Souvislý proud výpisu přes USB stdio občas ztratí znaky: přenos po úsecích s kontrolním součtem a opakováním.
+- **Halda má jen ~15 KB** (od konce statické RAM po zásobníky). Bere si z ní FatFs (dlouhá jména, 512 B na každé
+  volání), `tcpser` (2 KB na TCP server linky) a `f_mkdir` až 32 KB. Každý statický buffer ji zmenšuje. Když dojde,
+  FatFs vrací 17 (`FR_NOT_ENOUGH_CORE`) a vypadá to jako chybějící soubory (`SECRET.INI missing`, bez Wi-Fi,
+  2026-10-17 při kruhu tiskárny 4 KB). Kontrola: `dpi` po `expert`, řádek `heap`.
 - Pro Clauda: v heredocu Bash se zpětná lomítka v Pythonu kazí (cesty `..\X`), takové úpravy dělat nástrojem Edit.
   Výpisy stavů nefiltrovat grepem podle části řádku (schovalo to náběh /RES a vedlo k mylnému závěru).
 

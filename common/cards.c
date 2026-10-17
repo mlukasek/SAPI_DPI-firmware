@@ -22,6 +22,7 @@
 #include "rpd1.h"
 #include "rtc1.h"
 #include "dsp1.h"
+#include "printer.h"
 #include "shell.h"
 #include "zrdhw.h"
 #include "devio.h"
@@ -456,6 +457,7 @@ void dpi_sd_leaving(void) {
     ramdisk_sd_leaving();
     rpd1_sd_leaving();
     zrdhw_sd_leaving();
+    printer_sd_leaving();
 }
 
 void dpi_sd_back(void) {

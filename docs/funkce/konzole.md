@@ -75,11 +75,12 @@ color=0
 | `config` | `file`, `log` | konfigurace, `DPI.INI`, `LOG.TXT` |
 | `sapi` | `reset` | běží SAPI, reset přes /RTL |
 | `card` | `on <karta>`, `off <karta>` | vypnout nebo zapnout emulovanou kartu (`enable=` v její sekci `DPI.INI`, nastavení zůstane), platí po `dpi restart` |
-| `lines` | | kdo je na které lince: DSM-1, DSP-1 (TCP port, adresa klienta, jak dlouho, USB COM port, DCD) a konzole (USB, telnet) |
-| `dpi` | `restart` | verze, doba běhu, takt, napájení VSYS (teď a rozsah od startu, `common/vsys.c`), po `expert` nejhlubší místo zásobníků obou jader (`common/stackmon.c`); restart jen DPI (soubory se nejdřív zapíšou, SAPI běží dál, COM porty na chvíli zmizí; emulované karty se snaží vrátit ve stavu, v jakém je SAPI nechalo, `common/warm.c`; jistý je reset SAPI) |
+| `lines` | | kdo je na které lince: DSM-1, DSP-1, tiskárna (TCP port, adresa klienta, jak dlouho, USB COM port, DCD) a konzole (USB, telnet) |
+| `printer` | `on [port]`, `off` | tiskárna LST:: stav, úlohy v `/PRINT`, zachytávání zapnout nebo vypnout do restartu ([tiskarna.md](tiskarna.md)) |
+| `dpi` | `restart` | verze, doba běhu, takt, napájení VSYS (teď a rozsah od startu, `common/vsys.c`), po `expert` nejhlubší místo zásobníků obou jader (`common/stackmon.c`) a volná halda; restart jen DPI (soubory se nejdřív zapíšou, SAPI běží dál, COM porty na chvíli zmizí; emulované karty se snaží vrátit ve stavu, v jakém je SAPI nechalo, `common/warm.c`; jistý je reset SAPI) |
 | `repo` (expert) | `<cmd> [hex \| "text" …]`, `dir`, `list`, `get`, `put`, `big`, `in`, `out`, `fixture` | Repository API jako ze Z80 |
 | `usb` | expert `reconnect` | oba COM porty (k čemu je druhý), SD karta jako USB disk |
-| `bus` (expert) | `pins`, `stats`, `counters`, `loop`, `log [clear]`, `in <port>`, `out <port> <hodnota>` | piny, porty za 1 s, čítače, hlavní smyčka, port BFh, jeden cyklus bus masteru |
+| `bus` (expert) | `pins`, `stats`, `counters`, `loop`, `log [clear\|port <hex>]`, `in <port>`, `out <port> <hodnota>` | piny, porty za 1 s, čítače, hlavní smyčka, zápisy na port BFh (nebo jiný), jeden cyklus bus masteru |
 
 ## Stará jména
 

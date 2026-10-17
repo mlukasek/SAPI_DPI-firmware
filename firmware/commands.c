@@ -9,6 +9,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <malloc.h>
 
 #include "pico/stdlib.h"
 #include "hardware/clocks.h"
@@ -41,6 +42,7 @@
 #include "warm.h"
 #include "serline.h"
 #include "telnet.h"
+#include "printer.h"
 #include "pico/stdio_usb.h"
 
 #define LOG_SIZE 4096u
@@ -59,6 +61,7 @@ void __not_in_flash_func(commands_cycle)(uint32_t pins) {
         port_r[port]++;
     } else {
         port_w[port]++;
+        printer_cycle(port, (uint8_t)(pins >> DPI_PIN_D0));
         if (port == log_port && log_n < LOG_SIZE) {
             log_buf[log_n++] = (uint8_t)(pins >> DPI_PIN_D0);
         }
@@ -615,7 +618,7 @@ static void c_status(int argc, char **argv, char *raw) {
     if (config_problems()) {
         sh_line("problems", "%s%d with DPI.INI at the start ('config' shows them)%s", sh_red(), config_problems(), sh_off());
     }
-    sh_hint("  details: cards, ports, lines, disk, tape, ramdisk, wifi, sd, net, time, usb");
+    sh_hint("  details: cards, ports, lines, disk, tape, ramdisk, printer, wifi, sd, net, time, usb");
 }
 
 // ---- the commands of the table ----
@@ -713,6 +716,12 @@ static void c_dpi(int argc, char **argv, char *raw) {
         sh_line("stack", "at most: core 0 %s%lu%s of %u B, core 1 %s%lu%s of %u B", b0 ? sh_red() : "", (unsigned long)s0,
                 b0 ? sh_off() : "", STACKMON_CORE0_SIZE, b1 ? sh_red() : "", (unsigned long)s1, b1 ? sh_off() : "",
                 STACKMON_CORE1_SIZE);
+        extern char end[], __HeapLimit[];       // the heap: from the end of static RAM to the stacks
+        struct mallinfo mi = mallinfo();
+        uint32_t total = (uint32_t)(__HeapLimit - end), free = total - mi.arena + mi.fordblks;
+        bool bh = free < 2048;                  // FatFs takes 512 B for a long name, a TCP line 2 KB
+        sh_line("heap", "%s%lu%s B free of %lu B (FatFs long names, TCP lines)", bh ? sh_red() : "",
+                (unsigned long)free, bh ? sh_off() : "", (unsigned long)total);
     }
 }
 static absolute_time_t restart_at;
@@ -921,6 +930,27 @@ static void c_config(int argc, char **argv, char *raw) {
     config_print();
 }
 // who is on the other end of each line: the emulated serial cards, the console
+static void c_printer(int argc, char **argv, char *raw) {
+    UNUSED;
+    if (argc && sh_is(argv[0], "off")) {
+        printer_set(-1);
+        printf("printer: off (until a restart; DPI.INI [printer] port= stays)\n");
+        return;
+    }
+    if (argc && sh_is(argv[0], "on")) {
+        uint32_t p = 3;
+        if (argc > 1 && !config_num(argv[1], 255, &p)) {
+            printf("printer on [port]: a port, 03h by default\n");
+            return;
+        }
+        printer_set((int)p);
+        printf("printer: listening on %02Xh (until a restart; for good: DPI.INI [printer] port=%02Xh)\n",
+               (unsigned)p, (unsigned)p);
+        return;
+    }
+    printer_print();
+}
+
 static void c_lines(int argc, char **argv, char *raw) {
     UNUSED;
     sh_head("Lines", "who is on the PC side");
@@ -1169,6 +1199,8 @@ static const sh_cmd_t cmds[] = {
 
     {"usb", NULL, "USB: the two COM ports, the SD card as a USB disk", U, c_usb, NULL},
     {"lines", NULL, "who is on each serial line (USB, telnet), DCD", U, c_lines, NULL},
+    {"printer", "[on [port] | off]", "printer LST: jobs into /PRINT, listened on JPR port 03h", U, c_printer,
+     "printer on 03"},
     {"usb reconnect", NULL, "a new enumeration (both COM ports blink)", E, c_usb_reconnect, NULL},
 };
 
@@ -1189,6 +1221,7 @@ static const sh_group_t groups[] = {
     {"dpi", "the DPI: firmware, up time, restart"},
     {"usb", "USB: the two COM ports, the SD card as a USB disk"},
     {"lines", "who is on each serial line (USB, telnet), DCD"},
+    {"printer", "printer LST: print jobs into files, live to the PC"},
     {"repo", "Repository API as from the Z80, tests"},
     {"bus", "bus pins, port counters, BFh log, bus master cycles"},
 };

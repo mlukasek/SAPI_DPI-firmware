@@ -81,10 +81,10 @@ Karty (pořadí):
 2. ~~**DSP-1**~~ **hotovo 2026-10-15** (`karty/dsp1.md`): `DOPCP`/`DOCPMP` oba směry po raw TCP, oba kanály.
 3. **RMD-1 / RMD-1Z** (40h–45h): RAM disk pro CP/M Peřiny, ELIS a J. Bíby (potřeba obraz takového systému).
 4. **RKD-1** (40h–4Ch): kazetový disk Tesla CP/M, malý užitek, koliduje s RMD-1 a DSP-1.
-5. **Tiskárna LST:** („CENTRONIX“ v ECMONu): tisk do souboru nebo na síť. Port zjištěn 2026-10-17: ECMON
+5. ~~**Tiskárna LST:**~~ **hotovo 2026-10-17** (`funkce/tiskarna.md`): úlohy do `/PRINT`, živě na TCP 9100. ECMON
    posílá znak `OUT 03h` (port P2 karty JPR), stav `IN 03h` (bit 7 = tiskárna chybí, bit 6 = busy), strobe
    `OUT 02h` 1 a 3. Porty 01–03 obsluhuje fyzická JPR-1V, DPI jen odposlouchává: `bus log port 03` po ^P zachytil
-   `DIR B:` celé, CP/M nevisel (bez tiskárny ECMON znak zahodí). Další: zachytávání do `/PRINT/` a TCP 9100.
+   `DIR B:` celé, CP/M nevisel (bez tiskárny ECMON znak zahodí).
 
 Nejdou: FDC-1, MFC-1A (DMA). ROM-1 jde, ale nemá software.
 
