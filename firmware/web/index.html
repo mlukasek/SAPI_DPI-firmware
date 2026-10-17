@@ -866,6 +866,7 @@ function pageMedia(root) {
         h('button', { class: 'btn sm', onclick: () => realDownload(b.name) }, 'Download HEX'),
         h('button', { class: 'btn sm', onclick: () => ramUpload(true) }, 'Upload'),
         stop]
+        : b.name === 'RMD-1' ? [h('button', { class: 'btn sm', onclick: () => cmd('ramdisk flush').then(draw) }, 'Write changes now')]
         : [h('button', { class: 'btn sm', onclick: () => download(null, 'RAMDISK.HEX', 0, '/api/v1/ramdisk') }, 'Download HEX'),
            h('button', { class: 'btn sm', onclick: () => download(null, 'RAMDISK.BIN', 0, '/api/v1/ramdisk?format=bin') }, 'Download BIN'),
            h('button', { class: 'btn sm', onclick: () => ramUpload(false) }, 'Upload'),

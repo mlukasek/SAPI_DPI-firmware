@@ -239,7 +239,7 @@ static bool secret_file(FIL *f) {
 // the file names (without the folder) of the images the emulated cards have open
 static int open_images(const char **out, int max) {
     const char *p[] = {pmd32_image(0), pmd32_image(1), pmd32_image(2), pmd32_image(3), rpd1_image(0), rpd1_image(1),
-                       ide_disk_image(), ramdisk_image(), tape_image()};
+                       ide_disk_image(), ramdisk_image(), rmd1_image(), tape_image()};
     int n = 0;
     for (size_t i = 0; i < sizeof(p) / sizeof(p[0]) && n < max; i++) {
         if (!p[i] || !p[i][0]) continue;

@@ -31,6 +31,17 @@ void ramdisk_sd_leaving(void);
 void ramdisk_sd_back(void);
 const char *ramdisk_image(void);        // the open image, NULL = none
 
+// RMD-1 / RMD-1Z (2026-10-17): RAM disk of 256 KB or 1 MB on 40h-45h, the image on the SD card, the same cache.
+//   [card.rmd]
+//   type=RMD-1                 ; or RMD-1Z
+//   base=40h                   ; ports base+0 row, +1 and +5 address, +2 data, +3 prepare read
+//   size=1024                  ; KB: 256 (4164) or 1024 (41256)
+//   image=/RMD/RMD40.BIN       ; created filled with E5h if missing; the real card forgets all at power off
+bool rmd1_init(void);
+bool rmd1_on(void);
+void rmd1_print(void);
+const char *rmd1_image(void);           // the open image, NULL = none
+
 // The content for the web and the console (common/rdhex.c; core 0): as the Z80 sees it, the cache included.
 uint32_t ramdisk_size(void);            // bytes (0 = not emulated)
 bool ramdisk_writable(void);            // an image is open for writing (not readonly, the SD card here)

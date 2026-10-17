@@ -332,6 +332,7 @@ static const struct {
     {"IDE-1", "card.ide", "ide", "ide_base", 0x58, ide1_init},
     {"DSM-1", "card.dsm", "dsm", "base", 0x10, dsm1_init},
     {"RAM disk", "card.zrd", "zrd", "base", 0x60, ramdisk_init},
+    {"RMD-1", "card.rmd", "rmd", "base", 0x40, rmd1_init},
     {"RTC 72421", "card.rtc", "rtc", "base", 0x70, rtc72421_init},
     {"RPD-1", "card.rpd", "rpd", NULL, 0x20, rpd1_init},
     {"RTC-1", "card.rtc1", "rtc1", "base", 0xA0, rtc1_init},
@@ -409,7 +410,7 @@ const char *cards_enable(const char *which, bool on, const char **section) {
         if (repo_config_set(card_list[i].section, "enable", on ? "1" : "0")) return "DPI.INI could not be written";
         return NULL;
     }
-    return "no such card: DPP-1, IDE-1, DSM-1, RAM disk (zrd), RTC 72421 (rtc), RPD-1, RTC-1, DSP-1";
+    return "no such card: DPP-1, IDE-1, DSM-1, RAM disk (zrd), RTC 72421 (rtc), RPD-1, RTC-1, DSP-1, RMD-1";
 }
 
 void cards_poll(void) {
@@ -443,6 +444,7 @@ void cards_print(void) {
     rpd1_print();
     dpp1_print();
     if (pmd_on && !strncmp(pmd_where, "DPP", 3)) pmd_print();
+    rmd1_print();
     dsp1_print();
     ide1_print();
     if (pmd_on && strncmp(pmd_where, "DPP", 3)) pmd_print();

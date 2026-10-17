@@ -920,3 +920,24 @@ Analogově 1,5625 MS/s (640 ns), okna po 2 s, export binárně (skripty ve scrat
   o `sd_soak.py` selhal (CP/M neběžel). Nástroje, které CP/M potřebují, spouštět po `load.py --reset serial`.
 - DPI samo ukázalo VSYS nejníž 4,67 V od startu (ADC jednou za sekundu, Saleae v oknech 4,73 V): krátké poklesy
   při zátěži, stále daleko nad tím, co Pico potřebuje (regulátor RT6150 jede od 1,8 V).
+
+## 2026-10-17 večer: SD karta potřetí přestala odpovídat (při testu RMD-1)
+
+- **Kdy:** 439,6 s po startu DPI. Z80 běžel `RMDT W` (zápis 1 MB do emulované RMD-1 na 40h, obraz `/RMD/RMD40.BIN`
+  na SD přes cache 4 KB bloků, zápis zpět 0,5 s po posledním zápisu Z80). První chyba: „RAM disk write, FatFs 1“.
+  Předtím hodiny bez potíží: stažení a nahrání RAM disku (desítky MB), `RMDT S`, `RMDT F`, XMODEM.
+- **Stav za živa (nevypnuto, bod 5 plánu):** `sd`: NOT ANSWERING, 87 pokusů o obnovu, 0 úspěšných, SPI 400 kHz,
+  ovladač „No disk, or could not put SD card in to SPI idle state“. `sd probe`: CMD0 i CMD12 jen FFh (3×),
+  1024 bajtů bez jediného jiného než FFh (karta nedrží DO ani v 0 jako busy), datový blok se špatným CRC: FFh.
+  Karta na sběrnici SPI vůbec nebudí MISO.
+- Halda v pořádku (6,3 KB volných), Wi-Fi a web běží, fyzická ZRMD-1 (CP/M A:) nezávislá na SD jede dál.
+  Z80 čekající na RMD-1 dostává po 50 ms FFh od watchdogu devio.
+- Stejný obraz jako dvakrát 16. 10.: karta po chybě zápisu úplně mlčí a probere ji jen odpojení napájení. CS je na
+  DPI-1L trvale na zemi, kartu tedy nejde odpojit a znovu zvolit bez vypnutí.
+- **Analyzátor na J4 za živa** (Saleae zůstal zapojený od měření napájení; 10 s, digitálně 6,25 MS/s, analogově
+  781 kS/s, skript `sd_dead.py` ve scratchpadu): SCK 26 080 hran (pokusy o obnovu na 400 kHz), MOSI 3 632 hran
+  (příkazy odcházejí), **MISO 0 hran, celých 10 s v 1**. 3V3 karty 3,228–3,295 V, VSYS 4,73–4,82 V.
+- **Závěr:** karta má napájení, dostává takt i příkazy a nic nevysílá: zamrzlý řadič karty, ne napájení, ne
+  spoje, ne firmware DPI. Všechny tři poruchy přišly při zápisech na kartu (16. 10. dvakrát, dnes zápis obrazu RMD-1).
+  Další kroky: jiná karta (jiný výrobce), nižší takt SPI (`[sd] spi_mhz=12`), u další revize desky CS na GPIO
+  (karta by šla odpojit a znovu zvolit bez vypnutí).

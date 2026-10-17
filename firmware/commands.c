@@ -54,16 +54,18 @@ static volatile uint32_t port_r[256], port_w[256];
 static volatile uint8_t log_buf[LOG_SIZE];
 static volatile uint32_t log_n;
 static volatile uint8_t log_port = 0xBF;   // 'bus log port XX' (2026-10-17: the printer data on JPR port 03h)
+static volatile bool log_reads;             // 'bus log port XX in': what was on the bus when the Z80 read it
 
 void __not_in_flash_func(commands_cycle)(uint32_t pins) {
     zrd_track_pins(pins);               // the real RAM disk: what the Z80 left in its registers (bus master)
     uint8_t port = (uint8_t)(pins >> DPI_PIN_A0);
     if (!((pins >> DPI_PIN_IOR) & 1u)) {
         port_r[port]++;
+        if (log_reads && port == log_port && log_n < LOG_SIZE) log_buf[log_n++] = (uint8_t)(pins >> DPI_PIN_D0);
     } else {
         port_w[port]++;
         printer_cycle(port, (uint8_t)(pins >> DPI_PIN_D0));
-        if (port == log_port && log_n < LOG_SIZE) {
+        if (!log_reads && port == log_port && log_n < LOG_SIZE) {
             log_buf[log_n++] = (uint8_t)(pins >> DPI_PIN_D0);
         }
     }
@@ -417,7 +419,7 @@ static void cmd_tget(const char *host, const char *path) {
     repo_out(0, 0x84);                              // TCPCLOSE
 }
 
-static void cmd_log(const char *a1, const char *a2) {
+static void cmd_log(const char *a1, const char *a2, const char *a3) {
     if (a1 && strcmp(a1, "clear") == 0) {
         log_n = 0;
         printf("log cleared\n");
@@ -425,12 +427,13 @@ static void cmd_log(const char *a1, const char *a2) {
     }
     if (a1 && strcmp(a1, "port") == 0 && a2) {
         log_port = (uint8_t)strtoul(a2, NULL, 16);
+        log_reads = a3 && strcmp(a3, "in") == 0;
         log_n = 0;
-        printf("logging what the Z80 writes to %02Xh (cleared)\n", log_port);
+        printf("logging what the Z80 %s %02Xh (cleared)\n", log_reads ? "reads from" : "writes to", log_port);
         return;
     }
     uint32_t n = log_n;
-    printf("%lu bytes written to %02Xh:\n", (unsigned long)n, log_port);
+    printf("%lu bytes %s %02Xh:\n", (unsigned long)n, log_reads ? "read from" : "written to", log_port);
     for (uint32_t i = 0; i < n; i += 16) {
         uint32_t k = n - i < 16 ? n - i : 16;
         uint8_t b[16];
@@ -802,6 +805,7 @@ static bool real_card_shadowed(void) {      // the emulation answers on the port
     return ramdisk_on() && ramdisk_base() == zrd_base();
 }
 static void ramdisk_show(void) {
+    rmd1_print();
     ramdisk_print();
     if (ramdisk_on()) rdhex_print();
     if (!real_card_shadowed() || zrdhw_busy() || sh_detail()) zrdhw_print();
@@ -1041,7 +1045,7 @@ static void c_bus_counters(int argc, char **argv, char *raw) {
            (unsigned long)d[0], (unsigned long)d[1], (unsigned long)d[2], (unsigned long)d[3]);
 }
 static void c_bus_loop(int argc, char **argv, char *raw) { UNUSED; loop_print(); }
-static void c_bus_log(int argc, char **argv, char *raw) { (void)raw; cmd_log(argc ? argv[0] : NULL, argc > 1 ? argv[1] : NULL); }
+static void c_bus_log(int argc, char **argv, char *raw) { (void)raw; cmd_log(argc ? argv[0] : NULL, argc > 1 ? argv[1] : NULL, argc > 2 ? argv[2] : NULL); }
 
 // ramdisk save|load|verify|stop: the real ZRD-1V as bus master (common/zrdhw keeps its old command names)
 static void zrdhw(const char *cmd, int argc, char **argv) {
@@ -1194,7 +1198,7 @@ static const sh_cmd_t cmds[] = {
     {"bus stats", NULL, "reads and writes per port during 1 s", E, c_bus_stats, NULL},
     {"bus counters", NULL, "framework counters (core 1, watchdog)", E, c_bus_counters, NULL},
     {"bus loop", NULL, "the longest parts of the main loop", E, c_bus_loop, NULL},
-    {"bus log", "[clear | port <hex>]", "what the Z80 wrote to port BFh (or another)", E, c_bus_log, NULL},
+    {"bus log", "[clear | port <hex> [in]]", "what the Z80 wrote to port BFh (or another; in: read)", E, c_bus_log, NULL},
     {"bus in", "<port>", "one bus master read (hex)", E, c_bus_in, "bus in 60"},
     {"bus out", "<port> <value>", "one bus master write (hex)", E, c_bus_out, "bus out 61 00"},
     {"pins", NULL, "= bus pins", E | A, c_bus_pins, NULL},
