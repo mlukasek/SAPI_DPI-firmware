@@ -63,11 +63,10 @@ Ze SAPIemu (`machines/cpm_boot_rpd1_rmd.sapi`, `docs/software/CPM_SAPIMAN.md`):
 - **Diskety** (na SD v `/PMD32`):
   - A: `r1_rmd1m_271111.8SD`, bootovací, „C: RMD1/1MB BASE40H“;
   - B: `Z6_MFC281211_RMD_programy.8SD` s `IRMD40`.
-- **Konzole:** AND-1V a klávesnice (ovladač Consul 259.11 KOI-8čs2). Sériovou konzoli tenhle monitor nemá.
 - Postup: `disk mount rpd A r1_rmd1m_271111.8SD`, `disk mount rpd B Z6_MFC281211_RMD_programy.8SD`,
   `rom.py jb-rpd`, **reset SAPI z DPI** (`sapi reset`; reset z PicoROM vede přes DKS-1, která v rámu není, a bez
   něj běží dál staré CP/M z RAM). Na SAPI `B:IRMD40` (odpověď A), `DIR C:`.
-- **Konzole:** AND-1V a klávesnice. Když je při resetu aktivní DCD linky DSM-1 (otevřený COM18 s DTR), jede
+- **Konzole:** AND-1V a klávesnice (ovladač Consul 259.11 KOI-8čs2). Když je při resetu aktivní DCD linky DSM-1 (otevřený COM18 s DTR), jede
   konzole po sériové lince (Martin 2026-10-17), takže jde ovládat i z PC.
 
 ### Ověřeno 2026-10-17 (JPR-1V, RAM-1V, AND-1V, emulované RPD-1 a RMD-1)
