@@ -65,4 +65,24 @@ Ze SAPIemu (`machines/cpm_boot_rpd1_rmd.sapi`, `docs/software/CPM_SAPIMAN.md`):
   - B: `Z6_MFC281211_RMD_programy.8SD` s `IRMD40`.
 - **Konzole:** AND-1V a klávesnice (ovladač Consul 259.11 KOI-8čs2). Sériovou konzoli tenhle monitor nemá.
 - Postup: `disk mount rpd A r1_rmd1m_271111.8SD`, `disk mount rpd B Z6_MFC281211_RMD_programy.8SD`,
-  `rom.py jb-rpd`, na SAPI `B:IRMD40` (odpověď A), `DIR C:`, `SAVE` na C:.
+  `rom.py jb-rpd`, **reset SAPI z DPI** (`sapi reset`; reset z PicoROM vede přes DKS-1, která v rámu není, a bez
+  něj běží dál staré CP/M z RAM). Na SAPI `B:IRMD40` (odpověď A), `DIR C:`.
+- **Konzole:** AND-1V a klávesnice. Když je při resetu aktivní DCD linky DSM-1 (otevřený COM18 s DTR), jede
+  konzole po sériové lince (Martin 2026-10-17), takže jde ovládat i z PC.
+
+### Ověřeno 2026-10-17 (JPR-1V, RAM-1V, AND-1V, emulované RPD-1 a RMD-1)
+
+```
+JPR-1Z RPD-1 62K MON CS 271111JB
+Uzivatel: J. Biba
+BOOT JPR-1Z 62K CP/M V2.2
+BIOS-1K V271111JB CCP:D600H
+A,B: RPD1; disk 8"
+C: RMD1/1MB BASE 40H
+CON: AND1Z + C259.11 (SM7202)
+```
+
+- `B:IRMD40`: „Inicializace RMD-1/256/1024kb, Base adresa 40H, Pokracovat? (A/N)“, A; pak `DIR C:` = NO FILE.
+- `B:PIPU C:=A:*.MAC` a `B:PIPU C:=B:*.COM`: 41 souborů na C:, `STAT C:` 670 KB volných.
+- `C:XDIR C:` a `C:STAT C:*.COM` běží z RAM disku (1,4 milionu zápisů a 2,3 milionu čtení Z80 bez chyby).
+- Na bootovací disketě nejsou `STAT` ani `PIP`, jsou na Z6 (B:) jako `STAT` a `PIPU`.

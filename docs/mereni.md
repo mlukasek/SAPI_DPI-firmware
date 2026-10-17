@@ -944,3 +944,10 @@ Analogově 1,5625 MS/s (640 ns), okna po 2 s, export binárně (skripty ve scrat
 - **Výměna karty:** Martin dal místo SanDisk Ultra microSDHC class 10 32 GB kartu **Patriot VX Series V30 UHS
   class 10 16 GB** se stejnými daty. DPI s ní běží na 24 MHz (SPI). Hned potom `RMDT W` (1 MB zápisů Z80, obraz RMD-1
   přes cache na SD) a `RMDT S` bez jediné chyby karty. Sledovat, jestli se porucha s jinou kartou vrátí.
+
+## 2026-10-17 noc: CP/M J. Bíby s RMD-1 a RPD-1 (vše emulované)
+
+- MON271111 (`rom.py jb-rpd`) z PicoROM, bootovací disketa `r1_rmd1m_271111` v A: emulovaného RPD-1, Z6 v B:,
+  RMD-1 1 MB na 40h jako C:. Boot, `IRMD40`, PIP 41 souborů na C:, programy z C:; podrobně `karty/rmd1.md`.
+- Reset z PicoROM (`rom.py`) k SAPI nedošel: vede přes DKS-1, která v rámu není. Staré CP/M z RAM běželo dál,
+  dokud DPI nedalo `sapi reset` (/RTL).

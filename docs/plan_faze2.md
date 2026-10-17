@@ -79,8 +79,9 @@ přes relay `ws://api.mzpico.com/net`.
 Karty (pořadí):
 1. ~~**RTC-1**~~ **hotovo 2026-10-15** (`karty/rtc1.md`): `RTCZ.COM` ukazuje čas z NTP, nastavení funguje.
 2. ~~**DSP-1**~~ **hotovo 2026-10-15** (`karty/dsp1.md`): `DOPCP`/`DOCPMP` oba směry po raw TCP, oba kanály.
-3. ~~**RMD-1 / RMD-1Z**~~ **emulace hotová 2026-10-17** (`karty/rmd1.md`): 1 MB na 40h, `RMDT` bez chyby.
-   Zbývá boot systému J. Bíby (MON271111, RPD-1, `IRMD40`), potřebuje Martina u AND-1V.
+3. ~~**RMD-1 / RMD-1Z**~~ **hotovo 2026-10-17** (`karty/rmd1.md`): 1 MB na 40h, `RMDT` bez chyby, CP/M J. Bíby
+   z diskety přes emulovaný RPD-1 (MON271111 v PicoROM) s C: na RMD-1: `IRMD40`, PIP, programy z C:.
+   Zbývá Peřinův CP/M a ELIS (jiné bootovací médium).
 4. **RKD-1** (40h–4Ch): kazetový disk Tesla CP/M, malý užitek, koliduje s RMD-1 a DSP-1.
 5. ~~**Tiskárna LST:**~~ **hotovo 2026-10-17** (`funkce/tiskarna.md`): úlohy do `/PRINT`, živě na TCP 9100. ECMON
    posílá znak `OUT 03h` (port P2 karty JPR), stav `IN 03h` (bit 7 = tiskárna chybí, bit 6 = busy), strobe
