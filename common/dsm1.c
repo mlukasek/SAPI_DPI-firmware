@@ -381,3 +381,10 @@ void dsm1_tape_command(char *args) {
     }
     tape_print();
 }
+
+void dsm1_lines(uint8_t port[2], uint32_t baud[2]) {
+    for (int i = 0; i < 2; i++) {
+        port[i] = on && ch[i].on ? ch[i].base : 0;
+        baud[i] = ch[i].baud;
+    }
+}

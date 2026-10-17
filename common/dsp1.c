@@ -297,3 +297,10 @@ void dsp1_print(void) {
     }
     if (mask_port && sh_detail()) sh_line("mask", "%02Xh: %X (INT0 not emulated)", mask_port, mask);
 }
+
+void dsp1_lines(uint8_t port[2], uint32_t baud[2]) {
+    for (int i = 0; i < 2; i++) {
+        port[i] = on && ch[i].on ? ch[i].port : 0;
+        baud[i] = (ch[i].rate >= 6 ? 3200u : 153600u >> ch[i].rate) / 16;     // at x16
+    }
+}

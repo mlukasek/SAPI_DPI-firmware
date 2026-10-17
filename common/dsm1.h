@@ -22,10 +22,12 @@
 #pragma once
 
 #include <stdbool.h>
+#include <stdint.h>
 
 bool dsm1_init(void);
 void dsm1_poll(void);                   // main loop: characters on their time, the PC side
 void dsm1_reset(void);                  // SAPI reset: modem control 0, UART reset
 void dsm1_print(void);
 bool dsm1_has_tape(void);              // a DSM-1 with the cassette (not DSM-1V)
+void dsm1_lines(uint8_t port[2], uint32_t baud[2]);    // for the web: line A and B, port 0 = none
 void dsm1_tape_command(char *args);     // console 'tape ...' (DSM-1 only)

@@ -22,8 +22,10 @@
 #pragma once
 
 #include <stdbool.h>
+#include <stdint.h>
 
 bool dsp1_init(void);
 void dsp1_poll(void);                   // core 0: the lines
 void dsp1_reset(void);                  // SAPI reset: both 8251s and the mask
 void dsp1_print(void);
+void dsp1_lines(uint8_t port[2], uint32_t baud[2]);    // for the web: X2 and X3, port 0 = none

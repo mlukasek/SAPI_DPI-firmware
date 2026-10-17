@@ -42,6 +42,8 @@
 #include "repo.h"
 #include "web_api.h"
 #include "cards.h"
+#include "dsm1.h"
+#include "dsp1.h"
 #include "vsys.h"
 #include "pmd32.h"
 #include "rpd1.h"
@@ -162,7 +164,13 @@ static void status(jb_t *j) {
         jb_kv(j, "section", cards_off_section(i));
         jb_fmt(j, ",\"port\":%u}", cards_off_port(i));
     }
-    jb_raw(j, "],\"cards\":[");
+    uint8_t lp[2];                                                   // the lines for the panels of the rack
+    uint32_t lb[2];
+    dsm1_lines(lp, lb);
+    jb_fmt(j, "],\"dsm\":{\"tape\":%s,\"lines\":[[%u,%lu],[%u,%lu]]},", dsm1_has_tape() ? "true" : "false", lp[0],
+           (unsigned long)lb[0], lp[1], (unsigned long)lb[1]);
+    dsp1_lines(lp, lb);
+    jb_fmt(j, "\"dsp\":[[%u,%lu],[%u,%lu]],\"cards\":[", lp[0], (unsigned long)lb[0], lp[1], (unsigned long)lb[1]);
     const char *name[24];
     uint8_t first[24];
     int n = devio_cards(name, first, 24);
