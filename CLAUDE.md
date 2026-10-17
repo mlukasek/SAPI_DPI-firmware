@@ -235,7 +235,8 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
 - `cpm/`: `DPI.COM` (z88dk) a návod, jak programy dostat do CP/M.
 - Nástroje mimo repo: `E:\SAPI_GIT\Tools` (pasmo, z88dk v2.4, debugprobe). Reference: `..\unicard-mk3b` (originál
   Unicardu, větev `origin/net-bombernet`), `..\MZPico-firmware`, `..\BomberNet` (relay a spec NET), `..\SAPIemu`.
-- Hardware a pravidla pro firmware: `..\SAPI_DPI-1L\docs\navrh.md`. Emulátor: `..\SAPIemu` (dokumentace, modely karet),
+- Hardware a pravidla pro firmware: `..\SAPI_DPI-1L\docs\navrh.md`. **DPI-1** (plná karta, `..\SAPI_DPI-1`):
+  rozdíly, rizika a postup v `docs/dpi1.md` (deska se volí při překladu `DPI_BOARD`, při startu kontrola desky). Emulátor: `..\SAPIemu` (dokumentace, modely karet),
   spouštět jen release `..\SAPIemu-release\` (alpha 0.5.0).
 
 ## Překlad, nahrání, testy

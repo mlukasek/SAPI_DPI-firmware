@@ -1,0 +1,119 @@
+# DPI-1: rozdíly proti DPI-1L a dopad na firmware
+
+Rozbor 2026-10-17. Firmware vznikl na DPI-1L a je na ní ověřený. DPI-1 (plná karta, `..\SAPI_DPI-1`) má běžet se
+stejným firmwarem. Zapojení DPI-1 je ověřené z netů v `DPI-1.kicad_pcb` (Pico A1, U1–U12, RN1–RN3, J1) a
+shoduje se s `SAPI_DPI-1/docs/navrh.md`. DPS a součástky jsou objednané (2026-10-02), chybí konektor FRB.
+
+## Rozdíly v zapojení
+
+| | DPI-1L | DPI-1 |
+|---|---|---|
+| Sběrnice → Pico | přímo na GPIO (FT 5 V), D0–7 přes RN1 100 Ω | přes 74LVC245 (3V3), sdílená sběrnice PB0–7 = GP0–7 |
+| Adresa | A0–A7 na GP8–15 | A0–A15 přes PB ve dvou fázích: U1 (~OE_AL GP8), U2 (~OE_AH GP9) |
+| Data | GP0–7 | PB přes U3: ~OE_D GP10, DIR_D GP11 (pull-up 10k, H = sběrnice → Pico) |
+| Stroby | /IOR GP16, /IOW GP17 | /MR /MW /IOR /IOW na GP12–15 přes U4 (vidět trvale, směr = bit MASTER) |
+| /M1, /INTA | – / /INTA na GP20 (JP2 v INT) | /M1 GP16, /INTA GP17 přes U5 (vidět trvale) |
+| RDY | GP18 open-drain (mění se pindir), L = WAIT | GP18 push-pull, **H = WAIT** → 74LS05 → RDY, pull-down 1k |
+| /RES | GP21, přerušení na hranu | **jen ve stavovém registru U6** (~OE_ST GP22), bez hrany |
+| /HLDA, /AEN | /HLDA na GP20 (JP2 v BM), /AEN ne | obojí jen v U6 |
+| /HOLD, /RTL, /INT0, /INT1, MAP1/2, LED | /HOLD nebo /INT0 na GP19, /RTL na GP22, open-drain | **latch U9 74HCT273** (CLK_CTL GP21) → 74LS05 OC, latch jen zápisový |
+| Bus master | jen I/O cykly, A0–A7 | plný: A0–A15 z U7/U8 (CLK_AL GP19, CLK_AH GP20), /MR /MW /IOR /IOW |
+| Paměť | ne | emulace ROM/RAM, MAP1/MAP2, NMI (/INT1), sledování /M1 |
+| Uživatelské prvky | LED na Pico (CYW43), BOOTSEL | LED D3 (U9 Q7), tlačítko SW2 a propojky JP1/JP2 (CFG1/2) v U6 |
+
+Shodné: Pico 2 W, VSYS přes 1N5817, SD karta na SPI1 GP26–28 s CS na GND (`firmware/hw_config.c` beze změny),
+WAIT na GP18, měření VSYS (GPIO29).
+
+### Bity latche U9 a stavového registru U6
+
+| Bit | U9 (zápis, CLK_CTL) | U6 (čtení, ~OE_ST) |
+|---|---|---|
+| 0 | MASTER | /RES |
+| 1 | HOLD_O (/HOLD = L) | /HLDA |
+| 2 | RTL_O (/RTL = L) | /AEN |
+| 3 | INT0_O (/INT0 = L → Z80 /INT) | MAP1 |
+| 4 | INT1_O (/INT1 = L → Z80 /NMI) | MAP2 |
+| 5 | MAP1_O (MAP1 = L) | ~BTN (L = stisknuto) |
+| 6 | MAP2_O (MAP2 = L) | CFG1 (L = JP1 osazena) |
+| 7 | LED_O (D3 svítí) | CFG2 (L = JP2 osazena) |
+
+U9 nuluje jen supervisor MCP100 (U12) při náběhu +5 V.
+
+## Zjištění důležitá pro firmware
+
+1. **Latch U9 přežije reset Pico.** Při pádu, watchdogu, `dpi restart` nebo nahrání přes picotool zůstanou MASTER,
+   /HOLD, /INT0 i /RTL tak, jak byly.
+   - Při MASTER = 1 je U4 otočený ven a budí stroby sběrnice z nenastavených GP12–15. Po resetu mají jen slabý
+     pull-down, na RP2350 A2 (erratum E9) neurčitou úroveň. Hrozí aktivní /MR, /MW, /IOR i /IOW současně.
+   - Firmware proto musí jako **úplně první věc** po startu vynulovat U9: ~OE vše H, PB = 0 na výstup, puls CLK_CTL.
+   - MASTER smí být 1 jen v krátké kritické sekci.
+   - Pro rev 1.1 zvážit nulování U9 i při resetu Pico (viz `SAPI_DPI-1/docs/navrh.md`, otevřené body).
+2. **/RES nemá vlastní GPIO.** Po /RTL přijde jen pulz /RES dlouhý jednotky µs. DPI-1L ho chytá přerušením na hranu
+   (`dpi_bus.c`, `res_irq_callback`), na DPI-1 se musí U6 číst dost často. Navrhuji to dělat v PIO v klidu sběrnice
+   (mezi cykly, jedno čtení asi 100 ns), při změně /RES dát IRQ.
+3. **„SAPI běží“.** `running_now()` (`common/dpi_bus.c`) potřebuje /RES a pull-up 1k na GP19 nebo RDY. Na DPI-1 tyto
+   signály na GPIO nejsou. Zůstává pravidlo „/IOR a /IOW současně v L = SAPI vypnuté“ (na DPI-1 jde přidat /MR a /MW)
+   a /RES z U6. Vstup /RES na U6 při vypnutém SAPI plave (pull-up na kartě není), proto mu samotnému nevěřit,
+   stejně jako na DPI-1L.
+4. **/RTL nemá sériový odpor.** LS05 vybíjí kondenzátor 20 µF na JPR-1V přes R13 100 Ω. Špička je až desítky mA
+   (5 V / 100 Ω = 50 mA, τ ≈ 2 ms), LS05 má I_OL 8 mA. Nejspíš to přežije, pro rev 1.1 ale přidat 330 Ω jako na
+   DPI-1L. Firmware drží /RTL ≥ 100 ms jako dnes. Také platí, že /RTL CPU v resetu nedrží (jen jeden pulz /RES).
+5. **WAIT má opačnou polaritu a je push-pull** (H = WAIT, `set pins` místo pindirs). Pull-down 1k uvolní WAIT při
+   resetu Pico. LS05 přidá asi 15–20 ns. Na I/O je rezerva (DPI-1L: RDY v L 136–160 ns po /IOR, termín 320 ns,
+   [casovani.md](casovani.md)). U paměťových cyklů při 4 MHz je termín asi jeden takt, to je otevřený bod DPI-1.
+6. **PB je sdílená.** Adresu, data, stavový registr i zápisy do latchí obsluhuje jeden automat PIO (vlastník PB).
+   Jádra o čtení U6 a zápis U9 žádají přes FIFO. U9 nejde přečíst, v RAM proto musí být jeho kopie.
+   Aktivní smí být vždy jen jeden z ~OE_AL, ~OE_AH, ~OE_D a ~OE_ST.
+7. **Pořadí bus mastera** (jiné než na DPI-1L):
+   1. HOLD_O = 1,
+   2. čekat na /HLDA = L v U6, s timeoutem,
+   3. adresa do U7/U8,
+   4. GP12–15 na výstup v H,
+   5. MASTER = 1,
+   6. cykly, data přes U3.
+
+   Konec: MASTER = 0, GP12–15 na vstup, HOLD_O = 0.
+8. **Kontrola desky při startu.** Firmware pro jinou desku je nebezpečný:
+   - Firmware DPI-1 na DPI-1L by budil GP8–11 proti A0–A3.
+   - Firmware DPI-1L na DPI-1 by přes GP22 povolil U6 na PB.
+
+   Deska jde poznat podle odporů na kartě. DPI-1 má pull-up 10k na GP8–11 a GP22 a pull-down 4k7 na GP19–21.
+   Test: zapnout vnitřní pull opačně a přečíst piny. Na DPI-1L by test neměl vyjít. Při zapnutém SAPI má GP19 pull-up
+   1k na JPR-1V, při vypnutém jsou GP8–11 a GP22 v L. **Ověřit měřením na obou deskách.** Když deska nesouhlasí,
+   firmware na sběrnici nesáhne a nahlásí to (konzole, web, `LOG.TXT`).
+
+## Co ve firmwaru závisí na desce
+
+Volba desky zatím neexistuje. `DPI_BOARD 0x01` v `common/repo.h` je jen bajt pro REVD a INFO.
+
+| Místo | Co předpokládá |
+|---|---|
+| `common/dpi_bus.h/.c` | mapa pinů, `dpi_bus_init_passive`, `running_now`, monitor /RES na GP21, `dpi_bus_print`, `dpi_bus_padtest` |
+| `common/io_cycle.pio`, `sniffer.c` | snímek pinů = D0–7, A0–7, /IOR, /IOW od GP0 |
+| `common/devio.pio`, `devio.c` | IN_BASE GP8 (adresa), OUT GP0, RDY jako side-set pindirs, JMP pin /IOR a /IOW; jádro 1 čte adresu a data přímo z `sio_hw->gpio_in` (`read_word`, obsluha cyklu) |
+| `common/bm.c` | /HOLD a /HLDA na GPIO, cykly přes SIO na A0–7, D0–7 a strobech |
+| `common/zrd.c` (`zrd_track_pins`), `firmware/commands.c` (`commands_cycle`, `pins`) | dekódují surový snímek pinů |
+| `firmware/main.c` (`sapi_reset_pulse`), `common/rtc1.c` (watchdog) | /RTL přímo na GP22 |
+| `repo.c`, `commands.c`, `usb.c`, `wifi.c`, `telnet.c`, `netgame.c`, `config.c`, `ide_disk.c`, `firmware/web/index.html` | jméno „DPI-1L“, bit desky v REVD |
+
+Na desce nezávisí: Repository API, FatFs, síť, web, USB, konzole, konfigurace, všechny emulované karty (jdou přes
+`devio_map`) a `zrdhw` (přes API `bm`).
+
+## Postup (rozhodnuto 2026-10-17)
+
+Deska se volí **při překladu** (`DPI_BOARD=DPI1L|DPI1`, viz [plan.md](plan.md)) a firmware ji při startu
+zkontroluje (bod 8). Každý krok samostatně, chování DPI-1L se nesmí změnit.
+
+1. **Abstrakce desky.**
+   - Volba v CMake, `common/board.h` (jméno, bit REVD), `dpi_bus_dpi1l.c` a `dpi_bus_dpi1.c`.
+   - Místo surového 32bitového snímku pinů dekódovaný cyklus `{adresa 16 b, data, příznaky rd/wr/io/mem/m1}` pro
+     sniffer, devio, zrd, commands a tiskárnu.
+   - API pro /RTL, HOLD/HLDA, INT0, LED a tlačítko. Kontrola desky při startu.
+2. **Oživení DPI-1** (po vzoru fáze 1 DPI-1L): nulování U9, padtest, LED přes latch, čtení U6 (BTN, CFG, /RES),
+   pasivní sniffer. Měřit na lištách J3–J8.
+3. **PIO pro DPI-1.** Jeden automat vlastní PB.
+   - Klid: hlídá stroby GP12–15, čte U6, zapisuje latche z fronty.
+   - Cyklus: ~OE_AL → A0–7 → tabulka DMA (stejně jako devio) → WAIT přes `set` na GP18 → data přes U3 → adresa a data
+     do FIFO pro jádro 1.
+4. **Bus master DPI-1** se stejným API `bm` (pak `zrdhw` beze změny), potom přímé nahrání do RAM bez zavaděče.
+5. Později: emulace paměti, /M1, MAP1/2, NMI.

@@ -44,6 +44,7 @@
 | [konfigurace.md](konfigurace.md) | návrh konfigurace (`DPI.INI`, sekce karet, `[bench]`) |
 | [porty.md](porty.md) | mapa I/O portů karet SAPI-1, okno DPI |
 | [devio.md](devio.md) | rámec portů: varianty a měření ceny |
+| [dpi1.md](dpi1.md) | DPI-1 (plná karta): rozdíly proti DPI-1L, rizika, co ve firmwaru závisí na desce, postup |
 
 ## Měření a vývoj
 
