@@ -11,10 +11,10 @@
 
 #include <stdint.h>
 #include <stdbool.h>
+#include "board.h"                // DPI_BOARD_NAME, DPI_BOARD_REVD
 
 #define DPI_VERSION_MAJOR 0
 #define DPI_VERSION_MINOR 2
-#define DPI_BOARD         0x01      // REVD/INFO board byte: bit 0 = DPI-1L (0 = DPI-1)
 
 #define REPO_PORT_DEFAULT 0xB0
 

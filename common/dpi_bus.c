@@ -6,6 +6,7 @@
 #include "hardware/clocks.h"
 #include "hardware/vreg.h"
 #include "dpi_bus.h"
+#include "board.h"
 
 void dpi_clock_init(uint32_t khz) {
     if (khz > 200000u) {
@@ -103,6 +104,11 @@ void dpi_bus_set_res_listener(dpi_res_listener_t listener) {
 bool __not_in_flash_func(dpi_bus_sapi_running)(void) {
     uint32_t since = ok_since_us;
     return monitor_on && running_now() && since != 0 && (time_us_32() - since) >= RUNNING_STABLE_US;
+}
+
+void dpi_bus_rtl(bool low) {
+    if (!board_ok()) return;                    // not our board: hands off the bus
+    gpio_set_dir(DPI_PIN_RTL, low ? GPIO_OUT : GPIO_IN);    // open-drain: output 0 = pulled low
 }
 
 static inline unsigned bit(uint32_t pins, uint pin) {

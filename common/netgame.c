@@ -487,7 +487,7 @@ static err_t on_connected(void *arg, struct tcp_pcb *p_pcb, err_t err) {
     char req[320];
     int n = snprintf(req, sizeof(req),
                      "GET %s HTTP/1.1\r\nHost: %s\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
-                     "Sec-WebSocket-Key: %s\r\nSec-WebSocket-Version: 13\r\nUser-Agent: DPI-1L\r\n\r\n",
+                     "Sec-WebSocket-Key: %s\r\nSec-WebSocket-Version: 13\r\nUser-Agent: " DPI_BOARD_NAME "\r\n\r\n",
                      path, relay_host, k);
     link = L_HANDSHAKE;
     hs_body = false;

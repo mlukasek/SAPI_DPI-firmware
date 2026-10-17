@@ -17,6 +17,7 @@
 #include "ff.h"
 #include "f_util.h"
 #include "dpi_bus.h"
+#include "board.h"
 #include "shell.h"
 #include "devio.h"
 #include "repo.h"
@@ -378,7 +379,7 @@ static void cmd_tget(const char *host, const char *path) {
            (long long)(absolute_time_diff_us(t0, get_absolute_time()) / 1000));
     if (b[0] != 1) return;
     char req[200];
-    int n = snprintf(req, sizeof(req), "GET %s HTTP/1.0\r\nHost: %s\r\nUser-Agent: DPI-1L\r\n\r\n",
+    int n = snprintf(req, sizeof(req), "GET %s HTTP/1.0\r\nHost: %s\r\nUser-Agent: " DPI_BOARD_NAME "\r\n\r\n",
                      path ? path : "/", host);
     repo_out(0, 0x85);                              // TCPSEND: length | 8000h (push), data
     repo_out(1, (uint8_t)n);
@@ -570,7 +571,8 @@ static const char *wifi_short(void) {
 
 static const char *sapi_short(void) {
     static char b[48];
-    if (dpi_bus_sapi_running()) snprintf(b, sizeof(b), "%srunning%s", sh_green(), sh_off());
+    if (!board_ok()) snprintf(b, sizeof(b), "%sunknown: wrong board, bus off%s", sh_red(), sh_off());
+    else if (dpi_bus_sapi_running()) snprintf(b, sizeof(b), "%srunning%s", sh_green(), sh_off());
     else snprintf(b, sizeof(b), "%snot running%s (off, or held in reset)", sh_red(), sh_off());
     return b;
 }
@@ -589,7 +591,7 @@ static void print_problems(void) {
 }
 
 static void banner(void) {
-    printf("\n%sDPI-1L%s firmware v%d.%d   SAPI %s", sh_bold(), sh_off(), DPI_VERSION_MAJOR, DPI_VERSION_MINOR,
+    printf("\n%s" DPI_BOARD_NAME "%s firmware v%d.%d   SAPI %s", sh_bold(), sh_off(), DPI_VERSION_MAJOR, DPI_VERSION_MINOR,
            sapi_short());
     printf("   SD card %s", sd_short());
     printf("\nWi-Fi %s", wifi_short());
@@ -604,7 +606,7 @@ static void banner(void) {
 static void c_status(int argc, char **argv, char *raw) {
     (void)argc, (void)argv, (void)raw;
     uint32_t up = to_ms_since_boot(get_absolute_time()) / 1000;
-    sh_head("DPI-1L", "firmware v%d.%d, up %lu h %02lu min %02lu s", DPI_VERSION_MAJOR, DPI_VERSION_MINOR,
+    sh_head(DPI_BOARD_NAME, "firmware v%d.%d, up %lu h %02lu min %02lu s", DPI_VERSION_MAJOR, DPI_VERSION_MINOR,
             (unsigned long)(up / 3600), (unsigned long)(up / 60 % 60), (unsigned long)(up % 60));
     sh_line("SAPI", "%s", sapi_short());
     uint32_t sec, us;
@@ -702,8 +704,12 @@ static void c_bench_remove(int argc, char **argv, char *raw) {
 static void c_dpi(int argc, char **argv, char *raw) {
     UNUSED;
     uint32_t up = to_ms_since_boot(get_absolute_time()) / 1000;
-    sh_head("DPI-1L", "firmware v%d.%d", DPI_VERSION_MAJOR, DPI_VERSION_MINOR);
+    sh_head(DPI_BOARD_NAME, "firmware v%d.%d", DPI_VERSION_MAJOR, DPI_VERSION_MINOR);
     sh_line("built", "%s %s", __DATE__, __TIME__);
+    sh_line("board", "%s%s%s", board_ok() ? "" : sh_red(),
+            board_ok() ? "check OK" : "WRONG BOARD: the bus is left alone (board.h)", board_ok() ? "" : sh_off());
+    if (sh_detail()) sh_line("board pins", "%06lX (GP8-11, GP18-22 against the internal pulls)",
+                             (unsigned long)board_check_pins());
     sh_line("up", "%lu h %02lu min %02lu s", (unsigned long)(up / 3600), (unsigned long)(up / 60 % 60),
             (unsigned long)(up % 60));
     sh_line("CPU", "RP2350, %lu MHz", (unsigned long)(clock_get_hz(clk_sys) / 1000000));

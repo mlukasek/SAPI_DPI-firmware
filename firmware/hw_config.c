@@ -11,7 +11,7 @@ under the License is distributed on an AS IS BASIS, WITHOUT WARRANTIES OR
 CONDITIONS OF ANY KIND, either express or implied. See the License for the
 specific language governing permissions and limitations under the License.
 */
-// Hardware configuration of the microSD slot on DPI-1L for the no-OS-FatFS library.
+// Hardware configuration of the microSD slot on DPI-1L and DPI-1 (the same pins) for the no-OS-FatFS library.
 // Taken from MZPico-firmware (src/hw_config.c), which has the card on the same pins and also without CS.
 //
 // DPI-1L: SPI1, GP26 = SCK, GP27 = MOSI (card CMD), GP28 = MISO (card DAT0).

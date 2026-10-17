@@ -9,6 +9,7 @@
 #include "lwip/netif.h"
 #include "ini.h"
 #include "wifi.h"
+#include "board.h"
 #include "shell.h"
 #include "config.h"
 #include "lwip/apps/mdns.h"
@@ -33,7 +34,7 @@ static void schedule(void) {
 static uint32_t join_ms, noip_ms;       // when the first connection began joining, and got its link
 static char host[24] = "dpi";          // DPI.INI [web] name
 static char name_[28];                  // the name in use: host, or host-2, host-3 ... when host is taken
-static char service[40];                // the instance name of the web page: "DPI-1L dpi"
+static char service[40];                // the instance name of the web page: "DPI-1L dpi" (DPI_BOARD_NAME)
 static uint16_t http_port;
 static bool mdns_on;
 static s8_t http_slot = -1;
@@ -53,7 +54,7 @@ static void mdns_start(void) {
     if (mdns_on) return;
     mdns_on = true;
     struct netif *n = &cyw43_state.netif[CYW43_ITF_STA];
-    snprintf(service, sizeof(service), "DPI-1L %s", name_);
+    snprintf(service, sizeof(service), DPI_BOARD_NAME " %s", name_);
     cyw43_arch_lwip_begin();
     mdns_resp_register_name_result_cb(mdns_result);
     mdns_resp_init();
@@ -63,7 +64,7 @@ static void mdns_start(void) {
     cyw43_arch_lwip_end();
 }
 
-// Another device has the name (a second DPI-1L in the network with the same [web] name): lwIP stops and leaves
+// Another device has the name (a second DPI in the network with the same [web] name): lwIP stops and leaves
 // the choice to us (a TODO in its mdns.c), so it would answer to no name at all. Take host-2, host-3 ... as
 // printers do; DPI.INI stays as it is, the next start tries host again.
 static void mdns_poll(void) {
@@ -76,7 +77,7 @@ static void mdns_poll(void) {
         char old[sizeof(name_)];
         snprintf(old, sizeof(old), "%s", name_);
         snprintf(name_, sizeof(name_), "%s-%u", host, (unsigned)++name_no);
-        snprintf(service, sizeof(service), "DPI-1L %s", name_);
+        snprintf(service, sizeof(service), DPI_BOARD_NAME " %s", name_);
         config_log("mDNS: the name %s.local is taken in the network, now %s.local", old, name_);
         cyw43_arch_lwip_begin();
         netif_set_hostname(n, name_);       // DHCP: from the next lease
@@ -84,7 +85,7 @@ static void mdns_poll(void) {
         if (http_slot >= 0) mdns_resp_rename_service(n, (u8_t)http_slot, service);
         cyw43_arch_lwip_end();
     } else if (http_slot >= 0) {            // only the service name: another device announces "DPI-1L <name>"
-        snprintf(service, sizeof(service), "DPI-1L %s (%u)", name_, (unsigned)++name_no);
+        snprintf(service, sizeof(service), DPI_BOARD_NAME " %s (%u)", name_, (unsigned)++name_no);
         cyw43_arch_lwip_begin();
         mdns_resp_rename_service(n, (u8_t)http_slot, service);
         cyw43_arch_lwip_end();

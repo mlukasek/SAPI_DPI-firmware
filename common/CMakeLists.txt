@@ -6,6 +6,7 @@
 add_library(dpi_common INTERFACE)
 
 target_sources(dpi_common INTERFACE
+    ${CMAKE_CURRENT_LIST_DIR}/board.c         # the board check at the start (DPI-1L or DPI-1)
     ${CMAKE_CURRENT_LIST_DIR}/dpi_bus.c       # bus pins: map, passive init, print, short circuit test
     ${CMAKE_CURRENT_LIST_DIR}/sniffer.c       # PIO capture of every /IOR and /IOW cycle
     ${CMAKE_CURRENT_LIST_DIR}/shell.c         # console: command table, help, line editing

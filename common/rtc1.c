@@ -247,13 +247,13 @@ void rtc1_poll(void) {
     dpi_unlock(&lock);
     uint32_t now = time_us_32();
     if (fire && !rtl_low && dpi_bus_sapi_running()) {
-        gpio_set_dir(DPI_PIN_RTL, GPIO_OUT);        // /RTL is open-drain: output 0 = low
+        dpi_bus_rtl(true);
         rtl_low = true;
         rtl_since = now;
         rtl_count++;
         printf("\n[rtc1] watchdog: OUT0 and PC7 high, /RTL low (SAPI reset)\n");
     } else if (rtl_low && (!fire || now - rtl_since > 300000u)) {
-        gpio_set_dir(DPI_PIN_RTL, GPIO_IN);         // /RES cleared PC7 (or 300 ms passed)
+        dpi_bus_rtl(false);                         // /RES cleared PC7 (or 300 ms passed)
         rtl_low = false;
     }
 }

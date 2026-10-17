@@ -286,7 +286,7 @@ static void command(uint8_t c) {
         fail(REPO_ERR_NOT_IMPLEMENTED);
         break;
     case CMD_REV: {
-        static const char text[] = "DPI-1L v";
+        static const char text[] = DPI_BOARD_NAME " v";
         uint8_t n = sizeof(text) - 1;
         memcpy(st.buf, text, n);
         st.buf[n++] = (uint8_t)('0' + DPI_VERSION_MAJOR);
@@ -300,7 +300,7 @@ static void command(uint8_t c) {
         st.buf[0] = DPI_VERSION_MAJOR;
         st.buf[1] = DPI_VERSION_MINOR;
         st.buf[2] = 'D';
-        st.buf[3] = DPI_BOARD;
+        st.buf[3] = DPI_BOARD_REVD;
         output(4);
         break;
     case CMD_BOOT:                      // core 0 pulls /RTL
@@ -345,7 +345,7 @@ static void command(uint8_t c) {
     case CMD_INFO:                      // as MZPico INFO: revision, board, flash MB, features, free heap (0)
         memset(st.buf, 0, 16);
         st.buf[0] = 1;
-        st.buf[1] = DPI_BOARD;
+        st.buf[1] = DPI_BOARD_REVD;
         st.buf[2] = (uint8_t)(PICO_FLASH_SIZE_BYTES >> 20);
         st.buf[3] = (repo_wifi_state() != 6 ? 0x01 : 0x00) | repo_net_features();   // 01h Wi-Fi, 08h NET
         output(16);

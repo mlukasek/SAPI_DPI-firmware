@@ -12,6 +12,7 @@
 #include "ff.h"
 #include "ini.h"
 #include "config.h"
+#include "board.h"
 #include "shell.h"
 #include "usb.h"
 
@@ -32,7 +33,7 @@ static bool have_sd;
 
 // Written when /DPI/DPI.INI is missing. Every key with its default, so the file shows what can be set.
 static const char default_ini[] =
-    "; DPI-1L configuration (SAPI_DPI-firmware docs/konfigurace.md). A missing key takes its default.\r\n"
+    "; " DPI_BOARD_NAME " configuration (SAPI_DPI-firmware docs/konfigurace.md). A missing key takes its default.\r\n"
     "; Wi-Fi belongs to /DPI/SECRET.INI (hidden from the Repository API):  [wifi]  ssid=...  password=\"...\"\r\n"
     "\r\n"
     "[bus]\r\n"

@@ -1,4 +1,4 @@
-// DPI firmware for the DPI-1L card of the SAPI-1 (Raspberry Pi Pico 2 W). README.md has the overview.
+// DPI firmware for the DPI-1L and DPI-1 cards of the SAPI-1 (Raspberry Pi Pico 2 W). README.md has the overview.
 //
 // Core 1 answers the Z80 on the ports of the emulated devices (common/devio); core 0 runs this loop: the SD card,
 // Wi-Fi, USB, the slow work of the cards and the console on USB (COM14 here).
@@ -17,6 +17,7 @@
 #include "hw_config.h"
 #include "sd_card.h"
 #include "dpi_bus.h"
+#include "board.h"
 #include "shell.h"
 #include "devio.h"
 #include "repo.h"
@@ -58,9 +59,9 @@ static bool sd_mount(void) {
 
 
 void sapi_reset_pulse(void) {
-    gpio_set_dir(DPI_PIN_RTL, GPIO_OUT);    // /RTL is open-drain: output 0 = pulled low
+    dpi_bus_rtl(true);
     sleep_ms(100);
-    gpio_set_dir(DPI_PIN_RTL, GPIO_IN);
+    dpi_bus_rtl(false);
 }
 
 // the longest time of each part of the main loop (console 'bus loop'): whatever runs long here delays the emulated
@@ -84,8 +85,9 @@ void loop_print(void) {
 int main(void) {
     stackmon_paint();               // first: the free stack gets a pattern ('dpi' in expert mode shows the depth)
     dpi_bus_init_passive();         // bus pins first: inputs, no pulls
+    bool bus = board_check();       // the board the firmware is for? If not, nothing below touches the bus (board.h)
     dpi_clock_init(DPI_SYS_KHZ_DEFAULT);   // 250 MHz: core 1 answers within one wait state (before the SD card)
-    dpi_bus_monitor_start();
+    if (bus) dpi_bus_monitor_start();   // without it SAPI never counts as running: no bus master, no /RTL
     stdio_init_all();
 
     bool sd = sd_mount();           // core 0 owns FatFs from now on
@@ -95,22 +97,28 @@ int main(void) {
         if (config_get("sd", "spi_mhz", v, sizeof(v))) sd_health_spi_mhz(strtof(v, NULL));
         sd_health_init();           // SD errors count from now on (sdhealth.h)
     }
+    if (!bus) {
+        config_problem("wrong board: this firmware is for the " DPI_BOARD_NAME ", the pins say otherwise (%06lX); "
+                       "the bus is left alone", (unsigned long)board_check_pins());
+    }
     systime_init();                 // the AON timer and the time zone of [time], before the Repository API
     netgame_config(dpi_config.relay_host, dpi_config.relay_port, dpi_config.relay_ws);
     net_set_default(dpi_config.tcp_ip, dpi_config.tcp_port);
     wifi_init();                    // CYW43 takes its PIO state machine before devio looks for a free PIO block
-    devio_init();
-    devio_set_cycle_hook(commands_cycle);
-    if (dpi_config.repo_enable) {
-        cards_bench();              // DPI.INI [bench]: the physical cards, before anything takes ports
-        devio_card("Repository");
-        repo_init(dpi_config.repo_port);    // Repository API, B0h/B1h by default
-        cards_port_check("Repository API");
+    if (bus) {
+        devio_init();
+        devio_set_cycle_hook(commands_cycle);
+        if (dpi_config.repo_enable) {
+            cards_bench();          // DPI.INI [bench]: the physical cards, before anything takes ports
+            devio_card("Repository");
+            repo_init(dpi_config.repo_port);    // Repository API, B0h/B1h by default
+            cards_port_check("Repository API");
+        }
+        cards_init();               // emulated cards configured in DPI.INI (DPP-1, IDE-1, PMD32-SD)
+        printer_init();             // the printer LST: on the JPR port, DPI.INI [printer]
+        warm_restore();             // after a restart of the DPI: the cards as SAPI left them (warm.h)
+        devio_start();              // core 1
     }
-    cards_init();                   // emulated cards configured in DPI.INI (DPP-1, IDE-1, PMD32-SD)
-    printer_init();                 // the printer LST: on the JPR port, DPI.INI [printer]
-    warm_restore();                 // after a restart of the DPI: the cards as SAPI left them (warm.h)
-    devio_start();                  // core 1
     commands_init(sd);              // the console: its commands, DPI.INI [console] color
     telnet_init();                  // the console over telnet, DPI.INI [console] telnet
     web_api_init();                 // the web page, DPI.INI [web]
@@ -124,7 +132,7 @@ int main(void) {
         t = loop_mark(0, t);
         wifi_poll();                // Wi-Fi state, retry after a failed connection
         vsys_poll();                // VSYS once a second (vsys.h)
-        warm_poll();                // the state of the cards, for the next start (warm.h)
+        if (bus) warm_poll();       // the state of the cards, for the next start (warm.h)
         ntp_poll();                 // NTP once Wi-Fi is up, then every hour
         t = loop_mark(1, t);
         netgame_poll();             // NET: ends a pending CREATE/JOIN, 10 s timeout
@@ -133,7 +141,7 @@ int main(void) {
         sd_health_service();        // SD card: a recovery after errors
         t = loop_mark(3, t);
         cards_poll();               // PMD32-SD protocol (timeouts in ms), IDE sectors, RAM disk
-        printer_poll();             // print jobs into /PRINT
+        if (bus) printer_poll();    // print jobs into /PRINT
         t = loop_mark(4, t);
         static bool was_running;
         bool running = dpi_bus_sapi_running();
@@ -142,7 +150,7 @@ int main(void) {
             cards_reset();          // /RES resets the 8255 of the cards
         }
         was_running = running;
-        if (devio_watchdog()) {
+        if (bus && devio_watchdog()) {
             printf("\n[devio] core 1 did not answer for 50 ms: the watchdog answered FFh\n");
         }
         if (repo_take_boot_request() && dpi_bus_sapi_running()) {

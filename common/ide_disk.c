@@ -7,6 +7,7 @@
 #include "pico/stdlib.h"
 #include "ff.h"
 #include "config.h"
+#include "board.h"
 #include "ide_disk.h"
 #include "sdhealth.h"
 #include "shell.h"
@@ -119,7 +120,7 @@ static void identify(void) {
     put_word(6, SPT);
     put_string(10, 10, "DPI1L0001");
     put_string(23, 4, "1.0");
-    put_string(27, 20, "DPI-1L IDE disk");
+    put_string(27, 20, DPI_BOARD_NAME " IDE disk");
     put_word(47, 0x8001);
     put_word(49, 0x0200);               // LBA supported
     put_word(53, 0x0001);

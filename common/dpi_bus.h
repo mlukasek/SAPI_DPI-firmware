@@ -65,6 +65,10 @@ void dpi_bus_monitor_start(void);
 void dpi_bus_set_res_listener(dpi_res_listener_t listener);
 bool dpi_bus_sapi_running(void);
 
+// /RTL (reset request to SAPI): true pulls it low, false releases it. Does nothing when the board check failed
+// (board.h). The DPI-1L pulls GP22 (open-drain). A pulse of 100 ms: sapi_reset_pulse() in main.c.
+void dpi_bus_rtl(bool low);
+
 // Print one line with all signals decoded, e.g.
 //   D=FF A=3C /IOR=1 /IOW=1 RDY=1 /INT0|/HOLD=1 /INTA|/HLDA=1 /RES=1 /RTL=1
 void dpi_bus_print(uint32_t pins);

@@ -8,6 +8,7 @@
 #include "tcpser.h"
 #include "shell.h"
 #include "config.h"
+#include "board.h"
 #include "telnet.h"
 
 static tcpser_t *srv;
@@ -98,7 +99,7 @@ void telnet_poll(void) {
         pw_n = 0;
         if (config_password_set()) {
             st = S_PASSWORD;
-            say("DPI-1L console\r\nPassword: ");
+            say(DPI_BOARD_NAME " console\r\nPassword: ");
         } else {
             st = S_IN;
         }

@@ -14,6 +14,7 @@
 #include "hw_config.h"
 #include "sd_card.h"
 #include "usb.h"
+#include "board.h"
 #include "config.h"
 #include "shell.h"
 
@@ -67,7 +68,7 @@ static char serial[PICO_UNIQUE_BOARD_ID_SIZE_BYTES * 2 + 1];
 
 static const char *const strings[STR_COUNT] = {
     [STR_MANUF] = "Raspberry Pi",
-    [STR_PRODUCT] = "DPI-1L",
+    [STR_PRODUCT] = DPI_BOARD_NAME,
     [STR_SERIAL] = serial,
     [STR_CDC] = "DPI console",
     [STR_RESET] = "Reset",
@@ -272,7 +273,7 @@ void usb_reconnect(void) {
 
 void tud_msc_inquiry_cb(uint8_t lun, uint8_t vendor_id[8], uint8_t product_id[16], uint8_t product_rev[4]) {
     (void)lun;
-    memcpy(vendor_id, "DPI-1L  ", 8);
+    memcpy(vendor_id, DPI_BOARD_NAME "        ", 8);   // padded with spaces to 8
     memcpy(product_id, "SD card         ", 16);
     memcpy(product_rev, "1.0 ", 4);
 }

@@ -1,4 +1,4 @@
-# DPI firmware for the DPI-1L card of the SAPI-1 (Raspberry Pi Pico 2 W)
+# DPI firmware for the DPI-1L and DPI-1 cards of the SAPI-1 (Raspberry Pi Pico 2 W)
 cmake_minimum_required(VERSION 3.13)
 
 set(CMAKE_C_STANDARD 11)
@@ -31,6 +31,18 @@ project(dpi C CXX ASM)
 set(DPI_VERSION 0.2)
 
 pico_sdk_init()
+
+# the card: DPI1L (default) or DPI1, e.g. cmake -S . -B build-dpi1 -G Ninja -DDPI_BOARD=DPI1 (docs/dpi1.md)
+set(DPI_BOARD DPI1L CACHE STRING "Card: DPI1L or DPI1")
+set_property(CACHE DPI_BOARD PROPERTY STRINGS DPI1L DPI1)
+if(DPI_BOARD STREQUAL "DPI1L")
+    add_compile_definitions(DPI_BOARD_DPI1L=1)
+elseif(DPI_BOARD STREQUAL "DPI1")
+    message(FATAL_ERROR "DPI_BOARD=DPI1: the bus of the DPI-1 is not written yet (docs/dpi1.md, steps 2-4)")
+else()
+    message(FATAL_ERROR "DPI_BOARD=${DPI_BOARD}: DPI1L or DPI1")
+endif()
+message(STATUS "DPI board: ${DPI_BOARD}")
 
 # modules of the DPI firmware
 add_subdirectory(${CMAKE_CURRENT_LIST_DIR}/../common common)
