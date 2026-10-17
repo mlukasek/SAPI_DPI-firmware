@@ -295,4 +295,9 @@ Další kroky:
   (`rom.py ecmon-ide`), popisky linek a ZRD/DPI v rámu na webu;
 - vzácné zavření spojení bez odpovědi (1 z 296): nejspíš souběh času v `web_poll`, opraveno 2026-10-17 (ověřit
   delším testem);
-- sledovat, jak rychle se DPI po startu připojí k Wi-Fi.
+- ~~sledovat, jak rychle se DPI po startu připojí k Wi-Fi~~ změřeno 2026-10-17 (bez USB, napájení ze sběrnice):
+  web odpovídá 6 s po restartu, vždy na první pokus (poznámka o „wrong password“ při prvním pokusu už neplatí).
+  Fáze: start DPI 1,2 s, připojení k routeru 2,9 s (hledání sítě na všech kanálech a WPA2), DHCP 1,9 s (router
+  nejspíš ověřuje, jestli adresa není obsazená). Log to píše po každém startu (`Wi-Fi: connected … (joining …,
+  DHCP …)`). Zrychlit by šlo zapamatováním kanálu a BSSID (asi −2 s) nebo pevnou IP adresou (asi −1,5 s); zatím
+  ne, 6 s stačí. Hlášky na pozadí na USB konzoli po startu (Wi-Fi, NTP) rozepsaný řádek nerozbijí: ověřeno.

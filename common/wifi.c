@@ -30,6 +30,7 @@ static void schedule(void) {
     retry = true;
 }
 
+static uint32_t join_ms, noip_ms;       // when the first connection began joining, and got its link
 static char host[24] = "dpi";          // DPI.INI [web] name
 static char name_[28];                  // the name in use: host, or host-2, host-3 ... when host is taken
 static char service[40];                // the instance name of the web page: "DPI-1L dpi"
@@ -152,9 +153,20 @@ void wifi_poll(void) {
     mdns_poll();                        // a name taken by another device: the next one
     int link = cyw43_tcpip_link_status(&cyw43_state, CYW43_ITF_STA);     // includes "got an IP address"
     if (link != last_link) {
+        uint32_t ms = to_ms_since_boot(get_absolute_time());
+        if (link == CYW43_LINK_JOIN && !join_ms) join_ms = ms;              // the phases of the first connection
+        if (link == CYW43_LINK_NOIP && !noip_ms) noip_ms = ms;
         last_link = link;
         if (link == CYW43_LINK_UP) {
             state = WIFI_CONNECTED;
+            static bool told;                   // once: how long the start took, on which try (2026-10-17: 6.1 s,
+            if (!told) {                        // joining 2.9 s with the scan and WPA2, DHCP 1.9 s, try 1)
+                told = true;
+                uint32_t ms = to_ms_since_boot(get_absolute_time());
+                config_log("Wi-Fi: connected %lu ms after the start (joining %lu ms, DHCP %lu ms), try %d", (unsigned long)ms,
+                           (unsigned long)(noip_ms && join_ms ? noip_ms - join_ms : 0),
+                           (unsigned long)(noip_ms ? ms - noip_ms : 0), tries + 1);
+            }
             tries = 0;
             mdns_start();
             cyw43_wifi_pm(&cyw43_state, CYW43_NONE_PM);   // again: joining sets the default power saving
