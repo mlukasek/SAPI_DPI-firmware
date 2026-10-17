@@ -81,9 +81,23 @@ Karty (pořadí):
 2. ~~**DSP-1**~~ **hotovo 2026-10-15** (`karty/dsp1.md`): `DOPCP`/`DOCPMP` oba směry po raw TCP, oba kanály.
 3. **RMD-1 / RMD-1Z** (40h–45h): RAM disk pro CP/M Peřiny, ELIS a J. Bíby (potřeba obraz takového systému).
 4. **RKD-1** (40h–4Ch): kazetový disk Tesla CP/M, malý užitek, koliduje s RMD-1 a DSP-1.
-5. **Tiskárna LST:** („CENTRONIX“ v ECMONu): tisk do souboru nebo na síť, nejdřív zjistit port.
+5. **Tiskárna LST:** („CENTRONIX“ v ECMONu): tisk do souboru nebo na síť. Port zjištěn 2026-10-17: ECMON
+   posílá znak `OUT 03h` (port P2 karty JPR), stav `IN 03h` (bit 7 = tiskárna chybí, bit 6 = busy), strobe
+   `OUT 02h` 1 a 3. Porty 01–03 obsluhuje fyzická JPR-1V, DPI jen odposlouchává: `bus log port 03` po ^P zachytil
+   `DIR B:` celé, CP/M nevisel (bez tiskárny ECMON znak zahodí). Další: zachytávání do `/PRINT/` a TCP 9100.
 
 Nejdou: FDC-1, MFC-1A (DMA). ROM-1 jde, ale nemá software.
+
+Nápady Martina 2026-10-17:
+- **RAM disk v HEXu přes web a konzoli:** stažení a nahrání obsahu RAM disku (emulovaného i fyzické ZRD-1V přes BM)
+  jako Intel HEX s Extended Address záznamy po 64 KB, jako vzorové `.HEX` obrazy RAM disků, které máme.
+- **MIKOS a MIKOS/D** potřebují původní JPR-1 (8080, porty v paměti, klávesnice na kartě), případně JPR-1X nebo
+  JPR-1S; na JPR-1A/1Z/1ZI/1V (karty pro CP/M) nejdou. SAPIemu (jen čteno) má MIKOS ve všech sestavách s JPR-1
+  a REM-1 (`machines/zps/ZPS-2_MIKOS*.sapi`, ROM `roms/mikos/`). Test RPD-1 s MIKOS/D a kazety MIKOS na DSM-1 tedy až
+  s takovou deskou v rámu.
+- **Joystick z gamepadu přes Bluetooth** (Xbox): Pico 2 W umí Bluetooth (CYW43, BTstack, HID host) vedle Wi-Fi.
+  Emulovat registr JOY karty MPH-1V (+4) nebo vstup joysticku JPR-1S. Cena: RAM a čas jádra 0, sdílené rádio
+  s Wi-Fi. Nejdřív zkusit, kolik to stojí.
 
 Dotáhnout:
 - **emulace na skutečných adresách** po přestavbě rámu: ~~DSM-1 na 10h~~ **hotovo 2026-10-15** (konzole ECMONu na
