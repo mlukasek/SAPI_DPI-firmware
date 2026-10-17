@@ -177,7 +177,8 @@ table.files tr:hover td { background: var(--panel2); }
 .pnl svg { display: block; flex: none; }
 .pnl .tagged { position: relative; }
 .pnl .tagged span { position: absolute; bottom: calc(100% + 2px); left: 50%; transform: translateX(-50%); white-space: nowrap;
-                    font: 600 8.5px/1 var(--mono); color: #2a2f35; }
+                    font: 600 8.5px/1.1 var(--mono); color: #2a2f35; text-align: center; }
+.pnl .tagged.below span { bottom: auto; top: calc(100% + 2px); }
 .pnl .ledl { display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .pnl .badge { writing-mode: vertical-rl; transform: rotate(180deg); background: #3d434a; color: #f2f4f6; border-radius: 3px;
               font: 600 10px/1 var(--mono); padding: 7px 3px; white-space: nowrap; }
@@ -643,29 +644,32 @@ const PART = {
   },
   frb30: () => PART.hdr(62, 15),
   jack: () => SV('<svg width="20" height="20" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8.3" fill="#c9cdd2" stroke="#2b2f34" stroke-width="2.6"/><circle cx="10" cy="10" r="3.4" fill="#15181b"/></svg>'),
-  sd: () => SV('<svg width="30" height="9" viewBox="0 0 30 9"><rect x="1" y="1" width="28" height="7" rx="1.5" fill="#9ca1a8" stroke="#5b6168"/><rect x="3" y="3" width="24" height="3" fill="#15181b"/></svg>'),
+  sd: () => SV('<svg width="9" height="30" viewBox="0 0 9 30"><rect x="1" y="1" width="7" height="28" rx="1.5" fill="#9ca1a8" stroke="#5b6168"/><rect x="3" y="3" width="3" height="24" fill="#15181b"/></svg>'),   // the slot stands upright
   btn: () => SV('<svg width="14" height="14" viewBox="0 0 14 14"><rect x="1" y="1" width="12" height="12" rx="2" fill="#2b2f34"/><circle cx="7" cy="7" r="3.4" fill="#6a6d73"/></svg>'),
 };
 function panelFace(type, badge, port, emu) {
   const l = (...t) => h('div', { class: 'pl' }, t.map((x, i) => [i ? h('br') : null, x])), B = h('div', { class: 'badge' }, badge), P = PART;
   // a connector with its line above it (port and speed): placed over it, so the connectors stay as high as on the others
-  const tag = (txt, el) => txt ? h('div', { class: 'tagged' }, h('span', {}, txt), el) : el;
-  const line = l => l && l[0] ? '#' + hex2(l[0]) + 'h ' + l[1] : '';
+  // above the upper connector, below the lower one; the port and the speed on two lines (115200 does not fit beside)
+  const tag = (txt, el, below) => txt ? h('div', { class: 'tagged' + (below ? ' below' : '') },
+    h('span', {}, [].concat(txt).map((x, i) => [i ? h('br') : null, x])), el) : el;
+  const line = l => l && l[0] ? ['#' + hex2(l[0]) + 'h', String(l[1])] : '';
   const dsm = emu && S.dsm ? S.dsm.lines : [], dsp = emu && S.dsp ? S.dsp : [];
   switch (type) {
     case 'JPR': return [l('K3'), P.hdr(84), h('div', { class: 'pr' }, P.led('#e5484d'), B), P.hdr(84), l('K2')];
     case 'DSM': return /V$/i.test(badge)                          // DSM-1V has D-sub connectors, DSM-1 two FRB30
       ? [l('#' + hex2(port), 'K3', '"A"'), P.dsub(56), B, P.dsub(56), l('K2', '"B"')]
-      : [tag(line(dsm[0]), P.frb30()), B, tag(emu && S.dsm && S.dsm.tape ? 'KAZ' : line(dsm[1]), P.frb30())];
+      : [tag(line(dsm[0]), P.frb30()), B, tag(emu && S.dsm && S.dsm.tape ? 'KAZ' : line(dsm[1]), P.frb30(), true)];
     case 'AND': case 'CGA': return [l('K2'), P.dsub(52), l('VGA'), B];
     case 'MPH': return [l('K4', 'OVL'), P.dsub(44), l('K3'), P.jack(), l('ZVUK'), P.dsub(44), l('K2', 'MYŠ'), B];
     case 'IDE': return [l('HDD'), P.idc(78), h('div', { class: 'pr' }, P.led('#e5484d'), B), P.dsub(66), l('PMD32')];
-    case 'DSP': return [tag(line(dsp[0]), P.frb30()), B, tag(line(dsp[1]), P.frb30())];    // X2, X3
+    case 'DSP': return [tag(line(dsp[0]), P.frb30()), B, tag(line(dsp[1]), P.frb30(), true)];    // X2, X3
     case 'RPD': case 'DPP': return [P.frb30(), B, P.frb30()];   // two FRB30 each
     case 'ZRD': return [B, h('div', { class: 'ledl' }, l('ZAM'), P.led('#e5484d')), h('div', { class: 'ledl' }, l('DSK'), P.led('#3fb950', true))];
     case 'RTC': return /^RTC-1/i.test(badge)                     // RTC-1: one FRB30, as high as the upper one of the others
       ? [P.frb30(), B, h('div', { style: 'width:16px;height:62px' })] : [B, P.led('#3fb950', true)];
-    case 'DPI': return [P.sd(), l('SD'), P.btn(), B, l('Wi-Fi'), P.led('#3fb950', S.wifi.state === 'connected')];
+    case 'DPI': return [h('div', { class: 'ledl' }, l('SD'), P.sd()), P.btn(), B,
+      h('div', { class: 'ledl' }, l('Wi-Fi'), P.led('#3fb950', S.wifi.state === 'connected'))];
     default: return [B];
   }
 }
