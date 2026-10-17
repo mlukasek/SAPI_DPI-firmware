@@ -104,11 +104,23 @@ Na desce nezávisí: Repository API, FatFs, síť, web, USB, konzole, konfigurac
 Deska se volí **při překladu** (`DPI_BOARD=DPI1L|DPI1`, viz [plan.md](plan.md)) a firmware ji při startu
 zkontroluje (bod 8). Každý krok samostatně, chování DPI-1L se nesmí změnit.
 
-1. **Abstrakce desky.**
-   - Volba v CMake, `common/board.h` (jméno, bit REVD), `dpi_bus_dpi1l.c` a `dpi_bus_dpi1.c`.
-   - Místo surového 32bitového snímku pinů dekódovaný cyklus `{adresa 16 b, data, příznaky rd/wr/io/mem/m1}` pro
-     sniffer, devio, zrd, commands a tiskárnu.
-   - API pro /RTL, HOLD/HLDA, INT0, LED a tlačítko. Kontrola desky při startu.
+1. **Abstrakce desky.** Hotovo 2026-10-17 (commity `6e21f8c`, `f11e436`), **na DPI-1L zatím neověřeno** (DPI bylo vypnuté).
+   - `cmake -DDPI_BOARD=DPI1L|DPI1` (výchozí DPI1L, DPI1 zatím skončí hláškou), `common/board.h`: `DPI_BOARD_NAME`
+     a `DPI_BOARD_REVD` místo „DPI-1L“ v textech (konzole, USB, mDNS, telnet, REV/REVD/INFO, IDE, web přes
+     `"board"` v `/api/v1/status`).
+   - Kontrola desky `board_check()` (bod 8): vnitřní pull proti odporům DPI-1 na GP8–11, GP22 a GP18–21. Na cizí
+     desce `main.c` nespustí devio, karty, monitor /RES ani `warm` a `dpi_bus_rtl()` nic neudělá. Problém ukáže
+     `config`, `status`, `dpi` (v režimu expert i přečtené piny) a web.
+   - /RTL jen přes `dpi_bus_rtl()` (`main.c`, `rtc1.c`).
+   - Místo struktury „dekódovaný cyklus“ zůstalo 32bitové **slovo cyklu** a inline funkce `dpi_cycle_port`,
+     `dpi_cycle_data`, `dpi_cycle_is_read` a `dpi_cycle_is_write` (`dpi_bus.h`). Jádro 1 tím nic neplatí: strojový
+     kód `devio_core1_loop`, `commands_cycle` a `zrd_track_pins` je stejný jako předtím. PIO DPI-1 si slovo poskládá
+     samo (adresu A8–A15 a příznaky /MR, /MW, /M1 přidá do volných bitů).
+   - Na piny DPI-1L sahá už jen nastavení PIO v `devio.c` (`devio_init`, `read_word`, `bm_bus_taken`) a `bm.c`.
+     To se pro DPI-1 píše znovu v krocích 3 a 4.
+   - Zbývá: API pro HOLD/HLDA, INT0, LED a tlačítko (až s krokem 2, na DPI-1L pro ně zatím nic není).
+   - **Ověřit na DPI-1L:** `dpi` (board check OK), `status`, web (jméno, dlaždice), `rtl`, CP/M a karty jako dřív.
+     Pro bod 8 změřit, co čtou piny při zapnutém i vypnutém SAPI a mimo rám (`dpi` po `expert`).
 2. **Oživení DPI-1** (po vzoru fáze 1 DPI-1L): nulování U9, padtest, LED přes latch, čtení U6 (BTN, CFG, /RES),
    pasivní sniffer. Měřit na lištách J3–J8.
 3. **PIO pro DPI-1.** Jeden automat vlastní PB.
