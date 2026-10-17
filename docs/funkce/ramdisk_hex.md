@@ -59,7 +59,10 @@ systému je nejjistější reset SAPI.
 
 Přenos jde přes soubor na SD kartě. DPI kartu čte a zapisuje jako bus master po 4 KB, mezi tím běží Z80
 ([zrd_bm.md](zrd_bm.md)).
-- **Download HEX** spustí `ramdisk save ZRMD/ZRD-RRRRMMDD-HHMM.HEX`, počká na konec úlohy a soubor stáhne.
+- Karta se jmenuje podle `[bench]` na jejím portu (ZRD-1V nebo ZRMD-1), na webu i v konzoli a logu.
+- **Save**, **Load**, **Verify** pracují se souborem v `/ZRMD` na SD kartě (jako `ramdisk save|load|verify`).
+- **Download HEX** spustí `ramdisk save ZRMD/<karta>-RRRRMMDD-HHMM.HEX` (`ZRD-…` nebo `ZRMD-…`), počká na konec
+  úlohy a soubor stáhne.
 - **Upload** nahraje soubor do `/ZRMD` a spustí `ramdisk load`, které každé 4 KB přečte zpět a porovná.
 - V konzoli totéž: `ramdisk save|load|verify`, a navíc rozsah adres.
 

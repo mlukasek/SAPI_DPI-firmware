@@ -13,6 +13,7 @@
 #include "config.h"
 #include "zrdhw.h"
 #include "shell.h"
+#include "devio.h"
 
 #define CHUNK 4096u                     // one bus master session (about 4.6 ms)
 #define IDLE_MS 200u                    // the Z80 has not touched the RAM disk for this long
@@ -72,6 +73,12 @@ static bool is_hex(const char *name) {
 
 // ---- jobs ----
 
+// the real card as [bench] names it on its port (ZRD-1V or ZRMD-1, 2026-10-17), else ZRD-1V
+static const char *card_name(void) {
+    const char *n = devio_bench_name(zrd_base());
+    return n && !strncasecmp(n, "ZR", 2) && !strchr(n, '+') ? n : "ZRD-1V";
+}
+
 static void finish(const char *err) {
     uint32_t ms = (time_us_32() - job.t0) / 1000u;
     if (job.kind != J_NONE) f_close(&job.f);
@@ -89,7 +96,7 @@ static void finish(const char *err) {
                  (unsigned long)job.crc, job.kind == J_LOAD ? ", every 4 KB read back (reset SAPI if CP/M had another image)" : "");
     }
     last_bad = err || job.diffs;
-    config_log("ZRD-1V: %s", last);     // the console, and /DPI/LOG.TXT; 'ramdisk' shows it again
+    config_log("%s: %s", card_name(), last);    // the console, and /DPI/LOG.TXT; 'ramdisk' shows it again
     job.kind = J_NONE;
 }
 
@@ -391,7 +398,7 @@ bool zrdhw_busy(void) {
 
 void zrdhw_print(void) {
     zrd_shadow_t s = zrd_shadow();
-    sh_head("ZRD-1V", "%02Xh-%02Xh, the real card (bus master, JP1/JP2 in BM)", zrd_base(), zrd_base() + 3);
+    sh_head(card_name(), "%02Xh-%02Xh, the real card (bus master, JP1/JP2 in BM)", zrd_base(), zrd_base() + 3);
     if (job.kind != J_NONE) {
         char of[24] = "";
         if (job.end) snprintf(of, sizeof(of), " of %lu", (unsigned long)(job.end - job.start));

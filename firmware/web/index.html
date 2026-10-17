@@ -860,10 +860,10 @@ function pageMedia(root) {
       const stop = jl && jl.v !== 'none' && !/on the web/.test(jl.v)
         ? h('button', { class: 'btn sm danger', onclick: () => cmd('ramdisk stop').then(draw) }, 'Stop the job') : null;
       rd.append(blockCard(b, { chip: real ? 'phys' : 'emu', after: h('div', { class: 'row', style: 'margin-top:12px' }, real ? [
-        h('button', { class: 'btn sm', onclick: async () => { const n = await ask('Back up the real RAM disk', '.bin is raw, .hex is Intel HEX; empty: /ZRMD/ZRDnnn.BIN. The job runs in the background.', '', 'Save'); if (n !== null) cmd(('ramdisk save ' + n).trim()); } }, 'Back up'),
-        h('button', { class: 'btn sm', onclick: async () => { const r = await pickFile('Load into the real RAM disk', '/ZRMD', /\.(bin|hex)$/i, false); if (r) cmd('ramdisk load ZRMD/' + r.name); } }, 'Load'),
-        h('button', { class: 'btn sm', onclick: async () => { const r = await pickFile('Compare with a file', '/ZRMD', /\.(bin|hex)$/i, false); if (r) cmd('ramdisk verify ZRMD/' + r.name); } }, 'Verify'),
-        h('button', { class: 'btn sm', onclick: () => realDownload() }, 'Download HEX'),
+        h('button', { class: 'btn sm', onclick: async () => { const n = await ask('Save the ' + b.name + ' to the SD card', '.bin is raw, .hex is Intel HEX; empty: /ZRMD/ZRDnnn.BIN. The job runs in the background.', '', 'Save'); if (n !== null) cmd(('ramdisk save ' + n).trim()); } }, 'Save'),
+        h('button', { class: 'btn sm', onclick: async () => { const r = await pickFile('Load a file from the SD card into the ' + b.name, '/ZRMD', /\.(bin|hex)$/i, false); if (r) cmd('ramdisk load ZRMD/' + r.name); } }, 'Load'),
+        h('button', { class: 'btn sm', onclick: async () => { const r = await pickFile('Compare the ' + b.name + ' with a file', '/ZRMD', /\.(bin|hex)$/i, false); if (r) cmd('ramdisk verify ZRMD/' + r.name); } }, 'Verify'),
+        h('button', { class: 'btn sm', onclick: () => realDownload(b.name) }, 'Download HEX'),
         h('button', { class: 'btn sm', onclick: () => ramUpload(true) }, 'Upload'),
         stop]
         : [h('button', { class: 'btn sm', onclick: () => download(null, 'RAMDISK.HEX', 0, '/api/v1/ramdisk') }, 'Download HEX'),
@@ -895,12 +895,12 @@ function pageMedia(root) {
     if (await upload(file, '/ZRMD/' + name, true)) { await cmd('ramdisk load ZRMD/' + name); draw(); }
   }
 
-  // the real card: back up to /ZRMD as HEX (a job of the DPI), then download the file
-  async function realDownload() {
+  // the real card (ZRD-1V or ZRMD-1): save to /ZRMD as HEX (a job of the DPI), then download the file
+  async function realDownload(card) {
     const d = new Date(), p = n => String(n).padStart(2, '0');
-    const name = 'ZRD-' + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes()) + '.HEX';
+    const name = card.split('-')[0] + '-' + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes()) + '.HEX';
     let stop = false;
-    const xb = xferBox('ZRD-1V → ' + name, () => { stop = true; cmd('ramdisk stop'); });
+    const xb = xferBox(card + ' → ' + name, () => { stop = true; cmd('ramdisk stop'); });
     xb.info.textContent = 'the DPI reads the card as bus master';
     await cmd('ramdisk save ZRMD/' + name);
     let ok = false;

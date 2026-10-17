@@ -37,6 +37,7 @@ void devio_unmap(uint8_t first, uint8_t last);
 // devio_map refuses such ports and devio_card_done then gives back every port of that card (it stays off the
 // bus). A write to a port that someone else also takes is only reported: both latch the byte.
 void devio_bench(uint8_t first, uint8_t last, bool read, const char *name);   // a physical card (read: it answers)
+const char *devio_bench_name(uint8_t port);     // the physical card on that port, NULL = none ("A + B" for two)
 void devio_card(const char *name);      // the ports mapped from now on belong to this card
 int devio_card_done(void);              // its errors (> 0: none of its ports is mapped any more)
 int devio_messages(void);               // messages of that card: errors and warnings

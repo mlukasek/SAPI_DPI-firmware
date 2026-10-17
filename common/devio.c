@@ -31,6 +31,10 @@ static devio_write_fn write_fn[256];
 static devio_cycle_fn cycle_hook;
 static const char *owner_r[256], *owner_w[256];        // emulated card of a port (reads, writes)
 static const char *bench_name[256];                    // physical card in the rack
+
+const char *devio_bench_name(uint8_t port) {
+    return bench_name[port];
+}
 static bool bench_read[256];                           // ... that answers reads there
 static const char *current = "DPI";
 static int card_errors, n_msg;
