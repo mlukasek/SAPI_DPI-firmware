@@ -45,11 +45,25 @@ static volatile uint32_t n_reads, n_writes, n_wait_writes, n_recoveries, n_loops
 
 #if defined(DPI_BOARD_DPI1)
 // The DPI-1 has no PIO for the ports yet (docs/dpi1.md, step 3): the port map, the bench and the cards work as
-// tables, nothing answers on the bus and core 1 is not started.
+// tables and nothing answers on the bus. Core 1 only takes the cycles from the sniffer and passes the I/O ones to
+// the hook (statistics, bus log, printer, ZRD tracker); no posted writes to the emulated cards yet.
 void devio_init(void) {
+    sniffer_init();
+}
+
+static void __not_in_flash_func(devio_core1_loop)(void) {
+    while (true) {
+        n_loops++;
+        uint32_t w;
+        if (sniffer_poll_raw(&w) && dpi_cycle_is_io(w)) {
+            devio_cycle_fn hook = cycle_hook;
+            if (hook) hook(w);
+        }
+    }
 }
 
 void devio_start(void) {
+    multicore_launch_core1_with_stack(devio_core1_loop, STACKMON_CORE1_BOTTOM, STACKMON_CORE1_SIZE);
 }
 
 bool devio_watchdog(void) {

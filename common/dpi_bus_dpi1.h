@@ -76,12 +76,16 @@ void dpi1_latch_write(uint8_t value);
 uint8_t dpi1_latch(void);
 
 // --- one bus cycle in a 32-bit word (the "cycle word") ---
-// The DPI-1 PIO will put it together (step 3 in docs/dpi1.md, a proposal until then):
-//   bits 0-7 D0-D7, 8-15 A0-A7, 16-23 A8-A15, 24 /MR, 25 /MW, 26 /IOR, 27 /IOW, 28 /M1 (0 = active)
-#define DPI1_CYC_A0     8u
-#define DPI1_CYC_IOR    26u
-#define DPI1_CYC_IOW    27u
-static inline uint8_t dpi_cycle_port(uint32_t w) { return (uint8_t)(w >> DPI1_CYC_A0); }
-static inline uint8_t dpi_cycle_data(uint32_t w) { return (uint8_t)w; }
-static inline bool dpi_cycle_is_read(uint32_t w) { return !((w >> DPI1_CYC_IOR) & 1u); }    // /IOR low: IN
-static inline bool dpi_cycle_is_write(uint32_t w) { return !((w >> DPI1_CYC_IOW) & 1u); }   // /IOW low: OUT
+// Put together by sniffer_dpi1.c from the two words of sniff1.pio:
+//   bits 0-4 /MR /MW /IOR /IOW /M1 (0 = active), 8-15 A0-A7, 16-23 A8-A15, 24-31 D0-D7
+#define DPI1_CYC_MR     0x01u
+#define DPI1_CYC_MW     0x02u
+#define DPI1_CYC_IOR    0x04u
+#define DPI1_CYC_IOW    0x08u
+#define DPI1_CYC_M1     0x10u
+static inline uint8_t dpi_cycle_port(uint32_t w) { return (uint8_t)(w >> 8); }
+static inline uint16_t dpi_cycle_addr(uint32_t w) { return (uint16_t)(w >> 8); }
+static inline uint8_t dpi_cycle_data(uint32_t w) { return (uint8_t)(w >> 24); }
+static inline bool dpi_cycle_is_read(uint32_t w) { return !(w & DPI1_CYC_IOR); }        // /IOR low: IN
+static inline bool dpi_cycle_is_write(uint32_t w) { return !(w & DPI1_CYC_IOW); }       // /IOW low: OUT
+static inline bool dpi_cycle_is_io(uint32_t w) { return (w & (DPI1_CYC_IOR | DPI1_CYC_IOW)) != (DPI1_CYC_IOR | DPI1_CYC_IOW); }

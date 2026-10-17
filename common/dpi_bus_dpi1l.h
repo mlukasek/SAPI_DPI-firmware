@@ -42,3 +42,4 @@ static inline uint8_t dpi_cycle_port(uint32_t w) { return (uint8_t)(w >> DPI_PIN
 static inline uint8_t dpi_cycle_data(uint32_t w) { return (uint8_t)(w >> DPI_PIN_D0); }
 static inline bool dpi_cycle_is_read(uint32_t w) { return !((w >> DPI_PIN_IOR) & 1u); }     // /IOR low: IN
 static inline bool dpi_cycle_is_write(uint32_t w) { return !((w >> DPI_PIN_IOW) & 1u); }    // /IOW low: OUT
+static inline bool dpi_cycle_is_io(uint32_t w) { (void)w; return true; }                    // I/O cycles only

@@ -1040,3 +1040,25 @@ Analogově 1,5625 MS/s (640 ns), okna po 2 s, export binárně (skripty ve scrat
   4,87 V (jen z USB 4,65 V).
 - **Krok 2 je hotový, kromě pasivního snifferu.** Neověřené zůstává: /HLDA = 0 (bez /HOLD), MAP1/MAP2 zápisem
   z U11, /INT0, /INT1, /HOLD (přijdou s kroky 3 a 4) a zachycení krátkého pulzu /RES (monitor čte U6 jen 1× za ms).
+
+## 2026-10-18 noc: sniffer DPI-1 (`common/sniff1.pio`, `sniffer_dpi1.c`)
+
+- Jeden automat PIO, cykly v pořadí, dvě slova na cyklus (adresa s příznaky ze začátku cyklu, poslední snímek dat).
+  Režim „jen I/O“ (výchozí) nebo „vše“ přepisem dvou instrukcí. ARM si PB půjčuje (`sniffer_pb_take`) pro U6 a U9.
+- **První verze: brána otevřená 16 ns před čtením PB byla málo.** `bus stats` ukazoval jen liché porty (01, 03, 05,
+  21 … A1), trace měl v adresách špatné bity (F2AD jako 12AD, 32B0, 56B8; E437 jako 0437), M1 a MR prohozené
+  (/M1 se bral z posledního snímku a zvedá se spolu s /MREQ). Data byla správně.
+- **Oprava:** side-set jen ~OE_AL, ~OE_AH, ~OE_D (3 bity, DIR_D drží SIO v 1), tedy 2 bity zpoždění: brána otevřená
+  **48 ns**; /MR /MW /IOR /IOW /M1 ze snímku, který cyklus našel.
+- **Ověřeno (CP/M a ECMON ze ZRMD-1, DPI-1L v rámu není):**
+  - trace 256 cyklů souvislý: `LD BC,(E436)`, `LD A,B`, `OR C`, `JR Z,+7` (skok F2B0 → F2B8), `CALL E433` uloží
+    F2E8 (MW D934 F2, D933 E8) a `RET` ji přečte zpět, `LD A,(F78F)` 06 → `INC A` → MW F78F 07, `IN A,(01h)`;
+    instrukce s prefixem ED mají dva M1;
+  - **62 bajtů kódu z F268–F305 se shoduje s `ECMON_2k_Martin.bin`** (ECMON běží z kopie ROM v RAM od EFEAh,
+    jinak jen proměnná F78F);
+  - `bus cycles all`: asi 451 000 M1, 555 000 čtení, 64 500 zápisů paměti, 12 900 IN za s (ECMON v menu),
+    **0 ztracených** (jádro 1 stíhá ~1,1 milionu cyklů/s), asi 130 rozbitých za s (0,01 %; nejspíš cykly, do
+    kterých padne půjčka PB pro čtení U6 1× za ms);
+  - po resetu `bus stats`: zkoušení PMD32-SD (2C–2Fh), HDD (58–5Bh), zavádění ze ZRMD-1 (60–63h).
+- **Fetch po resetu na 0000h na sběrnici není** (trace na 0000h se nespustil ani dvakrát, reset přitom proběhl).
+  Nejspíš JPR-1V čte ROM lokálně bez /MR na sběrnici. Ověřit ve schématu JPR-1V.

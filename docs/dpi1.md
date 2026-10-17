@@ -130,6 +130,12 @@ zkontroluje (bod 8). Každý krok samostatně, chování DPI-1L se nesmí změni
    - mimo SAPI: U6 budí PB (test s nabitím PB na 00 a FF), ~BTN, CFG1, CFG2;
    - v SAPI: „SAPI running“, U6 (/RES, /HLDA, /AEN, MAP1, MAP2), stroby živé, LED D3 přes U9, **reset přes /RTL**;
    - padtest je zatím jen pro DPI-1L.
+   - **Sniffer** (2026-10-18, `common/sniff1.pio`, `sniffer_dpi1.c`): jeden automat, cykly v pořadí, brány
+     ~OE_AL/AH/D side-setem (48 ns před čtením, 16 ns bylo málo), DIR_D trvale 1. Slovo cyklu: bity 0–4
+     /MR /MW /IOR /IOW /M1 ze začátku cyklu, 8–23 A0–A15, 24–31 D0–D7. Jádro 1 posílá I/O cykly do hooku
+     (`bus stats`, `bus log`, tiskárna, ZRD). `bus cycles [all]`, `bus trace <addr|any> [n]`. Ověřeno proti kódu
+     ECMON v RAM (`mereni.md`). ARM si PB půjčuje mezi cykly (`sniffer_pb_take`): asi 0,01 % cyklů se pak rozbije,
+     v kroku 3 to převezme PIO.
 3. **PIO pro DPI-1.** Jeden automat vlastní PB.
    - Klid: hlídá stroby GP12–15, čte U6, zapisuje latche z fronty.
    - Cyklus: ~OE_AL → A0–7 → tabulka DMA (stejně jako devio) → WAIT přes `set` na GP18 → data přes U3 → adresa a data

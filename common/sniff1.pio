@@ -1,0 +1,83 @@
+; DPI-1 bus sniffer (docs/dpi1.md, step 2): ONE state machine, every cycle in its true order, like io_cycle.pio
+; on the DPI-1L. The DPI-1 sees the bus only through the 74LVC245 buffers on the shared bus PB0-7, so the program
+; opens them one after another with side-set.
+;
+; IN pins: base GP0, IN_COUNT 17 = PB0-7, the gates GP8-11, the strobes GP12-15 (/MR /MW /IOR /IOW), /M1 GP16.
+; Side-set (3 bits, on every instruction): GP8 ~OE_AL, GP9 ~OE_AH, GP10 ~OE_D; 1 = gate closed. DIR_D (GP11) is not
+; in the side-set, it stays 1 (U3 from the bus to the Pico, the SIO holds it). 3 side-set bits leave 2 delay bits.
+; Only this state machine opens the gates, so never two buffers drive PB at once.
+;
+; Two words per cycle into the RX FIFO, put together by the ARM (sniffer_dpi1.c):
+;   1. A15-A8 << 24 | A7-A0 << 16 | flags << 11: /MR /MW /IOR /IOW /M1 from the snapshot that found the cycle
+;      (/M1 rises together with /MREQ, so it must be taken at the start); bits 0-10 zero
+;   2. the last snapshot of GP0-16 taken while a strobe was low: D0-D7, the gates (~OE_D = 0, DIR_D = 1, so bits 0-10
+;      are never all zero), the strobes, /M1
+;
+; The idle loop watches /IOR and /IOW only ("out null, 14 / out x, 2", I/O mode) or all four strobes ("out null, 12
+; / out x, 4", all cycles); the ARM patches these two instructions (sniffer_mode_all). The end of a cycle is always
+; tested on all four strobes.
+;
+; As in io_cycle.pio, every snapshot is read ONCE into Y and both the test and the copy into ISR use that Y.
+; The test works on the inverted copy: x = 0 means every strobe is high.
+;
+; Timing at 250 MHz (4 ns per instruction cycle): a gate is open for 12 cycles (48 ns) before PB is read. 16 ns were
+; too short (2026-10-18: wrong bits in the address, docs/mereni.md): the 74LVC245 needs up to ~8 ns, the pads and
+; the load on PB (4 buffers, 3 HCT latches, J3) more. From the falling strobe to the data loop: about 180 ns.
+; Data loop: 7 instructions, the last snapshot is at most 28 ns older than the end of the strobe.
+
+.pio_version 1
+.program sniff1
+.side_set 3
+
+.wrap_target
+idle:
+    mov y, pins             side 0b111
+    mov osr, ~y             side 0b111
+public mode_skip:
+    out null, 14            side 0b111      ; I/O mode (all cycles: out null, 12)
+public mode_bits:
+    out x, 2                side 0b111      ; x = inverted /IOW:/IOR (all cycles: out x, 4)
+    jmp !x, idle            side 0b111
+public cycle:
+    nop                     side 0b101 [3]  ; ~OE_AH low: U2 puts A8-A15 onto PB
+    nop                     side 0b101 [3]
+    nop                     side 0b101 [3]
+    in pins, 8              side 0b111 [3]  ; read, close, a gap before the next gate
+    nop                     side 0b110 [3]  ; ~OE_AL low: U1, A0-A7
+    nop                     side 0b110 [3]
+    nop                     side 0b110 [3]
+    in pins, 8              side 0b111      ; ISR shifts left: A15-A0 now
+    mov osr, y              side 0b111      ; the snapshot that found the cycle
+    out null, 12            side 0b111
+    in osr, 5               side 0b111      ; its /MR /MW /IOR /IOW /M1
+    in null, 11             side 0b111
+    push noblock            side 0b111
+    nop                     side 0b011 [3]  ; ~OE_D low: U3, D0-D7
+    nop                     side 0b011 [3]
+    mov isr, pins           side 0b011 [3]  ; a first snapshot, in case the strobe ends at once
+check:
+    mov y, pins             side 0b011
+    mov osr, ~y             side 0b011
+    out null, 12            side 0b011
+    out x, 4                side 0b011      ; inverted /IOW /IOR /MW /MR
+    jmp !x, done            side 0b011      ; all high: the cycle is over, ISR holds the last snapshot from inside
+    mov isr, y              side 0b011
+    jmp check               side 0b011
+done:
+    push noblock            side 0b111      ; gates closed
+.wrap
+
+
+% c-sdk {
+static inline void sniff1_program_init(PIO pio, uint sm, uint offset) {
+    pio_sm_config c = sniff1_program_get_default_config(offset);
+    sm_config_set_in_pins(&c, 0);                    // GP0 = PB0
+    sm_config_set_in_pin_count(&c, 17);              // GP0-16; 'mov y, pins' sees nothing above /M1
+    sm_config_set_sideset_pin_base(&c, 8);           // GP8-10: the gates
+    sm_config_set_in_shift(&c, false, false, 32);    // ISR shifts left, no autopush
+    sm_config_set_out_shift(&c, true, false, 32);    // OSR shifts right: 'out null, n' drops the low n bits
+    sm_config_set_fifo_join(&c, PIO_FIFO_JOIN_RX);   // RX FIFO 8 words (4 cycles)
+    sm_config_set_clkdiv(&c, 1.0f);
+    pio_sm_init(pio, sm, offset, &c);
+}
+%}

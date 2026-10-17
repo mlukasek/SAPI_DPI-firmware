@@ -5,26 +5,30 @@
 
 add_library(dpi_common INTERFACE)
 
-# the bus layer of the board (firmware/CMakeLists.txt: DPI_BOARD)
+# the bus layer and the sniffer of the board (firmware/CMakeLists.txt: DPI_BOARD)
 if(DPI_BOARD STREQUAL "DPI1")
     set(DPI_BUS_C ${CMAKE_CURRENT_LIST_DIR}/dpi_bus_dpi1.c)
+    set(DPI_SNIFFER_C ${CMAKE_CURRENT_LIST_DIR}/sniffer_dpi1.c)
+    set(DPI_SNIFFER_PIO ${CMAKE_CURRENT_LIST_DIR}/sniff1.pio)
 else()
     set(DPI_BUS_C ${CMAKE_CURRENT_LIST_DIR}/dpi_bus_dpi1l.c)
+    set(DPI_SNIFFER_C ${CMAKE_CURRENT_LIST_DIR}/sniffer.c)
+    set(DPI_SNIFFER_PIO ${CMAKE_CURRENT_LIST_DIR}/io_cycle.pio)
 endif()
 
 target_sources(dpi_common INTERFACE
     ${CMAKE_CURRENT_LIST_DIR}/board.c         # the board check at the start (DPI-1L or DPI-1)
     ${CMAKE_CURRENT_LIST_DIR}/dpi_clock.c     # system clock 250 MHz
     ${DPI_BUS_C}                              # bus pins of the board: map, passive init, /RES monitor, print
-    ${CMAKE_CURRENT_LIST_DIR}/sniffer.c       # PIO capture of every /IOR and /IOW cycle
+    ${DPI_SNIFFER_C}                          # PIO capture of the bus cycles in their order
     ${CMAKE_CURRENT_LIST_DIR}/shell.c         # console: command table, help, line editing
     ${CMAKE_CURRENT_LIST_DIR}/bm.c            # bus master I/O cycles
     ${CMAKE_CURRENT_LIST_DIR}/zrd.c           # ZRD-1V / ZRMD-1: tracking the Z80, reading as bus master
 )
 target_include_directories(dpi_common INTERFACE ${CMAKE_CURRENT_LIST_DIR})
 
-# pioasm: io_cycle.pio -> io_cycle.pio.h
-pico_generate_pio_header(dpi_common ${CMAKE_CURRENT_LIST_DIR}/io_cycle.pio)
+# pioasm: io_cycle.pio -> io_cycle.pio.h (DPI-1L), sniff1.pio -> sniff1.pio.h (DPI-1)
+pico_generate_pio_header(dpi_common ${DPI_SNIFFER_PIO})
 
 target_link_libraries(dpi_common INTERFACE
     pico_stdlib

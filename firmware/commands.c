@@ -18,6 +18,7 @@
 #include "f_util.h"
 #include "dpi_bus.h"
 #include "board.h"
+#include "sniffer.h"
 #include "shell.h"
 #include "devio.h"
 #include "repo.h"
@@ -1048,6 +1049,51 @@ static void c_bus_led(int argc, char **argv, char *raw) {
     }
     if (!dpi_bus_led(on)) printf("no LED of its own on this card (or the wrong board)\n");
 }
+#if defined(DPI_BOARD_DPI1)
+// bus cycles [all]: the cycles the sniffer takes per second, by kind (all: memory cycles too, for that second)
+static void c_bus_cycles(int argc, char **argv, char *raw) {
+    UNUSED;
+    bool all = argc > 0 && !strcmp(argv[0], "all");
+    if (all) sniffer_mode_all(true);
+    sniffer_counts_t a = sniffer_counts();
+    sleep_ms(1000);
+    sniffer_counts_t b = sniffer_counts();
+    if (all) sniffer_mode_all(false);
+    printf("per second: M1 %lu, memory reads %lu, writes %lu, IN %lu, OUT %lu\n", (unsigned long)(b.m1 - a.m1),
+           (unsigned long)(b.mem_r - a.mem_r), (unsigned long)(b.mem_w - a.mem_w), (unsigned long)(b.io_r - a.io_r),
+           (unsigned long)(b.io_w - a.io_w));
+    printf("lost (FIFO full) %lu, broken %lu, cut off %lu (since the start: %lu, %lu, %lu)\n",
+           (unsigned long)(b.lost - a.lost), (unsigned long)(b.broken - a.broken), (unsigned long)(b.cut - a.cut),
+           (unsigned long)b.lost, (unsigned long)b.broken, (unsigned long)b.cut);
+}
+
+// bus trace <addr> [n]: arm a trace from the next /M1 fetch at addr; bus trace: show it
+static void c_bus_trace(int argc, char **argv, char *raw) {
+    UNUSED;
+    if (argc > 0) {
+        int n = argc > 1 ? atoi(argv[1]) : 64;
+        bool any = !strcmp(argv[0], "any");
+        uint32_t addr = any ? SNIFFER_TRACE_ANY : strtoul(argv[0], NULL, 16) & 0xFFFFu;
+        sniffer_trace_arm(addr, n);
+        if (any) printf("armed: %d cycles from the next /M1 fetch ('bus trace' shows them)\n", n);
+        else printf("armed: %d cycles from the next /M1 fetch at %04lXh ('bus trace' shows them)\n", n,
+                    (unsigned long)addr);
+        return;
+    }
+    const uint32_t *w;
+    int n = sniffer_trace_get(&w);
+    if (n < 0) {
+        printf("armed, the fetch has not come yet\n");
+        return;
+    }
+    for (int i = 0; i < n; i++) {
+        uint32_t c = w[i];
+        const char *k = !(c & DPI1_CYC_MR) ? (!(c & DPI1_CYC_M1) ? "M1 " : "MR ") : !(c & DPI1_CYC_MW) ? "MW "
+                      : !(c & DPI1_CYC_IOR) ? "IN " : "OUT";
+        printf("%3d %s %04X %02X\n", i, k, dpi_cycle_addr(c), dpi_cycle_data(c));
+    }
+}
+#endif
 static void c_bus_stats(int argc, char **argv, char *raw) { UNUSED; cmd_stats(); }
 static void c_bus_counters(int argc, char **argv, char *raw) {
     UNUSED;
@@ -1211,6 +1257,10 @@ static const sh_cmd_t cmds[] = {
 
     {"bus pins", NULL, "the bus pins now", E, c_bus_pins, NULL},
     {"bus led", "on|off", "the LED of the card (DPI-1: D3, needs +5 V)", E, c_bus_led, "bus led on"},
+#if defined(DPI_BOARD_DPI1)
+    {"bus cycles", "[all]", "cycles per second by kind (all: memory too)", E, c_bus_cycles, "bus cycles all"},
+    {"bus trace", "[addr|any [n]]", "cycles from the next /M1 fetch at addr", E, c_bus_trace, "bus trace 0000 64"},
+#endif
     {"bus stats", NULL, "reads and writes per port during 1 s", E, c_bus_stats, NULL},
     {"bus counters", NULL, "framework counters (core 1, watchdog)", E, c_bus_counters, NULL},
     {"bus loop", NULL, "the longest parts of the main loop", E, c_bus_loop, NULL},

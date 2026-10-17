@@ -1,9 +1,9 @@
 // DPI-1 bus: passive configuration, the idle state, status register U6, control latch U9, the /RES monitor, /RTL,
 // the LED, decoded print (dpi_bus_dpi1.h; docs/dpi1.md, step 2)
 //
-// PB0-7 belongs to whoever has opened one gate (~OE_*) or drives it. Here only short accesses with interrupts off,
-// all from core 0 (the timer of the monitor too). The PIO of step 3 will take PB over; then these accesses go
-// through it.
+// PB0-7 belongs to whoever has opened one gate (~OE_*) or drives it. The sniffer (sniffer_dpi1.c) owns the gates
+// GP8-11; the accesses here borrow PB from it between two cycles (sniffer_pb_take), short, with interrupts off, all
+// from core 0 (the timer of the monitor too). A Z80 cycle that falls into such an access is not seen.
 //
 // Without +5 V (card outside SAPI, USB only) U7-U12 are unpowered: a 1 on PB then pushes a little current into
 // them through their input diodes. Our accesses last a fraction of a microsecond, which does not matter.
@@ -14,6 +14,7 @@
 #include "hardware/sync.h"
 #include "dpi_bus.h"
 #include "board.h"
+#include "sniffer.h"
 
 #define PB_MASK     (0xFFu << DPI_PIN_PB0)
 #define GATES_HIGH  ((1u << DPI_PIN_OE_AL) | (1u << DPI_PIN_OE_AH) | (1u << DPI_PIN_OE_D) | (1u << DPI_PIN_DIR_D) | \
@@ -54,6 +55,7 @@ void dpi_bus_init_board(void) {
 // if U6 drives, the result does not depend on 'pre'.
 static uint8_t __not_in_flash_func(status_after)(uint8_t pre) {
     uint32_t s = save_and_disable_interrupts();
+    sniffer_pb_take();
     gpio_put_masked(PB_MASK, (uint32_t)pre << DPI_PIN_PB0);
     gpio_set_dir_out_masked(PB_MASK);
     busy_wait_at_least_cycles(SETTLE_CYCLES);
@@ -63,6 +65,7 @@ static uint8_t __not_in_flash_func(status_after)(uint8_t pre) {
     busy_wait_at_least_cycles(SETTLE_CYCLES);
     uint32_t in = gpio_get_all();
     gpio_put(DPI_PIN_OE_ST, 1);
+    sniffer_pb_give();
     restore_interrupts(s);
     return (uint8_t)(in >> DPI_PIN_PB0);
 }
@@ -70,10 +73,12 @@ static uint8_t __not_in_flash_func(status_after)(uint8_t pre) {
 uint8_t __not_in_flash_func(dpi1_status)(void) {
     if (!idle) return 0xFFu;
     uint32_t s = save_and_disable_interrupts();
+    sniffer_pb_take();                  // the sniffer stopped between two cycles, its gates closed
     gpio_put(DPI_PIN_OE_ST, 0);
     busy_wait_at_least_cycles(SETTLE_CYCLES);
     uint32_t in = gpio_get_all();
     gpio_put(DPI_PIN_OE_ST, 1);
+    sniffer_pb_give();
     restore_interrupts(s);
     return (uint8_t)(in >> DPI_PIN_PB0);
 }
@@ -81,7 +86,8 @@ uint8_t __not_in_flash_func(dpi1_status)(void) {
 void __not_in_flash_func(dpi1_latch_write)(uint8_t value) {
     if (!idle) return;
     uint32_t s = save_and_disable_interrupts();
-    gpio_put_masked(PB_MASK, (uint32_t)value << DPI_PIN_PB0);   // every gate is closed (idle): PB is ours
+    sniffer_pb_take();
+    gpio_put_masked(PB_MASK, (uint32_t)value << DPI_PIN_PB0);   // every gate is closed: PB is ours
     gpio_set_dir_out_masked(PB_MASK);
     busy_wait_at_least_cycles(SETTLE_CYCLES);
     gpio_put(DPI_PIN_CLK_CTL, 1);                               // U9 takes PB on this rising edge
@@ -90,6 +96,7 @@ void __not_in_flash_func(dpi1_latch_write)(uint8_t value) {
     busy_wait_at_least_cycles(SETTLE_CYCLES);
     gpio_set_dir_in_masked(PB_MASK);
     gpio_put_masked(PB_MASK, 0);
+    sniffer_pb_give();
     restore_interrupts(s);
     latch = value;
 }
@@ -115,9 +122,11 @@ static bool res_was;
 
 static bool monitor_callback(repeating_timer_t *t) {
     (void)t;
-    bool res = (dpi1_status() & DPI1_S_RES) != 0;
     bool strobes_all_low = (gpio_get_all() & STROBES) == 0;    // the bus without power (U4 reads 0 V)
-    bool now_ok = res && !strobes_all_low;
+    // without power the sniffer hangs in a cycle (the strobes stay low): no status read then, it would cut it off
+    // every ms
+    bool res = !strobes_all_low && (dpi1_status() & DPI1_S_RES) != 0;
+    bool now_ok = res;
     if (now_ok && !ok) ok_since_us = time_us_32();
     ok = now_ok;
     if (res != res_was) {
