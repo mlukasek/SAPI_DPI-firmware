@@ -57,6 +57,12 @@
 #define DPI1_L_MAP2     0x40u   // MAP2 low
 #define DPI1_L_LED      0x80u   // LED D3 on
 
+// The latch bits for a map of RAM-1V (port 63h: bit 6 MAP1, bit 7 MAP2; 1 = H): a line at L is pulled by the 74LS05,
+// a line at H is released (the TTL inputs of the cards hold it high; measured 2026-10-18 without RAM-1V).
+static inline uint8_t dpi1_map_bits(uint8_t map) {
+    return (uint8_t)(((map & 0x40u) ? 0u : DPI1_L_MAP1) | ((map & 0x80u) ? 0u : DPI1_L_MAP2));
+}
+
 // --- the status register U6 (74LVC245, read with ~OE_ST low) ---
 #define DPI1_S_RES      0x01u   // /RES
 #define DPI1_S_HLDA     0x02u   // /HLDA

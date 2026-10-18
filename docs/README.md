@@ -17,6 +17,7 @@
 | [funkce/tiskarna.md](funkce/tiskarna.md) | tiskárna LST:: odposlech portu JPR 03h, úlohy do `/PRINT`, živě na TCP 9100 |
 | [funkce/pamet.md](funkce/pamet.md) | mapa paměti: RAM a flash po funkcích, halda, kde ušetřit |
 | [funkce/okno.md](funkce/okno.md) | okno paměti DPI-1: 16 KB na C000h při `OUT 63h,40h` (emulace paměti, `mem1.pio`) |
+| [funkce/ram1v.md](funkce/ram1v.md) | DPI-1 místo karty RAM-1V: 64 KB, díry podle MAP, MAP1/MAP2 z latche, bez čekacích taktů |
 | [funkce/sapimem.md](funkce/sapimem.md) | paměť SAPI z PC (DPI-1): nahrání `.HEX`/`.COM`, spuštění přes NMI, zprávy na AND-1V |
 
 ## Emulované karty

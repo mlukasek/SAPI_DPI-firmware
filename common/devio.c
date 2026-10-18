@@ -45,6 +45,7 @@ static volatile uint32_t n_reads, n_writes, n_wait_writes, n_recoveries, n_loops
 
 #if defined(DPI_BOARD_DPI1)
 #include "memwin.h"
+#include "dpi_cyc.h"
 #endif
 
 #if defined(DPI_BOARD_DPI1)
@@ -60,6 +61,7 @@ void devio_init(void) {
 }
 
 static void __not_in_flash_func(devio_core1_loop)(void) {
+    dpi_cyc_init();                     // the time base of the loops on the path of the Z80 (dpi_cyc.h)
     // the cycle words for the hook (dpi_bus_dpi1.h): every strobe high but the one of the cycle
     const uint32_t rd = DPI1_CYC_MR | DPI1_CYC_MW | DPI1_CYC_IOW | DPI1_CYC_M1;
     const uint32_t wr = DPI1_CYC_MR | DPI1_CYC_MW | DPI1_CYC_IOR | DPI1_CYC_M1;
@@ -67,17 +69,22 @@ static void __not_in_flash_func(devio_core1_loop)(void) {
         n_loops++;
         uint32_t v, w;
         int ev = dpi1_bus_poll(&v);
+        // The memory window / RAM-1V (mem1): the hook while the Z80 still waits. Once it goes on, core 1 must take
+        // the words of the ring at once: a write it has not stored yet would read back old (sniffer_dpi1.c,
+        // win_ring). Else after the answer, the Z80 waits no longer than it has to.
+        bool early = dpi1_win_active();
+        devio_cycle_fn hook = cycle_hook;
         if (ev == DPI1_EV_READ) {
             uint8_t port = (uint8_t)v;
             devio_read_fn r = read_fn[port];
-            uint8_t d = 0xFFu;
+            uint8_t d = r ? r(port) : 0xFFu;
+            w = rd | (uint32_t)port << 8 | (uint32_t)d << 24;
+            if (early && hook) hook(w);
             if (r) {
-                d = r(port);
                 if (dpi1_bus_answer(dpi1_alive ? 0x100u | d : 0u)) n_reads++;   // SAPI off: never drive
             } else {
                 dpi1_bus_answer(0);
             }
-            w = rd | (uint32_t)port << 8 | (uint32_t)d << 24;
         } else if (ev == DPI1_EV_READ_SEEN) {
             w = rd | v << 8 | 0xFFu << 24;  // a foreign read, already over
         } else if (ev == DPI1_EV_WRITE) {
@@ -87,19 +94,16 @@ static void __not_in_flash_func(devio_core1_loop)(void) {
                 wf(port, (uint8_t)v);
                 n_wait_writes++;
             }
-            dpi1_bus_answer(0);
             w = wr | (v & 0xFF00u) | (v & 0xFFu) << 24;    // port in bits 8-15, data in 24-31
+            if (early && hook) hook(w);
+            dpi1_bus_answer(0);
         } else if (ev == DPI1_EV_CYCLE) {
             w = v;                          // the 'all' mode: memory too
             if (!dpi_cycle_is_io(w)) continue;
-        } else if (ev == DPI1_EV_MWRITE) {   // the memory window (mem1): the PIO answers the reads itself
-            memwin_write((uint16_t)(v >> 8), (uint8_t)v);
-            continue;
         } else {
             continue;
         }
-        devio_cycle_fn hook = cycle_hook;
-        if (hook) hook(w);
+        if (hook && !(early && (ev == DPI1_EV_READ || ev == DPI1_EV_WRITE))) hook(w);
     }
 }
 

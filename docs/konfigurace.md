@@ -129,9 +129,12 @@ tz=CET-1CEST,M3.5.0,M10.5.0/3
 [card.rtc]              ; hodiny RTC 72421 ze ZRMD-1 (krok 21)
 type=ZRMD-1             ; nebo RTC-72421
 base=70h
+
+[card.ram1v]            ; DPI-1: emulace RAM-1V (funkce/ram1v.md), jen bez karty RAM-1V v rámu
+enable=0                ; 1 = 64 KB RAM Pica jako paměť SAPI (konzole 'bus ram1v on|off', platí po 'dpi restart')
 ```
 
-Skutečně hotové jsou `[card.dpp]`, `[card.ide]`, `[pmd32]`, `[card.dsm]`, `[card.zrd]`, `[time]`, `[card.rtc]`, `[card.rpd]`, `[card.rtc1]`, `[card.dsp]` a `[bench]`. Každá karta má pevné
+Skutečně hotové jsou `[card.dpp]`, `[card.ide]`, `[pmd32]`, `[card.dsm]`, `[card.zrd]`, `[time]`, `[card.rtc]`, `[card.rpd]`, `[card.rtc1]`, `[card.dsp]`, `[card.ram1v]` (DPI-1) a `[bench]`. Každá karta má pevné
 jméno sekce. `[bench]` jde upravit i z konzole (`bench add`, `bench remove`, platí po `dpi restart`).
 
 ### Pravidla

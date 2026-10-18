@@ -31,11 +31,3 @@ static inline bool memwin_hole(uint16_t a, uint8_t map) {
 // image, the bus has no RAM there)? map_override >= 0: the map 'bus map' has switched to for the moment.
 bool memwin_owns(uint16_t a);
 void memwin_bm_map(int map_override);
-
-// Core 1 (devio.c): a write of the Z80 (the PIO answers the reads itself)
-void memwin_write(uint16_t a, uint8_t d);
-
-typedef struct {
-    uint32_t writes;
-} memwin_counts_t;
-memwin_counts_t memwin_counts(void);

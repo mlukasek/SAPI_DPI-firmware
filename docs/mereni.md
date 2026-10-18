@@ -1343,7 +1343,53 @@ sběrnice = dvě čtení se liší. CGA-1V poznaná podle pruhů 1Bh / E4h, kter
   - **Cizí IN** (devio1, nový řetěz DMA): /IOR → RDY dole 64–72 ns, nahoře 156–172 ns (pulz 92 ns, dopoledne 104 ns),
     termín 320 ns, bez čekacího taktu.
   - Překlad DPI-1L beze změny chování (jen `ramdisk_borrow`, který DPI-1L nevolá).
-- **Otevřené: možný výpadek napájení v rámu.** VRAM CGA-1V ztratila pruhy 1Bh/E4h zapsané po Martinově vypnutí a
-  zapnutí (teď náhodný obsah jako po zapnutí, zápis i čtení fungují). SAPI se navíc mezi testy jednou samo resetovalo
-  (ECMON pak s 003Bh = 2). Martin nic nepřepojoval. SRAM 62256 na CGA-1V bez napájení zapomíná, nejspíš tedy krátký
-  pokles napájení.
+- **VRAM CGA-1V ztratila pruhy** 1Bh/E4h zapsané po Martinově vypnutí a zapnutí (potom náhodný obsah jako po
+  zapnutí, zápis i čtení fungují). SAPI se navíc mezi testy jednou samo resetovalo (ECMON pak s 003Bh = 2).
+  **Výpadek napájení to nebyl** (Martin): SRAM 62256 drží obsah i při krátkém výpadku, náhodný obsah znamená delší
+  vypnutí. Martin dělá u toho spoustu jiných věcí a vypnutí na delší dobu si nemusí pamatovat.
+
+## 2026-10-18 večer: emulace RAM-1V bez karty (`[card.ram1v]`, `funkce/ram1v.md`)
+
+Karta RAM-1V vytažená (Martin), `DPI.INI [card.ram1v] enable=1`, DPI budí MAP1/MAP2 z latche (U6 ukazuje 0/0 při
+mapě 00). ECMON i CP/M naběhly hned, ale programy v C (`DPI INFO`, `RMDT A`) psaly nesmysly, CCP hlásilo
+`Bdos Err On O: Select`, výpis `DIR` byl rozházený a výzva byla `E1>`. Tři samostatné chyby:
+
+1. **Zápis `INIR` hned po IN se občas ztratil** (`tests/z80/iordt.asm`: 4–12 chybných bajtů na 4096 kol po 256 B,
+   v bufferu zůstala hodnota z minulého kola). Saleae 100 MS/s (ch 1 RDY, 2 /IOR, 6 /MR, 7 /MW, 11 ~OE_D, 13 /M1):
+   jádro 1 po IN zavřelo U3 a pustilo `mem1` 0,5–1,3 µs po vzestupu /IOR místo 0,1 µs a `mem1` pak zápis 500 ns po
+   /IOR neviděl. Měření čítačem cyklů jádra 1 (DWT): smyčka čekání na stroby s `time_us_32()` měla mezery až
+   259 taktů (~1 µs při 250 MHz), s čítačem cyklů nejvýš 23 taktů. `time_us_32()` čte TIMER na APB a čeká, když
+   jádro 0 právě čte pomalý registr (AON časovač v POWMAN: systémový čas, FatFs). Oprava `common/dpi_cyc.h`
+   (DWT CYCCNT, každé jádro má svůj) ve všech smyčkách na cestě Z80. Potom IORDT 0 chyb.
+   - Pozor na měření: při 25 MS/s Saleae občas nezachytí 40ns impuls ~OE_D (zápis vypadá ztracený a není).
+     Zápisy měřit nejméně 100 MS/s.
+   - Testy `ioout.asm` (port a data OUT, data IN latchů 8255, 262 144 cyklů) i předtím 0 chyb.
+2. **`mem1` zastavený v `skip`**: `sniffer_pb_take` (zápis do latche, třeba NMI z `bus go`) bral PB i po skončení
+   M1, kdy už mohl začínat zápis, a zastavil `mem1` i v `skip` (`wait 1` na /MR a /MW). Po rozběhu `mem1` čekal na
+   konec zápisu, který mezitím začal, a přeskočil ho. Saleae: RDY dole 200 ns před /MW, /MW natažené na 750 ns,
+   ~OE_D vůbec. Oprava: `mem1` zastavit jen v klidové smyčce (`mem1_idle`) a jen jedním pokusem hned po sestupu
+   /M1 (`m1_falls`), jinak počkat na další M1.
+3. **Čtení dřív než uložený zápis**: `tests/z80/memst.asm` se pokaždé zastavil v rekurzi CALL. Záznam zápisů,
+   které jádro 1 uložilo, ukázal, že zápisy přišly správně, ale POP hned po CALL přečetl starou hodnotu (návratová
+   adresa 803Fh místo 80E0h, níž bajt z předchozího PUSH). DMA čte obraz bez jádra 1, takže zápis musí být uložený
+   do ~1 µs. Jádro 1 bralo jedno slovo kruhu na průchod smyčkou devio a nově v ní volalo `dpi1_win_active()`
+   z flash: zaostávalo až o 5 slov. Oprava: `win_ring` zpracuje celý kruh najednou a zapisuje přímo na adresu ze
+   slova (`base | A`), `dpi1_win_active` v RAM, hook I/O cyklu při `mem1` ještě před puštěním Z80, `win_check`
+   po zastavení na M1 uloží čekající zápisy (`win_drain`). Potom zaostání nejvýš 3 slova, průchod smyčkou devio
+   nejvýš 67 taktů (268 ns), MEMST 600+ průchodů bez chyby (LDIR, PUSH/POP, rekurze CALL, INIR).
+
+**Výsledky po opravách** (RAM-1V venku, vše z emulované RAM):
+
+- Boot CP/M z HDD (IDE-1 v DPI) čistě, `DIR` (celý adresář A:), `B:DPI INFO` („DPI-1 v0.2“, 14193 MB volných),
+  `B:DPI DIR /DPITEST` (česká jména), `RMDT A` (OK), PMD32-SD `DIR D:`, `DIR E:`.
+- `RAMT`: 4 vzory přes celou TPA 0 rozdílů, díra CGA-1V (`OUT 63h,0C0h`) 0 rozdílů. `MEMIO` 3× 0 rozdílů.
+- `INT0T` s `bus int0 100`: Z80 napočítal 100 přerušení, log BFh 01–64h; DPI u jednoho nezachytil /INTA do 10 ms.
+- ZRMD-1 přes bus master: `ramdisk save` 64 KB za 116 ms, **CRC32 347AA7A7 jako ráno**, `verify` 0 rozdílů; CP/M
+  potom dál. `bus say` na AND-1V (díra F800h) v pořádku.
+- **Časování čtení** (Saleae 250 MS/s, ch 6 /MR, 11 ~OE_D, 13 /M1, CP/M v klidu, 400 000 čtení každého druhu):
+  /MR → U3 budí: M1 196–240 ns (medián 216), čtení 204–236 ns (medián 220). Data asi o 8 ns později, Z80 bere M1
+  ve 328 ns: **rezerva ~80 ns jako u okna**.
+- I/O: každý IN a OUT drží WAIT 1,2–2 µs (cyklus /IOR 1,6–2,4 µs), protože ho obsluhuje jádro 1.
+- 3× `dpi restart` a boot: vždy v pořádku. Předtím se dvakrát po nahrání firmwaru SAPI zaseklo v M1 s RDY dole
+  (výstup WAIT z DPI byl dole, `sapi reset` nepomohl, `dpi restart` ano). Neopakovalo se; otevřené.
+- Překlad DPI-1L v pořádku.

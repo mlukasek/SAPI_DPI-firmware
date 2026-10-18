@@ -1338,7 +1338,6 @@ static void c_bus_win(int argc, char **argv, char *raw) {
     uint32_t swaps, lost, checks;
     int st;
     dpi1_win_counts(&swaps, &lost, &checks, &st);
-    memwin_counts_t c = memwin_counts();
     sniffer_counts_t k = sniffer_counts();
     if (img) {
         uint8_t map = dpi1_ram_map();
@@ -1349,9 +1348,29 @@ static void c_bus_win(int argc, char **argv, char *raw) {
                dpi1_win_enabled() ? "on" : "off", dpi1_win_active() ? "MAPPED now (mem1)" : "not mapped (devio1)");
     }
     printf("switches %lu, lost by U6 %lu, U6 read %lu times (last %02X); the Z80 wrote %lu bytes into it\n",
-           (unsigned long)swaps, (unsigned long)lost, (unsigned long)checks, st & 0xFF, (unsigned long)c.writes);
+           (unsigned long)swaps, (unsigned long)lost, (unsigned long)checks, st & 0xFF, (unsigned long)k.mem_w);
     printf("window accesses seen: reads %lu, writes %lu (the PIO answers the reads itself)\n",
            (unsigned long)k.mem_r, (unsigned long)k.mem_w);
+    if (img) printf("resets seen (0000h with a map other than 00): %lu\n", (unsigned long)dpi1_ram_resets());
+    printf("core 1 behind the ring by at most %lu words of 256 (since the last 'bus win')\n",
+           (unsigned long)dpi1_ring_backlog(true));
+    uint32_t gap_out, gap_in;
+    dpi1_poll_gaps(&gap_out, &gap_in);
+    printf("core 1 at most %lu cycles in the devio loop, %lu in a quiet poll\n", (unsigned long)gap_out,
+           (unsigned long)gap_in);
+    uint32_t q = dpi1_sm_state();
+    printf("state machine: pc %lu, rx %lu, tx %lu, I/O pending %lu, enabled %lu, WAIT out %lu oe %lu, "
+           "fdebug txstall %lX txover %lX rxstall %lX\n", (unsigned long)(q & 31), (unsigned long)(q >> 8 & 15),
+           (unsigned long)(q >> 12 & 15), (unsigned long)(q >> 16 & 1), (unsigned long)(q >> 17 & 1),
+           (unsigned long)(q >> 18 & 1), (unsigned long)(q >> 19 & 1), (unsigned long)(q >> 20 & 15),
+           (unsigned long)(q >> 24 & 15), (unsigned long)(q >> 28 & 15));
+    if (sh_detail() && dpi1_win_active()) {
+        uint32_t w[32];
+        dpi1_ring_last(w, 32);
+        printf("the last accesses of ours (address, data words xxFF..):");
+        for (int i = 0; i < 32; i++) printf("%s%04lX", i % 16 ? " " : "\n ", (unsigned long)(w[i] & 0xFFFFu));
+        printf("\n");
+    }
     zrd_shadow_t z = zrd_shadow();
     if (z.known63) printf("63h last written by the Z80: %02X\n", z.r63);
     else printf("63h not written by the Z80 since the DPI started\n");

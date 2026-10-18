@@ -28,3 +28,24 @@ Do SAPI se `.COM` dostane XMODEMem (`tools/xmodem_send.py ZRDT.COM ZRDT.COM`, po
 `.com` se do gitu nedávají.
 
 `RTCT T` nechá hodiny nastavené na testovací čas. `time rtc` v konzoli DPI je vrátí na systémový čas.
+
+## Testy v assembleru (DPI-1)
+
+Překlad pasmo 0.5.3 (`E:\SAPI_GIT\Tools\pasmo-0.5.3\pasmo.exe tests\z80\memst.asm tests\z80\memst.bin`, pro
+`.COM` stejně, jen přípona; příkaz je i v hlavičce každého souboru). Do SAPI je nahraje bus master DPI-1 (`tools/sapimem.py`), výsledky se čtou z paměti
+(`sapimem.py dump`) nebo z konzole CP/M. Hotové `.bin` a `.com` se do gitu nedávají (kromě `winx_c000.bin`).
+
+| Program | Co testuje | Spuštění |
+|---|---|---|
+| `nmihi.asm` | start programu přes NMI (`load --go`), návrat RETN | `sapimem.py load nmihi.hex --go`, `bus log port BF` → „Hi“ |
+| `int0t.asm` | /INT0 z DPI-1, IM 1 | `sapimem.py run int0t.com`, pak `bus log port BF`, `bus int0 100` |
+| `wint.asm`, `winx.asm`, `winloop.asm` | paměťové okno C000h ([funkce/okno.md](../../docs/funkce/okno.md)) | popis v hlavičce |
+| `ramt.asm` | emulovaná RAM-1V: celá TPA 4 vzory, díra CGA-1V ([funkce/ram1v.md](../../docs/funkce/ram1v.md)) | `sapimem.py run ramt.com` |
+| `memio.asm` | emulovaná RAM-1V: zápis hned po IN/OUT (cizí i náš port) | `sapimem.py run memio.com` |
+| `iordt.asm` | emulovaná RAM-1V: data našeho IN a zápisy `INIR` hned po něm, bez CP/M | `load iordt.bin --addr 9000`, `go 9000`, `dump --addr 9000 --len 10` |
+| `ioout.asm` | emulovaná RAM-1V: port a data OUT, data IN (latche 8255 IDE-1), 262 144 cyklů | `load ioout.bin --addr 9000`, `go 9000` |
+| `memst.asm` | emulovaná RAM-1V: LDIR, PUSH/POP, rekurze CALL (čtení hned po zápisu), INIR, dokola | `load memst.bin --addr 8000`, `go 8000`, `dump --addr 8000 --len 20` |
+
+Testy bez CP/M (`iordt`, `ioout`, `memst`) přepíšou paměť CP/M a nastaví 8255 IDE-1 jinak: potom `sapi reset`
+(nebo `tools/load.py --reset serial`). Před každým spuštěním přes NMI SAPI resetovat, jinak spadlý předchozí běh
+může mezitím přepsat čerstvě nahraný program.

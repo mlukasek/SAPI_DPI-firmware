@@ -44,7 +44,6 @@ uint32_t sniffer_overflows(void);
 #define DPI1_EV_WRITE   2       // *w = port << 8 | data; answer (any word) once the handler has run
 #define DPI1_EV_CYCLE   3       // *w = a cycle word (the 'all' mode); nothing to answer
 #define DPI1_EV_READ_SEEN 4     // a foreign read, the PIO did not wait: *w = port, nothing to answer
-#define DPI1_EV_MWRITE  6       // window mode: a memory write, *w = address << 8 | data; nothing to answer
 int dpi1_bus_poll(uint32_t *w);
 void dpi1_bus_port(uint8_t port, bool read_ours);  // devio_map: is a read of this port ours (the table of devio1)
 bool dpi1_bus_answer(uint32_t a);   // false: too late (the watchdog answered, or the cycle was cut off)
@@ -61,6 +60,11 @@ bool dpi1_win_active(void);
 void dpi1_win_counts(uint32_t *swaps, uint32_t *lost, uint32_t *checks, int *st);
 // RAM-1V mode (memwin.h): 63h bits 7-6 (MAP2, MAP1) the hole of mem1 follows
 uint8_t dpi1_ram_map(void);
+uint32_t dpi1_ram_resets(void);            // maps set back to 00 because the Z80 started at 0000h (a reset)
+int dpi1_ring_last(uint32_t *out, int n);  // the last n words of the ring (diagnostics)
+uint32_t dpi1_ring_backlog(bool clear);    // the most words core 1 was behind (of 256)
+uint32_t dpi1_sm_state(void);              // diagnostics (see sniffer_dpi1.c)
+void dpi1_poll_gaps(uint32_t *out_max, uint32_t *in_max);  // diagnostics: core 1 cycles
 
 // The 'all' mode (sniff1): every cycle, memory too, as cycle words, for at most 1 s. The emulated ports do NOT
 // answer meanwhile (no WAIT, no data).

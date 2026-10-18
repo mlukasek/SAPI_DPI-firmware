@@ -173,12 +173,18 @@ zkontroluje (bod 8). Každý krok samostatně, chování DPI-1L se nesmí změni
    nejvýš timeout), příkaz `bus int0 [n]`. Bajt cyklu INTA DPI nebudí: stačí pro IM 1 (RST 38h), který používají
    naše programy (SAPI-FXS4, Bad Apple, `z80/inttest.asm` z DPI-1L); CP/M v SAPI přerušení nepoužívá (Martin).
    Vektor pro IM 2 by musel dodat PIO při /INTA, zatím není potřeba. Test `tests/z80/int0t.asm` (`mereni.md`).
-   **MAP1/MAP2 (Martin 2026-10-18):** v této sestavě je budí RAM-1V i ZRMD-1 (registr 63h, oba stejně). DPI je umí
-   jen stáhnout do L, proto je nezapisuje. Číst je jde kdykoli ve stavovém registru U6 (`pins`), případně zrcadlit
-   zápisy na 63h. Zápis z DPI bude mít smysl, až DPI samo bude emulovat RAM-1V (emulace paměti).
-5. Později: /M1, MAP1/2 zápisem (až DPI samo bude RAM-1V).
+   **MAP1/MAP2 (Martin 2026-10-18):** v této sestavě je budí RAM-1V (registr 63h); ZRMD-1 je nebudí (ověřeno bez
+   karty). DPI je umí jen stáhnout do L, s kartou RAM-1V je proto nezapisuje, jen čte v U6 (`pins`). Při emulaci
+   RAM-1V je budí DPI z latche (bod 7).
+5. /M1 sleduje `mem1` (okno, RAM-1V); MAP1/2 zápisem při emulaci RAM-1V (bod 7).
 6. **Okno paměti C000h, hotovo 2026-10-18** (`funkce/okno.md`): `OUT 63h,40h` (MAP1 = H, MAP2 = L) přepne
    `devio1.pio` na `mem1.pio`, 16 KB RAM Pica (půjčených z cache RAM disku) jako paměť Z80, **bez čekacích taktů**:
    čtení přes DMA přímo z PIO, zápisy ukládá jádro 1, I/O obsluhuje jádro 1 přes `exec`, MAP1/MAP2 a /RES v U6
    nejméně 1× za ms (synchronně s /M1). Ověřeno `WINT.COM`, `WINX.COM` (kód v okně) a reset uprostřed okna.
-   Dál: o 30–50 ns rychlejší cesta pro M1 (rezerva 40 ns), pak emulace celé RAM-1V (64 KB, díry podle MAP).
+   M1 zrychlené na rezervu 80 ns (kratší řetěz DMA, U3 se otevře s bajtem).
+7. **Emulace RAM-1V, hotovo 2026-10-18 večer** (`funkce/ram1v.md`): `[card.ram1v] enable=1` (`bus ram1v on`,
+   `dpi restart`), karta RAM-1V venku. 64 KB z cache RAM disku, `mem1` pořád, díra podle mapy (F800h nebo C000h),
+   MAP1/MAP2 z latche U9, reset podle /RES v U6 nebo čtení 0000h. Bez karty ověřeno: boot CP/M z HDD, `DPI INFO`,
+   `RMDT`, RAMT, MEMIO, IORDT, IOOUT, MEMST, INT0T, ZRMD-1 save (CRC jako ráno), rezerva M1 80 ns. Opraveny tři
+   chyby (`mereni.md`): `time_us_32()` na APB zdržoval jádro 1 až o 1 µs (čítač cyklů `dpi_cyc.h`), `mem1`
+   zastavený v `skip` přeskočil zápis, jádro 1 ukládalo zápisy pozdě (celý kruh najednou, vše v RAM).

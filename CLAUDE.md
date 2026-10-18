@@ -45,11 +45,20 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
 - **Okno paměti DPI-1** (`docs/funkce/okno.md`): `bus win on`, Z80 `OUT 63h,40h` = 16 KB DPI na C000h **bez čekacích
   taktů** (`mem1.pio`: čtení z PIO + DMA, I/O obsluhuje jádro 1 přes exec; `memwin.c` z cache RAM disku), MAP1/MAP2
   a /RES v U6 1× za ms synchronně s /M1. Ověřeno `tests/z80/wint.asm`, `winx.asm` (kód v okně), reset uprostřed
-  okna. Rezerva pro M1 jen asi 40 ns; další krok zrychlit a emulovat celou RAM-1V.
+  okna. Rezerva pro M1 asi 80 ns.
+- **Emulace RAM-1V** (`docs/funkce/ram1v.md`, 2026-10-18 večer): `bus ram1v on` + `dpi restart`, karta RAM-1V
+  musí být venku (vypnuté SAPI). 64 KB, díry podle MAP, MAP1/MAP2 budí DPI z latche, `mem1` běží pořád. Ověřeno bez
+  karty: boot CP/M, programy v C, RAMT, MEMIO, IORDT, IOOUT, MEMST, INT0T, ZRMD-1 save. Restart DPI smaže paměť SAPI.
+  Testy bez CP/M (`tests/z80/README.md`): před každým `go` dát `sapi reset`, spadlý předchozí běh jinak přepisuje.
+- **Jádro 1 v režimu `mem1` (okno, RAM-1V): nic z flash a žádné `time_us_32()`** (TIMER na APB čeká, když jádro 0
+  čte AON časovač v POWMAN: až 1 µs). Časy na cestě Z80 přes `dpi_cyc()` (DWT, `common/dpi_cyc.h`). Zápisy Z80
+  ukládá jádro 1 z kruhu (`win_ring`), DMA čte obraz bez něj: zaostat smí nejvýš asi 1 µs (POP po CALL).
+  `mem1` zastavovat jen v klidové smyčce hned po sestupu /M1 (`m1_falls`, `mem1_idle`).
 - Saleae teď: ch 11 ~OE_D (GP10 DPI-1), 12 CLK, 13 /M1, 14 D0, 15 D7 (`docs/pracoviste.md`). `tools/logic_capture.py`
   nejvýš 250 MS/s; záznamy jsou velké (CLK), zpracovávat bisectem.
-- **Další kroky DPI-1** (dpi1.md): /INT0 hotové (`bus int0`, IM 1); MAP1/MAP2 jen číst (budí je RAM-1V a ZRMD-1);
-  později emulace paměti (boot ROM na JPR-1V je lokální, ze sběrnice ji nevidíme ani nezměníme, potvrdil Martin).
+- **Další kroky DPI-1** (dpi1.md): /INT0 hotové (`bus int0`, IM 1); MAP1/MAP2 s kartou RAM-1V jen číst, při emulaci
+  RAM-1V je budí DPI (boot ROM na JPR-1V je lokální, ze sběrnice ji nevidíme ani nezměníme, potvrdil Martin).
+  Po emulaci RAM-1V zkontrolovat režim s kartou (devio1, okno) s RAM-1V zpět v rámu.
 - **Pracoviště teď** (`docs/pracoviste.md`): v rámu DPI-1 (DPI-1L venku), DSM-1V zpět (COM17), SAPI startuje
   ze ZRMD-1 (ECMON volba 3), konzole CP/M na COM17 (rtl_watch / `load.py --reset serial --com COM17 --port COM8
   --boot 3`). DPI-1: USB COM8 (+COM19), sériové `DA5F6BF6147BD3F7`, web `http://dpi1.local/` (192.168.1.173),
