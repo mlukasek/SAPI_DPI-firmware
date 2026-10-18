@@ -58,7 +58,9 @@
 
 static PIO pio;
 static uint sm, offset;
-static uint ch_a, ch_b, ch_c;           // DMA: RX -> ring (A), ring -> C (B), table byte -> TX (C)
+static uint ch_a, ch_b, ch_c;           // DMA: RX -> read address of C (A), the byte there -> TX (C), C's
+                                        // address -> ring (B); the 'all' mode: RX -> ring (A) alone
+static volatile uint ring_ch;           // the channel that writes the ring (B, or A in the 'all' mode)
 #define RING_BITS 10                    // 256 words, aligned to 1 KB
 #define RING_N    (1u << (RING_BITS - 2))
 static uint32_t ring[RING_N] __attribute__((aligned(1u << RING_BITS)));
@@ -123,32 +125,44 @@ static void dma_stop(void) {
     while ((dma_hw->abort & mask) && time_us_32() - t0 < 1000u) tight_loop_contents();
 }
 
+// lookup (devio1, mem1): the word from the RX FIFO is the address of a byte for the TX FIFO (the table of devio1, the
+// window of mem1). A writes it straight into the read address of C (a trigger), C copies the byte, and only then B
+// copies that address into the ring for core 1 and starts A again. Two transfers until the byte is there; before
+// 2026-10-18 the word went through the ring first (A -> ring, B -> C, C), one more and ~30 ns slower (M1 from the
+// memory window had only ~40 ns to spare).
 static void dma_start(bool lookup) {
     dma_channel_config ca = dma_channel_get_default_config(ch_a);
     channel_config_set_transfer_data_size(&ca, DMA_SIZE_32);
     channel_config_set_read_increment(&ca, false);
-    channel_config_set_write_increment(&ca, true);
-    channel_config_set_ring(&ca, true, RING_BITS);
     channel_config_set_dreq(&ca, pio_get_dreq(pio, sm, false));
-    channel_config_set_chain_to(&ca, lookup ? ch_b : ch_a);
     channel_config_set_high_priority(&ca, true);
     if (lookup) {
-        dma_channel_config cb = dma_channel_get_default_config(ch_b);
-        channel_config_set_transfer_data_size(&cb, DMA_SIZE_32);
-        channel_config_set_read_increment(&cb, true);
-        channel_config_set_write_increment(&cb, false);
-        channel_config_set_ring(&cb, false, RING_BITS);         // follows A through the ring
-        channel_config_set_chain_to(&cb, ch_a);
-        channel_config_set_high_priority(&cb, true);
-        dma_channel_configure(ch_b, &cb, &dma_hw->ch[ch_c].al3_read_addr_trig, ring, 1, false);
+        channel_config_set_write_increment(&ca, false);
+        channel_config_set_chain_to(&ca, ch_a);                 // no chain: C starts by the write itself
         dma_channel_config cc = dma_channel_get_default_config(ch_c);
         channel_config_set_transfer_data_size(&cc, DMA_SIZE_8);  // the byte appears in all 4 lanes of TXF
         channel_config_set_read_increment(&cc, false);
         channel_config_set_write_increment(&cc, false);
+        channel_config_set_chain_to(&cc, ch_b);
         channel_config_set_high_priority(&cc, true);
         dma_channel_configure(ch_c, &cc, &pio->txf[sm], table, 1, false);
+        dma_channel_config cb = dma_channel_get_default_config(ch_b);
+        channel_config_set_transfer_data_size(&cb, DMA_SIZE_32);
+        channel_config_set_read_increment(&cb, false);
+        channel_config_set_write_increment(&cb, true);
+        channel_config_set_ring(&cb, true, RING_BITS);
+        channel_config_set_chain_to(&cb, ch_a);
+        channel_config_set_high_priority(&cb, true);
+        dma_channel_configure(ch_b, &cb, ring, &dma_hw->ch[ch_c].read_addr, 1, false);
+        ring_ch = ch_b;
+        dma_channel_configure(ch_a, &ca, &dma_hw->ch[ch_c].al3_read_addr_trig, &pio->rxf[sm], 1, true);
+    } else {
+        channel_config_set_write_increment(&ca, true);
+        channel_config_set_ring(&ca, true, RING_BITS);
+        channel_config_set_chain_to(&ca, ch_a);
+        ring_ch = ch_a;
+        dma_channel_configure(ch_a, &ca, ring, &pio->rxf[sm], dma_encode_endless_transfer_count(), true);
     }
-    dma_channel_configure(ch_a, &ca, ring, &pio->rxf[sm], lookup ? 1u : dma_encode_endless_transfer_count(), true);
 }
 
 static void start_io(void) {
@@ -724,7 +738,7 @@ int __not_in_flash_func(dpi1_bus_poll)(uint32_t *word) {
         rd = 0;
         have_addr = false;
     }
-    uint wr = ((uint32_t)dma_hw->ch[ch_a].write_addr - (uint32_t)ring) / 4u % RING_N;
+    uint wr = ((uint32_t)dma_hw->ch[ring_ch].write_addr - (uint32_t)ring) / 4u % RING_N;
     __dmb();
     if (ring_gen != gen) return DPI1_EV_NONE;   // switched while wr was read: next time from ring[0]
     if (rd == wr) {

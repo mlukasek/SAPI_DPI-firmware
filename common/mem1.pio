@@ -45,9 +45,9 @@ public cycle:
     jmp x--, skip           side 0b1110      ; outside C000h-FFFFh: not ours
     in pins, 8              side 0b1111      ; A0-A7, autopush: base | A -> DMA -> the byte -> TX FIFO
     jmp pin, write          side 0b1111      ; /MR high: a memory write
-    pull block              side 0b0111      ; the byte; DIR_D = 0 (U3 still closed)
-    out pins, 8             side 0b0111
-    mov pindirs, ~null      side 0b0111      ; PB driven
+    mov pindirs, ~null      side 0b0111      ; PB driven already (U3 still closed, DIR_D = 0): saves 2 cycles
+    pull block              side 0b0111      ; the byte
+    out pins, 8             side 0b0011      ; onto PB, and U3 opens at the same time
     wait 1 pin 12           side 0b0011      ; U3 drives D0-D7 until /MR rises
     mov pindirs, null       side 0b1111
     jmp skip                side 0b1111

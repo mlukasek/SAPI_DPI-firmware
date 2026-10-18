@@ -80,13 +80,22 @@ volání podprogramu v okně, kód `tests/z80/winx_c000.bin` přes `bus win load
 | Z80 bere data u M1 (náběžná T3) | 328 ns |
 | Z80 bere data u čtení (sestupná T3) | 456 ns |
 | RAM-1V: data platná | 48–56 ns |
-| DPI: ~OE_D (U3 začne budit) | 228–280 ns (medián 244–252) |
-| DPI: data platná | nejpozději 288 ns |
+| DPI: ~OE_D (U3 začne budit), M1 | 196–240 ns (medián 204) |
+| DPI: data platná, M1 | nejpozději 248 ns |
+| DPI: data platná, čtení | nejpozději 244 ns |
 
-Čtení mají rezervu asi 170 ns. **U operačních kódů zbývá jen asi 40 ns** proti katalogové přípravné době Z80A
-35 ns a bufferu na JPR-1V. Funguje to (WINX 10 000 × bez chyby), ale pro emulaci celé RAM-1V je potřeba ještě
-zrychlit: řetěz DMA o jeden krok kratší (RX přímo do adresy C, kruh až potom), adresu číst už před /MR (Z80 ji
-dává asi 100 ns předem).
+Rezerva pro M1 je **asi 80 ns** (data nejpozději 248 ns, Z80 je bere ve 328 ns; z toho katalogová přípravná doba
+Z80A 35 ns a buffer na JPR-1V). Pro čtení asi 210 ns. Postupně:
+
+| verze | data M1 nejpozději | rezerva M1 |
+|---|---|---|
+| první rychlá (řetěz DMA A → kruh → B → C) | 288 ns | 40 ns |
+| RX přímo do adresy čtení C, kruh až potom (B) | 264 ns | 64 ns |
+| PB na výstup už před `pull`, U3 otevřít s `out` | 248 ns | 80 ns |
+
+Dál by šlo zkrátit otevření bran pod 40 ns (vyšší takt PIO), ale 16 ns prokazatelně nestačilo a jiné sestavy mohou
+mít časování posunuté, proto ne. **Okno je proto volitelné (`bus win on`, výchozí vypnuto)**. Emulace celé RAM-1V
+je „hezké mít“ a tlačí HW na hranu (Martin).
 
 ## Ladění: pasti
 
