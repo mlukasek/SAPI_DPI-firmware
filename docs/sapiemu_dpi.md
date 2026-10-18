@@ -88,15 +88,16 @@ Fáze `PH_DONE`, `PH_PARAMRQ`, `PH_DOUTRQ`, `PH_PROGRESS` (`repo.c:26`).
 | 02 | SHASCII | – | ERROR 1 (jen Sharp) |
 | 03 | STSR | – | jen vrátí ukazatel stavu, ERROR ani fázi nemění |
 | 04 | STORNO | – | fáze DONE |
-| 05 | REV | – | text `DPI-1L v0.2` + 0Dh (12 B) |
-| 06 | REVD | – | `00 02 44 01`: major, minor, `D`, deska (bit 0 = DPI-1L) |
+| 05 | REV | – | text `DPI-1L v0.3.0` + 0Dh (14 B; DPI-1: `DPI-1 v0.3.0`, 13 B) |
+| 06 | REVD | – | `00 03 44 01`: major, minor, `D`, deska (bit 0 = DPI-1L); třetí číslo verze REVD nenese |
 | 11 | INTCALLER | – | `00` (1 B) |
 | 93 | WIFISTATUS | – | `03` = připojeno (číslování MZPico) |
 | 95 | INFO | – | 16 B: `01 01 04 09`, pak 12× 00 (revize, deska, flash MB, příznaky 01h Wi-Fi + 08h NET) |
 | A0–A9 | NET | §3 | §3 |
 | jiný | | | ERROR 1 |
 
-Verze 0.2 je verze API firmwaru DPI, ať REV a REVD odpovídají skutečné kartě. Až bude na kartě novější, srovná se.
+REV a REVD mají odpovídat skutečné kartě: od 2026-10-18 verze 0.3.0 (do té doby 0.2, záznamy v §6 jsou z ní). Protokol
+Repository API a NET se mezi 0.2 a 0.3.0 nezměnil, jen text a číslo verze.
 
 **Detekce v BomberNetu** (`netdev_card.c:16-29`):
 1. REVD musí dát stav `02 06 04`.

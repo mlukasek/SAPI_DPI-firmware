@@ -1,17 +1,25 @@
 # SAPI_DPI-firmware
 
-Firmware karty **DPI-1L** pro československý mikropočítačový systém **SAPI-1** (Tesla). DPI-1L je
-[Raspberry Pi Pico 2 W](https://www.raspberrypi.com/products/raspberry-pi-pico-2/) (RP2350, Wi-Fi) zasunutý přímo
-do sběrnice ARB-1C, bez dalších logických obvodů. Firmware z něj dělá:
+Firmware karet **DPI-1L** a **DPI-1** pro československý mikropočítačový systém **SAPI-1** (Tesla). Obě karty nesou
+[Raspberry Pi Pico 2 W](https://www.raspberrypi.com/products/raspberry-pi-pico-2/) (RP2350, Wi-Fi):
+
+- **DPI-1L** má Pico zasunuté přímo do sběrnice ARB-1C, bez dalších logických obvodů, a vidí jen I/O cykly.
+- **DPI-1** je plná karta s oddělovači 74LVC245, latchi a stavovým registrem. Vidí celou sběrnici (adresy A0–A15,
+  paměťové cykly, /M1), umí ji převzít a budit přerušení.
+
+Jeden firmware se pro kartu přeloží volbou `DPI_BOARD` a při startu zkontroluje, že běží na správné desce. Dělá z ní:
 
 - **úložiště souborů na microSD** pro programy na SAPI, kompatibilní s Repository API karty Unicard;
 - **síťovou kartu**: TCP/DNS a síťová hra (NET) přes Wi-Fi;
 - **emulátor karet SAPI-1**: řadič disket, diskové jednotky, IDE disk, sériové karty, kazetu, RAM disk a hodiny, všechno
   z obrazů na microSD a bez změny softwaru SAPI;
 - **tiskárnu**: co SAPI tiskne, uloží do souborů na microSD a pošle do PC;
-- **zálohu RAM disku** (emulovaného i fyzické ZRD-1V jako bus master) do PC a zpět, jako Intel HEX.
+- **zálohu RAM disku** (emulovaného i fyzické ZRD-1V jako bus master) do PC a zpět, jako Intel HEX;
+- na **DPI-1** navíc **přístup do celé paměti SAPI** (nahrání a spuštění programu z PC přes NMI, zprávy na obrazovku),
+  přerušení /INT0, **okno paměti** a emulaci celé karty **RAM-1V**.
 
-Hardware karty je v repu [SAPI_DPI-1L](https://github.com/mlukasek/SAPI_DPI-1L) (KiCad, výrobní data).
+Hardware karet je v repech [SAPI_DPI-1L](https://github.com/mlukasek/SAPI_DPI-1L) a
+[SAPI_DPI-1](https://github.com/mlukasek/SAPI_DPI-1) (KiCad, výrobní data).
 
 Kartu jde ovládat konzolí na USB, telnetem i z **webu** v prohlížeči (`http://dpi.local/`): stav, rám SAPI, výměna
 disket, stažení a nahrání RAM disku, správce souborů na SD, konfigurace.
@@ -22,9 +30,10 @@ disket, stažení a nahrání RAM disku, správce souborů na SD, konfigurace.
   <img src="docs/img/web_overview.jpg" alt="Web DPI-1L: přehled" width="520">
 </p>
 
-**Stav:** verze 0.2, vývoj. Všechny funkce níže jsou ověřené na skutečném SAPI-1 s procesorovou deskou JPR-1V (Z80),
-monitorem ECMON a CP/M, podrobnosti v [docs/mereni.md](docs/mereni.md). SAPI-1 měl původně procesor 8080 (deska
-JPR-1), desky se Z80 přišly později. Karta pracuje jen s I/O cykly sběrnice, s 8080 ale zatím vyzkoušená není.
+**Stav:** verze 0.3.0, vývoj. Všechny funkce níže jsou ověřené na skutečném SAPI-1 s procesorovou deskou JPR-1V (Z80),
+monitorem ECMON a CP/M, podrobnosti v [docs/mereni.md](docs/mereni.md). Emulace karet a Repository API běží na obou
+kartách. Funkce v části „DPI-1: paměť, bus master a přerušení“ jsou jen na DPI-1. SAPI-1 měl
+původně procesor 8080 (deska JPR-1), desky se Z80 přišly později. S 8080 zatím karta vyzkoušená není.
 
 ## Funkce
 
@@ -74,13 +83,35 @@ Porty jdou v `DPI.INI` přesunout, když v rámu sedí skutečná karta stejnéh
 ### Záloha skutečného RAM disku
 
 - DPI převezme sběrnici (bus master) a přečte nebo zapíše **fyzickou ZRD-1V / ZRMD-1** v rámu, zatímco CP/M
-  i emulované karty běží dál: 4 MB na SD kartu za 7 s binárně nebo za 12 s jako **Intel HEX** (záznam 04 po
+  i emulované karty běží dál. Sběrnici bere po 512 B, procesor SAPI tak stojí nejvýš 0,6 ms a neztratí ani znak
+  z terminálu. 4 MB na SD kartu za 10 s binárně nebo za 15 s jako **Intel HEX** (záznam 04 po
   64 KB, stejný formát jako obrazy autora), zpět s ověřením, porovnání se souborem. Do PC přes USB disk nebo po
   konzoli (`tools/zrd.py`). Popis v [docs/funkce/zrd_bm.md](docs/funkce/zrd_bm.md).
 - **Stažení a nahrání RAM disku na webu** (Disks & tape): emulovaný i fyzický, jako Intel HEX (stejný formát jako
   obrazy autora) nebo binárně. 4 MB jako HEX se stáhne za 11 s, nahraje za 19 s. HEX zapíše jen svoje bajty.
   V konzoli `ramdisk save|load|verify` se souborem na SD i pro emulovaný RAM disk.
   Popis v [docs/funkce/ramdisk_hex.md](docs/funkce/ramdisk_hex.md).
+
+### DPI-1: paměť, bus master a přerušení
+
+DPI-1 vidí i paměťové cykly a umí sběrnici převzít (/HOLD), proto má navíc:
+
+- **Paměť SAPI z PC:** `tools/sapimem.py` (nebo `bus load`, `bus go`, `bus run` v konzoli) nahraje `.HEX`, `.COM` nebo
+  binární soubor kamkoli do paměti a spustí ho přes **NMI**, i když SAPI zrovna něco dělá. `bus run PROGRAM.COM`
+  spustí program CP/M ze SD karty, jako by ho uživatel napsal. `sapimem.py say "text"` napíše zprávu na horní řádek
+  AND-1V. Výpis a zápis paměti `bus peek`/`poke`, s přepnutými linkami MAP i do VRAM CGA-1V (`bus map`)
+  ([docs/funkce/sapimem.md](docs/funkce/sapimem.md)).
+- **Přerušení /INT0** (`bus int0`, IM 1) a **NMI** přes /INT1 (`bus nmi`).
+- **Okno paměti:** 16 KB paměti DPI na C000h–FFFFh po `OUT 63h,40h`, čtení i kód **bez čekacích taktů** (PIO + DMA,
+  rezerva pro M1 asi 80 ns) ([docs/funkce/okno.md](docs/funkce/okno.md)).
+- **Emulace karty RAM-1V:** DPI je celá paměť SAPI (64 KB s dírami pro AND-1V a CGA-1V podle MAP1/MAP2) a karta RAM-1V
+  může být z rámu venku. CP/M, programy a testy paměti běží bez chyby. Tlačí ale hardware na hranu (rezerva 80 ns, I/O
+  pomalejší), proto je volitelná (`bus ram1v on`) ([docs/funkce/ram1v.md](docs/funkce/ram1v.md)).
+- **Odposlech celé sběrnice:** `bus trace` zachytí cykly od zvolené adresy instrukce (M1, čtení, zápisy, I/O),
+  `bus cycles all` počítá cykly všech druhů.
+- **Emulované porty bez čekacího taktu:** rozhodnutí „náš, nebo cizí port“ dělá PIO a DMA, takže cizí IN Z80 nebrzdí.
+
+Rozdíly desek a stav po krocích: [docs/dpi1.md](docs/dpi1.md), časování a měření v [docs/mereni.md](docs/mereni.md).
 
 ### Tiskárna
 
@@ -172,10 +203,14 @@ linky DSM-1 a DSP-1 s portem a rychlostí, fyzické karty z <code>[bench]</code>
   ve WAIT, nebo se ptá na stav, jako u skutečné karty.
 - Podrobně: [docs/funkce/devio.md](docs/funkce/devio.md), návrh desky a pravidla sběrnice v
   [SAPI_DPI-1L/docs/navrh.md](https://github.com/mlukasek/SAPI_DPI-1L/blob/main/docs/navrh.md).
+- **Na DPI-1** jde sběrnice přes oddělovače na sdílenou osmibitovou sběrnici karty (PB0–PB7): adresu A0–A15, data
+  i stavový registr čte jeden automat PIO postupně. V běžném režimu (`devio1.pio`) obsluhuje jen I/O. S oknem paměti
+  nebo emulací RAM-1V běží `mem1.pio`, který čtení paměti odpovídá sám s DMA a jádro 1 jen ukládá zápisy
+  ([docs/dpi1.md](docs/dpi1.md), [SAPI_DPI-1/docs/navrh.md](https://github.com/mlukasek/SAPI_DPI-1/blob/main/docs/navrh.md)).
 
 ## Co je potřeba
 
-- Karta **DPI-1L** s Raspberry Pi Pico 2 W a microSD kartou (FAT32 nebo exFAT).
+- Karta **DPI-1L** nebo **DPI-1** s Raspberry Pi Pico 2 W a microSD kartou (FAT32 nebo exFAT).
 - **SAPI-1** se sběrnicí ARB-1C (propojka JP3 v poloze AEN) a procesorovou deskou, ověřeno s JPR-1V (Z80).
 - Pro překlad: [Pico SDK](https://github.com/raspberrypi/pico-sdk) 2.3.1, ARM GCC 15.2 (`15_2_Rel1`), CMake, Ninja,
   picotool 2.3.1. Nejjednodušší je VS Code s rozšířením **Raspberry Pi Pico**, které všechno stáhne do
@@ -192,7 +227,14 @@ cmake -S . -B build -G Ninja
 cmake --build build
 ```
 
-Výsledek je `firmware/build/dpi.uf2` (a `dpi.elf`). Bez `--recurse-submodules` je potřeba dodatečně
+Výsledek je `firmware/build/dpi.uf2` (a `dpi.elf`) pro **DPI-1L**. Pro **DPI-1** se překládá do vlastní složky:
+
+```sh
+cmake -S . -B build-dpi1 -G Ninja -DDPI_BOARD=DPI1
+cmake --build build-dpi1
+```
+
+Firmware pro jinou desku se při startu pozná podle odporů na kartě a sběrnice nechá být. Bez `--recurse-submodules` je potřeba dodatečně
 `git submodule update --init` (knihovna FatFs v `lib/no-OS-FatFS`).
 
 Nástroje z rozšíření VS Code jsou v `~/.pico-sdk`. Na příkazové řádce (Git Bash) je stačí přidat do `PATH`:
@@ -294,6 +336,8 @@ Po `expert`:
 |---|---|
 | `repo <cmd> [p …]`, `repo dir\|list\|get\|put\|big\|in\|out\|fixture` | Repository API z konzole (testy) |
 | `bus pins\|stats\|counters\|loop\|log\|in\|out` | piny sběrnice, porty za 1 s, čítače rámce, časy hlavní smyčky, zápisy na port BFh (`bus log port 03` jiný port), jeden cyklus bus masteru |
+| `bus peek\|poke\|load\|go\|run\|nmi\|int0\|map\|say` | DPI-1: paměť SAPI jako bus master, spuštění programu přes NMI, přerušení /INT0, zpráva na AND-1V |
+| `bus win\|ram1v\|trace\|cycles` | DPI-1: okno paměti, emulace RAM-1V, odposlech cyklů od adresy, počty cyklů |
 | `sd spi\|reinit\|test\|probe\|stress` | SD karta: takt SPI, zotavení, zkoušky |
 | `usb`, `usb reconnect` | navíc čítače druhého COM portu (SOF, uspání, DTR, bajty), nové vyjmenování |
 | `wifi drop <s>`, `net relay …`, `net get <host>` | zkouška ztráty Wi-Fi, jiná relay, HTTP GET přes TCP Repository |
@@ -356,6 +400,14 @@ nápověda neukazuje.
 Firmware vznikl postupně, ve vývojových krocích `01_hello` až `21_rtc`. Každý krok byl samostatný projekt:
 od blikání LED přes odposlech sběrnice, WAIT, bus master a Repository API až po emulaci karet. Kroky jsou v gitu
 pod tagem **`kroky-01-21`** (`git checkout kroky-01-21`), měření z nich v [docs/mereni.md](docs/mereni.md).
+
+### Verze
+
+| Verze | Datum | Co přinesla |
+|---|---|---|
+| 0.1 | 2026-10-14 | vývojové kroky na DPI-1L: odposlech sběrnice, WAIT, bus master, Repository API, Wi-Fi, síť |
+| 0.2 | 2026-10-15 | jeden firmware ve `firmware/`, emulované karty, web a telnet, tiskárna, RAM disk jako Intel HEX |
+| **0.3.0** | 2026-10-18 | **karta DPI-1**: volba desky při překladu a kontrola při startu, porty v PIO + DMA bez čekacího taktu, bus master do celé paměti, NMI a `tools/sapimem.py`, /INT0, okno paměti a emulace RAM-1V. Pro obě karty: bus master ZRMD-1 po 512 B (znaky z terminálu se neztrácí), záloha RAM disku zkusí dlouhý WAIT Repository znovu, `bus poke` až 64 bajtů. Verze má tři čísla: REV `DPI-1 v0.3.0`, REVD dál `00 03 'D' deska` |
 
 ## Poznámky
 

@@ -279,7 +279,9 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
 ## Kde co je
 
 - `firmware/`: jediný firmware, CMake projekt `dpi` (Pico SDK 2.3.1, `PICO_BOARD pico2_w`), výstup
-  `firmware/build/dpi.elf`. Verze v `firmware/CMakeLists.txt` (`DPI_VERSION`) a `common/repo.h` (REV, REVD, INFO).
+  `firmware/build/dpi.elf`. Verze (0.3.0 od 2026-10-18) v `firmware/CMakeLists.txt` (`DPI_VERSION`) a `common/repo.h`
+  (`DPI_VERSION_MAJOR/MINOR/PATCH`, text `DPI_VERSION_TEXT` pro REV, konzoli a web; REVD nese jen major a minor).
+  Historie verzí v README (Verze).
   `.vscode/` pro rozšíření Pico. Moduly v `common/` (knihovny CMake v `common/CMakeLists.txt`):
   - `dpi_common`: `dpi_bus` (piny, `dpi_bus_sapi_running()`, monitor /RES, takt 250 MHz), `sniffer`, `shell` (konzole),
     `bm` (bus master), `zrd` (ZRD-1V);

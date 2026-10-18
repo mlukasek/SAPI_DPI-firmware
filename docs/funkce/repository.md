@@ -27,8 +27,8 @@ Hotové příkazy:
 | 02 | SHASCII | chyba 1 (Sharp) |
 | 03 | STSR | |
 | 04 | STORNO | |
-| 05 | REV | `DPI-1L v0.1` |
-| 06 | REVD | `00 01 'D' 01` |
+| 05 | REV | `DPI-1L v0.3.0` (DPI-1: `DPI-1 v0.3.0`), 0Dh na konci |
+| 06 | REVD | `00 03 'D' 01`: major, minor, 'D', deska (bit 0: 1 = DPI-1L, 0 = DPI-1); třetí číslo verze jen v REV |
 | 07 | BOOT | reset SAPI přes /RTL (jádro 0) |
 | 11 | INTCALLER | `00` |
 | 60–63 | RTC | hodiny AON v RP2350, výchozí 1. 1. 1980 |

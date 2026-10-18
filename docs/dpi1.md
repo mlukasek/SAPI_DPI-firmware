@@ -1,8 +1,13 @@
 # DPI-1: rozdíly proti DPI-1L a dopad na firmware
 
-Rozbor 2026-10-17. Firmware vznikl na DPI-1L a je na ní ověřený. DPI-1 (plná karta, `..\SAPI_DPI-1`) má běžet se
-stejným firmwarem. Zapojení DPI-1 je ověřené z netů v `DPI-1.kicad_pcb` (Pico A1, U1–U12, RN1–RN3, J1) a
-shoduje se s `SAPI_DPI-1/docs/navrh.md`. DPS a součástky jsou objednané (2026-10-02), chybí konektor FRB.
+Rozbor 2026-10-17. Firmware vznikl na DPI-1L a je na ní ověřený. DPI-1 (plná karta, `..\SAPI_DPI-1`) běží se
+stejným firmwarem (`-DDPI_BOARD=DPI1`). Zapojení DPI-1 je ověřené z netů v `DPI-1.kicad_pcb` (Pico A1, U1–U12, RN1–RN3,
+J1) a shoduje se s `SAPI_DPI-1/docs/navrh.md`.
+
+**Stav 2026-10-18 (firmware 0.3.0):** deska osazená a oživená, v SAPI ověřeno všechno z postupu níže: emulace portů
+bez čekacího taktu, sniffer celé sběrnice, bus master do paměti a I/O, NMI (`bus run`, `tools/sapimem.py`), /INT0,
+okno paměti, emulace RAM-1V bez karty a celá regrese s kartou RAM-1V zpět v rámu (`mereni.md`). Zbývá podle potřeby:
+vektor pro IM 2, jiná okna (ROM).
 
 ## Rozdíly v zapojení
 
