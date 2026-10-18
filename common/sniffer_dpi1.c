@@ -31,6 +31,7 @@
 #include "sniff1.pio.h"
 #include "mem1.pio.h"
 #include "memwin.h"
+#include "config.h"
 
 #define PB_MASK     (0xFFu << DPI_PIN_PB0)
 #define GATES       (0xFu << DPI_PIN_OE_AL)    // GP8-11: ~OE_AL, ~OE_AH, ~OE_D, DIR_D
@@ -79,6 +80,10 @@ static bool win_swapped;                // core 1: the cycle being answered was 
 static volatile int win_st = -1;        // U6 as core 1 read it last in the window mode
 static uint32_t win_checked_us;
 static volatile bool win_io;            // core 1 serves an I/O cycle of mem1 (from win_io_take to the answer)
+static bool ram;                        // RAM-1V mode (memwin.h): mem1 all the time, the hole by the map
+static volatile uint8_t ram_map;        // RAM-1V mode: 63h bits 7-6 (MAP2, MAP1) as the Z80 set them / U6 shows them
+static uint8_t ram_u6_last = 0xFFu;     // the map U6 showed at the last check (two equal ones are taken)
+static bool ram_u6 = true;              // take the map from U6 (another card drives MAP1/MAP2: ZRMD-1 with JP2)
 static uint32_t win_addr;               // the last window address word (a write follows with its data word)
 static bool win_have_addr;
 static volatile uint32_t n_win_swaps, n_win_lost, n_win_checks;
@@ -184,9 +189,38 @@ static void start_io(void) {
     win = false;
 }
 
+// The address test of mem1 (hole0-2) and the page of its data words (dpage): the window C000h-FFFFh, or outside the
+// hole of RAM-1V at the map of the moment. Written while the state machine does not test (a stop, or the Z80 waits
+// in the OUT to 63h).
+static void __not_in_flash_func(patch_holes)(void) {
+    uint n_null = 6, n_x = 2;           // ~A14, ~A15: the window, or the hole C000h-FFFFh (MAP1 = H)
+    if (ram && !(ram_map & 0x40u)) {
+        n_null = 3;                     // ~A11 .. ~A15: the hole F800h-FFFFh (MAP1 = L, AND-1V)
+        n_x = 5;
+    }
+    uint skip = offset + mem1_offset_skip;
+    pio->instr_mem[offset + mem1_offset_hole0] = pio_encode_out(pio_null, n_null) | SIDE(G_AL) | pio_encode_delay(1);
+    pio->instr_mem[offset + mem1_offset_hole1] = pio_encode_out(pio_x, n_x) | SIDE(G_AL) | pio_encode_delay(1);
+    pio->instr_mem[offset + mem1_offset_hole2] =
+        (ram ? pio_encode_jmp_not_x(skip) : pio_encode_jmp_x_dec(skip)) | SIDE(G_AL);   // the hole: x = 0
+    pio->instr_mem[offset + mem1_offset_dpage] =
+        (ram ? pio_encode_mov_not(pio_x, pio_null) : pio_encode_mov(pio_x, pio_null)) | SIDE(G_DI) | pio_encode_delay(1);
+}
+
+uint8_t dpi1_ram_map(void) {
+    return ram_map;
+}
+
+static void __not_in_flash_func(ram_set_map)(uint8_t map) {
+    if (map == ram_map) return;
+    ram_map = map;
+    patch_holes();
+}
+
 static void start_win(void) {
     offset = pio_add_program(pio, &mem1_program);
     mem1_program_init(pio, sm, offset, memwin_base());
+    patch_holes();
     pc_win_io_wait = (uint8_t)(offset + mem1_offset_io_wait);
     dma_start(true);                    // the chain of the I/O mode: each word is the address of its byte
     all = false;
@@ -233,7 +267,14 @@ void sniffer_init(void) {
     ch_a = (uint)dma_claim_unused_channel(true);
     ch_b = (uint)dma_claim_unused_channel(true);
     ch_c = (uint)dma_claim_unused_channel(true);
-    start_io();
+    ram = memwin_ram();
+    if (ram) {
+        char v[8];
+        if (config_get("card.ram1v", "u6map", v, sizeof(v)) && v[0] == '0') ram_u6 = false;
+        start_win();                    // RAM-1V: mem1 from the start, never devio1
+    } else {
+        start_io();
+    }
 }
 
 void sniffer_start(void) {
@@ -399,7 +440,7 @@ void __not_in_flash_func(sniffer_pb_give)(void) {
 // between two cycles and every pin of the board goes to the SIO: PB, the gates and DIR_D (closed, 1), the latch
 // clocks (0), ~OE_ST (1). WAIT stays the PIO's, off: no Z80 cycle can come.
 bool __not_in_flash_func(dpi1_bus_lend)(void) {
-    if (all || win || !sniffer_pb_take()) return false;
+    if (all || !sniffer_pb_take()) return false;
     pio_sm_exec(pio, sm, pio_encode_set(pio_pins, SET_FREE) | IO_CLOSED);  // WAIT off (pb_take held it), U6 closed
     held = false;
     const uint32_t mask = GATES | (1u << DPI_PIN_CLK_AL) | (1u << DPI_PIN_CLK_AH);
@@ -414,7 +455,8 @@ void __not_in_flash_func(dpi1_bus_return)(void) {
     lent = false;
     const uint32_t mask = GATES | (1u << DPI_PIN_CLK_AL) | (1u << DPI_PIN_CLK_AH);
     gpio_set_function_masked(mask, (gpio_function_t)(GPIO_FUNC_PIO0 + pio_get_index(pio)));
-    pio_sm_exec(pio, sm, pio_encode_set(pio_pins, SET_U6_OPEN) | IO_CLOSED);   // its idle loop wants U6 open
+    // devio1's idle loop wants U6 open; mem1 opens U1 and U2 onto PB, U6 must stay closed
+    pio_sm_exec(pio, sm, pio_encode_set(pio_pins, win ? SET_FREE : SET_U6_OPEN) | IO_CLOSED);
     sniffer_pb_give();
 }
 
@@ -488,7 +530,7 @@ static void win_swap_locked(bool on) {
 }
 
 static void win_swap(bool on) {
-    if (on == win || all || (on && !memwin_base())) return;
+    if (on == win || all || ram || (on && !memwin_base())) return;
     dpi_lock(&pio_lock);                // core 0 does not borrow PB meanwhile
     win_swap_locked(on);
     dpi_unlock(&pio_lock);
@@ -508,6 +550,12 @@ static bool __not_in_flash_func(win_status)(void) {
     if ((a ^ b) & PB_MASK) return true; // a glitch: no decision now
     uint8_t st = (uint8_t)(b >> DPI_PIN_PB0);
     win_st = st;
+    if (ram) {                          // the map as the bus has it (a reset clears the registers of the cards)
+        uint8_t u = !(st & DPI1_S_RES) ? 0u : (uint8_t)(((st & DPI1_S_MAP1) ? 0x40u : 0u) | ((st & DPI1_S_MAP2) ? 0x80u : 0u));
+        if (ram_u6 && u == ram_u6_last) ram_set_map(u);
+        ram_u6_last = u;
+        return true;
+    }
     return (st & DPI1_S_RES) && (st & DPI1_S_MAP1) && !(st & DPI1_S_MAP2);
 }
 
@@ -530,7 +578,7 @@ static void __not_in_flash_func(win_check)(void) {
     uint pc = pio_sm_get_pc(pio, sm) - offset;
     if (pc < mem1_offset_cycle) {
         pio_sm_exec(pio, sm, pio_encode_set(pio_pins, SET_WAIT) | IO_CLOSED);
-        if (!win_status()) {
+        if (!win_status() && !ram) {
             n_win_lost++;
             win_swap_locked(false);     // releases WAIT once the strobes are high
             win_swapped = false;        // no cycle of devio.c is waiting for an answer
@@ -575,7 +623,13 @@ static int __not_in_flash_func(win_io_take)(uint32_t *word) {
         *word = port << 8 | d;
     }
     win_io = true;
-    if (!mapped || (!in && port == WIN_PORT && (d & WIN_MASK) != WIN_VALUE)) {
+    if (ram) {
+        if (!in && port == WIN_PORT) {
+            ram_set_map((uint8_t)(d & WIN_MASK));   // the Z80 waits in this OUT: the new hole from now on
+            ram_u6_last = 0xFFu;        // U6 still shows the old map until the OUT is over
+        }
+        pio_sm_set_enabled(pio, sm, true);
+    } else if (!mapped || (!in && port == WIN_PORT && (d & WIN_MASK) != WIN_VALUE)) {
         if (!mapped) n_win_lost++;
         win_swap_locked(false);         // unmapped: devio1 again, this cycle released (a foreign one after a reset)
     } else {
@@ -635,13 +689,14 @@ void dpi1_win_counts(uint32_t *swaps, uint32_t *lost, uint32_t *checks, int *st)
 // its data word base | D (page 0)
 static int __not_in_flash_func(poll_win)(uint32_t v, uint32_t *word) {
     uint32_t a = v & 0xFFFFu;
-    if (a >= MEMWIN_BASE) {
+    bool data = ram ? a >= 0xFF00u : a < 0x100u;    // the page of the data words (dpage)
+    if (!data) {
         n_mem_r++;                      // counted as a read until its data word comes
         win_addr = a;
         win_have_addr = true;
         return DPI1_EV_NONE;
     }
-    if (a < 0x100u && win_have_addr) {
+    if (win_have_addr) {
         win_have_addr = false;
         n_mem_r--;
         n_mem_w++;

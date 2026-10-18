@@ -59,6 +59,8 @@ void dpi1_win_enable(bool on);
 bool dpi1_win_enabled(void);
 bool dpi1_win_active(void);
 void dpi1_win_counts(uint32_t *swaps, uint32_t *lost, uint32_t *checks, int *st);
+// RAM-1V mode (memwin.h): 63h bits 7-6 (MAP2, MAP1) the hole of mem1 follows
+uint8_t dpi1_ram_map(void);
 
 // The 'all' mode (sniff1): every cycle, memory too, as cycle words, for at most 1 s. The emulated ports do NOT
 // answer meanwhile (no WAIT, no data).

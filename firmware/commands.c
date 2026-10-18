@@ -1295,6 +1295,12 @@ static void c_bus_win(int argc, char **argv, char *raw) {
         printf("no memory window: the RAM disk cache could not lend 16 KB\n");
         return;
     }
+    uint8_t *img = memwin_image();      // the RAM-1V mode: all 64 KB
+    if (img && argc > 0 && strcmp(argv[0], "peek")) {
+        printf("the DPI is RAM-1V now (DPI.INI [card.ram1v]): its memory is SAPI's; 'bus peek', 'bus poke' and "
+               "tools/sapimem.py reach it\n");
+        return;
+    }
     if (argc > 0 && (!strcmp(argv[0], "on") || !strcmp(argv[0], "off"))) {
         dpi1_win_enable(argv[0][1] == 'n');
     } else if (argc > 1 && !strcmp(argv[0], "fill")) {
@@ -1316,9 +1322,12 @@ static void c_bus_win(int argc, char **argv, char *raw) {
         }
     } else if (argc > 1 && !strcmp(argv[0], "peek")) {
         uint32_t a = strtoul(argv[1], NULL, 16), n = argc > 2 ? strtoul(argv[2], NULL, 0) : 64;
-        for (uint32_t i = 0; i < n && a + i >= MEMWIN_BASE && a + i < MEMWIN_BASE + MEMWIN_SIZE; i += 16) {
+        uint32_t lo = img ? 0 : MEMWIN_BASE;
+        for (uint32_t i = 0; i < n && a + i >= lo && a + i < 0x10000u; i += 16) {
             printf("%04lX:", (unsigned long)(a + i));
-            for (uint32_t j = i; j < i + 16 && j < n; j++) printf(" %02X", m[a + j - MEMWIN_BASE]);
+            for (uint32_t j = i; j < i + 16 && j < n && a + j < 0x10000u; j++) {
+                printf(" %02X", img ? img[a + j] : m[a + j - MEMWIN_BASE]);
+            }
             printf("\n");
         }
         return;
@@ -1331,8 +1340,14 @@ static void c_bus_win(int argc, char **argv, char *raw) {
     dpi1_win_counts(&swaps, &lost, &checks, &st);
     memwin_counts_t c = memwin_counts();
     sniffer_counts_t k = sniffer_counts();
-    printf("memory window C000h-FFFFh (OUT 63h with MAP1 = H, MAP2 = L): %s, %s\n",
-           dpi1_win_enabled() ? "on" : "off", dpi1_win_active() ? "MAPPED now (mem1)" : "not mapped (devio1)");
+    if (img) {
+        uint8_t map = dpi1_ram_map();
+        printf("RAM-1V emulated (DPI.INI [card.ram1v]): 64 KB, map %02X (MAP1 %s, MAP2 %s), the hole %s-FFFFh\n", map,
+               (map & 0x40u) ? "H" : "L", (map & 0x80u) ? "H" : "L", (map & 0x40u) ? "C000h" : "F800h");
+    } else {
+        printf("memory window C000h-FFFFh (OUT 63h with MAP1 = H, MAP2 = L): %s, %s\n",
+               dpi1_win_enabled() ? "on" : "off", dpi1_win_active() ? "MAPPED now (mem1)" : "not mapped (devio1)");
+    }
     printf("switches %lu, lost by U6 %lu, U6 read %lu times (last %02X); the Z80 wrote %lu bytes into it\n",
            (unsigned long)swaps, (unsigned long)lost, (unsigned long)checks, st & 0xFF, (unsigned long)c.writes);
     printf("window accesses seen: reads %lu, writes %lu (the PIO answers the reads itself)\n",
@@ -1340,6 +1355,24 @@ static void c_bus_win(int argc, char **argv, char *raw) {
     zrd_shadow_t z = zrd_shadow();
     if (z.known63) printf("63h last written by the Z80: %02X\n", z.r63);
     else printf("63h not written by the Z80 since the DPI started\n");
+}
+
+// bus ram1v on|off: the DPI as RAM-1V (DPI.INI [card.ram1v] enable, after 'dpi restart'; docs/funkce/ram1v.md)
+static void c_bus_ram1v(int argc, char **argv, char *raw) {
+    UNUSED;
+    bool on = argc > 0 && !strcmp(argv[0], "on");
+    if (argc < 1 || (!on && strcmp(argv[0], "off"))) {
+        printf("bus ram1v on|off   (now %s)\n", memwin_ram() ? "on" : "off");
+        return;
+    }
+    if (repo_config_set("card.ram1v", "enable", on ? "1" : "0")) {
+        printf("DPI.INI could not be written\n");
+        return;
+    }
+    printf("[card.ram1v] enable=%d in DPI.INI: 'dpi restart' %s. %s\n", on ? 1 : 0,
+           on ? "makes the DPI the RAM of SAPI" : "gives the memory back to the RAM disk cache",
+           on ? "Only without the card RAM-1V in SAPI (both would drive the bus); the restart clears the memory, "
+                "reset SAPI afterwards." : "Put the card RAM-1V back first.");
 }
 
 // bus say [text]: a message bar on the top line of the AND-1V; without text: the line as it was
@@ -1626,6 +1659,8 @@ static const sh_cmd_t cmds[] = {
      "bus map C0 peek FFC0 64"},
     {"bus win", "[on|off|fill|load|peek|text]", "the memory window C000h of the DPI (OUT 63h,40h)", E, c_bus_win,
      "bus win on"},
+    {"bus ram1v", "on|off", "the DPI as the card RAM-1V (64 KB, after 'dpi restart'; the card must be out)", E,
+     c_bus_ram1v, "bus ram1v on"},
     {"bus say", "[text]", "a message on the top line of the AND-1V; empty: the line back", E, c_bus_say,
      "bus say Hotovo, můžeš"},
     {"memput", "<addr> <hex> <sum>", "tools/sapimem.py: a piece into the memory of SAPI", P, c_memput, NULL},

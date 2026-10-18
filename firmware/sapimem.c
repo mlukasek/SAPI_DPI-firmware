@@ -10,6 +10,7 @@
 #include "dpi_bus.h"
 #include "koi8.h"
 #include "zrd.h"
+#include "memwin.h"
 #include "board.h"
 #include "sapimem.h"
 
@@ -269,6 +270,7 @@ const char *sapimem_mapped(uint8_t map, uint16_t addr, const uint8_t *w, uint8_t
     sh = zrd_shadow();
     uint8_t back = sh.known63 ? sh.r63 : (uint8_t)(map_now() << 6);     // as the Z80 left it (bank of ZRMD-1 too)
     bm_out(MAP_PORT, (uint8_t)((back & 0x3Fu) | (map & 0xC0u)));
+    memwin_bm_map(map & 0xC0u);         // RAM-1V emulated by the DPI: its hole follows the map of the moment
     busy_wait_us(1);
     *seen = map_now();
     bm_mem_slow(true);                              // the graphics cards answer in their windows (CGA-1V, AND-1V)
@@ -277,6 +279,7 @@ const char *sapimem_mapped(uint8_t map, uint16_t addr, const uint8_t *w, uint8_t
     }
     for (uint32_t i = 0; i < n; i++) d[i] = bm_mem_read((uint16_t)(addr + i));
     bm_mem_slow(false);
+    memwin_bm_map(-1);
     bm_out(MAP_PORT, back);
     busy_wait_us(1);
     uint8_t after = map_now();

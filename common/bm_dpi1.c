@@ -22,6 +22,7 @@
 #include "dpi_bus.h"
 #include "sniffer.h"
 #include "bm.h"
+#include "memwin.h"
 
 #define SETUP_NS   100
 #define STROBE_NS  600
@@ -29,6 +30,7 @@
 #define HOLD_NS     60
 #define LATCH_NS   100                  // PB settles before a latch clock, the clock pulse itself
 #define GRANT_TIMEOUT_US 2000
+#define HLDA_WAIT_US     30             // mem1 runs: /HOLD -> /HLDA, measured 8-12 us
 
 #define PB_MASK     (0xFFu << DPI_PIN_PB0)
 #define STROBES     ((1u << DPI_PIN_MR) | (1u << DPI_PIN_MW) | (1u << DPI_PIN_IOR) | (1u << DPI_PIN_IOW))
@@ -133,11 +135,17 @@ uint8_t __not_in_flash_func(bm_in)(uint8_t port) {
     return read_cycle(DPI_PIN_IOR, strobe_c, port);
 }
 
+// RAM-1V emulated by the DPI (memwin.h): its addresses are in the Pico, nobody answers there on the bus
 void __not_in_flash_func(bm_mem_write)(uint16_t addr, uint8_t data) {
+    if (memwin_owns(addr)) {
+        memwin_image()[addr] = data;
+        return;
+    }
     write_cycle(DPI_PIN_MW, mem_c, addr, data);
 }
 
 uint8_t __not_in_flash_func(bm_mem_read)(uint16_t addr) {
+    if (memwin_owns(addr)) return memwin_image()[addr];
     return read_cycle(DPI_PIN_MR, mem_c, addr);
 }
 
@@ -152,10 +160,16 @@ const char *bm_begin(void) {
     t_start = cycles();
     dpi1_latch_write(latch_base | DPI1_L_HOLD);     // /HOLD low; the port framework still answers the Z80
     uint32_t t0 = time_us_32();
-    while (dpi1_status() & DPI1_S_HLDA) {
-        if (time_us_32() - t0 > GRANT_TIMEOUT_US) {
-            dpi1_latch_write(latch_base);
-            return "no /HLDA within 2 ms";
+    if (dpi1_win_active()) {
+        // mem1 (memory window, RAM-1V): U6 is read once a ms only; /HLDA comes within 8-12 us. The check of /HLDA
+        // below (U6 by the SIO, the bus lent) decides.
+        busy_wait_us(HLDA_WAIT_US);
+    } else {
+        while (dpi1_status() & DPI1_S_HLDA) {
+            if (time_us_32() - t0 > GRANT_TIMEOUT_US) {
+                dpi1_latch_write(latch_base);
+                return "no /HLDA within 2 ms";
+            }
         }
     }
     t_grant = cycles();
@@ -191,10 +205,14 @@ const char *bm_end(void) {
     dpi1_latch_write(latch_base);                   // /HOLD high: the Z80 goes on
     const char *err = NULL;
     uint32_t t0 = time_us_32();
-    while (!(dpi1_status() & DPI1_S_HLDA)) {
-        if (time_us_32() - t0 > GRANT_TIMEOUT_US) {
-            err = "/HLDA did not go high again within 2 ms";
-            break;
+    if (dpi1_win_active()) {
+        busy_wait_us(HLDA_WAIT_US);     // as in bm_begin
+    } else {
+        while (!(dpi1_status() & DPI1_S_HLDA)) {
+            if (time_us_32() - t0 > GRANT_TIMEOUT_US) {
+                err = "/HLDA did not go high again within 2 ms";
+                break;
+            }
         }
     }
     uint32_t t_back = cycles();

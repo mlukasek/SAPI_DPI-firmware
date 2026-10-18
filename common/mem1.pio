@@ -9,8 +9,10 @@
 ;   base + C000h (memwin.c borrows it from the RAM disk cache at such an address).
 ;   read   that byte onto D0-D7 (U3) until /MR rises; no WAIT: measured on RAM-1V the Z80 takes the data 328 ns
 ;          after /MR falls (docs/mereni.md), this path needs about 220 ns
-;   write  D0-D7 (U3, bus -> Pico) as a second word base | 00h | D (page 0: never a window address); core 1 writes
-;          the byte into the window (the two DMA bytes of these words are pulled and dropped)
+;   write  D0-D7 (U3, bus -> Pico) as a second word base | page | D (page 00h for the window, FFh for RAM-1V: never
+;          an address of ours); core 1 writes the byte (the two DMA bytes of these words are pulled and dropped)
+; RAM-1V emulation (DPI.INI [card.ram1v], docs/funkce/ram1v.md): the same program all the time, the address test
+; (hole0-2) is the hole of RAM-1V for the map of the moment: F800h-FFFFh (MAP1 = L), C000h-FFFFh (MAP1 = H).
 ; I/O cycles: WAIT on and stop at 'io_wait'; core 1 serves the cycle itself (sniffer_dpi1.c: win_io): the gates by
 ; exec, the data through the SIO, WAIT off by exec, and a word into the TX FIFO when the strobe is high again.
 ;
@@ -40,9 +42,12 @@ public cycle:
     mov isr, y              side 0b1101      ; base >> 16 (MOV: the shift count 0)
     mov osr, ~pins          side 0b1101      ; ~A8-~A15
     in pins, 8              side 0b1111      ; A8-A15
+public hole0:                                ; the test of the address: core 1 writes these three (sniffer_dpi1.c)
     out null, 6             side 0b1110 [1]  ; U1 opens (A0-A7)
+public hole1:
     out x, 2                side 0b1110 [1]  ; ~A14, ~A15
-    jmp x--, skip           side 0b1110      ; outside C000h-FFFFh: not ours
+public hole2:
+    jmp x--, skip           side 0b1110      ; window: outside C000h-FFFFh not ours (RAM-1V: 'jmp !x' in the hole)
     in pins, 8              side 0b1111      ; A0-A7, autopush: base | A -> DMA -> the byte -> TX FIFO
     jmp pin, write          side 0b1111      ; /MR high: a memory write
     mov pindirs, ~null      side 0b0111      ; PB driven already (U3 still closed, DIR_D = 0): saves 2 cycles
@@ -53,9 +58,10 @@ public cycle:
     jmp skip                side 0b1111
 public write:
     mov isr, y              side 0b1011 [1]  ; U3 opens, bus -> Pico
-    in null, 8              side 0b1011 [1]
-    nop                     side 0b1011
-    in pins, 8              side 0b1111      ; D0-D7, autopush: base | D
+public dpage:
+    mov x, null             side 0b1011 [1]  ; the page of the data word (core 1 writes it): 00h for the window, FFh
+    in x, 8                 side 0b1011      ; for RAM-1V ('mov x, ~null'; F800h-FFFFh is never RAM-1V)
+    in pins, 8              side 0b1111      ; D0-D7, autopush: base | page | D
     pull block              side 0b1111      ; the DMA byte of the address word
     pull block              side 0b1111      ; and of the data word
     jmp skip                side 0b1111
