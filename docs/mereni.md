@@ -1250,4 +1250,24 @@ Analogově 1,5625 MS/s (640 ns), okna po 2 s, export binárně (skripty ve scrat
 
   Potom zase RAM-1V a MAP1 = MAP2 = 0, CP/M běží. **DPI tedy MAP1/MAP2 buzené jinými kartami čte správně.**
 - `bus map C0 fill C000 1F40 1B` a `fill DF40 1F40 E4` (16 000 B celé stránky A, po 1 KB, zpět přečteno shodně):
-  obojí za necelou sekundu.
+  obojí za necelou sekundu. Na monitoru CGA-1V pruhy vidět (Martin).
+
+## 2026-10-18 odpoledne: okno paměti DPI-1 na C000h (`mem1.pio`, `bus win`, `tests/z80/wint.asm`)
+
+- První pokus: přepnutí na `mem1` při `OUT 63h,40h` prošlo, ale jádro 1 nedostávalo slova. Autopush byl na 28 bitech,
+  jenže `mov isr, x` se do čítače posunu nepočítá (3 × 8 = 24). Odpovídal jen 50ms watchdog, Z80 jel asi 20 cyklů
+  za s. Práh 24.
+- Druhý: text z okna přečten, všech 16 384 zápisů v okně správně, ale 16 233 čtení „odmítnuto“. Log slov s PC
+  automatu ukázal, že jádro 1 zpracovávalo čtení, když už automat stál v klidu. Odpovědi se posunuly o cyklus:
+  záchranná odpověď na zápis (/MW už nahoře) mohla trefit další čekající cyklus a `dpi1_bus_answer` čekal až
+  20 µs na jakýkoli čekající cyklus. Oprava `waiting_this`: odpověď jen když v RX FIFO ani v kruhu není novější
+  slovo.
+- **Potom `WINT.COM 00`: „C000h said: Ahoj z DPI-1, tohle cte Z80 z okna C000h.“, „16 KB written and read back,
+  differences 0000h“.** `bus win`: přepnutí 2, čtení 16 448 (64 + 16 384), zápisy 16 384, odmítnuto 0, U6 2Bh
+  (MAP1 = 1, MAP2 = 0, /RES = 1). V okně `bus win peek C000` = `C0 C1 C2 …`, FFF0h = `0F 0E … 00` (H xor L).
+- **Rychlost:** `WINLOOP.COM` (`LD A,(C000h)`, `LD A,(FFFFh)`, `JR`): 456 000 čtení za s místo asi 1,05 milionu,
+  tedy asi 5 čekacích taktů na čtení (každé čeká na jádro 1).
+- **Reset uprostřed okna** (`WINLOOP` běží, `sapi reset`): přepnutí 2, ztráta mapy podle U6 1, odmítnuto 1 (první
+  čtení z C000h+ po resetu, U6 23h = MAP1 0), zpět `devio1`. CP/M normálně naběhlo ze ZRMD-1, `A>`. Mezitím uloženo
+  1 936 zápisů z bootu do okna (šly i do RAM-1V), neškodí.
+- Cache RAM disku na DPI-1 40 bloků (okno 16 KB), halda 11,3 KB volných.

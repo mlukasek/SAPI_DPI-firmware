@@ -15,6 +15,7 @@
 #include <strings.h>
 
 #include "pico/stdlib.h"
+#include "board.h"
 #include "ff.h"
 #include "devio.h"
 #include "dpi_lock.h"
@@ -32,7 +33,11 @@
 #define RMD_FIRST NBLK                  // the first block of the RMD-1 in map[]
 #define RMD_NBLK 256                    // 1 MB
 #define ALL (NBLK + RMD_NBLK)
+#if defined(DPI_BOARD_DPI1)
+#define SLOTS 40                        // 160 KB: 16 KB went to the memory window (memwin.c, 2026-10-18)
+#else
 #define SLOTS 44                        // 176 KB of RAM (48 until 2026-10-18: the heap of the DPI-1 had 3.8 KB left)
+#endif
 #define AHEAD 3                         // blocks read ahead of a stream
 #define TOUCH 16
 #define QUEUE 16

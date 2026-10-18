@@ -42,6 +42,8 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
     Martina (přepojit, zapnout, podívat se), napsat to tam taky. `say` bez textu vrátí řádek.
   - Příkazy jen pro DPI-1: `bus cycles [all]`, `bus trace <addr|any|out <port>> [n]`, `bus led on|off`, `pins`
     ukazuje U6 a U9.
+- **Okno paměti DPI-1** (`docs/funkce/okno.md`): `bus win on`, Z80 `OUT 63h,40h` = 16 KB DPI na C000h (`mem1.pio`,
+  `memwin.c`), před buzením kontrola U6; ověřeno `tests/z80/wint.asm`, reset uprostřed okna bez potíží.
 - **Další kroky DPI-1** (dpi1.md): /INT0 hotové (`bus int0`, IM 1); MAP1/MAP2 jen číst (budí je RAM-1V a ZRMD-1);
   později emulace paměti (boot ROM na JPR-1V je lokální, ze sběrnice ji nevidíme ani nezměníme, potvrdil Martin).
 - **Pracoviště teď** (`docs/pracoviste.md`): v rámu DPI-1 (DPI-1L venku), DSM-1V zpět (COM17), SAPI startuje

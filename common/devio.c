@@ -44,6 +44,10 @@ static volatile bool posted_writes;     // some port has posted writes: drain th
 static volatile uint32_t n_reads, n_writes, n_wait_writes, n_recoveries, n_loops;
 
 #if defined(DPI_BOARD_DPI1)
+#include "memwin.h"
+#endif
+
+#if defined(DPI_BOARD_DPI1)
 // DPI-1 (docs/dpi1.md, step 3): the PIO (devio1.pio, sniffer_dpi1.c) passes every I/O cycle to core 1, in order,
 // through a ring. A table (dpi1_bus_port, kept by devio_map) lets the PIO release a foreign read at once, by DMA,
 // before the Z80 looks at WAIT. Our reads and every write wait: core 1 gives the byte, or reads D0-D7 from PB and
@@ -87,6 +91,13 @@ static void __not_in_flash_func(devio_core1_loop)(void) {
         } else if (ev == DPI1_EV_CYCLE) {
             w = v;                          // the 'all' mode: memory too
             if (!dpi_cycle_is_io(w)) continue;
+        } else if (ev == DPI1_EV_MREAD) {   // the memory window (mem1): every memory read waits for this
+            uint8_t d;
+            dpi1_bus_answer(memwin_read((uint16_t)v, &d) ? 0x100u | d : 0u);
+            continue;
+        } else if (ev == DPI1_EV_MWRITE) {
+            memwin_write((uint16_t)(v >> 8), (uint8_t)v);
+            continue;
         } else {
             continue;
         }

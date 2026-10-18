@@ -9,7 +9,9 @@ add_library(dpi_common INTERFACE)
 if(DPI_BOARD STREQUAL "DPI1")
     set(DPI_BUS_C ${CMAKE_CURRENT_LIST_DIR}/dpi_bus_dpi1.c)
     set(DPI_SNIFFER_C ${CMAKE_CURRENT_LIST_DIR}/sniffer_dpi1.c)
-    set(DPI_SNIFFER_PIO ${CMAKE_CURRENT_LIST_DIR}/sniff1.pio ${CMAKE_CURRENT_LIST_DIR}/devio1.pio)
+    set(DPI_SNIFFER_PIO ${CMAKE_CURRENT_LIST_DIR}/sniff1.pio ${CMAKE_CURRENT_LIST_DIR}/devio1.pio
+        ${CMAKE_CURRENT_LIST_DIR}/mem1.pio)
+    set(DPI_MEMWIN_C ${CMAKE_CURRENT_LIST_DIR}/memwin.c)      # the memory window (step 6)
     set(DPI_BM_C ${CMAKE_CURRENT_LIST_DIR}/bm_dpi1.c)
 else()
     set(DPI_BUS_C ${CMAKE_CURRENT_LIST_DIR}/dpi_bus_dpi1l.c)
@@ -29,7 +31,7 @@ target_sources(dpi_common INTERFACE
 )
 target_include_directories(dpi_common INTERFACE ${CMAKE_CURRENT_LIST_DIR})
 
-# pioasm: io_cycle.pio -> io_cycle.pio.h (DPI-1L); sniff1.pio, devio1.pio (DPI-1)
+# pioasm: io_cycle.pio -> io_cycle.pio.h (DPI-1L); sniff1.pio, devio1.pio, mem1.pio (DPI-1)
 foreach(pio_file ${DPI_SNIFFER_PIO})
     pico_generate_pio_header(dpi_common ${pio_file})
 endforeach()
@@ -44,7 +46,7 @@ target_link_libraries(dpi_common INTERFACE
 # Port framework (from step 13b): emulated devices on Z80 ports, PIO + DMA table + core 1.
 #   target_link_libraries(<step> dpi_devio)
 add_library(dpi_devio INTERFACE)
-target_sources(dpi_devio INTERFACE ${CMAKE_CURRENT_LIST_DIR}/devio.c)
+target_sources(dpi_devio INTERFACE ${CMAKE_CURRENT_LIST_DIR}/devio.c ${DPI_MEMWIN_C})
 pico_generate_pio_header(dpi_devio ${CMAKE_CURRENT_LIST_DIR}/devio.pio)
 target_link_libraries(dpi_devio INTERFACE
     dpi_common

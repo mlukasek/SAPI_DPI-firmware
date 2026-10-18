@@ -34,7 +34,7 @@ konfigurace se čtyřmi TCP linkami, 2026-10-17).
 
 | Funkce | RAM | % z 512 KB | Největší kusy |
 |---|---:|---:|---|
-| RAM disk ZRD-1V / ZRMD-1 | 184,7 KB | 36 % | cache 44 bloků × 4 KB (176 KB; do 2026-10-18 48 bloků), mapa bloků 2 KB, blok E5h 4 KB |
+| RAM disk ZRD-1V / ZRMD-1 | 184,7 KB | 36 % | cache 44 bloků × 4 KB (176 KB; do 2026-10-18 48 bloků; DPI-1 40 bloků, 16 KB má okno paměti `memwin.c`), mapa bloků 2 KB, blok E5h 4 KB |
 | lwIP, Wi-Fi | 61,8 KB | 12 % | 24 bufferů pro příjem (PBUF_POOL, 36 KB), halda lwIP `MEM_SIZE` (16 KB) pro odesílaná data, stav CYW43 |
 | web | 56,0 KB | 11 % | odpovědi 16 KB, kruh pro nahrávání 16 KB, 4 spojení 9 KB, kruh pro stahování 8 KB |
 | emulované karty | 44,0 KB | 9 % | RPD-1 (2 mechaniky 8 KB a 4 KB kódu v RAM), PMD32-SD (disky 2,7 KB), IDE, RTC, kazeta, tiskárna 2 KB |

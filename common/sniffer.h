@@ -44,12 +44,24 @@ uint32_t sniffer_overflows(void);
 #define DPI1_EV_WRITE   2       // *w = port << 8 | data; answer (any word) once the handler has run
 #define DPI1_EV_CYCLE   3       // *w = a cycle word (the 'all' mode); nothing to answer
 #define DPI1_EV_READ_SEEN 4     // a foreign read, the PIO did not wait: *w = port, nothing to answer
+#define DPI1_EV_MREAD   5       // window mode: a memory read, *w = address; answer 0x100 | byte (memwin) or 0
+#define DPI1_EV_MWRITE  6       // window mode: a memory write, *w = address << 8 | data; nothing to answer
 int dpi1_bus_poll(uint32_t *w);
 void dpi1_bus_port(uint8_t port, bool read_ours);  // devio_map: is a read of this port ours (the table of devio1)
 bool dpi1_bus_answer(uint32_t a);   // false: too late (the watchdog answered, or the cycle was cut off)
 // Core 0 main loop: a cycle has waited 50 ms for core 1 -> WAIT off without data (true when that happened);
 // also ends the 'all' mode (trace full, or 1 s over).
 bool dpi1_bus_watchdog(void);
+
+// The memory window (mem1.pio, docs/dpi1.md step 6): with 'bus win on', an OUT 63h with MAP1 = H, MAP2 = L makes
+// core 1 load mem1 (every cycle to core 1, also EV_READ for every IN); an OUT 63h with other bits, or U6 showing
+// the window unmapped (a reset), loads devio1 again. dpi1_win_mapped: core 1, for an EV_MREAD before driving.
+void dpi1_win_enable(bool on);
+bool dpi1_win_enabled(void);
+bool dpi1_win_active(void);
+bool dpi1_win_mapped(void);
+void dpi1_win_counts(uint32_t *swaps, uint32_t *lost);
+void dpi1_win_diag(uint32_t *nowait, uint32_t *unstable, uint32_t *a, uint32_t *b, int *st);
 
 // The 'all' mode (sniff1): every cycle, memory too, as cycle words, for at most 1 s. The emulated ports do NOT
 // answer meanwhile (no WAIT, no data).

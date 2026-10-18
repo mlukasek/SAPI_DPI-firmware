@@ -16,6 +16,7 @@
 | [funkce/ramdisk_hex.md](funkce/ramdisk_hex.md) | RAM disk do PC a zpět přes web a konzoli: Intel HEX, BIN, emulovaný i fyzický, rychlosti |
 | [funkce/tiskarna.md](funkce/tiskarna.md) | tiskárna LST:: odposlech portu JPR 03h, úlohy do `/PRINT`, živě na TCP 9100 |
 | [funkce/pamet.md](funkce/pamet.md) | mapa paměti: RAM a flash po funkcích, halda, kde ušetřit |
+| [funkce/okno.md](funkce/okno.md) | okno paměti DPI-1: 16 KB na C000h při `OUT 63h,40h` (emulace paměti, `mem1.pio`) |
 | [funkce/sapimem.md](funkce/sapimem.md) | paměť SAPI z PC (DPI-1): nahrání `.HEX`/`.COM`, spuštění přes NMI, zprávy na AND-1V |
 
 ## Emulované karty

@@ -176,4 +176,8 @@ zkontroluje (bod 8). Každý krok samostatně, chování DPI-1L se nesmí změni
    **MAP1/MAP2 (Martin 2026-10-18):** v této sestavě je budí RAM-1V i ZRMD-1 (registr 63h, oba stejně). DPI je umí
    jen stáhnout do L, proto je nezapisuje. Číst je jde kdykoli ve stavovém registru U6 (`pins`), případně zrcadlit
    zápisy na 63h. Zápis z DPI bude mít smysl, až DPI samo bude emulovat RAM-1V (emulace paměti).
-5. Později: emulace paměti, /M1, MAP1/2.
+5. Později: /M1, MAP1/2 zápisem (až DPI samo bude RAM-1V).
+6. **Okno paměti C000h, hotovo 2026-10-18** (`funkce/okno.md`): `OUT 63h,40h` (MAP1 = H, MAP2 = L) přepne
+   `devio1.pio` na `mem1.pio`, 16 KB RAM Pica (`common/memwin.c`) jako paměť Z80, každé buzení po kontrole MAP1/MAP2
+   a /RES v U6. Ověřeno `WINT.COM` (text z okna, 16 KB zapsáno a přečteno, 0 rozdílů) a reset uprostřed okna.
+   Dál: rychlejší čtení (rozhodnutí v PIO a DMA jako u portů), okno jinde nebo větší (ROM, emulace RAM-1V).

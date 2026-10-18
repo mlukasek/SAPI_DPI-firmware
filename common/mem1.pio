@@ -1,0 +1,95 @@
+; DPI-1 memory window (docs/dpi1.md, step 6): while the Z80 has mapped the window (port 63h, MAP1 = H, MAP2 = L:
+; RAM-1V leaves C000h-FFFFh free and the CGA-1V is not selected), this program replaces devio1.pio. It serves EVERY
+; cycle, memory and I/O, through core 1 (sniffer_dpi1.c, devio.c, memwin.c):
+;
+;   every cycle  WAIT on, then A0-A7 (U1), A8-A15 (U2), D0-D7 (U3, bus -> Pico) onto PB one after the other, and one
+;                word into the RX FIFO (autopush at 24 bits): strobes << 24 | A0-A7 << 16 | A8-A15 << 8 | D0-D7,
+;                strobes = inverted /IOW /IOR /MW /MR (1 = low) from the snapshot that found the cycle
+;   memory write no waiting: /MW falls in T2, when the Z80 samples WAIT, so WAIT comes too late anyway. D0-D7 are
+;                valid from T1 on and the snapshot is ~150 ns after /MW (it lasts 250 ns at 4 MHz)
+;   all others   (memory read, IN, OUT) wait for core 1: bits 0-7 onto the PB latches, bit 11 = DIR_D, bits 12-16
+;                where to go on: 'start' (foreign; DIR_D 1) or 'drive' (our read; DIR_D 0)
+;
+; Every memory read waits for core 1 (~2 wait states): only while the window is mapped. DMA A alone copies the words
+; into the ring (as in the 'all' mode).
+;
+; Pins: IN base GP0, IN_COUNT 17. OUT base GP0, 12 pins (PB0-7, GP8-11): 'out pins, 12' sets DIR_D (GP11) with the
+; byte; GP8-10 follow the side-set (it wins). SET base GP18, 5 pins: 16 = WAIT off, 17 = WAIT on (U6 stays closed:
+; core 1 opens it itself while the program waits for an answer, sniffer_dpi1.c: win_status). Side-set 3 bits (2 delay
+; bits): GP8 ~OE_AL, GP9 ~OE_AH, GP10 ~OE_D, 1 = closed:
+;   C = 111 closed    AL = 110 U1    AH = 101 U2    D = 011 U3
+; JMP pin GP13 (/MW). Y = 0xF00: 'mov pindirs, y' makes PB inputs and keeps GP8-11 outputs; 'mov pins, y' DIR_D = 1.
+; Every gate is open 10 cycles (40 ns) before PB is read (16 ns were too short, docs/mereni.md). 32 words.
+
+.pio_version 1
+.program mem1
+.side_set 3
+
+.wrap_target
+public start:
+    set pins, 16            side 0b111      ; WAIT off
+public hi:
+    mov osr, ~pins          side 0b111      ; until every strobe is high
+    out null, 12            side 0b111
+    out x, 4                side 0b111
+    jmp x--, hi             side 0b111
+public idle:
+    mov osr, ~pins          side 0b111
+    out null, 12            side 0b111
+    out x, 4                side 0b111      ; inverted /IOW /IOR /MW /MR
+    jmp !x, idle            side 0b111
+public cycle:
+    set pins, 17            side 0b110 [3]  ; WAIT on; U1 opens
+    mov isr, x              side 0b110 [3]  ; the strobes (MOV: the shift count 0)
+    nop                     side 0b110 [1]
+    in pins, 8              side 0b111      ; A0-A7
+    nop                     side 0b101 [3]  ; U2
+    nop                     side 0b101 [3]
+    nop                     side 0b101 [1]
+    in pins, 8              side 0b111      ; A8-A15
+    nop                     side 0b011 [3]  ; U3, DIR_D = 1: bus -> Pico
+    nop                     side 0b011 [3]
+    nop                     side 0b011 [1]
+    in pins, 8              side 0b111      ; D0-D7, autopush
+    jmp pin, answer         side 0b111      ; /MW high: wait for core 1
+    jmp start               side 0b111      ; a memory write: no waiting
+public answer:
+    pull block              side 0b111      ; core 1
+    out pins, 12            side 0b111      ; PB latches and DIR_D
+    out pc, 5               side 0b111      ; start or drive
+public drive:
+    mov pindirs, ~null      side 0b111      ; PB driven, U3 still closed (DIR_D = 0: Pico -> bus)
+    set pins, 16            side 0b011      ; U3 drives D0-D7, WAIT off
+    wait 1 pin 12           side 0b011      ; until /MR rises (a memory read)
+    wait 1 pin 14           side 0b011      ; or /IOR (an IN): the other one is high already
+    mov pindirs, y          side 0b111      ; PB inputs, GP8-11 still outputs
+    mov pins, y             side 0b111      ; DIR_D = 1
+.wrap
+
+
+% c-sdk {
+static inline void mem1_program_init(PIO pio, uint sm, uint offset) {
+    pio_sm_config c = mem1_program_get_default_config(offset);
+    sm_config_set_in_pins(&c, 0);                    // GP0 = PB0
+    sm_config_set_in_pin_count(&c, 17);              // GP0-16
+    sm_config_set_out_pins(&c, 0, 12);               // PB0-7, GP8-11 (DIR_D)
+    sm_config_set_set_pins(&c, 18, 5);               // WAIT, CLK_AL, CLK_AH, CLK_CTL, ~OE_ST
+    sm_config_set_sideset_pin_base(&c, 8);           // GP8-10: the gates
+    sm_config_set_jmp_pin(&c, 13);                   // /MW
+    sm_config_set_in_shift(&c, false, true, 24);     // ISR shifts left, autopush after 3 x 8 bits (MOV of the strobes
+                                                     // does not count: they end up in bits 24-27)
+    sm_config_set_out_shift(&c, true, false, 32);    // OSR shifts right
+    sm_config_set_clkdiv(&c, 1.0f);
+    // not pio_sm_init(): its closing 'jmp' would carry side-set 000 = every gate open (see devio1.pio)
+    pio_sm_set_enabled(pio, sm, false);
+    pio_sm_set_config(pio, sm, &c);
+    pio_sm_clear_fifos(pio, sm);
+    pio_sm_restart(pio, sm);
+    pio_sm_clkdiv_restart(pio, sm);
+    pio_sm_exec(pio, sm, pio_encode_jmp(offset + mem1_offset_start) | pio_encode_sideset(3, 7u));
+    // Y = 0xF00 (OSR shifts right: pull, then mov y, osr)
+    pio_sm_put(pio, sm, 0xF00u);
+    pio_sm_exec(pio, sm, pio_encode_pull(false, true) | pio_encode_sideset(3, 7u));
+    pio_sm_exec(pio, sm, pio_encode_mov(pio_y, pio_osr) | pio_encode_sideset(3, 7u));
+}
+%}

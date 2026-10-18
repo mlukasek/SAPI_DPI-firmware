@@ -49,6 +49,9 @@
 #include "telnet.h"
 #include "printer.h"
 #include "sapimem.h"
+#if defined(DPI_BOARD_DPI1)
+#include "memwin.h"
+#endif
 #include "pico/stdio_usb.h"
 
 #define LOG_SIZE 1024u                  // 'bus log': a few lines of text (static RAM is taken from the heap)
@@ -1283,6 +1286,61 @@ static void c_bus_map(int argc, char **argv, char *raw) {
     printf("MAP1=%u MAP2=%u while switched (U6)%s%s\n", seen & 1u, seen >> 1, err ? ": " : "", err ? err : "");
 }
 
+// bus win [on|off | fill <byte> | load <file> | peek <addr> [n] | text <addr> <text>]: the memory window
+// (memwin.h): 16 KB of the DPI at C000h-FFFFh while the Z80 has OUT 63h with MAP1 = H, MAP2 = L
+static void c_bus_win(int argc, char **argv, char *raw) {
+    UNUSED;
+    uint8_t *m = memwin_data();
+    if (argc > 0 && (!strcmp(argv[0], "on") || !strcmp(argv[0], "off"))) {
+        dpi1_win_enable(argv[0][1] == 'n');
+    } else if (argc > 1 && !strcmp(argv[0], "fill")) {
+        memset(m, (int)strtoul(argv[1], NULL, 16), MEMWIN_SIZE);
+    } else if (argc > 1 && !strcmp(argv[0], "load")) {
+        FIL f;
+        UINT br = 0;
+        FRESULT fr = f_open(&f, argv[1], FA_READ);
+        if (fr == FR_OK) {
+            fr = f_read(&f, m, MEMWIN_SIZE, &br);
+            f_close(&f);
+        }
+        printf("%s: %s, %u bytes at C000h\n", argv[1], FRESULT_str(fr), br);
+    } else if (argc > 2 && !strcmp(argv[0], "text")) {
+        uint32_t a = strtoul(argv[1], NULL, 16);
+        const char *t = argv[2];
+        for (uint32_t i = 0; t[i] && a + i >= MEMWIN_BASE && a + i < MEMWIN_BASE + MEMWIN_SIZE; i++) {
+            m[a + i - MEMWIN_BASE] = (uint8_t)t[i];
+        }
+    } else if (argc > 1 && !strcmp(argv[0], "peek")) {
+        uint32_t a = strtoul(argv[1], NULL, 16), n = argc > 2 ? strtoul(argv[2], NULL, 0) : 64;
+        for (uint32_t i = 0; i < n && a + i >= MEMWIN_BASE && a + i < MEMWIN_BASE + MEMWIN_SIZE; i += 16) {
+            printf("%04lX:", (unsigned long)(a + i));
+            for (uint32_t j = i; j < i + 16 && j < n; j++) printf(" %02X", m[a + j - MEMWIN_BASE]);
+            printf("\n");
+        }
+        return;
+    } else if (argc > 0) {
+        printf("bus win [on|off | fill <byte> | load <file> | peek <addr> [n] | text <addr> <text>]\n");
+        return;
+    }
+    uint32_t swaps, lost;
+    dpi1_win_counts(&swaps, &lost);
+    memwin_counts_t c = memwin_counts();
+    printf("memory window C000h-FFFFh (OUT 63h with MAP1 = H, MAP2 = L): %s, %s\n",
+           dpi1_win_enabled() ? "on" : "off", dpi1_win_active() ? "MAPPED now (mem1)" : "not mapped (devio1)");
+    printf("switches %lu, lost by U6 %lu; the Z80 read %lu, wrote %lu, refused %lu\n", (unsigned long)swaps,
+           (unsigned long)lost, (unsigned long)c.reads, (unsigned long)c.writes, (unsigned long)c.refused);
+    if (sh_detail()) {
+        uint32_t nw, un, a, b;
+        int st;
+        dpi1_win_diag(&nw, &un, &a, &b, &st);
+        printf("U6 checks: not waiting %lu, unstable %lu, last pins %08lX %08lX, U6 %02X\n", (unsigned long)nw,
+               (unsigned long)un, (unsigned long)a, (unsigned long)b, st & 0xFF);
+    }
+    zrd_shadow_t z = zrd_shadow();
+    if (z.known63) printf("63h last written by the Z80: %02X\n", z.r63);
+    else printf("63h not written by the Z80 since the DPI started\n");
+}
+
 // bus say [text]: a message bar on the top line of the AND-1V; without text: the line as it was
 // ("text" in quotes may hold '?', which the console otherwise takes for help)
 static void c_bus_say(int argc, char **argv, char *raw) {
@@ -1565,6 +1623,8 @@ static const sh_cmd_t cmds[] = {
      c_bus_run, "bus run /DPITEST/DPI.COM INFO"},
     {"bus map", "<b7b6> peek|poke|fill ...", "the memory with MAP1/MAP2 switched for a moment (63h)", E, c_bus_map,
      "bus map C0 peek FFC0 64"},
+    {"bus win", "[on|off|fill|load|peek|text]", "the memory window C000h of the DPI (OUT 63h,40h)", E, c_bus_win,
+     "bus win on"},
     {"bus say", "[text]", "a message on the top line of the AND-1V; empty: the line back", E, c_bus_say,
      "bus say Hotovo, můžeš"},
     {"memput", "<addr> <hex> <sum>", "tools/sapimem.py: a piece into the memory of SAPI", P, c_memput, NULL},
