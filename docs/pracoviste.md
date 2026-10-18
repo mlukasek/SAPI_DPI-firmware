@@ -6,10 +6,11 @@ Stav 2026-10-14. Karty v rámu se mění, před měřením ověřit.
 
 - **Od 2026-10-18 v noci:** **DSM-1V je zase v rámu** (10h–17h, `[bench] DSM-1V:10-17`, COM17 zase vede na kanál A),
   **SAPI startuje samo ze ZRMD-1**, jiné karty nepotřebuje. Pozor zase na DCD z COM17 při resetu (níže).
-  **Nová DPI-1** (plná karta) zatím mimo rám, na USB (COM8 konzole, COM19), Debug Probe připojený. Firmware
-  `-DDPI_BOARD=DPI1` (`docs/dpi1.md`), SD karta **„DPI1PAT16GB“** (kopie obsahu karty DPI-1L), na ní
+  **Nová DPI-1** (plná karta) je od 2026-10-18 v noci **v rámu** (DPI-1L venku), na USB (COM8 konzole, COM19),
+  Debug Probe připojený. Firmware `-DDPI_BOARD=DPI1` (`docs/dpi1.md`), emuluje porty (IDE-1 58h = B:, C:,
+  Repository B0h, RPD-1, RMD-1, DSP-1). SD karta **„DPI1PAT16GB“** (kopie obsahu karty DPI-1L), na ní
   `[card.dsm] enable=0` (kolize s DSM-1V) a `[web] name=dpi1` (`http://dpi1.local/`, IP 192.168.1.173).
-  DPI-1L teď není v rámu.
+  Konzole CP/M na COM17 (DSM-1V), když byl COM17 při resetu otevřený.
 - **SAPI-1 „V“:** JPR-1V, AND-1V, DSM-1V, ZRD-1V (rev 1.1, bez zámku zápisu), RAM-1V, DKS-1 a **DPI-1L**.
   **Od 2026-10-15 večer jsou DSM-1V i ZRD-1V venku:** na 10h je emulovaná DSM-1 (DPI), terminál COM18 (druhý USB
   port DPI); na 60h emulovaná ZRD-1V (obraz `/RAMDISK/RD68.BIN` s Bad Apple, nebo `/RAMDISK/RD60.BIN` = kopie

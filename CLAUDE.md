@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 # SAPI_DPI-firmware – kontext
 
-Firmware pro kartu DPI-1L (později i DPI-1) (Raspberry Pi Pico 2 W na sběrnici SAPI-1, Z80). Autor Martin Lukášek
+Firmware pro karty DPI-1L a DPI-1 (Raspberry Pi Pico 2 W na sběrnici SAPI-1, Z80; deska se volí při překladu). Autor Martin Lukášek
 (mlukasek), komunikace **česky**. **Všechno v kódu anglicky**: identifikátory, komentáře, výpisy, CMakeLists,
 skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. Repo `github.com/mlukasek/SAPI_DPI-firmware`
 (soukromé). Commity lokálně průběžně, **push jen na výslovný pokyn**.
@@ -18,14 +18,37 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
 - **Všechna měření zapisovat** do `docs/mereni.md`, časy souhrnně do `docs/casovani.md`, poučení do `docs/funkce/` nebo `docs/karty/`.
 - Ptát se na nejasnosti, doporučení dávat jako první možnost. Chyby přiznat a opravit i v dokumentaci.
 
-## Stav (2026-10-17) a další krok
+## Stav (2026-10-18) a další krok
 
-- **2026-10-17 pozdě večer, příprava na DPI-1** ([docs/dpi1.md](docs/dpi1.md)): krok 1 (abstrakce desky) hotový
-  v kódu, `-DDPI_BOARD=DPI1L|DPI1`, `common/board.h` (jméno, kontrola desky při startu), slovo cyklu
-  `dpi_cycle_*` v `dpi_bus.h`, /RTL přes `dpi_bus_rtl()`. Ověřeno na DPI-1L (SAPI zapnuté i vypnuté) a na nové
-  DPI-1 mimo SAPI (WRONG BOARD, `docs/mereni.md`). **Nová DPI-1:** Pico na USB jako COM8 + COM19 (sériové
-  DA5F6BF6147BD3F7), RP2350 A2, má firmware DPI-1L, který sběrnici nechá být. Další krok: 2 (oživení DPI-1).
-  Pozor: část souborů je v repu s CRLF, Python s `newline=''` je přepíše na LF.
+- **DPI-1 (plná karta) běží v SAPI s vlastním firmwarem** (noc 17./18. 10., [docs/dpi1.md](docs/dpi1.md) = plán a
+  stav po krocích, měření v [docs/mereni.md](docs/mereni.md) od „první oživení DPI-1“). Hotovo:
+  - krok 1: `-DDPI_BOARD=DPI1L|DPI1`, `common/board.h` (jméno, kontrola desky podle odporů, `400F00` = DPI-1),
+    `dpi_bus.h` + `dpi_bus_dpi1l.{h,c}` / `dpi_bus_dpi1.{h,c}`, slovo cyklu `dpi_cycle_*`, `dpi_clock.c`;
+  - krok 2: U6 (`dpi1_status`), U9 (`dpi1_latch_write`), LED D3, /RTL přes latch, monitor /RES 1× za ms,
+    sniffer `common/sniff1.pio` (ověřen proti kódu ECMON v RAM);
+  - krok 3: emulace portů `common/devio1.pio` + `common/sniffer_dpi1.c` (blok PIO sběrnice, kruh DMA, tabulka
+    náš/cizí v DMA, `out pc`), `devio.c` větev DPI-1. Ze Z80 ověřené IDE-1 (B:, C:) a Repository API
+    (`DPI.COM` INFO, PUT bajt po bajtu). Cizí IN bez čekacího taktu, OUT 1 čekací takt (`casovani.md`).
+  - Příkazy jen pro DPI-1: `bus cycles [all]`, `bus trace <addr|any|out <port>> [n]`, `bus led on|off`, `pins`
+    ukazuje U6 a U9.
+- **Další kroky DPI-1** (dpi1.md): čtení U6 v PIO a zachycení pulzu /RES; změřit RDY analyzátorem (Saleae je zatím
+  na DPI-1L); rozbité cykly v režimu „vše“ (0,2 %); krok 4 bus master (U7/U8, MASTER, HOLD/HLDA z U6); později
+  emulace paměti (boot ROM na JPR-1V je lokální, ze sběrnice ji nevidíme ani nezměníme, potvrdil Martin).
+- **Pracoviště teď** (`docs/pracoviste.md`): v rámu DPI-1 (DPI-1L venku), DSM-1V zpět (COM17), SAPI startuje
+  ze ZRMD-1 (ECMON volba 3), konzole CP/M na COM17 (rtl_watch / `load.py --reset serial --com COM17 --port COM8
+  --boot 3`). DPI-1: USB COM8 (+COM19), sériové `DA5F6BF6147BD3F7`, web `http://dpi1.local/` (192.168.1.173),
+  SD „DPI1PAT16GB“ (`[card.dsm] enable=0`, `[web] name=dpi1`). Debug Probe (COM15) je na DPI-1.
+  Na SD DPI-1 jsou testovací `/A1.COM`, `/A2.COM`, `/A3.COM`, `/B1.COM`–`/B8.COM` (smazat).
+- **Překlad a nahrání DPI-1:** `cmake -S . -B build-dpi1 -G Ninja -DDPI_BOARD=DPI1 && cmake --build build-dpi1`,
+  před nahráním `python tools/dpi_console.py --port COM8 "dpi keep"` (jinak emulovaný 8255 IDE-1 ztratí mód
+  a CP/M visí: pak reset SAPI), pak `picotool load -x build-dpi1/dpi.elf --ser DA5F6BF6147BD3F7 -f`.
+  `tools/load.py` má sériové číslo DPI-1L napevno. Konzole `dpi_console.py --port COM8`, příkazy přes web
+  `POST http://dpi1.local/api/v1/cmd?expert=1` (když USB není). Kód DPI-1L se změnami nemění (kontrola:
+  strojový kód `devio_core1_loop`, `commands_cycle`, `zrd_track_pins` shodný).
+- **Pasti DPI-1:** ARM smí na PB jen přes `sniffer_pb_take/give` (drží WAIT, cyklus čekající na jádro 1 nikdy
+  nepřerušit); automat startuje až s jádrem 1 (`sniffer_start`); `mov isr` na začátku cyklu; zámek odpovědí
+  na jádru 0 jen s vypnutými přerušeními. Brána bufferu otevřená 16 ns před čtením PB je málo (40–48 ns ano).
+  Část souborů je v repu s CRLF: Python s `newline=''` je přepíše na LF (zkontrolovat `git ls-files --eol`).
 
 - **Další krok:** sledovat SD kartu (nová Patriot 16 GB; při poruše nevypínat, `sd`, `sd probe`, analyzátor),
   CP/M R. Peřiny a ELIS s RMD-1, joystick z gamepadu až později. Oprava příjmu DSM-1 ověřená (klávesa po 37 min
