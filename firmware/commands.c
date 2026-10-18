@@ -19,6 +19,7 @@
 #include "dpi_bus.h"
 #include "board.h"
 #include "sniffer.h"
+#include "bm.h"
 #include "shell.h"
 #include "devio.h"
 #include "repo.h"
@@ -1080,6 +1081,62 @@ static void c_bus_cycles(int argc, char **argv, char *raw) {
     }
 }
 
+// bus peek <addr> [n]: n bytes (up to 256) of the memory of SAPI as bus master; the Z80 stops for that while
+static void c_bus_peek(int argc, char **argv, char *raw) {
+    UNUSED;
+    if (argc < 1) {
+        printf("bus peek <addr> [n]\n");
+        return;
+    }
+    uint16_t a = (uint16_t)strtoul(argv[0], NULL, 16);
+    int n = argc > 1 ? (int)strtoul(argv[1], NULL, 0) : 64;
+    if (n < 1) n = 1;
+    if (n > 256) n = 256;
+    static uint8_t buf[256];
+    bm_init();
+    const char *err = bm_begin();
+    if (err) {
+        printf("%s\n", err);
+        return;
+    }
+    for (int i = 0; i < n; i++) buf[i] = bm_mem_read((uint16_t)(a + i));
+    err = bm_end();
+    bm_times_t t = bm_last_times();
+    for (int i = 0; i < n; i += 16) {
+        printf("%04X:", (unsigned)(uint16_t)(a + i));
+        for (int j = i; j < i + 16 && j < n; j++) printf(" %02X", buf[j]);
+        printf("\n");
+    }
+    printf("bus held %lu us (/HOLD -> /HLDA %lu ns)%s%s\n", (unsigned long)(t.held_ns / 1000),
+           (unsigned long)t.grant_ns, err ? ", " : "", err ? err : "");
+}
+
+// bus poke <addr> <byte> [byte ...]: write the memory of SAPI as bus master, read it back
+static void c_bus_poke(int argc, char **argv, char *raw) {
+    UNUSED;
+    if (argc < 2) {
+        printf("bus poke <addr> <byte> [byte ...]\n");
+        return;
+    }
+    uint16_t a = (uint16_t)strtoul(argv[0], NULL, 16);
+    int n = argc - 1 > 64 ? 64 : argc - 1;
+    uint8_t v[64], back[64];
+    for (int i = 0; i < n; i++) v[i] = (uint8_t)strtoul(argv[1 + i], NULL, 16);
+    bm_init();
+    const char *err = bm_begin();
+    if (err) {
+        printf("%s\n", err);
+        return;
+    }
+    for (int i = 0; i < n; i++) bm_mem_write((uint16_t)(a + i), v[i]);
+    for (int i = 0; i < n; i++) back[i] = bm_mem_read((uint16_t)(a + i));
+    err = bm_end();
+    int bad = 0;
+    for (int i = 0; i < n; i++) bad += back[i] != v[i];
+    printf("%d byte%s written at %04Xh, read back: %s%s%s\n", n, n == 1 ? "" : "s", a,
+           bad ? "DIFFERENT" : "the same", err ? ", " : "", err ? err : "");
+}
+
 // bus trace <addr> [n]: arm a trace from the next /M1 fetch at addr; bus trace: show it
 static void c_bus_trace(int argc, char **argv, char *raw) {
     UNUSED;
@@ -1280,6 +1337,8 @@ static const sh_cmd_t cmds[] = {
 #if defined(DPI_BOARD_DPI1)
     {"bus cycles", "[all]", "cycles per second by kind (all: memory too)", E, c_bus_cycles, "bus cycles all"},
     {"bus trace", "[addr|any [n]]", "cycles from the next /M1 fetch at addr", E, c_bus_trace, "bus trace 0000 64"},
+    {"bus peek", "<addr> [n]", "the memory of SAPI as bus master (hex)", E, c_bus_peek, "bus peek 0100 32"},
+    {"bus poke", "<addr> <byte ...>", "write the memory of SAPI as bus master", E, c_bus_poke, "bus poke 8000 55 AA"},
 #endif
     {"bus stats", NULL, "reads and writes per port during 1 s", E, c_bus_stats, NULL},
     {"bus counters", NULL, "framework counters (core 1, watchdog)", E, c_bus_counters, NULL},

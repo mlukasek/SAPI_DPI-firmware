@@ -10,10 +10,12 @@ if(DPI_BOARD STREQUAL "DPI1")
     set(DPI_BUS_C ${CMAKE_CURRENT_LIST_DIR}/dpi_bus_dpi1.c)
     set(DPI_SNIFFER_C ${CMAKE_CURRENT_LIST_DIR}/sniffer_dpi1.c)
     set(DPI_SNIFFER_PIO ${CMAKE_CURRENT_LIST_DIR}/sniff1.pio ${CMAKE_CURRENT_LIST_DIR}/devio1.pio)
+    set(DPI_BM_C ${CMAKE_CURRENT_LIST_DIR}/bm_dpi1.c)
 else()
     set(DPI_BUS_C ${CMAKE_CURRENT_LIST_DIR}/dpi_bus_dpi1l.c)
     set(DPI_SNIFFER_C ${CMAKE_CURRENT_LIST_DIR}/sniffer.c)
     set(DPI_SNIFFER_PIO ${CMAKE_CURRENT_LIST_DIR}/io_cycle.pio)
+    set(DPI_BM_C ${CMAKE_CURRENT_LIST_DIR}/bm.c)
 endif()
 
 target_sources(dpi_common INTERFACE
@@ -22,7 +24,7 @@ target_sources(dpi_common INTERFACE
     ${DPI_BUS_C}                              # bus pins of the board: map, passive init, /RES monitor, print
     ${DPI_SNIFFER_C}                          # PIO capture of the bus cycles in their order
     ${CMAKE_CURRENT_LIST_DIR}/shell.c         # console: command table, help, line editing
-    ${CMAKE_CURRENT_LIST_DIR}/bm.c            # bus master I/O cycles
+    ${DPI_BM_C}                               # bus master: I/O cycles (DPI-1: memory too)
     ${CMAKE_CURRENT_LIST_DIR}/zrd.c           # ZRD-1V / ZRMD-1: tracking the Z80, reading as bus master
 )
 target_include_directories(dpi_common INTERFACE ${CMAKE_CURRENT_LIST_DIR})

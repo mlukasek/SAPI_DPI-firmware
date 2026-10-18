@@ -1156,4 +1156,18 @@ Analogově 1,5625 MS/s (640 ns), okna po 2 s, export binárně (skripty ve scrat
   **„PMD32-SD OK“, „INIT HDD DPI-1 IDE disk“**, `DIR D:` (BASIC…) a `DIR E:` (zdrojáky .MAC) vypíšou obsah.
 - Data: `PUT D:BASCOM.COM` dvakrát (jednou z `B:DPI`) shodné (32 384 B), `B:DPI.COM` = předchozí kopie, `A:DPI.COM`
   = `cpm/dpi.com`. PMD32 705 sektorů, ztráty/přerušení/watchdog 0, reset SAPI se počítá jednou.
+
+## 2026-10-18 dopoledne: bus master DPI-1 (krok 4, `common/bm_dpi1.c`)
+
+- Postup: /HOLD bitem HOLD latche U9 (devio1 dál běží, Z80 dokončí cykly), čekat /HLDA = 0 v U6, pak s vypnutými
+  přerušeními `dpi1_bus_lend` (automat stojí, všechny piny desky SIO), kontrola /HLDA = 0 a /AEN = 1, stroby výstup
+  v H, adresa do U7/U8, MASTER = 1. Cykly bit-bangem (adresa jen při změně, 100 ns, strobe 600 ns, 60 ns), data
+  přes U3. Konec: MASTER = 0, stroby vstup, piny zpět (U6 otevřít), /HOLD = 0, čekat /HLDA = 1.
+- **`bus peek 0000 16`** (CP/M běží): `C3 03 E4 97 00 C3 06 D6 …` = `JP E403` (BIOS 62K), IOBYTE 97, disk 0,
+  `JP D606` (BDOS). Sběrnice držena 40–46 µs, /HOLD → /HLDA 9–12 µs. `bus in 11` (DSM-1V) = 7F.
+- **`bus poke 9000 …`** (TPA): chodící 1 a 0 (`00 FF 55 AA 01 … 80 FE FD FB F7`) zpět shodně, původní obsah vrácen,
+  CP/M dál běží (`DIR B:`, `B:DPI INFO`). Konzole bere jen 13 bajtů na řádek (omezení shellu).
+- **Fyzická ZRMD-1 přes bus master** (`ramdisk save /ZRMD/BM1.BIN 0 10000`, I/O na 60h–63h): 64 KB za 116 ms,
+  dvakrát stejný CRC32 347AA7A7, `ramdisk verify` 0 rozdílů; jedna dávka (4 KB) drží sběrnici 4,5 ms, /HOLD → /HLDA
+  8,4–9,4 µs. CP/M potom čte A: normálně (registry ZRMD-1 vrácené).
 - Otevřené: v režimu „vše“ dál asi 220 rozbitých cyklů za 100 ms (0,2 %), příčina neznámá.

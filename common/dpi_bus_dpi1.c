@@ -92,14 +92,31 @@ uint8_t __not_in_flash_func(dpi1_status)(void) {
         restore_interrupts(s);
         return last;
     }
-    gpio_put(DPI_PIN_OE_ST, 0);         // the state machine stopped between two cycles, its gates closed
+    last = dpi1_status_raw();
+    sniffer_pb_give();
+    restore_interrupts(s);
+    return last;
+}
+
+uint8_t __not_in_flash_func(dpi1_status_raw)(void) {
+    gpio_put(DPI_PIN_OE_ST, 0);         // PB, ~OE_ST are the SIO's, every other gate is closed
     busy_wait_at_least_cycles(SETTLE_CYCLES);
     uint32_t in = gpio_get_all();
     gpio_put(DPI_PIN_OE_ST, 1);
-    sniffer_pb_give();
-    restore_interrupts(s);
-    last = (uint8_t)(in >> DPI_PIN_PB0);
-    return last;
+    return (uint8_t)(in >> DPI_PIN_PB0);
+}
+
+void __not_in_flash_func(dpi1_latch_raw)(uint8_t value) {
+    gpio_put_masked(PB_MASK, (uint32_t)value << DPI_PIN_PB0);   // every gate is closed: PB is ours
+    gpio_set_dir_out_masked(PB_MASK);
+    busy_wait_at_least_cycles(SETTLE_CYCLES);
+    gpio_put(DPI_PIN_CLK_CTL, 1);                               // U9 takes PB on this rising edge
+    busy_wait_at_least_cycles(SETTLE_CYCLES);
+    gpio_put(DPI_PIN_CLK_CTL, 0);
+    busy_wait_at_least_cycles(SETTLE_CYCLES);
+    gpio_set_dir_in_masked(PB_MASK);
+    gpio_put_masked(PB_MASK, 0);
+    latch = value;
 }
 
 void __not_in_flash_func(dpi1_latch_write)(uint8_t value) {
@@ -112,18 +129,9 @@ void __not_in_flash_func(dpi1_latch_write)(uint8_t value) {
         if (time_us_32() - t0 > 100000u) return;
         busy_wait_us(20);
     }
-    gpio_put_masked(PB_MASK, (uint32_t)value << DPI_PIN_PB0);   // every gate is closed: PB is ours
-    gpio_set_dir_out_masked(PB_MASK);
-    busy_wait_at_least_cycles(SETTLE_CYCLES);
-    gpio_put(DPI_PIN_CLK_CTL, 1);                               // U9 takes PB on this rising edge
-    busy_wait_at_least_cycles(SETTLE_CYCLES);
-    gpio_put(DPI_PIN_CLK_CTL, 0);
-    busy_wait_at_least_cycles(SETTLE_CYCLES);
-    gpio_set_dir_in_masked(PB_MASK);
-    gpio_put_masked(PB_MASK, 0);
+    dpi1_latch_raw(value);
     sniffer_pb_give();
     restore_interrupts(s);
-    latch = value;
 }
 
 uint8_t dpi1_latch(void) {

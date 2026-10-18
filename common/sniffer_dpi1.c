@@ -307,6 +307,27 @@ void __not_in_flash_func(sniffer_pb_give)(void) {
     if (started) pio_sm_set_enabled(pio, sm, true);
 }
 
+// The bus master (bm_dpi1.c), with interrupts off and /HLDA low (the Z80 is off the bus): the state machine stops
+// between two cycles and every pin of the board goes to the SIO: PB, the gates and DIR_D (closed, 1), the latch
+// clocks (0), ~OE_ST (1). WAIT stays the PIO's, off: no Z80 cycle can come.
+bool __not_in_flash_func(dpi1_bus_lend)(void) {
+    if (all || !sniffer_pb_take()) return false;
+    pio_sm_exec(pio, sm, pio_encode_set(pio_pins, SET_FREE) | IO_CLOSED);  // WAIT off (pb_take held it), U6 closed
+    held = false;
+    const uint32_t mask = GATES | (1u << DPI_PIN_CLK_AL) | (1u << DPI_PIN_CLK_AH);
+    gpio_put_masked(mask, GATES);
+    gpio_set_dir_out_masked(mask);
+    gpio_set_function_masked(mask, GPIO_FUNC_SIO);
+    return true;
+}
+
+void __not_in_flash_func(dpi1_bus_return)(void) {
+    const uint32_t mask = GATES | (1u << DPI_PIN_CLK_AL) | (1u << DPI_PIN_CLK_AH);
+    gpio_set_function_masked(mask, (gpio_function_t)(GPIO_FUNC_PIO0 + pio_get_index(pio)));
+    pio_sm_exec(pio, sm, pio_encode_set(pio_pins, SET_U6_OPEN) | IO_CLOSED);   // its idle loop wants U6 open
+    sniffer_pb_give();
+}
+
 void sniffer_flush(void) {
     uint32_t s;
     if (!take_wait(&s, 100000u)) return;    // between two cycles: no half cycle stays in the FIFO

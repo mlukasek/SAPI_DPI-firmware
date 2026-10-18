@@ -152,4 +152,8 @@ zkontroluje (bod 8). Každý krok samostatně, chování DPI-1L se nesmí změni
      inicializace; `dma_channel_abort` na řetězených kanálech může viset (EN vypnout, abort naráz s limitem).
    - **Zbývá:** rozbité cykly v režimu „vše“ (0,2 %).
 4. **Bus master DPI-1** se stejným API `bm` (pak `zrdhw` beze změny), potom přímé nahrání do RAM bez zavaděče.
+   **Hotovo 2026-10-18** (`common/bm_dpi1.c`, `dpi1_bus_lend/return`, `dpi1_latch_raw`, `dpi1_status_raw`):
+   I/O i paměťové cykly (`bm_mem_read/write`, 16bitová adresa), příkazy `bus peek`, `bus poke`; `ramdisk
+   save/verify` na fyzické ZRMD-1 ověřené (`mereni.md`). Zbývá: nahrání programu do RAM SAPI a jeho spuštění
+   (např. přes /RTL a obsah 003Bh nebo vlastní vektor), MAP1/MAP2, přerušení /INT0 a /INT1.
 5. Později: emulace paměti, /M1, MAP1/2, NMI.

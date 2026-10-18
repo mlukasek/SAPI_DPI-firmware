@@ -32,6 +32,7 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
   - krok 3: emulace portů `common/devio1.pio` + `common/sniffer_dpi1.c` (blok PIO sběrnice, kruh DMA, tabulka
     náš/cizí v DMA, `out pc`), `devio.c` větev DPI-1. Ze Z80 ověřené IDE-1 (B:, C:) a Repository API
     (`DPI.COM` INFO, PUT bajt po bajtu). Cizí IN bez čekacího taktu, OUT 1 čekací takt (`casovani.md`).
+  - krok 4: bus master `common/bm_dpi1.c` (I/O i paměť), `bus peek`, `bus poke`, `ramdisk save` na ZRMD-1.
   - Příkazy jen pro DPI-1: `bus cycles [all]`, `bus trace <addr|any|out <port>> [n]`, `bus led on|off`, `pins`
     ukazuje U6 a U9.
 - **Další kroky DPI-1** (dpi1.md): čtení U6 v PIO a zachycení pulzu /RES; změřit RDY analyzátorem (Saleae je zatím

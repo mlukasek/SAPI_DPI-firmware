@@ -14,6 +14,13 @@
 #include "zrdhw.h"
 #include "shell.h"
 #include "devio.h"
+#include "board.h"
+
+#if defined(DPI_BOARD_DPI1)
+#define BM_HINT ""                      // the DPI-1 asks for the bus itself (latch U9)
+#else
+#define BM_HINT ", JP1/JP2 in BM"       // the DPI-1L: /HOLD and /HLDA only with the jumpers in BM
+#endif
 
 #define CHUNK 4096u                     // one bus master session (about 4.6 ms)
 #define IDLE_MS 200u                    // the Z80 has not touched the RAM disk for this long
@@ -201,7 +208,7 @@ static int put_chunk(uint32_t addr, const uint8_t *data, uint32_t n) {
         if (back[i] != data[i]) {
             if (job.kind == J_LOAD) {
                 job.addr = addr + i;
-                finish("read back differs (is it the right port, JP1/JP2 in BM?)");
+                finish("read back differs (is it the right port" BM_HINT "?)");
                 return -1;
             }
             if (!job.diffs) job.first_diff = addr + i;
@@ -398,7 +405,7 @@ bool zrdhw_busy(void) {
 
 void zrdhw_print(void) {
     zrd_shadow_t s = zrd_shadow();
-    sh_head(card_name(), "%02Xh-%02Xh, the real card (bus master, JP1/JP2 in BM)", zrd_base(), zrd_base() + 3);
+    sh_head(card_name(), "%02Xh-%02Xh, the real card (bus master" BM_HINT ")", zrd_base(), zrd_base() + 3);
     if (job.kind != J_NONE) {
         char of[24] = "";
         if (job.end) snprintf(of, sizeof(of), " of %lu", (unsigned long)(job.end - job.start));

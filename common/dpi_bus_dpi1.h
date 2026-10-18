@@ -79,6 +79,10 @@ uint8_t dpi1_status(void);
 void dpi1_latch_write(uint8_t value);
 uint8_t dpi1_latch(void);
 
+// The same with PB, CLK_CTL and ~OE_ST already the SIO's (the bus lent to the ARM, bm_dpi1.c): no borrowing.
+void dpi1_latch_raw(uint8_t value);
+uint8_t dpi1_status_raw(void);
+
 // --- one bus cycle in a 32-bit word (the "cycle word") ---
 // Put together by sniffer_dpi1.c from the two words of sniff1.pio:
 //   bits 0-4 /MR /MW /IOR /IOW /M1 (0 = active), 8-15 A0-A7, 16-23 A8-A15, 24-31 D0-D7

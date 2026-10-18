@@ -89,4 +89,7 @@ void sniffer_start(void);           // the state machine runs from now on (devio
 int dpi1_status_sample(void);       // U6 from the pins while devio1 waits for a cycle; -1: not now
 bool dpi1_bus_started(void);        // sniffer_start() done: devio1 runs
 bool dpi1_res_seen(void);           // core 1 saw /RES low since the last call
+// The bus master (bm_dpi1.c, interrupts off, /HLDA low): all pins of the board to the SIO and back
+bool dpi1_bus_lend(void);
+void dpi1_bus_return(void);
 int sniffer_trace_get(const uint32_t **words);  // cycle words captured so far; < 0 while armed and not started

@@ -1,0 +1,202 @@
+// Bus master of the DPI-1 (bm.h; docs/dpi1.md step 4): the Pico takes the bus from the Z80 and runs its own
+// memory and I/O cycles with a full 16-bit address.
+//
+// The DPI-1 reaches the bus only through its buffers and latches (SAPI_DPI-1/docs/navrh.md, "Bezpečnost"):
+//   /HOLD   bit HOLD of the latch U9; /HLDA and /AEN are read from the status register U6
+//   A0-A15  latches U7 (CLK_AL) and U8 (CLK_AH), on the bus while MASTER (U9) is 1
+//   strobes U4 turns outwards with MASTER: GP12-15 (/MR /MW /IOR /IOW) then drive the bus
+//   D0-D7   through U3: DIR_D 0 = Pico -> bus
+// Order (navrh.md): HOLD = 1, wait for /HLDA = 0 (2 ms), address into U7/U8, GP12-15 outputs at 1, MASTER = 1,
+// cycles; MASTER = 0, GP12-15 inputs, HOLD = 0. /HOLD is asked for while the port framework still runs: the Z80
+// finishes its cycles (the emulated cards answer them). Only once /HLDA is low does the ARM take every pin
+// (dpi1_bus_lend), interrupts off until bm_end.
+//
+// Cycle timing as bm.c on the DPI-1L (a Z80 at 4 MHz): address and data -> 100 ns -> strobe low 600 ns ->
+// (a read takes D0-D7 now) -> strobe high -> 60 ns. A new address costs ~300 ns more (PB -> U7, U8).
+
+#include "pico/stdlib.h"
+#include "hardware/clocks.h"
+#include "hardware/sync.h"
+#include "hardware/structs/m33.h"
+#include "hardware/structs/sio.h"
+#include "dpi_bus.h"
+#include "sniffer.h"
+#include "bm.h"
+
+#define SETUP_NS   100
+#define STROBE_NS  600
+#define HOLD_NS     60
+#define LATCH_NS   100                  // PB settles before a latch clock, the clock pulse itself
+#define GRANT_TIMEOUT_US 2000
+
+#define PB_MASK     (0xFFu << DPI_PIN_PB0)
+#define STROBES     ((1u << DPI_PIN_MR) | (1u << DPI_PIN_MW) | (1u << DPI_PIN_IOR) | (1u << DPI_PIN_IOW))
+
+static uint32_t cycles_per_us, setup_c, strobe_c, hold_c, latch_c;
+static uint32_t irq_state, t_start, t_grant, t_free;
+static uint8_t latch_base;              // U9 before the session (LED, ...)
+static int addr_lo = -1, addr_hi = -1;  // what U7 and U8 hold (-1: unknown)
+static bm_times_t last;
+
+bool __attribute__((weak)) bm_port_emulated(uint8_t port) {
+    (void)port;
+    return false;
+}
+
+static inline uint32_t cycles(void) {
+    return m33_hw->dwt_cyccnt;
+}
+
+static inline void __not_in_flash_func(delay_cycles)(uint32_t c) {
+    uint32_t t0 = cycles();
+    while (cycles() - t0 < c) {
+    }
+}
+
+static inline uint32_t to_ns(uint32_t c) {
+    return (uint32_t)((uint64_t)c * 1000u / cycles_per_us);
+}
+
+void bm_init(void) {
+    m33_hw->demcr |= M33_DEMCR_TRCENA_BITS;
+    m33_hw->dwt_ctrl |= M33_DWT_CTRL_CYCCNTENA_BITS;
+    cycles_per_us = clock_get_hz(clk_sys) / 1000000u;
+    setup_c = SETUP_NS * cycles_per_us / 1000u;
+    strobe_c = STROBE_NS * cycles_per_us / 1000u;
+    hold_c = HOLD_NS * cycles_per_us / 1000u;
+    latch_c = LATCH_NS * cycles_per_us / 1000u;
+}
+
+// one byte from PB into a latch (U7 or U8): PB driven, a rising edge on the clock
+static void __not_in_flash_func(latch_put)(uint pin, uint8_t v) {
+    gpio_put_masked(PB_MASK, (uint32_t)v << DPI_PIN_PB0);
+    gpio_set_dir_out_masked(PB_MASK);
+    delay_cycles(latch_c);
+    gpio_put(pin, 1);
+    delay_cycles(latch_c);
+    gpio_put(pin, 0);
+}
+
+static void __not_in_flash_func(address)(uint16_t a) {
+    if ((int)(a & 0xFFu) != addr_lo) {
+        addr_lo = a & 0xFFu;
+        latch_put(DPI_PIN_CLK_AL, (uint8_t)addr_lo);
+    }
+    if ((int)(a >> 8) != addr_hi) {
+        addr_hi = a >> 8;
+        latch_put(DPI_PIN_CLK_AH, (uint8_t)addr_hi);
+    }
+}
+
+static void __not_in_flash_func(write_cycle)(uint strobe, uint16_t a, uint8_t d) {
+    address(a);
+    gpio_put_masked(PB_MASK, (uint32_t)d << DPI_PIN_PB0);
+    gpio_set_dir_out_masked(PB_MASK);
+    gpio_put(DPI_PIN_DIR_D, 0);                     // U3: Pico -> bus (still closed)
+    gpio_put(DPI_PIN_OE_D, 0);                      // the byte onto D0-D7
+    delay_cycles(setup_c);
+    gpio_put(strobe, 0);
+    delay_cycles(strobe_c);
+    gpio_put(strobe, 1);                            // the card latches on this rising edge
+    delay_cycles(hold_c);
+    gpio_put(DPI_PIN_OE_D, 1);
+    gpio_put(DPI_PIN_DIR_D, 1);
+    gpio_set_dir_in_masked(PB_MASK);
+}
+
+static uint8_t __not_in_flash_func(read_cycle)(uint strobe, uint16_t a) {
+    address(a);
+    gpio_set_dir_in_masked(PB_MASK);
+    gpio_put(DPI_PIN_OE_D, 0);                      // U3: bus -> Pico (DIR_D is 1)
+    delay_cycles(setup_c);
+    gpio_put(strobe, 0);
+    delay_cycles(strobe_c);
+    uint32_t pins = sio_hw->gpio_in;                // like the Z80: data taken at the end of the strobe
+    gpio_put(strobe, 1);
+    delay_cycles(hold_c);
+    gpio_put(DPI_PIN_OE_D, 1);
+    return (uint8_t)(pins >> DPI_PIN_PB0);
+}
+
+void __not_in_flash_func(bm_out)(uint8_t port, uint8_t data) {
+    write_cycle(DPI_PIN_IOW, port, data);           // A8-A15 = 0
+}
+
+uint8_t __not_in_flash_func(bm_in)(uint8_t port) {
+    return read_cycle(DPI_PIN_IOR, port);
+}
+
+void __not_in_flash_func(bm_mem_write)(uint16_t addr, uint8_t data) {
+    write_cycle(DPI_PIN_MW, addr, data);
+}
+
+uint8_t __not_in_flash_func(bm_mem_read)(uint16_t addr) {
+    return read_cycle(DPI_PIN_MR, addr);
+}
+
+const char *bm_begin(void) {
+    if (!dpi_bus_sapi_running()) {                  // in reset /HLDA reads low as well
+        return "SAPI off or in reset";
+    }
+    if (!(dpi1_status() & DPI1_S_HLDA)) {           // someone else has the bus
+        return "/HLDA is already low: another bus master";
+    }
+    latch_base = dpi1_latch();
+    t_start = cycles();
+    dpi1_latch_write(latch_base | DPI1_L_HOLD);     // /HOLD low; the port framework still answers the Z80
+    uint32_t t0 = time_us_32();
+    while (dpi1_status() & DPI1_S_HLDA) {
+        if (time_us_32() - t0 > GRANT_TIMEOUT_US) {
+            dpi1_latch_write(latch_base);
+            return "no /HLDA within 2 ms";
+        }
+    }
+    t_grant = cycles();
+    irq_state = save_and_disable_interrupts();
+    if (!dpi1_bus_lend()) {
+        restore_interrupts(irq_state);
+        dpi1_latch_write(latch_base);
+        return "the bus is busy (the 'all' mode of the sniffer?)";
+    }
+    uint8_t st = dpi1_status_raw();
+    if ((st & DPI1_S_HLDA) || !(st & DPI1_S_AEN)) {  // the Z80 must be off the bus, the 8282 of ARB-1C too (JP3)
+        dpi1_bus_return();
+        restore_interrupts(irq_state);
+        dpi1_latch_write(latch_base);
+        return (st & DPI1_S_HLDA) ? "/HLDA went high again" : "/AEN low with /HLDA low: JP3 on ARB-1C not in AEN?";
+    }
+    // the strobes first as outputs at 1 (U4 turns outwards with MASTER), then the address, then MASTER
+    gpio_put_masked(STROBES, STROBES);
+    gpio_set_dir_out_masked(STROBES);
+    addr_lo = addr_hi = -1;
+    address(0);
+    gpio_set_dir_in_masked(PB_MASK);
+    dpi1_latch_raw(latch_base | DPI1_L_HOLD | DPI1_L_MASTER);
+    return NULL;
+}
+
+const char *bm_end(void) {
+    dpi1_latch_raw(latch_base | DPI1_L_HOLD);       // MASTER off: U7, U8 off the bus, U4 back to bus -> Pico
+    gpio_set_dir_in_masked(STROBES);
+    dpi1_bus_return();
+    t_free = cycles();
+    restore_interrupts(irq_state);
+    dpi1_latch_write(latch_base);                   // /HOLD high: the Z80 goes on
+    const char *err = NULL;
+    uint32_t t0 = time_us_32();
+    while (!(dpi1_status() & DPI1_S_HLDA)) {
+        if (time_us_32() - t0 > GRANT_TIMEOUT_US) {
+            err = "/HLDA did not go high again within 2 ms";
+            break;
+        }
+    }
+    uint32_t t_back = cycles();
+    last.grant_ns = to_ns(t_grant - t_start);
+    last.held_ns = to_ns(t_free - t_grant);
+    last.release_ns = to_ns(t_back - t_free);
+    return err;
+}
+
+bm_times_t bm_last_times(void) {
+    return last;
+}
