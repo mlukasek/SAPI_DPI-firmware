@@ -45,7 +45,13 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
   `tools/load.py` má sériové číslo DPI-1L napevno. Konzole `dpi_console.py --port COM8`, příkazy přes web
   `POST http://dpi1.local/api/v1/cmd?expert=1` (když USB není). Kód DPI-1L se změnami nemění (kontrola:
   strojový kód `devio_core1_loop`, `commands_cycle`, `zrd_track_pins` shodný).
-- **Pasti DPI-1:** ARM smí na PB jen přes `sniffer_pb_take/give` (drží WAIT, cyklus čekající na jádro 1 nikdy
+- **2026-10-18 dopoledne:** U6 otevřený v klidu (monitor a jádro 1 ho čtou z pinů, Z80 nestojí, pulz /RES
+  zachycen), opravené dva pády SAPI (viz pasti), cache RAM disku 44 bloků (halda DPI-1 20 KB). Saleae kanály
+  11–15 teď nezapojené (`pracoviste.md`).
+- **Pasti DPI-1:** **nikdy `pio_sm_init()` pro programy s povinným side-set na branách**: jeho `jmp` má side-set 0,
+  otevře U1–U3 a U3 budí datovou sběrnici SAPI (pády ECMON); vlastní inicializace v `devio1.pio`/`sniff1.pio`.
+  `dma_channel_abort` na řetězených kanálech může viset (`dma_stop`). Přepínání do režimu „vše“ a zpět dělat jen
+  krátce. ARM smí na PB jen přes `sniffer_pb_take/give` (drží WAIT, cyklus čekající na jádro 1 nikdy
   nepřerušit); automat startuje až s jádrem 1 (`sniffer_start`); `mov isr` na začátku cyklu; zámek odpovědí
   na jádru 0 jen s vypnutými přerušeními. Brána bufferu otevřená 16 ns před čtením PB je málo (40–48 ns ano).
   Část souborů je v repu s CRLF: Python s `newline=''` je přepíše na LF (zkontrolovat `git ls-files --eol`).

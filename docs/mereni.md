@@ -1117,3 +1117,29 @@ Analogově 1,5625 MS/s (640 ns), okna po 2 s, export binárně (skripty ve scrat
 - **Půjčka PB pro čtení U6 (monitor 1× za ms) drží RDY v L 3,85 µs** (123 pulzů za 125 ms), Z80 tolik stojí
   (0,4 %). Delší než odhad 1 µs (`pio_sm_set_pins_with_mask`, přepínání funkce PB, `SETTLE_CYCLES`). Další důvod
   pro čtení U6 v PIO.
+
+## 2026-10-18 dopoledne: U6 otevřený v klidu, pády SAPI a jejich příčina
+
+- **devio1 nově:** sada SET GP18–22 (WAIT, CLK_AL/AH/CTL, ~OE_ST). V klidu je otevřený **U6**, na PB je stavový
+  registr; strobe → jedním `set` WAIT zap + U6 zavřít, pak U1 40 ns. Autopush po 10 bitech, u zápisu se bajt
+  tabulky jen vybere. Monitor i jádro 1 čtou U6 z pinů (`dpi1_status_sample`: PC v klidové smyčce, dvě čtení
+  50 ns od sebe shodná, ~OE_ST v L).
+- **Saleae po změně:** RDY v L na každém IN jen 104 ns (8 873 cyklů za 100 ms), **žádný pulz delší než 300 ns**
+  (dřív 3,85 µs každou ms).
+- **/RES při resetu přes /RTL (Saleae, kanál 0):** jeden pulz **6 µs**, asi 36 ms po příkazu `rtl`. Jádro 1 ho
+  zachytí. Napřed se počítal 3× (při zápisu latche stál automat v klidové smyčce s U6 zavřeným a PB budil ARM:
+  falešná 0) → vzorek platí jen s ~OE_ST v L. Martin připomněl: /RTL nesmí jít rychle po sobě, sestupná hrana vybije
+  kondenzátor a dá pulz, pak se musí nabít (zapsané v CLAUDE.md).
+- **Pády SAPI (ECMON v menu „Zadej 0-3“ rozpadlé, smetí na obrazovce, Z80 v HALT na 10FFh nebo běží přes paměť):**
+  1. **`pio_sm_init()` končí instrukcí `jmp` s polem side-set 0000** = ~OE_AL, ~OE_AH, ~OE_D otevřené a DIR_D = 0:
+     U3 budil adresu z PB na **datovou sběrnici SAPI**, dokud automat neprovedl první vlastní instrukci (µs).
+     Stávalo se při každém startu DPI (pád hned po nahrání) a při návratu z režimu „vše“ (WAIT se tam nedrží).
+     Oprava: vlastní inicializace (`pio_sm_set_config`, `restart`, `jmp` se zavřenými bránami) v `devio1.pio`
+     i `sniff1.pio`. `pio_sm_set_pins_with_mask` je bezpečné (side-set při něm vypíná).
+  2. **`dma_channel_abort` zasekl jádro 0** (A a B se navzájem řetězí) uprostřed přepínání režimu, s podrženým
+     WAIT: Z80 stál a DRAM (RAM-1V) bez refreshe ztrácela obsah. Oprava: EN vypnout, pak abort všech tří naráz
+     s limitem 1 ms. Přepnutí teď drží WAIT 46 µs (Saleae).
+- **Ověřeno po opravě:** 5 min jen v normálním režimu ECMON stabilní (IN 01h 60 610/s); nahrání firmwaru za běhu
+  ECMON a pak 31× přepnutí do režimu „vše“ a zpět: ECMON pořád v menu, resetů 0.
+- RAM: cache RAM disku 48 → 44 bloků (Martin povolil), volná halda DPI-1 3,8 KB → 20 KB z 28,7 KB.
+- Otevřené: v režimu „vše“ dál asi 220 rozbitých cyklů za 100 ms (0,2 %), příčina neznámá.

@@ -145,7 +145,11 @@ zkontroluje (bod 8). Každý krok samostatně, chování DPI-1L se nesmí změni
    - **Rozhodnutí náš/cizí v PIO + DMA** (2026-10-18): U1 otevřený v klidu, slovo cyklu do kruhu v RAM (DMA A,
      jádro 1 čte odtud), bajt tabulky (DMA B, C) je adresa pro `out pc`. Cizí IN už nemá čekací takt (CP/M
      159 551 IN/s = jako bez WAIT). Zápisy dál čekají na jádro 1 (data čte z PB), tedy 1 čekací takt na OUT.
-   - **Zbývá:** čtení U6 v PIO (dnes půjčka PB 1× za ms zastaví Z80 asi na 1 µs), zachycení krátkého pulzu /RES,
-     změřit RDY analyzátorem, rozbité cykly v režimu „vše“ (0,2 %).
+   - **U6 v PIO** (2026-10-18 dopoledne): v klidu otevřený U6, ~OE_ST řídí devio1 přes `set` (GP18–22), monitor
+     a jádro 1 čtou stav z pinů. Z80 už nestojí (dřív 3,85 µs každou ms), jádro 1 vidí pulz /RES po /RTL (6 µs).
+     RDY změřený analyzátorem (`casovani.md`).
+   - **Pasti:** `pio_sm_init()` končí `jmp` se side-set 0 (otevře brány a U3 budí datovou sběrnici!), proto vlastní
+     inicializace; `dma_channel_abort` na řetězených kanálech může viset (EN vypnout, abort naráz s limitem).
+   - **Zbývá:** rozbité cykly v režimu „vše“ (0,2 %).
 4. **Bus master DPI-1** se stejným API `bm` (pak `zrdhw` beze změny), potom přímé nahrání do RAM bez zavaděče.
 5. Později: emulace paměti, /M1, MAP1/2, NMI.

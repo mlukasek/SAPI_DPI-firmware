@@ -32,7 +32,7 @@
 #define RMD_FIRST NBLK                  // the first block of the RMD-1 in map[]
 #define RMD_NBLK 256                    // 1 MB
 #define ALL (NBLK + RMD_NBLK)
-#define SLOTS 48                        // 192 KB of RAM
+#define SLOTS 44                        // 176 KB of RAM (48 until 2026-10-18: the heap of the DPI-1 had 3.8 KB left)
 #define AHEAD 3                         // blocks read ahead of a stream
 #define TOUCH 16
 #define QUEUE 16
