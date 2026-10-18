@@ -1440,6 +1440,10 @@ RAM-1V). Stav: `bus ram1v` off, latch U9 00, U6 23h (MAP1 = MAP2 = 0 čte karta)
   - **Bus master drží Z80 až 4,6 ms** (`ramdisk` po 4 KB). UART DSM-1V má jeden znak, při 9600 Bd ~1 ms: znaky
     psané do konzole CP/M během zálohy se ztrácejí (`B:DPI PUT A:RND.BIN /DPITEST/PUT3.BIN` dorazil jako
     `/DPITEPUT3`). Návrh: relace sběrnice po 512 B (~0,6 ms), soubor dál po 4 KB.
-  - **Hodiny 72421 na fyzické ZRMD-1 (70h–7Fh) stojí:** `bus in` čte rok 14, měsíc 02, den 0Dh, sekundy se nemění,
-    7Fh = Eh (TEST, 24 h, STOP). DPI tam v režimu s kartou nic nepíše (porty jsou fyzické, `[card.rtc]` vypnutá).
-    Možná je tak nastavil dřívější test nebo nemají baterii; zeptat se Martina.
+- **Hodiny 72421 na fyzické ZRMD-1 (70h–7Fh) stály:** `bus in` četl rok 14, měsíc 02, den 0Dh, sekundy stály,
+  CF = Eh (TEST, 24 h, STOP), CE = 6, CD = 2. DPI tam v režimu s kartou nic nepíše (porty jsou fyzické, `[card.rtc]`
+  vypnutá). Martin: baterie se od nastavení několikrát vybila, teď je na kartě superkapacitor (drží asi 2 dny).
+  **Nastaveno bus masterem** (scratchpad `rtcset.py`): CF = 7 (RESET, STOP, 24 h, TEST 0), CD = 0, CE = 1 (MASK:
+  výstup STD.P vypnutý, přes JP3 může vést na INT0/NMI), číslice místního času, CF = 4 v celou sekundu
+  (2026-10-18 19:36:55, uvolněno o 63 ms později). Za 10 s o 11 s dál, `RTC421.COM` ukazuje 18. 10. 26 19:37 a běží.
+  **Zítra zkontrolovat** (`bus in 70`–`7C`, nebo `RTC421`): posun a jestli superkapacitor čip udržel.
