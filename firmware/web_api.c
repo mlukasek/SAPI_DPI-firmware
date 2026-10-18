@@ -117,8 +117,8 @@ static void status(jb_t *j) {
                                              "error", "none"};
     uint32_t up = to_ms_since_boot(get_absolute_time()) / 1000;
     jb_fmt(j, "{\"board\":\"" DPI_BOARD_NAME "\",\"board_ok\":%s,", board_ok() ? "true" : "false");
-    jb_fmt(j, "\"fw\":\"%d.%d\",\"build\":\"%s %s\",\"up\":%lu,\"mhz\":%lu,", DPI_VERSION_MAJOR, DPI_VERSION_MINOR,
-           __DATE__, __TIME__, (unsigned long)up, (unsigned long)(clock_get_hz(clk_sys) / 1000000));
+    jb_fmt(j, "\"fw\":\"" DPI_VERSION_TEXT "\",\"build\":\"%s %s\",\"up\":%lu,\"mhz\":%lu,", __DATE__, __TIME__,
+           (unsigned long)up, (unsigned long)(clock_get_hz(clk_sys) / 1000000));
     jb_fmt(j, "\"sapi\":%s,\"vsys\":[%lu,%lu,%lu],", dpi_bus_sapi_running() ? "true" : "false", (unsigned long)vsys_mv(),
            (unsigned long)vsys_min_mv(), (unsigned long)vsys_max_mv());
     uint32_t sec, us;

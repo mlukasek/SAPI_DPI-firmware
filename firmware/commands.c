@@ -598,8 +598,7 @@ static void print_problems(void) {
 }
 
 static void banner(void) {
-    printf("\n%s" DPI_BOARD_NAME "%s firmware v%d.%d   SAPI %s", sh_bold(), sh_off(), DPI_VERSION_MAJOR, DPI_VERSION_MINOR,
-           sapi_short());
+    printf("\n%s" DPI_BOARD_NAME "%s firmware v" DPI_VERSION_TEXT "   SAPI %s", sh_bold(), sh_off(), sapi_short());
     printf("   SD card %s", sd_short());
     printf("\nWi-Fi %s", wifi_short());
     printf("\ncards %s\n", card_list(6));
@@ -613,8 +612,8 @@ static void banner(void) {
 static void c_status(int argc, char **argv, char *raw) {
     (void)argc, (void)argv, (void)raw;
     uint32_t up = to_ms_since_boot(get_absolute_time()) / 1000;
-    sh_head(DPI_BOARD_NAME, "firmware v%d.%d, up %lu h %02lu min %02lu s", DPI_VERSION_MAJOR, DPI_VERSION_MINOR,
-            (unsigned long)(up / 3600), (unsigned long)(up / 60 % 60), (unsigned long)(up % 60));
+    sh_head(DPI_BOARD_NAME, "firmware v" DPI_VERSION_TEXT ", up %lu h %02lu min %02lu s", (unsigned long)(up / 3600),
+            (unsigned long)(up / 60 % 60), (unsigned long)(up % 60));
     sh_line("SAPI", "%s", sapi_short());
     uint32_t sec, us;
     systime_local(&sec, &us);
@@ -711,7 +710,7 @@ static void c_bench_remove(int argc, char **argv, char *raw) {
 static void c_dpi(int argc, char **argv, char *raw) {
     UNUSED;
     uint32_t up = to_ms_since_boot(get_absolute_time()) / 1000;
-    sh_head(DPI_BOARD_NAME, "firmware v%d.%d", DPI_VERSION_MAJOR, DPI_VERSION_MINOR);
+    sh_head(DPI_BOARD_NAME, "firmware v" DPI_VERSION_TEXT);
     sh_line("built", "%s %s", __DATE__, __TIME__);
     sh_line("board", "%s%s%s", board_ok() ? "" : sh_red(),
             board_ok() ? "check OK" : "WRONG BOARD: the bus is left alone (board.h)", board_ok() ? "" : sh_off());
