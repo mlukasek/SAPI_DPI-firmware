@@ -7,7 +7,7 @@ J1) a shoduje se s `SAPI_DPI-1/docs/navrh.md`.
 **Stav 2026-10-18 (firmware 0.3.0):** deska osazená a oživená, v SAPI ověřeno všechno z postupu níže: emulace portů
 bez čekacího taktu, sniffer celé sběrnice, bus master do paměti a I/O, NMI (`bus run`, `tools/sapimem.py`), /INT0,
 okno paměti, emulace RAM-1V bez karty a celá regrese s kartou RAM-1V zpět v rámu (`mereni.md`). Zbývá podle potřeby:
-vektor pro IM 2, jiná okna (ROM).
+vektor pro IM 2, jiná okna (ROM), v `bench check` paměťové karty (RAM-1V, AND-1V, CGA-1V; zatím „nejde ověřit“).
 
 ## Rozdíly v zapojení
 

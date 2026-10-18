@@ -1493,3 +1493,6 @@ desky OK, `DPI INFO`: „DPI-1L v0.3.0 (REVD 0.3 'D', board 01)“, web `"fw":"0
 - `bench check` (sám 2 s po běhu SAPI): JPR-1V ok (SAPI běží), MPH-1V missing (53h), ZRMD-1 ok (hodiny 22:12:54
   = PC), DSM-1V ok (oba kanály), RAM-1V, CGA-1V, AND-1V nejde ověřit (DPI-1L nevidí paměť). Na webu fajfky pod
   kartami v rámu a sloupec na stránce Rack. CP/M dál běží.
+- Martin: MPH-1V odebrat. `bench remove MPH-1V` (kontrola proběhne hned), `dpi restart`: porty 50h–57h volné,
+  `bench check` jen ✓ a ?. Opraveno cestou: čas kontroly `now | 1` mohl být o 1 ms před hodinami („71582 min ago“,
+  a hned po startu bez 2s čekání); po `bench add`/`remove` se kontroluje hned, ne až v hlavní smyčce.

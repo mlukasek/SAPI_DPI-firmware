@@ -256,7 +256,8 @@ void bench_check_run(void) {
             break;
         }
     }
-    checked_ms = to_ms_since_boot(get_absolute_time()) | 1u;
+    uint32_t now = to_ms_since_boot(get_absolute_time());
+    checked_ms = now ? now : 1u;         // 0 = never (not now | 1: that may be 1 ms ahead of the clock)
     pending = false;
 }
 
@@ -266,7 +267,7 @@ void bench_check_poll(void) {
         running_since = 0;
         return;
     }
-    if (!running_since) running_since = now | 1u;
+    if (!running_since) running_since = now ? now : 1u;
     if (pending && now - running_since > 2000u) bench_check_run();
 }
 

@@ -277,7 +277,7 @@ bool cards_bench_remove(const char *name) {
             }
         }
     }
-    if (found) bench_check_request();
+    if (found) bench_check_run();           // the results without it at once (the console prints them next)
     return found;
 }
 
@@ -308,7 +308,7 @@ const char *cards_bench_add(const char *name, const char *ports, bool writes) {
     else snprintf(nv, sizeof(nv), "%s%s%s", v, v[0] ? "," : "", name);
     if (strlen(nv) > 250) return "[bench] would be too long";
     if (ini_set(CONFIG_PATH, "bench", bench_keys[k], nv) != FR_OK) return "DPI.INI could not be written";
-    bench_check_request();
+    bench_check_run();
     return NULL;
 }
 
