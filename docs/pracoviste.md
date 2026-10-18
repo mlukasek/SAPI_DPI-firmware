@@ -90,18 +90,20 @@ Reset jde i z DPI-1L příkazem `rtl` (kroky 02 a 03). Vypnutí SAPI vrátí ECM
 
 Logic 2 (2.4.48) se spouští jen na měření. Automation API je na portu 10430, MCP na `http://127.0.0.1:10530/mcp`.
 
-Kanály (od autora 2026-10-15, všechny sondy na DKS-1, tedy na sběrnici):
+Kanály **od 2026-10-18** (ověřeno záznamem 125 ms): 0–10 na DKS-1 (sběrnice), **11–15 nezapojené** (byly na
+liště J4 DPI-1L, ta je venku). Martin na požádání zapojí zpět např. CLK CPU na 12 nebo další data (zapojená jsou
+jen D1, D2, D3).
 
 | Kanál | Signál | Kanál | Signál |
 |---|---|---|---|
 | 0 | /RES | 8 | STSTB |
 | 1 | RDY | 9 | /INT1 |
 | 2 | /IOR | 10 | D3 |
-| 3 | /IOW | 11 | D4 |
-| 4 | D1 | 12 | CLK |
-| 5 | D2 | 13 | /HOLD (od 2026-10-15 večer; předtím /INT0) |
-| 6 | /MR | 14 | /HLDA (od 2026-10-15 večer; předtím /INTA) |
-| 7 | /MW | 15 | volný |
+| 3 | /IOW | 11 | – (dřív D4, pak VSYS na J4 DPI-1L) |
+| 4 | D1 | 12 | – (dřív CLK, pak 3V3 na J4) |
+| 5 | D2 | 13 | – (dřív /HOLD, pak MISO na J4) |
+| 6 | /MR | 14 | – (dřív /HLDA, pak MOSI na J4) |
+| 7 | /MW | 15 | – (pak SCK na J4) |
 Postupy a skripty z dřívějších měření jsou v `E:\SAPI_GIT\SAPIemu\tools\hwbench\` (`bench.py`). Před měřením
 ověřit, jestli se zapojení nezměnilo. Sondy jdou připojit i přímo na lišty J3/J4 na DPI-1L.
 

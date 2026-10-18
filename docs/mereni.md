@@ -1104,3 +1104,16 @@ Analogově 1,5625 MS/s (640 ns), okna po 2 s, export binárně (skripty ve scrat
   rozbité 0.
 - Režim „vše“ přes kruh DMA: 0 ztrát, ale asi 240 rozbitých cyklů za 100 ms (0,2 %, s RX FIFO dřív < 0,01 %).
   Jen ladicí nástroj; příčina zatím neznámá.
+
+## 2026-10-18 ráno: kontrola pracoviště, RDY u DPI-1 na analyzátoru
+
+- USB: DPI-1 COM8 + COM19, Debug Probe COM15, MOXA COM17, FTDI COM4. Logic 2 běží (10430, 10530).
+- DPI-1 (po zapnutí 7 min): board check OK (`400F00`), Wi-Fi, NTP, SD OK, SAPI běží, U6 `23` (/RES 1, /HLDA 1,
+  /AEN 0, MAP1/2 0, JP1/JP2 nasazené). ECMON v menu (IN 01h každých 77,5 µs = 12 900/s), watchdog/ztráty 0.
+  Halda 3,8 KB volná z 12,3 KB (ring a tabulka DPI-1 ji zmenšily; hlídat).
+- Saleae (kanály viz `pracoviste.md`, 11–15 teď nezapojené), 125 ms: /RES stále 1, všechny zapojené kanály žijí.
+- **RDY při cizím IN (devio1, rozhodnutí z DMA tabulky):** RDY do L **48–64 ns** po sestupu /IOR, zpět do H
+  **128–136 ns** (medián 136 ns, 1 616 cyklů). Z80 vzorkuje ~320 ns → bez čekacího taktu.
+- **Půjčka PB pro čtení U6 (monitor 1× za ms) drží RDY v L 3,85 µs** (123 pulzů za 125 ms), Z80 tolik stojí
+  (0,4 %). Delší než odhad 1 µs (`pio_sm_set_pins_with_mask`, přepínání funkce PB, `SETTLE_CYCLES`). Další důvod
+  pro čtení U6 v PIO.
