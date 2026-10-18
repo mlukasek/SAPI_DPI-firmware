@@ -6,7 +6,7 @@
 <title>DPI</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 140 156'%3E%3Crect x='6' y='8' width='128' height='128' rx='5' fill='%234c5137' stroke='%23363b26' stroke-width='3'/%3E%3Cpath d='M52 80v14l14 14v12M58 80v12l14 14v14M64 80v10l14 14v16M95 26v10l-6 6v78M99 26v12l-4 4v78' fill='none' stroke='%233a3f29' stroke-width='3.2'/%3E%3Crect x='33' y='8' width='7' height='72' fill='%23232323'/%3E%3Crect x='72' y='8' width='7' height='72' fill='%23232323'/%3E%3Crect x='39' y='8' width='34' height='74' rx='2.5' fill='%2322a052'/%3E%3Crect x='49' y='34' width='14' height='14' rx='1' fill='%232e2e2e'/%3E%3Crect x='49' y='70' width='14' height='12' rx='1' fill='%23e9e9e9'/%3E%3Crect x='84' y='1' width='20' height='9' rx='1' fill='%23e5484d'/%3E%3Crect x='83' y='8' width='22' height='20' rx='1.5' fill='%23c3c6cc'/%3E%3Crect x='110' y='14' width='16' height='10' rx='1' fill='%23161616'/%3E%3Crect x='115.5' y='4' width='5' height='10' fill='%236a6d73'/%3E%3Crect x='82' y='96' width='28' height='13' rx='1' fill='%231d1d1d'/%3E%3Crect x='22' y='118' width='96' height='12' fill='%23e2d9ad'/%3E%3Cpath d='M27 118v12M33 118v12M39 118v12M45 118v12M51 118v12M57 118v12M63 118v12M69 118v12M75 118v12M81 118v12M87 118v12M93 118v12M99 118v12M105 118v12M111 118v12' stroke='%234c5137' stroke-width='2.6'/%3E%3Crect x='12' y='129' width='116' height='15' rx='2' fill='%232f8655'/%3E%3Cpath d='M26.0 144v10 M31.9 144v10 M37.7 144v10 M43.6 144v10 M49.5 144v10 M55.3 144v10 M61.2 144v10 M67.1 144v10 M72.9 144v10 M78.8 144v10 M84.7 144v10 M90.5 144v10 M96.4 144v10 M102.3 144v10 M108.1 144v10 M114.0 144v10' stroke='%23e0b23a' stroke-width='2.6'/%3E%3Crect x='16.5' y='133' width='7' height='7' rx='1' fill='%239a9da3'/%3E%3Crect x='116.5' y='133' width='7' height='7' rx='1' fill='%239a9da3'/%3E%3C/svg%3E">
 <!--
-  The web page of the DPI-1L (firmware/web_api.c serves it, tools/web_embed.py packs it into the firmware).
+  The web page of the DPI-1L and the DPI-1 (firmware/web_api.c serves it, tools/web_embed.py packs it into the firmware).
   No libraries, no fonts from the internet: the DPI may be in a network without one. All data comes from the JSON
   API of the DPI; a "view" is a console command whose sh_head/sh_line blocks come as JSON, an action is a console
   command line (POST /api/v1/cmd), so the page and the console always say the same.
@@ -47,7 +47,8 @@ button, input, select { font: inherit; color: inherit; }
 .side { background: var(--bg2); border-right: 1px solid var(--line); padding: 18px 12px; position: sticky; top: 0;
         height: 100vh; display: flex; flex-direction: column; gap: 4px; }
 .brand { display: flex; align-items: center; gap: 10px; padding: 4px 8px 16px; }
-.logo { width: 36px; height: 40px; flex: none; }   /* the card itself, FRB connector down (SAPI_DPI-1L/docs/DPI-1L_ikona.svg) */
+.logo { width: 36px; height: 40px; flex: none; }   /* the card itself, FRB connector down (SAPI_DPI-1L/docs/DPI-1L_ikona.svg,
+                                                      on the DPI-1 boardIcon() puts SAPI_DPI-1/docs/DPI-1_ikona.svg there) */
 .brand b { display: block; font-size: 16px; letter-spacing: .3px; }
 .brand span { color: var(--muted); font-size: 12px; }
 .nav a { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 8px; color: var(--muted);
@@ -506,6 +507,16 @@ function blockCard(b, opts = {}) {
 // ---------------------------------------------------------------- status: the header and the overview
 let S = null, misses = 0;
 const board = () => (S && S.board) || 'DPI';   // DPI-1L or DPI-1, from /api/v1/status
+// The DPI-1 (SAPI_DPI-1/docs/DPI-1_ikona.svg): Pico in the corner, 11 ICs. The page comes with the DPI-1L icon.
+const ICON_DPI1 = '<rect x="6" y="8" width="128" height="128" rx="5" fill="#4c5137" stroke="#363b26" stroke-width="3"/><path d="M42 18h50v34M42 26h20v26M42 34h6v18M30 56v8l10 10v44M53 112v6M85 112v6M117 112v6" fill="none" stroke="#3a3f29" stroke-width="3.2"/><rect x="10" y="64" width="3.5" height="48" fill="#232323"/><rect x="17" y="64" width="3.5" height="48" fill="#232323"/><rect x="10" y="8" width="5" height="46" fill="#232323"/><rect x="38" y="8" width="5" height="46" fill="#232323"/><rect x="14" y="8" width="25" height="47" rx="2.5" fill="#22a052"/><rect x="20.5" y="24" width="12" height="12" rx="1" fill="#2e2e2e"/><rect x="20.5" y="45" width="12" height="10" rx="1" fill="#e9e9e9"/><rect x="50" y="1" width="15" height="9" rx="1" fill="#e5484d"/><rect x="49" y="8" width="17" height="16" rx="1.5" fill="#c3c6cc"/><rect x="70" y="11" width="9" height="8" rx="1" fill="#161616"/><rect x="73" y="3" width="3" height="8" fill="#6a6d73"/><rect x="83" y="11" width="9" height="8" rx="1" fill="#161616"/><rect x="86" y="3" width="3" height="8" fill="#6a6d73"/><rect x="97" y="1" width="5" height="10" rx="2" fill="#3fb950"/><rect x="105" y="1" width="5" height="10" rx="2" fill="#3fb950"/><g fill="#1d1d1d" stroke="#a9a481" stroke-width="1.2"><rect x="45" y="56" width="17" height="8.5" rx="1"/><rect x="77" y="56" width="17" height="8.5" rx="1"/><rect x="45" y="70" width="25" height="9" rx="1"/><rect x="77" y="70" width="25" height="9" rx="1"/><rect x="109" y="70" width="21" height="9" rx="1"/><rect x="45" y="85" width="25" height="9" rx="1"/><rect x="77" y="85" width="25" height="9" rx="1"/><rect x="109" y="85" width="21" height="9" rx="1"/><rect x="45" y="100" width="25" height="9" rx="1"/><rect x="77" y="100" width="25" height="9" rx="1"/><rect x="109" y="100" width="21" height="9" rx="1"/></g><rect x="22" y="118" width="96" height="12" fill="#e2d9ad"/><path d="M27 118v12M33 118v12M39 118v12M45 118v12M51 118v12M57 118v12M63 118v12M69 118v12M75 118v12M81 118v12M87 118v12M93 118v12M99 118v12M105 118v12M111 118v12" stroke="#4c5137" stroke-width="2.6"/><rect x="12" y="129" width="116" height="15" rx="2" fill="#2f8655"/><path d="M26.0 144v10 M31.9 144v10 M37.7 144v10 M43.6 144v10 M49.5 144v10 M55.3 144v10 M61.2 144v10 M67.1 144v10 M72.9 144v10 M78.8 144v10 M84.7 144v10 M90.5 144v10 M96.4 144v10 M102.3 144v10 M108.1 144v10 M114.0 144v10" stroke="#e0b23a" stroke-width="2.6"/><rect x="16.5" y="133" width="7" height="7" rx="1" fill="#9a9da3"/><rect x="116.5" y="133" width="7" height="7" rx="1" fill="#9a9da3"/>';
+function boardIcon() {
+  if (board() !== 'DPI-1') return;
+  const logo = $('.logo');
+  logo.innerHTML = ICON_DPI1;
+  logo.setAttribute('aria-label', 'DPI-1');
+  $('link[rel=icon]').href = 'data:image/svg+xml,' +
+    encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 156">' + ICON_DPI1 + '</svg>');
+}
 // what in DPI.INI did not work when the DPI started, or the wrong board (config_problem in the firmware): until the
 // next start
 let problemsShown = '';
@@ -536,7 +547,11 @@ async function refreshStatus() {
   }
   const pill = (id, cls, val) => { $(id + ' .dot').className = 'dot ' + cls; $(id + ' b').textContent = val; };
   pill('#p-sapi', S.sapi ? 'ok' : 'bad', !S.board_ok ? 'wrong board' : S.sapi ? 'running' : 'off');
-  if ($('#board').textContent !== S.board) { $('#board').textContent = S.board; document.title = S.board + ' · ' + $('#title').textContent; }
+  if ($('#board').textContent !== S.board) {
+    $('#board').textContent = S.board;
+    document.title = S.board + ' · ' + $('#title').textContent;
+    boardIcon();
+  }
   pill('#p-wifi', S.wifi.state === 'connected' ? 'ok' : 'warn', S.wifi.state === 'connected' ? S.wifi.rssi + ' dBm' : S.wifi.state);
   const sd = !S.sd.mounted ? ['bad', 'none'] : S.sd.on_pc ? ['warn', 'on the PC'] : S.sd.trouble ? ['bad', 'not answering']
            : S.sd.errors ? ['warn', S.sd.errors + ' errors'] : ['ok', S.sd.free != null ? gb(S.sd.free) + ' free' : 'OK'];
@@ -675,8 +690,12 @@ function panelFace(type, badge, port, emu) {
     case 'ZRD': return [B, h('div', { class: 'ledl' }, l('ZAM'), P.led('#e5484d')), h('div', { class: 'ledl' }, l('DSK'), P.led('#3fb950', true))];
     case 'RTC': return /^RTC-1/i.test(badge)                     // RTC-1: one FRB30, as high as the upper one of the others
       ? [P.frb30(), B, h('div', { style: 'width:16px;height:62px' })] : [B, P.led('#3fb950', true)];
-    case 'DPI': return [h('div', { class: 'ledl' }, l('SD'), P.sd()), P.btn(), B,
-      h('div', { class: 'ledl' }, l('Wi-Fi'), P.led('#3fb950', S.wifi.state === 'connected'))];
+    case 'DPI': return badge === 'DPI-1'                          // DPI-1: SD, SW1 (Pico reset), SW2, LED D3, D4 (3V3)
+      ? [h('div', { class: 'ledl' }, l('SD'), P.sd()), h('div', { class: 'ledl' }, l('RST'), P.btn()),
+        h('div', { class: 'ledl' }, l('BTN'), P.btn()), B, h('div', { class: 'ledl' }, l('LED'), P.led('#3fb950', false)),
+        h('div', { class: 'ledl' }, l('3V3'), P.led('#3fb950', true))]
+      : [h('div', { class: 'ledl' }, l('SD'), P.sd()), P.btn(), B,
+        h('div', { class: 'ledl' }, l('Wi-Fi'), P.led('#3fb950', S.wifi.state === 'connected'))];
     default: return [B];
   }
 }

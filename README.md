@@ -27,8 +27,11 @@ disket, stažení a nahrání RAM disku, správce souborů na SD, konfigurace.
 <p align="center">
   <img src="docs/img/DPI-1L_karta.png" alt="DPI-1L" width="300">
   &nbsp;&nbsp;
-  <img src="docs/img/web_overview.jpg" alt="Web DPI-1L: přehled" width="520">
+  <img src="docs/img/DPI-1_karta.png" alt="DPI-1" width="300">
 </p>
+<p align="center"><sub>Vlevo DPI-1L (Pico přímo na sběrnici), vpravo DPI-1 (Pico v rohu, 11 obvodů: oddělovače, latche,
+stavový registr). Render z KiCadu, konektor FRB dole.</sub></p>
+<p align="center"><img src="docs/img/web_overview.jpg" alt="Web DPI-1L: přehled" width="620"></p>
 
 **Stav:** verze 0.3.0, vývoj. Všechny funkce níže jsou ověřené na skutečném SAPI-1 s procesorovou deskou JPR-1V (Z80),
 monitorem ECMON a CP/M, podrobnosti v [docs/mereni.md](docs/mereni.md). Emulace karet a Repository API běží na obou
