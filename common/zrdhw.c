@@ -64,8 +64,10 @@ static uint32_t crc32_update(uint32_t crc, const uint8_t *p, uint32_t n) {
     return ~crc;
 }
 
+// try again later: the Z80 uses the RAM disk, or (DPI-1) it sits in a long WAIT of an emulated card (Repository
+// writing the SD card, up to ~5 ms) and cannot give /HLDA meanwhile (seen 1 of 56 saves during DPI PUT, 2026-10-18)
 static bool busy_error(const char *err) {
-    return err && strstr(err, "using") != NULL;
+    return err && (strstr(err, "using") != NULL || !strcmp(err, "no /HLDA within 2 ms"));
 }
 
 static const char *sd_path(const char *name, char *out, size_t size) {
@@ -113,7 +115,7 @@ static int session(const char *err) {
         uint32_t now = time_us_32();
         if (!job.busy_since) job.busy_since = now | 1u;
         else if (now - job.busy_since > BUSY_LIMIT_US) {
-            finish("the Z80 has been using the RAM disk for a minute");
+            finish(strstr(err, "using") ? "the Z80 has been using the RAM disk for a minute" : err);
             return -1;
         }
         job.next = now + RETRY_US;

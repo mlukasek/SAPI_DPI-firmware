@@ -14,7 +14,7 @@
 #define LINE_MAX 640        // zrdput from the PC carries 256 bytes as 512 hex digits
 #define HIST_N 10
 #define HIST_LEN 160
-#define ARGV_MAX 16
+#define ARGV_MAX 72         // bus poke <addr> and 64 bytes (it took 13 when this was 16, the rest silently lost)
 #define CANDS_MAX 40
 #define HELP_COL 32         // the help column at most here (just after the longest name); lines up to 80 characters
 #define TERMS 3             // USB, telnet, one spare
@@ -385,6 +385,8 @@ static const sh_group_t *group(const char *w, size_t n) {
     return NULL;
 }
 
+static bool tok_over;                   // the last tokenize() left words out (more than max)
+
 // words, "quoted text" as one word (the quotes go away)
 static int tokenize(char *s, char **argv, int max) {
     int n = 0;
@@ -400,6 +402,8 @@ static int tokenize(char *s, char **argv, int max) {
         }
         if (*s) *s++ = 0;
     }
+    while (*s == ' ' || *s == '\t') s++;
+    tok_over = *s != 0;
     return n;
 }
 
@@ -550,6 +554,10 @@ void shell_execute(char *ln) {
     char *tok[ARGV_MAX];
     int n = tokenize(copy, tok, ARGV_MAX);
     if (n == 0) return;
+    if (tok_over) {
+        printf("too many words, at most %d\n", ARGV_MAX);
+        return;
+    }
     size_t l = strlen(ln);
     while (l && ln[l - 1] == ' ') l--;
     if (l && ln[l - 1] == '?' && (l == 1 || ln[l - 2] == ' ')) {   // "disk ?" as Enter: the same as help disk

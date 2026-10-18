@@ -1393,3 +1393,53 @@ mapě 00). ECMON i CP/M naběhly hned, ale programy v C (`DPI INFO`, `RMDT A`) p
 - 3× `dpi restart` a boot: vždy v pořádku. Předtím se dvakrát po nahrání firmwaru SAPI zaseklo v M1 s RDY dole
   (výstup WAIT z DPI byl dole, `sapi reset` nepomohl, `dpi restart` ano). Neopakovalo se; otevřené.
 - Překlad DPI-1L v pořádku.
+
+## 2026-10-18 večer: regrese s kartou RAM-1V zpět v rámu (`devio1`, okno)
+
+Martin vrátil RAM-1V do rámu (`bus ram1v off`, `dpi restart`, SAPI vypnout, zasunout). Firmware 3ce20a7 (emulace
+RAM-1V). Stav: `bus ram1v` off, latch U9 00, U6 23h (MAP1 = MAP2 = 0 čte karta), SAPI běží.
+
+- **Boot CP/M** z HDD (ECMON 3) i s RPD-1 (ECMON 1) čistě.
+- **Data přes všechny disky** (náhodný soubor 40 KB z PC přes web na SD, pak řetězem, kopie zpět na SD přes
+  `DPI PUT` a porovnání na PC): SD → A: (ZRMD-1) → B:, C: (IDE-1) → E: (PMD32-SD, prázdný testovací obraz
+  `PMDTEST.8SD`) → B: (RPD-1, `RPDTEST.8SD`): **všechny kopie 0 rozdílů**. RPD-1: Z80 nikdy nezaostal.
+- **RMD-1:** `RMDT S` = součty 16 řad spočítané na PC z obrazu (shodné), `RMDT A` OK, `RMDT W` 1 MB 0 chyb. Obraz
+  před testem zálohovaný (`/RMD/RMD40_20261018.BAK`) a vrácený, `RMDT S` potom jako původně.
+- **DSP-1:** `DOPCP` (X2) a `DOPCPX3` (X3) SAPI → PC, `DOCPMP` PC → SAPI, textový soubor 9 KB: shodné.
+- **Tiskárna LST** (`PIP LST:=`): úloha `/PRINT/LST-…TXT` bajt po bajtu shodná s originálem.
+- **ZRMD-1 přes bus master:** `ramdisk save` celé 4 MB za 7,3 s, `verify` 0 rozdílů; proti ranní záloze
+  `ZRMD-20261018-0959.HEX` rozdíl jen adresář (8000h) a data testovacího `RND.BIN` (0A6000h–0AFFFFh, shodná
+  s originálem).
+- **Bus master:** `bus peek/poke`, `bus map C0 peek/poke` (VRAM CGA-1V), `bus in`, NMI (`nmihi` → „Hi“, CP/M dál),
+  `bus run /DPITEST/HELLO.COM`, `sapimem.py --web run`, `bus say` (USB i web).
+- **/INT0:** INT0T a `bus int0 100`: 100 ze 100, /INTA za 3–4 µs, log 01–64h.
+- **Okno s kartou:** WINX 2710h (80 000 čtení z okna), WINT text z okna a 16 KB 0 rozdílů, WINLOOP + reset SAPI →
+  okno samo zpět do `devio1` (U6), boot CP/M. **Rezerva M1** (Saleae 250 MS/s, WINX): ~OE_D 196–240 ns, data
+  nejpozději 252 ns, Z80 bere ve 328 ns (jako odpoledne).
+- **Sniffer:** `bus cycles` IN 11h 160 018/s (jako bez WAIT), `bus cycles all` 0 rozbitých, `bus trace any` správně.
+- **Časování `devio1`** (Saleae 250 MS/s, 200 ms při `PIP C:=A:`): cizí IN (ZRMD-1) RDY dole za 52–72 ns na
+  88–104 ns (nahoře nejpozději ~176 ns), /IOR 612–616 ns = bez čekacího taktu; náš IN RDY 1,1–2,2 µs, OUT 1,0–6,7 µs
+  (IDE-1). 229 628 paměťových cyklů bez RDY, žádný RDY mimo strobe.
+- **Web, telnet, Wi-Fi, Repository** (`repo big` 256 KB, SEEK/TELL/TRUNC), `dpi restart` 4× bez resetu SAPI
+  (CP/M běží dál), DPI-1L se přeloží.
+- **Souběh** (401 s, 8 kol `PIP C:=A:` 40 KB + `DPI PUT`, mezitím DPI každých ~0,7 s: bus master poke/peek na
+  0050h, `bus map C0`, `ramdisk save` 64 KB ZRMD-1, NMI s „Hi“ na 0050h): 8 kopií 0 rozdílů, 56/56 poke, 56× „Hi“
+  (CP/M vždy dál), 55 záloh se stejným CRC 96BC4E44. `bus map C0` 2× správně odmítnuto („the Z80 is using the RAM
+  disk now“). Watchdog, ztráty, rozbité 0.
+- **Nahrání firmwaru** picotoolem 3× po sobě s `dpi keep`: CP/M pokaždé běží dál (HDD, PMD32-SD), žádné zaseknutí
+  s RDY dole. Bez `dpi keep` (moje chyba) známá past: 8255 IDE-1 ztratí mód, CP/M visí ve smyčce `IN 58h`, pomůže
+  reset SAPI. **10× reset SAPI** (střídavě boot HDD a RPD-1): 10/10 `A>`, DPI vidělo 10 resetů.
+- **Nalezeno a opraveno (ne regrese, bylo už dřív):**
+  - `bus poke` vzal nejvýš 13 bajtů a zbytek tiše zahodil (shell dělil řádek na nejvýš 16 slov). Teď 72 slov
+    (64 bajtů) a delší řádek shell odmítne („too many words“). Ověřeno 32 bajty.
+  - **`ramdisk save` 1× z 56 skončil „no /HLDA within 2 ms“.** Saleae (20 s, 25 MS/s, `PIP` + `DPI PUT`): WAIT
+    10,1 ms, 4,5 ms a 2,5 ms, když Repository otvírá nebo zavírá soubor na SD. Z80 ve WAIT nedá /HLDA a Repository
+    obsluhuje jádro 0, které zrovna čeká v `bm_begin`: delší limit by nepomohl. Úloha teď „no /HLDA“ bere jako „Z80
+    právě používá RAM disk“ a zkusí to za 10 ms znovu (`zrdhw.c busy_error`). Potom 11/11 záloh při `DPI PUT`.
+- **Nalezeno, neopraveno (rozhodne Martin):**
+  - **Bus master drží Z80 až 4,6 ms** (`ramdisk` po 4 KB). UART DSM-1V má jeden znak, při 9600 Bd ~1 ms: znaky
+    psané do konzole CP/M během zálohy se ztrácejí (`B:DPI PUT A:RND.BIN /DPITEST/PUT3.BIN` dorazil jako
+    `/DPITEPUT3`). Návrh: relace sběrnice po 512 B (~0,6 ms), soubor dál po 4 KB.
+  - **Hodiny 72421 na fyzické ZRMD-1 (70h–7Fh) stojí:** `bus in` čte rok 14, měsíc 02, den 0Dh, sekundy se nemění,
+    7Fh = Eh (TEST, 24 h, STOP). DPI tam v režimu s kartou nic nepíše (porty jsou fyzické, `[card.rtc]` vypnutá).
+    Možná je tak nastavil dřívější test nebo nemají baterii; zeptat se Martina.

@@ -188,3 +188,6 @@ zkontroluje (bod 8). Každý krok samostatně, chování DPI-1L se nesmí změni
    `RMDT`, RAMT, MEMIO, IORDT, IOOUT, MEMST, INT0T, ZRMD-1 save (CRC jako ráno), rezerva M1 80 ns. Opraveny tři
    chyby (`mereni.md`): `time_us_32()` na APB zdržoval jádro 1 až o 1 µs (čítač cyklů `dpi_cyc.h`), `mem1`
    zastavený v `skip` přeskočil zápis, jádro 1 ukládalo zápisy pozdě (celý kruh najednou, vše v RAM).
+   **Regrese s kartou RAM-1V zpět v rámu** (18. 10. večer, `mereni.md`): všechny karty, data přes všechny disky,
+   bus master, NMI, /INT0, okno (rezerva M1 jako dřív), časování `devio1`, souběh 400 s, 3× nahrání, 10× reset: bez
+   regrese. Opraveno navíc `bus poke` (jen 13 bajtů) a `ramdisk save` při dlouhém WAIT Repository (znovu za 10 ms).
