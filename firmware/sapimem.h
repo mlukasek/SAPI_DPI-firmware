@@ -30,6 +30,12 @@ const char *sapimem_cpm_tpa(uint16_t *top);
 // Only while the CCP waits for a command (the NMI breaks off whatever the Z80 does).
 const char *sapimem_cpm_start(int argc, char **argv, uint32_t end);
 
+// With MAP1/MAP2 switched for a moment, within ONE bus hold (the Z80 never sees the other map): port 63h (RAM-1V,
+// ZRMD-1) = map (b6 MAP1, b7 MAP2) with b0-5 as the Z80 left them, n bytes from addr written from w (unless NULL)
+// and read into d, 63h back. *seen: MAP1 | MAP2 << 1 read in U6 while switched. At most 1 KB (~4 ms); refused while
+// the Z80 uses the RAM disk. CGA-1V (author): C000h at MAP1 = MAP2 = H, so map = C0h.
+const char *sapimem_mapped(uint8_t map, uint16_t addr, const uint8_t *w, uint8_t *d, uint32_t n, uint8_t *seen);
+
 // A message bar on the top line of the AND-1V screen (F800h, 64 characters, text in UTF-8 -> KOI-8cs2). The line
 // under it is kept and put back by sapimem_say(NULL), unless the screen has changed it meanwhile (scrolled).
 const char *sapimem_say(const char *text);

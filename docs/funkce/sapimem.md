@@ -31,7 +31,8 @@ sapimem say                                řádek pod zprávou zpět
 | `bus load <soubor> [addr]` | soubor ze SD do paměti: `.HEX` na své adresy, jinak binárně od addr (výchozí 0100h) |
 | `bus go <addr>` | spuštění přes NMI |
 | `bus run <soubor.COM>\|- [parametry]` | program CP/M ze SD (`-`: už je na 0100h) jako od CCP |
-| `bus say [text]` | zpráva na horním řádku AND-1V; bez textu řádek zpět |
+| `bus map <b7b6> peek\|poke\|fill …` | paměť s MAP1/MAP2 na chvíli přepnutými přes port 63h (CGA-1V: `C0`) |
+| `bus say [text]`, `bus say "text?"` | zpráva na horním řádku AND-1V; bez textu řádek zpět; `?` jen v uvozovkách |
 | `memput <addr> <hex> <součet>`, `memdump <addr> <len>` | pro `tools/sapimem.py` (neukazují se v nápovědě) |
 
 ## Jak se spouští
@@ -46,6 +47,15 @@ sapimem say                                řádek pod zprávou zpět
   - Těsně pod CCP můstek 25 B: vrátí 3 bajty FCB 1 pod skokem na 0066h, `LD SP,(0006h)`, na zásobník 0000h (konec
     programu = teplý start), `RETN` na 0100h (přerušení jako před NMI).
 - Na DPI-1L nic z toho není (jen I/O cykly, žádné /INT1).
+
+## Přepnuté mapování (MAP1/MAP2)
+
+- Port 63h zapisují RAM-1V (b6 MAP1, b7 MAP2) i ZRMD-1 (b0–5 = A16–A21 RAM disku, b6–7 přes JP2 na MAP).
+  `sapimem_mapped()` v **jednom** držení sběrnice zapíše 63h = (b0–5, jak je Z80 nechal, podle `zrd_shadow`) | mapa,
+  přečte MAP1/MAP2 v U6, čte nebo zapisuje paměť (pomalý strobe) a 63h vrátí. Z80 jiné mapování nikdy neuvidí.
+- Nejvýš 1 KB na jedno držení (asi 4 ms s vypnutými přerušeními v Picu), `fill` jde po 1 KB. Odmítne, když Z80
+  posledních 50 ms pracoval s RAM diskem (60h–63h).
+- CGA-1V autora: C000h při MAP1 = MAP2 = H (`bus map C0 …`). RAM-1V má při MAP1 = H díru na C000h–FFFFh.
 
 ## Zprávy na AND-1V
 

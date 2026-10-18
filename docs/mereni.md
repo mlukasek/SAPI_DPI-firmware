@@ -1235,3 +1235,19 @@ Analogově 1,5625 MS/s (640 ns), okna po 2 s, export binárně (skripty ve scrat
   resetů se nahráním firmwaru nuluje), ECMON pak bez otevřeného COM17 zvolil konzoli AND-1V (IOBYTE 95h místo 97h).
   Obrazovku jsem přečetl z VRAM (`sapimem.py dump … --addr F800 --len 500`).
 - MAP1 = MAP2 = 0 v U6 (budí je RAM-1V a ZRMD-1), DPI je nezapisuje.
+- Reset před testem udělal Martin (vypnul a zapnul SAPI kvůli CGA-1V, která chyběla proti `[bench]`).
+
+## 2026-10-18 odpoledne: mapování CGA-1V přes port 63h (`bus map`)
+
+- CGA-1V zpět v rámu (C000h při MAP1 = MAP2 = H). `bus map <63h> peek C000 …`, jedno držení sběrnice:
+
+  | 63h b7–b6 | U6 MAP1, MAP2 | C000h |
+  |---|---|---|
+  | (bez přepnutí) | 0, 0 | RAM-1V `F4 57 61 7A …` |
+  | C0 | 1, 1 | jiný obsah = VRAM CGA-1V |
+  | 40 | 1, 0 | díra RAM-1V, CGA nevybraná: `40 41 01 CB C3 FF … FF FF` (plovoucí sběrnice) |
+  | 80 | 0, 1 | RAM-1V (MAP2 RAM-1V ignoruje) |
+
+  Potom zase RAM-1V a MAP1 = MAP2 = 0, CP/M běží. **DPI tedy MAP1/MAP2 buzené jinými kartami čte správně.**
+- `bus map C0 fill C000 1F40 1B` a `fill DF40 1F40 E4` (16 000 B celé stránky A, po 1 KB, zpět přečteno shodně):
+  obojí za necelou sekundu.

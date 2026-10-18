@@ -278,7 +278,8 @@ def main():
             open(a.out, 'wb').write(data)
         print('%04X-%04X -> %s' % (addr, addr + length - 1, a.out))
     elif a.what == 'say':
-        out = d.cmd('bus say %s' % ' '.join(a.text))
+        text = ' '.join(a.text).replace('"', "'")   # in quotes: the console takes a bare '?' for help
+        out = d.cmd('bus say "%s"' % text if text else 'bus say')
         if out:
             sys.exit(out)
 

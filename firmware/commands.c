@@ -1240,12 +1240,55 @@ static void c_bus_run(int argc, char **argv, char *raw) {
     printf("%s at 0100h, started by NMI (the CCP at %04Xh)\n", strcmp(argv[0], "-") ? argv[0] : "the program", top);
 }
 
+// bus map <b7b6> peek <addr> [n] | poke <addr> <bytes...> | fill <addr> <len> <byte>: the memory of SAPI with
+// MAP1/MAP2 switched for a moment through port 63h (sapimem_mapped; CGA-1V of the author: map C0, C000h)
+static void c_bus_map(int argc, char **argv, char *raw) {
+    UNUSED;
+    if (argc < 3) {
+        printf("bus map <63h bits 7-6, e.g. C0> peek <addr> [n] | poke <addr> <bytes...> | fill <addr> <len> <byte>\n");
+        return;
+    }
+    uint8_t map = (uint8_t)strtoul(argv[0], NULL, 16);
+    uint32_t a = strtoul(argv[2], NULL, 16);
+    static uint8_t w[1024], d[1024];
+    uint8_t seen = 0;
+    const char *err = NULL;
+    if (!strcmp(argv[1], "peek")) {
+        uint32_t n = argc > 3 ? strtoul(argv[3], NULL, 0) : 64;
+        if (n > 256) n = 256;
+        err = sapimem_mapped(map, (uint16_t)a, NULL, d, n, &seen);
+        for (uint32_t i = 0; !err && i < n; i += 16) {
+            printf("%04lX:", (unsigned long)(a + i));
+            for (uint32_t j = i; j < i + 16 && j < n; j++) printf(" %02X", d[j]);
+            printf("\n");
+        }
+    } else if (!strcmp(argv[1], "poke") && argc > 3) {
+        uint32_t n = (uint32_t)(argc - 3);
+        for (uint32_t i = 0; i < n; i++) w[i] = (uint8_t)strtoul(argv[3 + i], NULL, 16);
+        err = sapimem_mapped(map, (uint16_t)a, w, d, n, &seen);
+        if (!err && memcmp(w, d, n)) err = "read back DIFFERENT";
+    } else if (!strcmp(argv[1], "fill") && argc > 4) {
+        uint32_t len = strtoul(argv[3], NULL, 16), bad = 0;
+        memset(w, (int)strtoul(argv[4], NULL, 16), sizeof(w));
+        for (uint32_t done = 0; done < len && !err; done += sizeof(w)) {
+            uint32_t n = len - done < sizeof(w) ? len - done : sizeof(w);
+            err = sapimem_mapped(map, (uint16_t)(a + done), w, d, n, &seen);
+            for (uint32_t i = 0; !err && i < n; i++) bad += d[i] != w[i];
+        }
+        if (!err && bad) printf("%lu bytes read back different\n", (unsigned long)bad);
+    } else {
+        printf("bus map <b7b6> peek|poke|fill ...\n");
+        return;
+    }
+    printf("MAP1=%u MAP2=%u while switched (U6)%s%s\n", seen & 1u, seen >> 1, err ? ": " : "", err ? err : "");
+}
+
 // bus say [text]: a message bar on the top line of the AND-1V; without text: the line as it was
+// ("text" in quotes may hold '?', which the console otherwise takes for help)
 static void c_bus_say(int argc, char **argv, char *raw) {
-    (void)argc;
-    (void)argv;
     while (*raw == ' ') raw++;
-    const char *err = sapimem_say(*raw ? raw : NULL);
+    const char *text = *raw == '"' && argc > 0 ? argv[0] : raw;
+    const char *err = sapimem_say(*text ? text : NULL);
     if (err) printf("%s\n", err);
 }
 
@@ -1520,6 +1563,8 @@ static const sh_cmd_t cmds[] = {
     {"bus go", "<addr>", "start a program in the memory of SAPI by NMI", E, c_bus_go, "bus go 8000"},
     {"bus run", "<file.COM>|- [args]", "a CP/M program from the SD card (-: at 0100h already), started by NMI", E,
      c_bus_run, "bus run /DPITEST/DPI.COM INFO"},
+    {"bus map", "<b7b6> peek|poke|fill ...", "the memory with MAP1/MAP2 switched for a moment (63h)", E, c_bus_map,
+     "bus map C0 peek FFC0 64"},
     {"bus say", "[text]", "a message on the top line of the AND-1V; empty: the line back", E, c_bus_say,
      "bus say Hotovo, můžeš"},
     {"memput", "<addr> <hex> <sum>", "tools/sapimem.py: a piece into the memory of SAPI", P, c_memput, NULL},

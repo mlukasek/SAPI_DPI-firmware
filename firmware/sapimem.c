@@ -9,6 +9,7 @@
 #include "bm.h"
 #include "dpi_bus.h"
 #include "koi8.h"
+#include "zrd.h"
 #include "board.h"
 #include "sapimem.h"
 
@@ -248,6 +249,40 @@ const char *sapimem_cpm_start(int argc, char **argv, uint32_t end) {
     if (!err) err = sapimem_write(0x66, jp, 3);    // jp stub, over FCB 1 until the stub puts it back
     if (err) return err;
     return dpi_bus_nmi() ? NULL : "no NMI on this card (or the wrong board)";
+}
+
+#define MAP_PORT   0x63u                // RAM-1V (and ZRMD-1 with JP2): b6 MAP1, b7 MAP2; ZRMD-1: b0-5 = A16-A21
+#define MAPPED_MAX 1024u                // one bus hold: ~4 ms with the slow strobe (Pico interrupts off)
+
+// MAP1 | MAP2 << 1 as the status register U6 reads the bus now (only within a bus hold)
+static uint8_t map_now(void) {
+    uint8_t st = dpi1_status_raw();
+    return (uint8_t)(((st & DPI1_S_MAP1) ? 1u : 0u) | ((st & DPI1_S_MAP2) ? 2u : 0u));
+}
+const char *sapimem_mapped(uint8_t map, uint16_t addr, const uint8_t *w, uint8_t *d, uint32_t n, uint8_t *seen) {
+    if (n > MAPPED_MAX || (uint32_t)addr + n > 0x10000u) return "at most 1 KB, within 64 KB";
+    zrd_shadow_t sh = zrd_shadow();
+    if (sh.accesses && time_us_32() - sh.last_access_us < 50000u) return "the Z80 is using the RAM disk now, try later";
+    bm_init();
+    const char *err = bm_begin();                   // interrupts off from here: the shadow cannot change
+    if (err) return err;
+    sh = zrd_shadow();
+    uint8_t back = sh.known63 ? sh.r63 : (uint8_t)(map_now() << 6);     // as the Z80 left it (bank of ZRMD-1 too)
+    bm_out(MAP_PORT, (uint8_t)((back & 0x3Fu) | (map & 0xC0u)));
+    busy_wait_us(1);
+    *seen = map_now();
+    bm_mem_slow(true);                              // the graphics cards answer in their windows (CGA-1V, AND-1V)
+    if (w) {
+        for (uint32_t i = 0; i < n; i++) bm_mem_write((uint16_t)(addr + i), w[i]);
+    }
+    for (uint32_t i = 0; i < n; i++) d[i] = bm_mem_read((uint16_t)(addr + i));
+    bm_mem_slow(false);
+    bm_out(MAP_PORT, back);
+    busy_wait_us(1);
+    uint8_t after = map_now();
+    err = bm_end();
+    if (!err && after != (uint8_t)(back >> 6)) err = "MAP1/MAP2 did not come back (U6)";
+    return err;
 }
 
 static uint8_t say_saved[SAY_LEN], say_shown[SAY_LEN];
