@@ -1183,3 +1183,16 @@ Analogově 1,5625 MS/s (640 ns), okna po 2 s, export binárně (skripty ve scrat
   dnešní pády SAPI ani zálohy přes bus master disk nepoškodily.
 - Nejnovější úplná záloha je tedy `ZRMD-20261018-0959.HEX` (u Martina v Downloads, na SD DPI-1 v `/ZRMD`).
 - Otevřené: v režimu „vše“ dál asi 220 rozbitých cyklů za 100 ms (0,2 %), příčina neznámá.
+
+## 2026-10-18: NMI a spuštění programu přes bus master (`bus nmi`, `bus run`)
+
+- **`bus nmi`**: na 9000h kód `F5 3E 48 D3 BF 3E 69 D3 BF F1 ED 45` (OUT „Hi“ na BFh, `RETN`), na 0066h `JP 9000h`,
+  `bus log port BF`, `bus nmi` → log „2 bytes written to BFh: 48 69 |Hi|“. Původní obsah vrácen, CP/M běží dál.
+  (Pozor: bajt 0067h jsem omylem vrátil jako 00 místo 20, je to FCB 1, CCP ho při dalším příkazu přepíše.)
+- **`bus run /DPITEST/HELLO.COM`** (konzole CP/M na COM17, CCP čeká na `A>`): na konzoli „Hello from the DPI-1L
+  (XMODEM)“, pak `A>`, `DIR B:` dál normálně. Můstek na 012Ah.
+- **`bus run /DPITEST/DPI.COM INFO`**: 12 672 B, můstek na 3280h, výpis `Card: DPI-1 v0.2 (REVD 0.2 'D', board
+  00)`, adresář, volné místo SD; pak `A>` a `DIR B:`.
+- **FCB a ocas** (`bus run /DPITEST/HELLO.COM b:foo*.t x.y`, pak `bus peek 0050 64`): 005Ch `02 FOO????? T␣␣ 00…`,
+  006Ch `00 X␣␣␣␣␣␣␣ Y␣␣ 00…`, 0080h `0D " B:FOO*.T X.Y" 00` = jako CCP; bajty 0066h–0068h po návratu můstku
+  správně (`20 20 00`).

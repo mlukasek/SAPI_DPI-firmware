@@ -32,12 +32,13 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
   - krok 3: emulace portů `common/devio1.pio` + `common/sniffer_dpi1.c` (blok PIO sběrnice, kruh DMA, tabulka
     náš/cizí v DMA, `out pc`), `devio.c` větev DPI-1. Ze Z80 ověřené IDE-1 (B:, C:) a Repository API
     (`DPI.COM` INFO, PUT bajt po bajtu). Cizí IN bez čekacího taktu, OUT 1 čekací takt (`casovani.md`).
-  - krok 4: bus master `common/bm_dpi1.c` (I/O i paměť), `bus peek`, `bus poke`, `ramdisk save` na ZRMD-1.
+  - krok 4: bus master `common/bm_dpi1.c` (I/O i paměť), `bus peek`, `bus poke`, `ramdisk save` na ZRMD-1;
+    NMI (`dpi_bus_nmi`, `bus nmi`) a `bus run <soubor.COM> [parametry]` (program CP/M ze SD do TPA, spuštění
+    přes NMI a můstek, jen když CCP čeká na příkaz).
   - Příkazy jen pro DPI-1: `bus cycles [all]`, `bus trace <addr|any|out <port>> [n]`, `bus led on|off`, `pins`
     ukazuje U6 a U9.
-- **Další kroky DPI-1** (dpi1.md): čtení U6 v PIO a zachycení pulzu /RES; změřit RDY analyzátorem (Saleae je zatím
-  na DPI-1L); rozbité cykly v režimu „vše“ (0,2 %); krok 4 bus master (U7/U8, MASTER, HOLD/HLDA z U6); později
-  emulace paměti (boot ROM na JPR-1V je lokální, ze sběrnice ji nevidíme ani nezměníme, potvrdil Martin).
+- **Další kroky DPI-1** (dpi1.md): MAP1/MAP2 zápisem, přerušení /INT0; rozbité cykly v režimu „vše“ (0,2 %);
+  později emulace paměti (boot ROM na JPR-1V je lokální, ze sběrnice ji nevidíme ani nezměníme, potvrdil Martin).
 - **Pracoviště teď** (`docs/pracoviste.md`): v rámu DPI-1 (DPI-1L venku), DSM-1V zpět (COM17), SAPI startuje
   ze ZRMD-1 (ECMON volba 3), konzole CP/M na COM17 (rtl_watch / `load.py --reset serial --com COM17 --port COM8
   --boot 3`). DPI-1: USB COM8 (+COM19), sériové `DA5F6BF6147BD3F7`, web `http://dpi1.local/` (192.168.1.173),

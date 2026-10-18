@@ -108,6 +108,10 @@ bool dpi_bus_led(bool on) {
     return false;                               // no LED of its own (the Pico LED belongs to the CYW43)
 }
 
+bool dpi_bus_nmi(void) {
+    return false;                               // /INT1 (NMI) is not on the DPI-1L
+}
+
 static inline unsigned bit(uint32_t pins, uint pin) {
     return (pins >> pin) & 1u;
 }

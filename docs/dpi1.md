@@ -154,6 +154,16 @@ zkontroluje (bod 8). Každý krok samostatně, chování DPI-1L se nesmí změni
 4. **Bus master DPI-1** se stejným API `bm` (pak `zrdhw` beze změny), potom přímé nahrání do RAM bez zavaděče.
    **Hotovo 2026-10-18** (`common/bm_dpi1.c`, `dpi1_bus_lend/return`, `dpi1_latch_raw`, `dpi1_status_raw`):
    I/O i paměťové cykly (`bm_mem_read/write`, 16bitová adresa), příkazy `bus peek`, `bus poke`; `ramdisk
-   save/verify` na fyzické ZRMD-1 ověřené (`mereni.md`). Zbývá: nahrání programu do RAM SAPI a jeho spuštění
-   (např. přes /RTL a obsah 003Bh nebo vlastní vektor), MAP1/MAP2, přerušení /INT0 a /INT1.
-5. Později: emulace paměti, /M1, MAP1/2, NMI.
+   save/verify` na fyzické ZRMD-1 ověřené (`mereni.md`).
+   **NMI a spuštění programu, hotovo 2026-10-18:** `dpi_bus_nmi()` (bit INT1 latche U9, puls 2 µs, Z80 skočí na
+   0066h), příkaz `bus nmi`. Příkaz **`bus run <soubor.COM> [parametry]`** nahraje program CP/M ze SD do TPA
+   a spustí ho, jako by ho Martin napsal za `A>`:
+   - jen když CCP čeká na příkaz (NMI přeruší cokoli, co Z80 právě dělá); kontrola, že na 0000h a 0005h je `JP`;
+   - program na 0100h po 1 KB (sběrnice držená na jeden kus, Z80 mezi kusy dál běží v CCP), každý kus přečtený
+     zpět; jen do začátku CCP (`(0006h) - 6 - 800h`), protože CCP během nahrávání pořád běží;
+   - FCB 1 (005Ch), FCB 2 (006Ch) a ocas příkazu (0080h) jako od CCP (velká písmena, `d:`, `*` → `?`);
+   - za programem můstek 25 B: vrátí 3 bajty FCB 1 pod skokem `JP můstek` na 0066h, `LD SP,(0006h)`, na zásobník
+     0000h (konec programu = teplý start), `RETN` na 0100h (přerušení jako před NMI);
+   - ověřeno `HELLO.COM` a `DPI.COM INFO`, po skončení `A>` a další příkazy normálně (`mereni.md`).
+   Zbývá: MAP1/MAP2, přerušení /INT0.
+5. Později: emulace paměti, /M1, MAP1/2.

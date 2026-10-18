@@ -64,6 +64,10 @@ void dpi_bus_rtl(bool low);
 // one (DPI-1L) or before the board check.
 bool dpi_bus_led(bool on);
 
+// A pulse on /INT1 = Z80 /NMI (DPI-1: bit INT1 of the latch U9, on and off; the Z80 takes the falling edge and
+// jumps to 0066h). Returns false on a board without it (DPI-1L) or before the board check.
+bool dpi_bus_nmi(void);
+
 // Print all signals decoded (DPI-1: also the status register and the latch as written), e.g. on the DPI-1L
 //   D=FF A=3C /IOR=1 /IOW=1 RDY=1 /INT0|/HOLD=1 /INTA|/HLDA=1 /RES=1 /RTL=1
 void dpi_bus_print(uint32_t pins);

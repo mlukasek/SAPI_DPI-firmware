@@ -204,6 +204,14 @@ bool dpi_bus_led(bool on) {
     return true;
 }
 
+bool dpi_bus_nmi(void) {
+    if (!board_ok()) return false;
+    latch_bit(DPI1_L_INT1, true);       // /INT1 low: the Z80 /NMI is edge triggered, the falling edge counts
+    busy_wait_us(2);
+    latch_bit(DPI1_L_INT1, false);
+    return true;
+}
+
 // ---- print ----
 
 static inline unsigned bit(uint32_t v, uint n) {
