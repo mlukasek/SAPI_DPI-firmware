@@ -110,7 +110,8 @@ DPI-1 vidí i paměťové cykly a umí sběrnici převzít (/HOLD), proto má na
   AND-1V. Výpis a zápis paměti `bus peek`/`poke`, s přepnutými linkami MAP i do VRAM CGA-1V (`bus map`; `bus map …
   probe` pozná, jestli na adrese nějaká paměť odpovídá)
   ([docs/funkce/sapimem.md](docs/funkce/sapimem.md)).
-- **Přerušení /INT0** (`bus int0`, IM 1) a **NMI** přes /INT1 (`bus nmi`).
+- **Přerušení /INT0** (`bus int0`, IM 1, s vektorem i **IM 2**: DPI-1 dá vektor na sběrnici v cyklu INTA) a **NMI**
+  přes /INT1 (`bus nmi`).
 - **Okno paměti:** 16 KB paměti DPI na C000h–FFFFh po `OUT 63h,40h`, čtení i kód **bez čekacích taktů** (PIO + DMA,
   rezerva pro M1 asi 80 ns) ([docs/funkce/okno.md](docs/funkce/okno.md)).
 - **Emulace karty RAM-1V:** DPI je celá paměť SAPI (64 KB s dírami pro AND-1V a CGA-1V podle MAP1/MAP2) a karta RAM-1V

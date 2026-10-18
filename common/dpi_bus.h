@@ -73,6 +73,11 @@ bool dpi_bus_nmi(void);
 // to /INTA, -1 when no /INTA came (interrupts off: DI), -2 on a board without it (DPI-1L: JP1/JP2, not here).
 // The byte of the INTA cycle is not driven: right for IM 1 (RST 38h), IM 0 reads FFh = RST 38h too.
 int dpi_bus_int0(uint32_t timeout_us);
+// The same with the byte of the INTA cycle (IM 2: the vector; vector < 0: none, as dpi_bus_int0). DPI-1 only (-2 on
+// the DPI-1L), and only while devio1 runs (-3: the memory window, RAM-1V, the 'all' mode). The wait for /INTA runs
+// with the interrupts of core 0 off (at most timeout_us). -4: /INTA came before the DPI watched for it (the vector
+// was late; dpi_bus_inta_late() counts these).
+int dpi_bus_int0_vector(uint32_t timeout_us, int vector);
 
 // Print all signals decoded (DPI-1: also the status register and the latch as written), e.g. on the DPI-1L
 //   D=FF A=3C /IOR=1 /IOW=1 RDY=1 /INT0|/HOLD=1 /INTA|/HLDA=1 /RES=1 /RTL=1

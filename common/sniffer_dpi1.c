@@ -58,6 +58,7 @@
 #define G_DI        0xBu                       // U3 open, bus -> Pico
 #define G_DO        0x3u                       // U3 open, Pico -> bus
 #define G_C         0xFu                       // every gate closed, DIR_D = 1
+#define G_C0        0x7u                       // every gate closed, DIR_D = 0 (Pico -> bus next)
 #define WIN_PORT    0x63u                      // RAM-1V (and ZRMD-1): b6 MAP1, b7 MAP2
 #define WIN_MASK    0xC0u
 #define WIN_VALUE   0x40u                      // MAP1 = H, MAP2 = L: the hole of RAM-1V at C000h, CGA-1V not selected
@@ -812,6 +813,56 @@ bool dpi1_win_enabled(void) {
 
 bool __not_in_flash_func(dpi1_win_active)(void) {
     return win;
+}
+
+bool dpi1_inta_ready(void) {
+    return pio && started && !all && !win && !lent;
+}
+
+// IM 2 (2026-10-19): in the INTA cycle the Z80 reads the vector from D0-D7; JPR-1V turns its data buffer towards the
+// CPU for /INTA (= /IORQ OR /M1). Measured: /M1 of INTA 1248 ns at 4 MHz, the Z80 takes the vector at the rising
+// clock ~976 ns after /M1 falls; RDY does not stretch it (JPR-1V syncs RDY to the 2 MHz bus clock). devio1 fills its
+// 32 words, so the ARM does it: no I/O cycle can be under way (the Z80 is in INTA), devio1 waits in its idle loop,
+// which rewrites the gates with every instruction: stopped, and the steps exec'd into it (as the init and the cut-off
+// do), as few as can be: the vector into the OSR, U6 closed, onto the PB latches, PB driven and U3 open (Pico -> bus,
+// DIR_D already 0) at once. When /INTA rises: PB inputs, gates closed, devio1 from 'start' (it opens U6 again).
+// *late: /INTA was already low when the watch began (the vector came late, the Z80 may have read the empty bus).
+bool __not_in_flash_func(dpi1_inta_answer)(uint8_t vec, uint32_t wait_cyc, uint32_t *took_cyc, bool *late) {
+    const uint32_t inta = 1u << DPI_PIN_INTA;
+    const uint i_pull = pio_encode_pull(false, true) | SIDE(G_C0);
+    const uint i_u6 = pio_encode_set(pio_pins, SET_FREE) | SIDE(G_C0);
+    const uint i_out = pio_encode_out(pio_pins, 8) | SIDE(G_C0);
+    const uint i_drive = MOV_PINDIRS_NOT_NULL | SIDE(G_DO);
+    const uint i_float = MOV_PINDIRS_NULL | SIDE(G_C0);
+    const uint i_close = pio_encode_set(pio_pins, SET_FREE) | IO_CLOSED;
+    const uint i_start = pio_encode_jmp(offset + devio1_offset_start) | IO_CLOSED;
+    dpi_lock(&pio_lock);                // core 1 does not swap to mem1 meanwhile
+    if (!pio_sm_is_tx_fifo_empty(pio, sm)) pio_sm_clear_fifos(pio, sm);
+    *late = !(sio_hw->gpio_in & inta);
+    uint32_t t0 = dpi_cyc(), t;
+    while (sio_hw->gpio_in & inta) {
+        if ((t = dpi_cyc() - t0) > wait_cyc) {
+            *took_cyc = t;
+            dpi_unlock(&pio_lock);
+            return false;
+        }
+    }
+    pio_sm_set_enabled(pio, sm, false);
+    pio_sm_put(pio, sm, vec);
+    pio_sm_exec(pio, sm, i_pull);
+    pio_sm_exec(pio, sm, i_u6);
+    pio_sm_exec(pio, sm, i_out);
+    pio_sm_exec(pio, sm, i_drive);
+    *took_cyc = dpi_cyc() - t0;
+    t0 = dpi_cyc();
+    while (!(sio_hw->gpio_in & inta) && dpi_cyc() - t0 < 5u * DPI_CYC_PER_US) {
+    }
+    pio_sm_exec(pio, sm, i_float);
+    pio_sm_exec(pio, sm, i_close);
+    pio_sm_exec(pio, sm, i_start);
+    pio_sm_set_enabled(pio, sm, true);
+    dpi_unlock(&pio_lock);
+    return true;
 }
 
 void dpi1_win_counts(uint32_t *swaps, uint32_t *lost, uint32_t *checks, int *st) {

@@ -117,6 +117,11 @@ int dpi_bus_int0(uint32_t timeout_us) {
     return -2;                                  // /INT0 only through JP1/JP2 (phase 1, archiv/kroky/08_int)
 }
 
+int dpi_bus_int0_vector(uint32_t timeout_us, int vector) {
+    (void)timeout_us, (void)vector;
+    return -2;
+}
+
 static inline unsigned bit(uint32_t pins, uint pin) {
     return (pins >> pin) & 1u;
 }

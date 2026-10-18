@@ -6,8 +6,8 @@ J1) a shoduje se s `SAPI_DPI-1/docs/navrh.md`.
 
 **Stav 2026-10-18 (firmware 0.3.0):** deska osazená a oživená, v SAPI ověřeno všechno z postupu níže: emulace portů
 bez čekacího taktu, sniffer celé sběrnice, bus master do paměti a I/O, NMI (`bus run`, `tools/sapimem.py`), /INT0,
-okno paměti, emulace RAM-1V bez karty a celá regrese s kartou RAM-1V zpět v rámu (`mereni.md`). Zbývá podle potřeby:
-vektor pro IM 2, jiná okna (ROM). `bench check` ověří na DPI-1 i paměťové karty (RAM-1V, AND-1V, CGA-1V).
+okno paměti, emulace RAM-1V bez karty a celá regrese s kartou RAM-1V zpět v rámu (`mereni.md`), vektor pro IM 2
+(`bus int0 <n> <vektor>`). Zbývá podle potřeby: jiná okna (ROM). `bench check` ověří na DPI-1 i paměťové karty.
 
 ## Rozdíly v zapojení
 
@@ -177,7 +177,13 @@ zkontroluje (bod 8). Každý krok samostatně, chování DPI-1L se nesmí změni
    **/INT0, hotovo 2026-10-18:** `dpi_bus_int0()` (bit INT0 latche U9 drží /INT0 dole, dokud nepřijde /INTA na GP17,
    nejvýš timeout), příkaz `bus int0 [n]`. Bajt cyklu INTA DPI nebudí: stačí pro IM 1 (RST 38h), který používají
    naše programy (SAPI-FXS4, Bad Apple, `z80/inttest.asm` z DPI-1L); CP/M v SAPI přerušení nepoužívá (Martin).
-   Vektor pro IM 2 by musel dodat PIO při /INTA, zatím není potřeba. Test `tests/z80/int0t.asm` (`mereni.md`).
+   Test `tests/z80/int0t.asm` (`mereni.md`).
+   **Vektor pro IM 2, hotovo 2026-10-19:** `dpi_bus_int0_vector()`, `bus int0 <n> <vektor>`. devio1 má 32 instrukcí,
+   proto ARM: jádro 0 s vypnutými přerušeními hlídá /INTA (GP17); při sestupu zastaví devio1 a přes `pio_sm_exec`
+   vloží vektor do OSR, zavře U6, dá ho na PB a otevře U3 ven; po vzestupu /INTA brány zpět a devio1 od `start`
+   (`dpi1_inta_answer`, celé v RAM). INTA na JPR-1V: /M1 996 ns, vektor bere Z80 při náběžné hraně ~972 ns, DPI ho má
+   platný od 772–796 ns (rezerva ~175 ns). RDY cyklus INTA včas neprodlouží (JPR-1V ho synchronizuje se sběrnicí
+   2 MHz). Jen v režimu devio1 (ne okno, RAM-1V, `bus cycles all`). Test `tests/z80/im2t.asm`.
    **MAP1/MAP2 (Martin 2026-10-18):** v této sestavě je budí RAM-1V (registr 63h); ZRMD-1 je nebudí (ověřeno bez
    karty). DPI je umí jen stáhnout do L, s kartou RAM-1V je proto nezapisuje, jen čte v U6 (`pins`). Při emulaci
    RAM-1V je budí DPI z latche (bod 7).

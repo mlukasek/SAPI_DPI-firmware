@@ -1507,3 +1507,16 @@ ZRMD-1 odpovídají jako na DPI-1L. **Paměť** (`bus map … probe`, nabití 00
 `bench check`: JPR-1V, ZRMD-1, DSM-1V ✓, MPH-1V ✗, **RAM-1V 12/12, AND-1V 16/16, CGA-1V 16/16 ✓**. CP/M po všech
 přepnutích mapy běží (63h se vrací). Větev „Z80 používá RAM disk, znovu za 1 s“ se během `PIP` z A: nepodařilo
 trefit (15 kontrol, PIP čte A: krátce); stejnou kontrolu má `bus map`, ta v souběhu správně odmítla (výše).
+
+## 2026-10-19 noc: vektor IM 2 v cyklu INTA (DPI-1, `bus int0 <n> <vektor>`, `tests/z80/im2t.asm`)
+
+- `im2t.com`: I = 04h, tabulka 0400h–0500h samé 05h (špatný vektor → 0505h „wrong“: EEh na BFh), jen vektor 40h →
+  0600h „good“. První verze: `bus int0 3 42` → 3× EE (Z80 opravdu čte bajt od DPI), `bus int0 100 40` → 99 dobrých a
+  **první z dávky EE**: `dpi_bus_int0_vector` byla ve flash, po `sniffer_pb_give` (Z80 jede dál) první volání čekalo na
+  XIP cache a /INTA přišel dřív, než ho DPI hlídalo. Funkce do RAM, odpověď o dva zápisy kratší (bez WAIT a kontroly
+  FIFO), čítač „pozdě“. Potom 10× `bus int0 1 40` + `bus int0 90 40`: **„good interrupts 64h, wrong vectors 00h“**,
+  log BFh 01–64h, žádné pozdní.
+- **Saleae** (250 MS/s, ch 1 RDY, 12 CLK, 13 /M1, 14 D0, 15 D7; vektor C1h, ať jsou D0 a D7 vidět): /M1 cyklu INTA
+  996 ns (náběžné hrany CLK 224, 472, 724, 972 ns), D0/D7 = vektor od **772–796 ns**, Z80 bere při 972 ns: **rezerva
+  ~175 ns**. První verze se WAIT: vektor až od 848–888 ns a cyklus delší o takt (1248 ns): RDY přes JPR-1V (synchronizace
+  se sběrnicí 2 MHz) zabral jen někdy, proto bez něj. /INT0 → /INTA 1–3 µs.

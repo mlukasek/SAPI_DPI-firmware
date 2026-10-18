@@ -15,6 +15,7 @@
 #include "dpi_bus.h"
 #include "board.h"
 #include "sniffer.h"
+#include "dpi_cyc.h"
 
 #define PB_MASK     (0xFFu << DPI_PIN_PB0)
 #define GATES_HIGH  ((1u << DPI_PIN_OE_AL) | (1u << DPI_PIN_OE_AH) | (1u << DPI_PIN_OE_D) | (1u << DPI_PIN_DIR_D) | \
@@ -225,6 +226,35 @@ int dpi_bus_int0(uint32_t timeout_us) {
     while (!gpio_get(DPI_PIN_INTA) && time_us_32() - t0 < 100u) {
     }
     return (int)t;
+}
+
+// IM 2: /INT0 and the vector in the INTA cycle (sniffer_dpi1.c: dpi1_inta_answer). The latch is written and /INTA
+// watched with the interrupts off in one go: while PB is taken the Z80 is held by WAIT, and once it goes on it may
+// answer within a microsecond.
+int __not_in_flash_func(dpi_bus_int0_vector)(uint32_t timeout_us, int vector) {     // in RAM: see below
+    if (vector < 0) return dpi_bus_int0(timeout_us);
+    if (!board_ok()) return -2;
+    if (!dpi1_inta_ready()) return -3;
+    uint32_t s, t0 = time_us_32();
+    while (true) {
+        s = save_and_disable_interrupts();
+        if (sniffer_pb_take()) break;
+        restore_interrupts(s);
+        if (time_us_32() - t0 > 100000u) return -3;
+        busy_wait_us(20);
+    }
+    dpi1_latch_raw((uint8_t)(latch | DPI1_L_INT0));      // /INT0 low
+    sniffer_pb_give();
+    // From here to the watch of /INTA nothing may come from the flash: once PB is given back the Z80 goes on and may
+    // answer within a microsecond, an XIP cache miss takes longer (2026-10-19: the first of each 'bus int0 100 40'
+    // got the empty bus as its vector while this function was in the flash).
+    uint32_t cyc = 0;
+    bool late = false;
+    bool ok = dpi1_inta_answer((uint8_t)vector, timeout_us * DPI_CYC_PER_US, &cyc, &late);
+    restore_interrupts(s);
+    latch_bit(DPI1_L_INT0, false);
+    if (!ok) return -1;
+    return late ? -4 : (int)(cyc / DPI_CYC_PER_US);
 }
 
 // ---- print ----

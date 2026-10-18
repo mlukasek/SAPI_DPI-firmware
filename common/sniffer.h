@@ -108,4 +108,10 @@ bool dpi1_res_seen(void);           // core 1 saw /RES low since the last call
 // The bus master (bm_dpi1.c, interrupts off, /HLDA low): all pins of the board to the SIO and back
 bool dpi1_bus_lend(void);
 void dpi1_bus_return(void);
+// IM 2: the vector in the INTA cycle (dpi_bus_int0_vector). ready: devio1 runs (not the memory window, RAM-1V, the
+// 'all' mode or the bus master). answer: interrupts off, /INT0 already low; waits up to wait_cyc (dpi_cyc) for /INTA
+// and drives vec onto D0-D7 until /INTA rises. false: no /INTA (*took_cyc: how long it waited for it). *late:
+// /INTA was low already when the watch began (the Z80 may have read the empty bus).
+bool dpi1_inta_ready(void);
+bool dpi1_inta_answer(uint8_t vec, uint32_t wait_cyc, uint32_t *took_cyc, bool *late);
 int sniffer_trace_get(const uint32_t **words);  // cycle words captured so far; < 0 while armed and not started

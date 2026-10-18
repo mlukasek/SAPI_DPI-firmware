@@ -39,6 +39,7 @@ Překlad pasmo 0.5.3 (`E:\SAPI_GIT\Tools\pasmo-0.5.3\pasmo.exe tests\z80\memst.a
 |---|---|---|
 | `nmihi.asm` | start programu přes NMI (`load --go`), návrat RETN | `sapimem.py load nmihi.hex --go`, `bus log port BF` → „Hi“ |
 | `int0t.asm` | /INT0 z DPI-1, IM 1 | `sapimem.py run int0t.com`, pak `bus log port BF`, `bus int0 100` |
+| `im2t.asm` | /INT0 z DPI-1, IM 2: vektor 40h z DPI (tabulka na 0400h, jiný vektor → obsluha „wrong“, EEh na BFh) | `sapimem.py run im2t.com`, pak `bus log port BF`, `bus int0 100 40`; vypíše „good 64h, wrong 00h“ |
 | `wint.asm`, `winx.asm`, `winloop.asm` | paměťové okno C000h ([funkce/okno.md](../../docs/funkce/okno.md)) | popis v hlavičce |
 | `ramt.asm` | emulovaná RAM-1V: celá TPA 4 vzory, díra CGA-1V ([funkce/ram1v.md](../../docs/funkce/ram1v.md)) | `sapimem.py run ramt.com` |
 | `memio.asm` | emulovaná RAM-1V: zápis hned po IN/OUT (cizí i náš port) | `sapimem.py run memio.com` |
