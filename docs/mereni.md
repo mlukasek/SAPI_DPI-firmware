@@ -1322,3 +1322,28 @@ sběrnice = dvě čtení se liší. CGA-1V poznaná podle pruhů 1Bh / E4h, kter
   Díra 16 KB jen podle MAP1, MAP2 RAM-1V ignoruje (jak říká SAPIemu `RAM-1V.md`, rev 1.2). CGA-1V jen při MAP1 =
   MAP2 = H, AND-1V jen při MAP1 = L.
 - Okno DPI (`funkce/okno.md`) je proto na 40h: jediný stav, kdy na C000h–FFFFh nikdo neodpovídá.
+
+
+## 2026-10-18 odpoledne: zrychlení M1 z okna a regresní testy
+
+- **M1 z okna** (WINX, Saleae, `measure_win.py`): řetěz DMA RX → adresa čtení C → bajt → TX, kruh až potom (B):
+  data M1 nejpozději 264 ns po /MR (z 288). PB na výstup už před `pull`, U3 otevřít s `out`: **248 ns**, Z80 bere
+  data ve 328 ns, **rezerva 80 ns** (čtení: data nejpozději 244 ns, Z80 ve 456 ns). Kratší otevření bran (pod 40 ns)
+  ne: 16 ns nestačilo a jiné sestavy mohou mít časování posunuté.
+- **Regrese po všech dnešních změnách** (konzole CP/M na COM17):
+  - IDE-1 `DIR B:`, Repository `B:DPI INFO`, `B:DPI DIR /DPITEST` (česká jména), PMD32-SD `DIR D:`, `DIR E:`: v pořádku.
+  - `B:DPI PUT A:RMDT.COM /DPITEST/RMDT.COM` = `tests/z80/rmdt.com` doplněný 1Ah bajt po bajtu (9600 B).
+  - **`ramdisk save` na ZRMD-1 zamrazil Pico**: gdb přes Debug Probe ukázal jádro 0 v `dpi_lock` ←
+    `sniffer_pb_take` ← `sniffer_flush` ← `zrd_session`. Nový zámek `pio_lock` drží `dpi1_bus_lend` a `sniffer_flush`
+    uvnitř zapůjčené sběrnice ho chtěl znovu na stejném jádře. Oprava: při zapůjčené sběrnici `sniffer_flush` nic
+    nedělá (automat stojí, nic nezachytil). Potom 64 KB za 117 ms, **CRC32 347AA7A7 jako ráno**, ověření 0 rozdílů.
+  - Bus master `bus peek/poke` 9000h, sniffer `bus cycles all` 0 rozbitých, `bus trace`, `bus map C0` čtení i zápis,
+    `bus int0 100` s INT0T (100 ze 100, log 01–64h), NMI (`bus run`, `sapimem load nmihi.hex --go` → „Hi“),
+    `bus say`, okno WINT (0 rozdílů) a WINX (2710h), vše i přes Wi-Fi (`--web`).
+  - **Cizí IN** (devio1, nový řetěz DMA): /IOR → RDY dole 64–72 ns, nahoře 156–172 ns (pulz 92 ns, dopoledne 104 ns),
+    termín 320 ns, bez čekacího taktu.
+  - Překlad DPI-1L beze změny chování (jen `ramdisk_borrow`, který DPI-1L nevolá).
+- **Otevřené: možný výpadek napájení v rámu.** VRAM CGA-1V ztratila pruhy 1Bh/E4h zapsané po Martinově vypnutí a
+  zapnutí (teď náhodný obsah jako po zapnutí, zápis i čtení fungují). SAPI se navíc mezi testy jednou samo resetovalo
+  (ECMON pak s 003Bh = 2). Martin nic nepřepojoval. SRAM 62256 na CGA-1V bez napájení zapomíná, nejspíš tedy krátký
+  pokles napájení.

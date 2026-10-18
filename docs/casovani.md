@@ -52,6 +52,8 @@ v `docs/mereni.md`. Údaje doplňovat s datem.
 | **DPI-1, cizí IN: /IOR → RDY v L / zpět v H** (Saleae) | **48–64 ns / 128–136 ns** (termín 320 ns) | 2026-10-18 ráno |
 | DPI-1, půjčka PB pro čtení U6 (1× za ms) | RDY v L 3,85 µs, Z80 stojí (do 2538031) | 2026-10-18 ráno |
 | DPI-1 s U6 otevřeným v klidu: cizí IN | RDY v L 104 ns, žádné dlouhé pulzy | 2026-10-18 dopoledne |
+| DPI-1, řetěz DMA RX → C → TX (kruh až potom) | cizí IN: /IOR → RDY L 64–72 ns, H 156–172 ns | 2026-10-18 odpoledne |
+| DPI-1, okno paměti: M1 / čtení z DPI | data nejpozději 248 / 244 ns po /MR (Z80: 328 / 456 ns) | 2026-10-18 odpoledne |
 | /RES po /RTL (JPR-1V) | jeden pulz 6 µs, ~36 ms po `rtl` | 2026-10-18 dopoledne |
 | DPI-1, přepnutí do režimu „vše“ | WAIT drží 46 µs | 2026-10-18 dopoledne |
 | Repository API při 150 MHz (bez WAIT v OUT): RDY na čtení | medián 1,34 µs | 13d |

@@ -291,6 +291,7 @@ static inline bool __not_in_flash_func(between_cycles)(void) {
 }
 
 static bool held;                       // the ARM holds WAIT while it has PB (devio1)
+static volatile bool lent;              // dpi1_bus_lend .. dpi1_bus_return: the bus master has every pin (pio_lock held)
 
 // While the ARM has PB, the state machine stands still and would not see an I/O cycle: the Z80 would run through
 // it without WAIT (2026-10-18: OUTs lost, INs of our ports read the floating bus, files on the SD card short and
@@ -405,10 +406,12 @@ bool __not_in_flash_func(dpi1_bus_lend)(void) {
     gpio_put_masked(mask, GATES);
     gpio_set_dir_out_masked(mask);
     gpio_set_function_masked(mask, GPIO_FUNC_SIO);
+    lent = true;
     return true;
 }
 
 void __not_in_flash_func(dpi1_bus_return)(void) {
+    lent = false;
     const uint32_t mask = GATES | (1u << DPI_PIN_CLK_AL) | (1u << DPI_PIN_CLK_AH);
     gpio_set_function_masked(mask, (gpio_function_t)(GPIO_FUNC_PIO0 + pio_get_index(pio)));
     pio_sm_exec(pio, sm, pio_encode_set(pio_pins, SET_U6_OPEN) | IO_CLOSED);   // its idle loop wants U6 open
@@ -416,6 +419,9 @@ void __not_in_flash_func(dpi1_bus_return)(void) {
 }
 
 void sniffer_flush(void) {
+    // Lent to the bus master: the state machine stands still and has seen none of its cycles. And pio_lock is held
+    // by dpi1_bus_lend on this very core: take_wait here waited for ever (2026-10-18, ZRMD-1 save from zrd.c).
+    if (lent) return;
     uint32_t s;
     if (!take_wait(&s, 100000u)) return;    // between two cycles: no half cycle stays in the FIFO
     pio_sm_clear_fifos(pio, sm);
