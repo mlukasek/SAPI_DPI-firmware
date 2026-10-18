@@ -29,10 +29,13 @@ typedef struct {
     uint8_t port, a, b;                 // read with D0-D7 charged to 00h (a) and to FFh (b)
 } rd_t;
 
+// The only static RAM of the check (~1.3 KB): the DPI-1 has a small heap, and FatFs takes its long name buffers from
+// it (2026-10-19: with 4 KB of arrays here the heap kept 984 B, SECRET.INI could not be opened at the start and Wi-Fi
+// stayed off). The work arrays are on the stack of core 0 (6 KB, ~1.6 KB used).
 static struct {
-    char name[20];
-    result_t r;
-    char text[96];
+    char name[18];
+    uint8_t r;                          // result_t
+    char text[64];
 } res[MAX_CARDS];
 static int n_res;
 static uint32_t checked_ms;             // 0 = never
@@ -239,49 +242,40 @@ static void mem_check(int j, const char *name) {
 }
 #endif
 
+// the ports of one card, each with the bus charged to 00h and FFh, in one short bus master session
+static const char *read_ports(rd_t *rd, int n) {
+    if (!dpi_bus_sapi_running()) return "SAPI is off";
+    const char *err = bm_begin();
+    if (err) return err;
+    for (int r = 0; r < n; r++) {
+        if (bm_port_emulated(rd[r].port)) continue;     // the DPI itself: not read
+        rd[r].a = bm_in_charged(rd[r].port, 0x00);
+        rd[r].b = bm_in_charged(rd[r].port, 0xFF);
+    }
+    return bm_end();
+}
+
 void bench_check_run(void) {
-    static bench_card_t c[MAX_CARDS];
-    static rd_t rd[MAX_CARDS][MAX_READS];
-    static uint8_t np[MAX_CARDS];
-    static kind_t kinds[MAX_CARDS];
+    bench_card_t c[MAX_CARDS];          // on the stack, see res
     int n = cards_bench_read(c, MAX_CARDS);
     n_res = 0;
-    bool any_io = false;
     // one entry per name ([bench] may list a card under 'ports' and 'write')
     for (int i = 0; i < n; i++) {
         int j;
         for (j = 0; j < n_res && strcasecmp(res[j].name, c[i].name); j++) {}
         if (j < n_res) continue;
+        n_res++;
         snprintf(res[j].name, sizeof(res[j].name), "%s", c[i].name);
         res[j].r = R_NONE;
         res[j].text[0] = 0;
-        kinds[j] = kind_of(c[i].name);
+        kind_t kind = kind_of(c[i].name);
         uint8_t lo[8], hi[8], ports[MAX_READS];
         int nr = 0;
         for (int k = 0; k < n; k++) {   // the readable ranges ('ports', key 0) of this name
             if (c[k].key == 0 && !strcasecmp(c[k].name, c[i].name)) nr += ranges(c[k].ports, lo + nr, hi + nr, 8 - nr);
         }
-        np[j] = (uint8_t)plan(kinds[j], lo, hi, nr, ports);
-        for (int r = 0; r < np[j]; r++) rd[j][r].port = ports[r];
-        any_io |= np[j] > 0;
-        n_res++;
-    }
-    const char *err = NULL;
-    if (any_io) {
-        if (!dpi_bus_sapi_running()) err = "SAPI is off";
-        else if (!(err = bm_begin())) {
-            for (int j = 0; j < n_res; j++) {
-                for (int r = 0; r < np[j]; r++) {
-                    if (bm_port_emulated(rd[j][r].port)) continue;   // the DPI itself: not read
-                    rd[j][r].a = bm_in_charged(rd[j][r].port, 0x00);
-                    rd[j][r].b = bm_in_charged(rd[j][r].port, 0xFF);
-                }
-            }
-            err = bm_end();
-        }
-    }
-    for (int j = 0; j < n_res; j++) {
-        switch (kinds[j]) {
+        int np = plan(kind, lo, hi, nr, ports);
+        switch (kind) {
         case K_CPU:
             if (dpi_bus_sapi_running()) set(j, R_OK, "the processor card, SAPI runs");
             else set(j, R_CANNOT, "the processor card, SAPI is off");
@@ -299,11 +293,15 @@ void bench_check_run(void) {
         case K_UNKNOWN:
             set(j, R_CANNOT, "an unknown card, what is safe to read is not known");
             break;
-        default:
-            if (!np[j]) set(j, R_CANNOT, "no readable port in [bench]");
+        default: {
+            rd_t rd[MAX_READS];
+            for (int r = 0; r < np; r++) rd[r] = (rd_t){ports[r], 0, 0};
+            const char *err = np ? read_ports(rd, np) : NULL;
+            if (!np) set(j, R_CANNOT, "no readable port in [bench]");
             else if (err) set(j, R_ERROR, "bus master: %s", err);
-            else judge(j, kinds[j], rd[j], np[j]);
+            else judge(j, kind, rd, np);
             break;
+        }
         }
     }
     uint32_t now = to_ms_since_boot(get_absolute_time());
@@ -332,7 +330,7 @@ void bench_check_print(void) {
     uint32_t s = (to_ms_since_boot(get_absolute_time()) - checked_ms) / 1000u;
     if (s < 120) sh_head("bench check", "%lu s ago (bus master, registers without side effects)", (unsigned long)s);
     else sh_head("bench check", "%lu min ago (bus master, registers without side effects)", (unsigned long)(s / 60));
-    static const char *const word[] = {"", "ok", "missing", "cannot check", "error"};
+    static const char *const word[] = {"", "ok", "missing", "cannot check", "error"};   // result_t
     for (int i = 0; i < n_res; i++) {
         const char *on = res[i].r == R_OK ? sh_green() : res[i].r == R_MISSING || res[i].r == R_ERROR ? sh_red() : "";
         sh_line(res[i].name, "%s%s%s: %s", on, word[res[i].r], on[0] ? sh_off() : "", res[i].text);

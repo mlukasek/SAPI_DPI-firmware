@@ -317,8 +317,13 @@ void config_print(void) {
     sh_line("[repo]", "enable=%u port=%02Xh", c->repo_enable, c->repo_port);
     sh_line("[net]", "relay=%s:%u transport=%s tcp_default=%u.%u.%u.%u:%u", c->relay_host, c->relay_port,
             c->relay_ws ? "ws" : "tcp", c->tcp_ip[0], c->tcp_ip[1], c->tcp_ip[2], c->tcp_ip[3], c->tcp_port);
-    sh_line("secrets", "/DPI/SECRET.INI %s%s", have_sd && f_stat(SECRET_INI, &fi) == FR_OK ? "present" : "missing",
-            have_sd && f_stat(OLD_SECRET, &fi) == FR_OK ? ", the old /DPI.INI still there" : "");
+    // not just "missing" for every error: 2026-10-19 the heap was too small for the long name buffers of FatFs
+    // (FR_NOT_ENOUGH_CORE), SECRET.INI could not be read and this said "missing"
+    FRESULT fs = have_sd ? f_stat(SECRET_INI, &fi) : FR_NOT_READY;
+    char why[24];
+    snprintf(why, sizeof(why), "not readable (FatFs %d)", fs);
+    sh_line("secrets", "/DPI/SECRET.INI %s%s", fs == FR_OK ? "present" : fs == FR_NO_FILE || fs == FR_NO_PATH || !have_sd
+            ? "missing" : why, have_sd && f_stat(OLD_SECRET, &fi) == FR_OK ? ", the old /DPI.INI still there" : "");
 }
 
 // ---- Repository API: GETCONFIG 92h, SETCONFIG 99h (MZPico extensions), called by repo_fs on core 0 ----

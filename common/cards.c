@@ -221,7 +221,7 @@ static int bench_read(bench_card_t *c, int max) {
 }
 
 void cards_bench_print(void) {
-    static bench_card_t c[16];
+    bench_card_t c[16];                 // on the stack: static it took 1.3 KB of the small heap of the DPI-1
     int n = bench_read(c, 16);
     sh_head("bench", "physical cards in the rack (DPI.INI [bench])");
     if (!n) sh_line("none", "the DPI does not check collisions with physical cards ('bench add')");

@@ -1520,3 +1520,13 @@ trefit (15 kontrol, PIP čte A: krátce); stejnou kontrolu má `bus map`, ta v s
   996 ns (náběžné hrany CLK 224, 472, 724, 972 ns), D0/D7 = vektor od **772–796 ns**, Z80 bere při 972 ns: **rezerva
   ~175 ns**. První verze se WAIT: vektor až od 848–888 ns a cyklus delší o takt (1248 ns): RDY přes JPR-1V (synchronizace
   se sběrnicí 2 MHz) zabral jen někdy, proto bez něj. /INT0 → /INTA 1–3 µs.
+
+## 2026-10-19 noc: halda DPI-1 došla (Wi-Fi vypnutá po startu)
+
+- Před nočním testem web neodpovídal: `status` „Wi-Fi off (no [wifi] ssid)“, `config` „SECRET.INI missing“, `repo dir`
+  FatFs 17 (FR_NOT_ENOUGH_CORE). Halda **984 B volných z 9 460 B** (ráno 3,8 KB z 12,3 KB): statická pole `bench check`
+  (výsledky, čtení všech karet, kopie `[bench]`, ~4 KB) ubrala haldu a FatFs nedostal buffer pro dlouhá jména.
+- Oprava: `bench check` čte každou kartu ve vlastní krátké relaci, pracovní pole na zásobníku jádra 0, trvale jen
+  zkrácené výsledky (~1,3 KB); výpis `bench` má svou kopii `[bench]` taky na zásobníku. Potom **halda 5 016 B volných
+  z 13 492 B**, Wi-Fi, SECRET.INI, `bench check` stejně. `config` teď u chyby jiné než „soubor není“ píše „not
+  readable (FatFs n)“ místo „missing“. Release v0.3.0 to netýká (přeložený z tagu, bez `bench check`).
