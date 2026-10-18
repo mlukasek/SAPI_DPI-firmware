@@ -1196,3 +1196,19 @@ Analogově 1,5625 MS/s (640 ns), okna po 2 s, export binárně (skripty ve scrat
 - **FCB a ocas** (`bus run /DPITEST/HELLO.COM b:foo*.t x.y`, pak `bus peek 0050 64`): 005Ch `02 FOO????? T␣␣ 00…`,
   006Ch `00 X␣␣␣␣␣␣␣ Y␣␣ 00…`, 0080h `0D " B:FOO*.T X.Y" 00` = jako CCP; bajty 0066h–0068h po návratu můstku
   správně (`20 20 00`).
+
+## 2026-10-18 odpoledne: `tools/sapimem.py` a zprávy na AND-1V
+
+- **VRAM AND-1V přes bus master:** `bus peek F800 128` dvakrát stejně (text z bootu CP/M: „B,C: HDD 8MB 8AB,VOLBA
+  DISKU“, řádek 1 „D: PMD32-SD/2M“), tedy čtení se strobem 600 ns jde. Zápisy od F800h jsou přesto se strobem
+  1,5 µs (`bm_mem_slow`): AND-1V zapíše až ve svém okně, v nejhorším asi 650 ns po začátku žádosti.
+- **`bus say Claude: …`:** řádek 0 = `BF BF BF 20 43 6C 61 75 64 65 3A …` (š = D3, í = C9, á = C1, ř = D2), zpět
+  přečteno shodně; `bus say` bez textu vrátil původní řádek bajt po bajtu.
+- **`sapimem.py run cpm/hello.com`** (USB): 42 B za 0,1 s, na COM17 „Hello from the DPI-1L (XMODEM)“, `A>`, `DIR B:`.
+- **`sapimem.py --web 192.168.1.173 run cpm/dpi.com INFO`**: soubor do `/DPI/LOAD/DPI.COM`, `bus run`, výpis karty
+  na COM17, `A>`, `DIR B:`.
+- **`sapimem.py load tests/z80/nmihi.hex --go`**: 9000h–900Bh, `bus log port BF` → „Hi“, program se `RETN` vrátil
+  do CCP, 0060h–006Fh po `go` stejné jako předtím.
+- **`dump` 0000h–FFFFh** 3,5 s; tentýž obraz zpět `load --addr 0` (celých 64 KB za běžícího CCP, každý kus
+  přečten zpět shodně, i VRAM) 16,2 s; CP/M potom dál normálně (`DIR B:`). Zpětný zápis celé paměti za běhu byl
+  zbytečný risk (zastaralý obraz zásobníku a proměnných BIOSu), příště jen část.

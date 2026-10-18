@@ -165,5 +165,8 @@ zkontroluje (bod 8). Každý krok samostatně, chování DPI-1L se nesmí změni
    - za programem můstek 25 B: vrátí 3 bajty FCB 1 pod skokem `JP můstek` na 0066h, `LD SP,(0006h)`, na zásobník
      0000h (konec programu = teplý start), `RETN` na 0100h (přerušení jako před NMI);
    - ověřeno `HELLO.COM` a `DPI.COM INFO`, po skončení `A>` a další příkazy normálně (`mereni.md`).
+   **Z PC (2026-10-18 odpoledne):** `firmware/sapimem.c` + `tools/sapimem.py` (`load` .HEX/.COM/.BIN, `run`,
+   `go`, `dump`, `say`), přes USB i Wi-Fi; můstek `run` je teď vždy těsně pod CCP; `bus load`, `bus go`,
+   `bus say` (zpráva na AND-1V). Popis `funkce/sapimem.md`.
    Zbývá: MAP1/MAP2, přerušení /INT0.
 5. Později: emulace paměti, /M1, MAP1/2.

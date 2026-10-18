@@ -1,0 +1,59 @@
+# Paměť SAPI z PC: nahrání a spuštění programů, zprávy na AND-1V (jen DPI-1)
+
+DPI-1 jako bus master čte a zapisuje celou paměť SAPI (0000h–FFFFh, `common/bm_dpi1.c`). Z80 se při tom na
+chvíli zastaví (/HOLD), mezi kusy běží dál. Program se spouští přes **NMI** (bit INT1 latche U9 → /INT1 → Z80
+skočí na 0066h). Kód: `firmware/sapimem.c`, příkazy v `firmware/commands.c`, nástroj `tools/sapimem.py`.
+
+## Z PC: `tools/sapimem.py` (na Windows i `tools\sapimem.cmd`)
+
+```text
+sapimem load PROG.HEX [--go [ADDR]]        Intel HEX na své adresy (start: záznam 03/05, jinak nejnižší adresa)
+sapimem load PROG.BIN --addr 8000 [--go]   binárně od --addr (.COM bez --addr od 0100h)
+sapimem run PROG.COM [PARAMETRY ...]       program CP/M, jako by ho někdo napsal za A>
+sapimem go 8000                            spustit, co už v paměti je
+sapimem dump OUT.HEX|OUT.BIN --addr 0 --len 10000
+sapimem say "Hotovo, můžeš"                pruh se zprávou nahoře na obrazovce AND-1V
+sapimem say                                řádek pod zprávou zpět
+```
+
+- **Cesta k DPI:** konzole na USB (`--port`, výchozí proměnná prostředí `DPI_PORT`, jinak COM8), nebo Wi-Fi
+  (`--web dpi1.local`): soubor jde na SD do `/DPI/LOAD/<jméno>` a DPI ho nahraje odtamtud. Heslo k webu jen
+  z proměnné prostředí (`--password-env`, výchozí `DPI_PASSWORD`), nikdy na příkazové řádce. `dump` jen přes USB.
+- **Rychlost přes USB:** zápis 256 B na příkaz `memput` (DPI každý kus přečte zpět, vadný kus se pošle znovu),
+  64 KB za 16 s. Čtení (`memdump`) 64 KB za 3,5 s. Přes Wi-Fi se soubor nahraje celý a DPI ho zapíše sám.
+- Port konzole nesmí mít otevřený jiný program (Tera Term).
+
+## Příkazy konzole DPI
+
+| Příkaz | Co dělá |
+|---|---|
+| `bus peek <addr> [n]`, `bus poke <addr> <bajty…>` | čtení / zápis paměti (hex) |
+| `bus load <soubor> [addr]` | soubor ze SD do paměti: `.HEX` na své adresy, jinak binárně od addr (výchozí 0100h) |
+| `bus go <addr>` | spuštění přes NMI |
+| `bus run <soubor.COM>\|- [parametry]` | program CP/M ze SD (`-`: už je na 0100h) jako od CCP |
+| `bus say [text]` | zpráva na horním řádku AND-1V; bez textu řádek zpět |
+| `memput <addr> <hex> <součet>`, `memdump <addr> <len>` | pro `tools/sapimem.py` (neukazují se v nápovědě) |
+
+## Jak se spouští
+
+- **`go`:** na 0066h se na chvíli zapíše `JP addr`, puls NMI, za 2 ms se tři původní bajty vrátí (pokud je program
+  mezitím sám nepřepsal). Program dostane zásobník přerušeného programu (o návratovou adresu víc) a **vypnutá
+  přerušení** (NMI nuluje IFF1). Když skončí `RETN`, vrátí se do přerušeného programu (test `tests/z80/nmihi.asm`).
+- **`run` (CP/M):** jen když **CCP čeká na příkaz**. NMI přeruší cokoli, co Z80 právě dělá, třeba i zápis na disk.
+  - Kontrola, že na 0000h a 0005h je `JP`; CCP začíná na `(0006h) − 6 − 800h` (CP/M 2.2, tady CE00h).
+  - Program na 0100h, nejvýš po začátek CCP (CCP během nahrávání pořád běží).
+  - FCB 1 (005Ch), FCB 2 (006Ch) a ocas příkazu (0080h) jako od CCP: velká písmena, `d:`, `*` → `?`.
+  - Těsně pod CCP můstek 25 B: vrátí 3 bajty FCB 1 pod skokem na 0066h, `LD SP,(0006h)`, na zásobník 0000h (konec
+    programu = teplý start), `RETN` na 0100h (přerušení jako před NMI).
+- Na DPI-1L nic z toho není (jen I/O cykly, žádné /INT1).
+
+## Zprávy na AND-1V
+
+- VRAM AND-1V je v tomto SAPI na F800h (MAP1 = L), 64 × 20 znaků, řádek = 64 B, znaky KOI-8čs2, bez atributů.
+- `bus say` napíše na řádek 0 pruh: 3× plný blok (BFh, semigrafika 2×3), mezera, text (UTF-8 → KOI-8čs2, nejvýš
+  asi 57 znaků), mezera, zbytek plné bloky. Původní obsah řádku si DPI pamatuje a `bus say` bez textu ho vrátí,
+  pokud se řádek mezitím nezměnil (když obrazovka odrolovala, nechá ho být).
+- AND-1V obsluhuje CPU jen ve svém okně (jednou za 397 ns) a čeká přes RDY. Bus master DPI-1 RDY nevidí, proto
+  cykly od F800h mají strobe 1,5 µs místo 600 ns (`bm_mem_slow`).
+- **Dohoda s Martinem (2026-10-18):** když Claude používá SAPI (testy, resety), napíše to na AND-1V
+  (`sapimem say "Claude: …"`), a až skončí nebo potřebuje Martina, napíše to tam taky.

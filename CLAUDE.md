@@ -35,6 +35,11 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
   - krok 4: bus master `common/bm_dpi1.c` (I/O i paměť), `bus peek`, `bus poke`, `ramdisk save` na ZRMD-1;
     NMI (`dpi_bus_nmi`, `bus nmi`) a `bus run <soubor.COM> [parametry]` (program CP/M ze SD do TPA, spuštění
     přes NMI a můstek, jen když CCP čeká na příkaz).
+  - z PC `tools/sapimem.py` (`load` .HEX/.COM/.BIN, `run`, `go`, `dump`, `say`; USB i `--web`), `bus load`,
+    `bus go`, `bus say`, `firmware/sapimem.c`, popis `docs/funkce/sapimem.md`.
+  - **Zprávy pro Martina na AND-1V (dohoda 2026-10-18):** když beru SAPI pro sebe (testy, resety, NMI), napsat
+    to na obrazovku: `python tools/sapimem.py say "Claude: …"` (česky, do ~57 znaků); po skončení nebo když potřebuji
+    Martina (přepojit, zapnout, podívat se), napsat to tam taky. `say` bez textu vrátí řádek.
   - Příkazy jen pro DPI-1: `bus cycles [all]`, `bus trace <addr|any|out <port>> [n]`, `bus led on|off`, `pins`
     ukazuje U6 a U9.
 - **Další kroky DPI-1** (dpi1.md): MAP1/MAP2 zápisem, přerušení /INT0; rozbité cykly v režimu „vše“ (0,2 %);

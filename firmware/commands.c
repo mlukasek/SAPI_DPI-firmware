@@ -48,6 +48,7 @@
 #include "serline.h"
 #include "telnet.h"
 #include "printer.h"
+#include "sapimem.h"
 #include "pico/stdio_usb.h"
 
 #define LOG_SIZE 1024u                  // 'bus log': a few lines of text (static RAM is taken from the heap)
@@ -1146,152 +1147,129 @@ static void c_bus_poke(int argc, char **argv, char *raw) {
            bad ? "DIFFERENT" : "the same", err ? ", " : "", err ? err : "");
 }
 
-// One CP/M FCB from a command line word, as the CCP fills it: [d:]name[.typ], '*' fills with '?'.
-// fcb: 12 bytes (drive, name 8, type 3); the bytes after them are cleared by the caller.
-static void run_fcb(uint8_t *fcb, const char *w) {
-    memset(fcb, ' ', 12);
-    fcb[0] = 0;
-    if (w[0] && w[1] == ':') {
-        fcb[0] = (uint8_t)(toupper((unsigned char)w[0]) - 'A' + 1);
-        w += 2;
+// bus load <file> [addr]: a file from the SD card into the memory of SAPI (.HEX: its addresses; else binary from
+// addr, default 0100h); every piece read back
+static void c_bus_load(int argc, char **argv, char *raw) {
+    UNUSED;
+    if (argc < 1) {
+        printf("bus load <file> [addr]   (.HEX with its addresses, else binary from addr, default 0100)\n");
+        return;
     }
-    for (int part = 0, i = 1, end = 9; part < 2; part++, i = 9, end = 12) {
-        while (*w && *w != '.') {
-            if (*w == '*') {
-                while (i < end) fcb[i++] = '?';
-            } else if (i < end) {
-                fcb[i++] = (uint8_t)toupper((unsigned char)*w);
-            }
-            w++;
-        }
-        if (*w == '.') w++;
-    }
+    uint16_t lo;
+    uint32_t hi, start;
+    const char *err = sapimem_load(argv[0], argc > 1 ? (uint16_t)strtoul(argv[1], NULL, 16) : 0x100, &lo, &hi, &start);
+    if (err) printf("%s: %s\n", argv[0], err);
+    else printf("%04X-%04lX loaded (start %04lX)\n", lo, (unsigned long)(hi - 1), (unsigned long)start);
 }
 
-// bus run <file.COM> [arguments]: load a CP/M program from the SD card into the TPA of SAPI as bus master and
-// start it by NMI, as if typed at the CCP prompt (docs/dpi1.md, step 5). Only while the CCP waits for a command:
-// the NMI breaks off whatever the Z80 does. The program ends by a warm boot (RET to 0000h or JP 0).
-//   0100h  the program (only up to the CCP, which still runs while the program is loaded)
-//   005Ch, 006Ch, 0080h  the two FCBs and the command tail, as the CCP makes them
-//   after the program  a stub: puts back the 3 bytes of FCB 1 under the NMI jump at 0066h, SP = (0006h),
-//          return address 0000h, RETN to 0100h (the interrupts as they were before the NMI)
+// bus go <addr>: start a program in the memory of SAPI by NMI (JP addr at 0066h for a moment)
+static void c_bus_go(int argc, char **argv, char *raw) {
+    UNUSED;
+    if (argc < 1) {
+        printf("bus go <addr>\n");
+        return;
+    }
+    uint16_t a = (uint16_t)strtoul(argv[0], NULL, 16);
+    const char *err = sapimem_go(a);
+    if (err) printf("%s\n", err);
+    else printf("started at %04Xh by NMI (interrupts off, the stack of the interrupted program)\n", a);
+}
+
+// bus run <file.COM>|- [arguments]: a CP/M program from the SD card (or '-': already at 0100h, up to the CCP)
+// started by NMI as if typed at the CCP prompt (sapimem_cpm_start). Only while the CCP waits for a command.
 static void c_bus_run(int argc, char **argv, char *raw) {
     UNUSED;
     if (argc < 1) {
-        printf("bus run <file.COM> [arguments]\n");
+        printf("bus run <file.COM>|- [arguments]\n");
         return;
     }
-    if (!dpi_bus_sapi_running()) {
-        printf("SAPI is not running\n");
-        return;
+    uint16_t top;
+    const char *err = sapimem_cpm_tpa(&top);
+    uint16_t lo = 0x100;
+    uint32_t hi = top - 25u, start;                 // '-': whatever is there, up to the stub
+    if (!err && strcmp(argv[0], "-")) {
+        FILINFO fi;
+        FRESULT fr = f_stat(argv[0], &fi);
+        if (fr != FR_OK) err = FRESULT_str(fr);
+        else if (0x100u + fi.fsize + 25u > top) err = "does not fit under the CCP";
+        else err = sapimem_load(argv[0], 0x100, &lo, &hi, &start);
     }
-    // the low page as the CCP would leave it: 005Ch..00FFh
-    uint8_t page[0x100 - 0x5C];
-    memset(page, 0, sizeof(page));
-    run_fcb(page, argc > 1 ? argv[1] : "");                 // 005Ch
-    run_fcb(page + 0x10, argc > 2 ? argv[2] : "");          // 006Ch
-    uint8_t *tail = page + (0x80 - 0x5C);
-    int n = 0;
-    for (int i = 1; i < argc; i++) {                        // " ARG1 ARG2" in capitals, 0 after it
-        if (n < 126) tail[1 + n++] = ' ';
-        for (const char *p = argv[i]; *p && n < 126; p++) tail[1 + n++] = (uint8_t)toupper((unsigned char)*p);
-    }
-    tail[0] = (uint8_t)n;
-
-    FIL f;
-    FRESULT fr = f_open(&f, argv[0], FA_READ);
-    if (fr != FR_OK) {
-        printf("%s: %s\n", argv[0], FRESULT_str(fr));
-        return;
-    }
-    uint32_t size = f_size(&f);
-
-    bm_init();
-    const char *err = bm_begin();
-    if (err) {
-        f_close(&f);
-        printf("%s\n", err);
-        return;
-    }
-    bool cpm = bm_mem_read(0x0000) == 0xC3 && bm_mem_read(0x0005) == 0xC3;
-    uint16_t bdos = (uint16_t)(bm_mem_read(0x0006) | bm_mem_read(0x0007) << 8);
-    err = bm_end();
-    // CP/M 2.2: the BDOS starts 6 bytes under its entry, the CCP (2 KB) under the BDOS
-    uint32_t ccp = ((uint32_t)bdos - 6u) - 0x800u;
-    static const uint32_t STUB = 25;
-    if (!cpm || bdos < 0x1000) {
-        f_close(&f);
-        printf("no CP/M in the memory of SAPI (0000h, 0005h are not JP)\n");
-        return;
-    }
-    if (0x100u + size + STUB > ccp) {
-        f_close(&f);
-        printf("%lu bytes do not fit under the CCP (%04lXh)\n", (unsigned long)size, (unsigned long)ccp);
-        return;
-    }
-
-    // the program, 1 KB per bus hold (the Z80 runs the CCP in between)
-    static uint8_t buf[1024], back[1024];
-    uint32_t done = 0, bad = 0;
-    while (done < size && !err) {
-        UINT br;
-        fr = f_read(&f, buf, sizeof(buf), &br);
-        if (fr != FR_OK || br == 0) break;
-        err = bm_begin();
-        if (err) break;
-        for (UINT i = 0; i < br; i++) bm_mem_write((uint16_t)(0x100 + done + i), buf[i]);
-        for (UINT i = 0; i < br; i++) back[i] = bm_mem_read((uint16_t)(0x100 + done + i));
-        err = bm_end();
-        for (UINT i = 0; i < br; i++) bad += back[i] != buf[i];
-        done += br;
-    }
-    f_close(&f);
-    if (err || fr != FR_OK || done != size || bad) {
-        printf("loading stopped: %lu of %lu bytes, %lu different%s%s%s%s\n", (unsigned long)done,
-               (unsigned long)size, (unsigned long)bad, fr != FR_OK ? ", " : "", fr != FR_OK ? FRESULT_str(fr) : "",
-               err ? ", " : "", err ? err : "");
-        return;
-    }
-
-    uint16_t s = (uint16_t)(0x100 + size);
-    const uint8_t *fcb66 = page + (0x66 - 0x5C);
-    const uint8_t stub[] = {
-        0xED, 0x7B, 0x06, 0x00,                 // ld sp,(0006h)
-        0x21, fcb66[0], fcb66[1],               // ld hl,FCB 1 bytes 10, 11
-        0x22, 0x66, 0x00,                       // ld (0066h),hl
-        0x3E, fcb66[2],                         // ld a,FCB 1 byte 12
-        0x32, 0x68, 0x00,                       // ld (0068h),a
-        0x21, 0x00, 0x00,                       // ld hl,0
-        0xE5,                                   // push hl          return to the warm boot
-        0x21, 0x00, 0x01,                       // ld hl,0100h
-        0xE5,                                   // push hl
-        0xED, 0x45,                             // retn             to 0100h
-    };
-    _Static_assert(sizeof(stub) == 25, "STUB");
-    err = bm_begin();
+    if (!err) err = sapimem_cpm_start(argc - 1, argv + 1, hi);
     if (err) {
         printf("%s\n", err);
         return;
     }
-    for (uint32_t i = 0; i < sizeof(stub); i++) bm_mem_write((uint16_t)(s + i), stub[i]);
-    for (uint32_t i = 0; i < sizeof(page); i++) bm_mem_write((uint16_t)(0x5C + i), page[i]);
-    bm_mem_write(0x66, 0xC3);                   // jp stub, over FCB 1 until the stub puts it back
-    bm_mem_write(0x67, (uint8_t)s);
-    bm_mem_write(0x68, (uint8_t)(s >> 8));
-    bad = 0;
-    for (uint32_t i = 0; i < sizeof(stub); i++) bad += bm_mem_read((uint16_t)(s + i)) != stub[i];
-    bad += bm_mem_read(0x67) != (uint8_t)s;
-    err = bm_end();
-    if (err || bad) {
-        printf("the stub did not get in (%lu different)%s%s\n", (unsigned long)bad, err ? ", " : "", err ? err : "");
+    printf("%s at 0100h, started by NMI (the CCP at %04Xh)\n", strcmp(argv[0], "-") ? argv[0] : "the program", top);
+}
+
+// bus say [text]: a message bar on the top line of the AND-1V; without text: the line as it was
+static void c_bus_say(int argc, char **argv, char *raw) {
+    (void)argc;
+    (void)argv;
+    while (*raw == ' ') raw++;
+    const char *err = sapimem_say(*raw ? raw : NULL);
+    if (err) printf("%s\n", err);
+}
+
+// memput <addr> <hex> <sum>: up to 256 bytes into the memory of SAPI, read back; OK or ERR (tools/sapimem.py)
+static void c_memput(int argc, char **argv, char *raw) {
+    UNUSED;
+    static uint8_t buf[256];
+    size_t hl = argc > 1 ? strlen(argv[1]) : 0;
+    if (argc < 3 || !hl || hl % 2 || hl > 512) {
+        printf("ERR usage\n");
         return;
     }
-    if (!dpi_bus_nmi()) {
-        printf("no NMI on this card (or the wrong board)\n");
+    uint8_t sum = 0;
+    for (size_t i = 0; i < hl / 2; i++) {
+        char h[3] = {argv[1][2 * i], argv[1][2 * i + 1], 0}, *e;
+        buf[i] = (uint8_t)strtoul(h, &e, 16);
+        if (*e) {
+            printf("ERR hex\n");
+            return;
+        }
+        sum += buf[i];
+    }
+    uint32_t a = strtoul(argv[0], NULL, 16);
+    if (sum != (uint8_t)strtoul(argv[2], NULL, 16) || a + hl / 2 > 0x10000u) {
+        printf("ERR checksum or address\n");
         return;
     }
-    printf("%lu bytes at 0100h, tail \"%.*s\", started by NMI (stub at %04Xh)\n", (unsigned long)size, n,
-           (const char *)tail + 1, s);
+    const char *err = sapimem_write((uint16_t)a, buf, (uint32_t)(hl / 2));
+    if (err) printf("ERR %s\n", err);
+    else printf("OK %04lX\n", (unsigned long)a);
+}
+
+// memdump <addr> <len>: "<addr> <up to 32 bytes as hex> <sum>" lines, then END (tools/sapimem.py)
+static void c_memdump(int argc, char **argv, char *raw) {
+    UNUSED;
+    static uint8_t buf[512];
+    uint32_t a = argc > 0 ? strtoul(argv[0], NULL, 16) : 0, len = argc > 1 ? strtoul(argv[1], NULL, 16) : 0;
+    if (argc < 2 || a + len > 0x10000u) {
+        printf("ERROR usage: memdump <addr> <len>  (hex, within 64 KB)\n");
+        return;
+    }
+    while (len) {
+        uint32_t n = len < sizeof(buf) ? len : sizeof(buf);
+        const char *err = sapimem_read((uint16_t)a, buf, n);
+        if (err) {
+            printf("ERROR %04lX %s\n", (unsigned long)a, err);
+            return;
+        }
+        for (uint32_t i = 0; i < n; i += 32) {
+            uint32_t m = n - i < 32 ? n - i : 32;
+            uint8_t sum = 0;
+            printf("%04lX ", (unsigned long)(a + i));
+            for (uint32_t j = 0; j < m; j++) {
+                printf("%02X", buf[i + j]);
+                sum += buf[i + j];
+            }
+            printf(" %02X\n", sum);
+        }
+        a += n;
+        len -= n;
+    }
+    printf("END\n");
 }
 
 // bus trace <addr> [n]: arm a trace from the next /M1 fetch at addr; bus trace: show it
@@ -1497,8 +1475,15 @@ static const sh_cmd_t cmds[] = {
     {"bus trace", "[addr|any [n]]", "cycles from the next /M1 fetch at addr", E, c_bus_trace, "bus trace 0000 64"},
     {"bus peek", "<addr> [n]", "the memory of SAPI as bus master (hex)", E, c_bus_peek, "bus peek 0100 32"},
     {"bus poke", "<addr> <byte ...>", "write the memory of SAPI as bus master", E, c_bus_poke, "bus poke 8000 55 AA"},
-    {"bus run", "<file.COM> [args]", "load a CP/M program from the SD card and start it by NMI (CCP waiting)", E,
+    {"bus load", "<file> [addr]", "a file from the SD card into the memory of SAPI (.HEX or binary)", E, c_bus_load,
+     "bus load /DPITEST/PROG.HEX"},
+    {"bus go", "<addr>", "start a program in the memory of SAPI by NMI", E, c_bus_go, "bus go 8000"},
+    {"bus run", "<file.COM>|- [args]", "a CP/M program from the SD card (-: at 0100h already), started by NMI", E,
      c_bus_run, "bus run /DPITEST/DPI.COM INFO"},
+    {"bus say", "[text]", "a message on the top line of the AND-1V; empty: the line back", E, c_bus_say,
+     "bus say Hotovo, můžeš"},
+    {"memput", "<addr> <hex> <sum>", "tools/sapimem.py: a piece into the memory of SAPI", P, c_memput, NULL},
+    {"memdump", "<addr> <len>", "tools/sapimem.py: the memory of SAPI as hex lines", P, c_memdump, NULL},
 #endif
     {"bus stats", NULL, "reads and writes per port during 1 s", E, c_bus_stats, NULL},
     {"bus counters", NULL, "framework counters (core 1, watchdog)", E, c_bus_counters, NULL},

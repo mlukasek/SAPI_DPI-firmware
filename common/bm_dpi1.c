@@ -25,6 +25,7 @@
 
 #define SETUP_NS   100
 #define STROBE_NS  600
+#define SLOW_NS   1500                  // bm_mem_slow: AND-1V answers in its window, at the latest after ~650 ns
 #define HOLD_NS     60
 #define LATCH_NS   100                  // PB settles before a latch clock, the clock pulse itself
 #define GRANT_TIMEOUT_US 2000
@@ -32,7 +33,7 @@
 #define PB_MASK     (0xFFu << DPI_PIN_PB0)
 #define STROBES     ((1u << DPI_PIN_MR) | (1u << DPI_PIN_MW) | (1u << DPI_PIN_IOR) | (1u << DPI_PIN_IOW))
 
-static uint32_t cycles_per_us, setup_c, strobe_c, hold_c, latch_c;
+static uint32_t cycles_per_us, setup_c, strobe_c, hold_c, latch_c, slow_c, mem_c;
 static uint32_t irq_state, t_start, t_grant, t_free;
 static uint8_t latch_base;              // U9 before the session (LED, ...)
 static int addr_lo = -1, addr_hi = -1;  // what U7 and U8 hold (-1: unknown)
@@ -65,6 +66,12 @@ void bm_init(void) {
     strobe_c = STROBE_NS * cycles_per_us / 1000u;
     hold_c = HOLD_NS * cycles_per_us / 1000u;
     latch_c = LATCH_NS * cycles_per_us / 1000u;
+    slow_c = SLOW_NS * cycles_per_us / 1000u;
+    if (!mem_c) mem_c = strobe_c;
+}
+
+void bm_mem_slow(bool on) {
+    mem_c = on ? slow_c : strobe_c;
 }
 
 // one byte from PB into a latch (U7 or U8): PB driven, a rising edge on the clock
@@ -88,7 +95,7 @@ static void __not_in_flash_func(address)(uint16_t a) {
     }
 }
 
-static void __not_in_flash_func(write_cycle)(uint strobe, uint16_t a, uint8_t d) {
+static void __not_in_flash_func(write_cycle)(uint strobe, uint32_t strobe_c, uint16_t a, uint8_t d) {
     address(a);
     gpio_put_masked(PB_MASK, (uint32_t)d << DPI_PIN_PB0);
     gpio_set_dir_out_masked(PB_MASK);
@@ -104,7 +111,7 @@ static void __not_in_flash_func(write_cycle)(uint strobe, uint16_t a, uint8_t d)
     gpio_set_dir_in_masked(PB_MASK);
 }
 
-static uint8_t __not_in_flash_func(read_cycle)(uint strobe, uint16_t a) {
+static uint8_t __not_in_flash_func(read_cycle)(uint strobe, uint32_t strobe_c, uint16_t a) {
     address(a);
     gpio_set_dir_in_masked(PB_MASK);
     gpio_put(DPI_PIN_OE_D, 0);                      // U3: bus -> Pico (DIR_D is 1)
@@ -119,19 +126,19 @@ static uint8_t __not_in_flash_func(read_cycle)(uint strobe, uint16_t a) {
 }
 
 void __not_in_flash_func(bm_out)(uint8_t port, uint8_t data) {
-    write_cycle(DPI_PIN_IOW, port, data);           // A8-A15 = 0
+    write_cycle(DPI_PIN_IOW, strobe_c, port, data); // A8-A15 = 0
 }
 
 uint8_t __not_in_flash_func(bm_in)(uint8_t port) {
-    return read_cycle(DPI_PIN_IOR, port);
+    return read_cycle(DPI_PIN_IOR, strobe_c, port);
 }
 
 void __not_in_flash_func(bm_mem_write)(uint16_t addr, uint8_t data) {
-    write_cycle(DPI_PIN_MW, addr, data);
+    write_cycle(DPI_PIN_MW, mem_c, addr, data);
 }
 
 uint8_t __not_in_flash_func(bm_mem_read)(uint16_t addr) {
-    return read_cycle(DPI_PIN_MR, addr);
+    return read_cycle(DPI_PIN_MR, mem_c, addr);
 }
 
 const char *bm_begin(void) {

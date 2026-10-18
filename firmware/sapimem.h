@@ -1,0 +1,35 @@
+// The memory of SAPI through the bus master of the DPI-1 (docs/dpi1.md, step 5): loading programs, starting them
+// by NMI, messages on the AND-1V screen. DPI-1 only (memory cycles need U7/U8); tools/sapimem.py on the PC.
+//
+// Every function takes the bus for a short piece at a time (bm_begin ... bm_end), the Z80 runs in between.
+// Returns NULL or an error text.
+
+#pragma once
+
+#include <stdint.h>
+#include <stdbool.h>
+
+// Write n bytes from addr, every piece read back. From F800h (AND-1V) with the slow strobe (bm_mem_slow).
+const char *sapimem_write(uint16_t addr, const uint8_t *d, uint32_t n);
+const char *sapimem_read(uint16_t addr, uint8_t *d, uint32_t n);
+
+// A file from the SD card into the memory: Intel HEX (.HEX, the addresses of the file, records 00 and 01; *start
+// = the address of record 05 or 03, else the lowest one) or binary from addr. *lo/*hi: the lowest address and the
+// one after the highest written.
+const char *sapimem_load(const char *path, uint16_t addr, uint16_t *lo, uint32_t *hi, uint32_t *start);
+
+// Start the program at addr by NMI: JP addr at 0066h, a pulse on /INT1, the 3 bytes at 0066h back 2 ms later.
+// The stack stays that of the interrupted program (one return address more), interrupts are off (IFF1 = 0).
+const char *sapimem_go(uint16_t addr);
+
+// CP/M: the top of the TPA (the CCP base, (0006h) - 6 - 800h), or an error when 0000h and 0005h are not JP.
+const char *sapimem_cpm_tpa(uint16_t *top);
+
+// CP/M: start the program that is already at 0100h (up to 'end') as the CCP would: the FCBs 005Ch and 006Ch and the
+// command tail 0080h from args, a stub under the CCP (SP = (0006h), return address 0000h, RETN to 0100h), NMI.
+// Only while the CCP waits for a command (the NMI breaks off whatever the Z80 does).
+const char *sapimem_cpm_start(int argc, char **argv, uint32_t end);
+
+// A message bar on the top line of the AND-1V screen (F800h, 64 characters, text in UTF-8 -> KOI-8cs2). The line
+// under it is kept and put back by sapimem_say(NULL), unless the screen has changed it meanwhile (scrolled).
+const char *sapimem_say(const char *text);
