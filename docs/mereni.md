@@ -1170,4 +1170,16 @@ Analogově 1,5625 MS/s (640 ns), okna po 2 s, export binárně (skripty ve scrat
 - **Fyzická ZRMD-1 přes bus master** (`ramdisk save /ZRMD/BM1.BIN 0 10000`, I/O na 60h–63h): 64 KB za 116 ms,
   dvakrát stejný CRC32 347AA7A7, `ramdisk verify` 0 rozdílů; jedna dávka (4 KB) drží sběrnici 4,5 ms, /HOLD → /HLDA
   8,4–9,4 µs. CP/M potom čte A: normálně (registry ZRMD-1 vrácené).
+
+## 2026-10-18: obsah ZRMD-1 proti záloze (žádné ztráty dat)
+
+- Martin stáhl ZRMD-1 přes web DPI-1 (`Downloads/ZRMD-20261018-0959.HEX`) a porovnal se zálohou
+  `ZRD-20261017-1703.HEX` (stažena přes DPI-1L hned po nahrání `RD60.HEX`).
+- Liší se 9 033 bajtů ve **dvou místech**: záznam 008880h–0088FFh (adresář) a 0A3000h–0A557Fh (75 záznamů). Jinde
+  nic.
+- Adresář (začíná na 8000h, bloky 4 KB): na 0088C0h byla smazaná položka (`E5`) po `SOAK.COM`, nově `RMDT.COM`,
+  uživatel 0, 75 záznamů, bloky 9Bh–9Dh (= 0A3000h). Data **bajt po bajtu = `tests/z80/rmdt.com`** (9 534 B
+  z 17. 10. 18:56, doplněno `1Ah` na celý záznam z XMODEMu). Úmyslná změna (test RMD-1 17. 10. večer), žádný výpadek;
+  dnešní pády SAPI ani zálohy přes bus master disk nepoškodily.
+- Nejnovější úplná záloha je tedy `ZRMD-20261018-0959.HEX` (u Martina v Downloads, na SD DPI-1 v `/ZRMD`).
 - Otevřené: v režimu „vše“ dál asi 220 rozbitých cyklů za 100 ms (0,2 %), příčina neznámá.
