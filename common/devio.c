@@ -467,6 +467,9 @@ bool bm_port_emulated(uint8_t port) {
 
 #if !defined(DPI_BOARD_DPI1)
 void devio_start(void) {
+    // The sniffer runs since devio_init and its FIFO is full by now (CP/M reads 11h 160 000 times a second): those
+    // cycles were lost anyway, and 'sniffer overflows' counted 1 at every start. Only overflows while core 1 runs count.
+    sniffer_flush();
     // the bottom 2 KB of scratch X, not the top as the SDK would: core 0 then has 6 KB (stackmon.h)
     multicore_launch_core1_with_stack(devio_core1_loop, STACKMON_CORE1_BOTTOM, STACKMON_CORE1_SIZE);
 }
