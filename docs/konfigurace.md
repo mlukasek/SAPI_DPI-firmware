@@ -155,7 +155,10 @@ hodnota se porovná s podpisem karty (SAPIemu `docs/desky`).
 | IDE-1, DPP-1 | port C obou 8255 (+2, +6) | všechny bity buzené |
 | RPD-1 | stav 25h | D1–D0 vždy 0 |
 | JPR-1V | nic: její porty bus masteru neodpovídají (jen jejímu Z80) | karta je v pořádku, když SAPI běží |
-| RAM-1V, AND-1V, CGA-1V | DPI-1L paměť nevidí; na DPI-1 zatím ne | „nejde ověřit“ |
+| RAM-1V (DPI-1) | 12 bajtů po 4 KB v 0000h–BFFFh, mapa jak ji má Z80 | všechny bity buzené na všech adresách |
+| AND-1V (DPI-1) | 16 bajtů v F800h–FFFFh při mapě 00 (MAP1 = L), pomalý strobe 1,5 µs | dtto |
+| CGA-1V (DPI-1) | 16 bajtů v C000h–FFFFh při mapě C0 (MAP1 = MAP2 = H), pomalý strobe | dtto |
+| paměťové karty na DPI-1L | DPI-1L paměť nevidí | „nejde ověřit“ |
 | ZRD-1V, RMD-1 | nic: čtení jejich portů mění adresu | „nejde ověřit“ |
 
 Nikdy se nečtou data UARTu (smaže přijatý znak), 60h RAM disku (posune adresu), 42h RMD-1, čítače 8253 (přehodí
@@ -164,6 +167,9 @@ zapnutí SAPI), po `bench add` a `bench remove`, a na příkaz `bench check`. V�
 `bench check`) a na webu: fajfky pod fyzickými kartami v rámu na přehledu (✓ odpovídá, ✗ neodpovídá, ? nejde
 ověřit; podrobnosti v bublině) a sloupec „in the rack“ s tlačítkem „Check now“ na stránce Rack. Bus master drží Z80
 při kontrole asi 100 µs. Na DPI-1L musí být propojky JP1/JP2 v BM, jinak kontrola hlásí chybu bus mastera.
+Paměťové karty (DPI-1, `sapimem_probe`): mapu přepne jen na tu chvíli přes 63h (bity ZRMD-1 jak je nechal Z80, jako
+`bus map`) a vrátí ji; když Z80 v posledních 50 ms použil RAM disk, kontrola paměti počká a zkusí to za 1 s (nejvýš
+30×). Ručně: `bus map <b7b6>|FF probe <adresa> [n] [slow]` vypíše každý bajt s nabitím 00h/FFh, `*` = nic nebudí.
 
 ### Pravidla
 

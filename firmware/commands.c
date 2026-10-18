@@ -1253,7 +1253,22 @@ static void c_bus_run(int argc, char **argv, char *raw) {
 static void c_bus_map(int argc, char **argv, char *raw) {
     UNUSED;
     if (argc < 3) {
-        printf("bus map <63h bits 7-6, e.g. C0> peek <addr> [n] | poke <addr> <bytes...> | fill <addr> <len> <byte>\n");
+        printf("bus map <63h bits 7-6, e.g. C0; FF: as now> peek <addr> [n] | poke <addr> <bytes...> | fill <addr> <len> "
+               "<byte> | probe <addr> [n] [slow]\n");
+        return;
+    }
+    if (!strcmp(argv[1], "probe")) {    // each byte with the bus charged to 00h and FFh: memory, or an empty bus?
+        uint8_t map = (uint8_t)strtoul(argv[0], NULL, 16), pa[64], pb[64], seen = 0;
+        uint32_t a = strtoul(argv[2], NULL, 16), n = argc > 3 ? strtoul(argv[3], NULL, 0) : 16;
+        if (n > 64) n = 64;
+        const char *err = sapimem_probe(map, (uint16_t)a, 1, n, argc > 4 && !strcmp(argv[4], "slow"), pa, pb, &seen);
+        for (uint32_t i = 0; !err && i < n; i += 8) {
+            printf("%04lX:", (unsigned long)(a + i));
+            for (uint32_t j = i; j < i + 8 && j < n; j++) printf(" %02X/%02X%c", pa[j], pb[j], pa[j] == pb[j] ? ' ' : '*');
+            printf("\n");
+        }
+        printf("charged 00h/FFh, * = differs (no memory drives it); MAP1=%u MAP2=%u%s%s\n", seen & 1u, seen >> 1,
+               err ? ": " : "", err ? err : "");
         return;
     }
     uint8_t map = (uint8_t)strtoul(argv[0], NULL, 16);

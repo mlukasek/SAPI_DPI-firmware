@@ -28,6 +28,8 @@ uint8_t bm_in_charged(uint8_t port, uint8_t charge);
 // DPI-1 only (bm_dpi1.c): one memory cycle, 16-bit address (A8-A15 of the I/O cycles are 0).
 void bm_mem_write(uint16_t addr, uint8_t data);
 uint8_t bm_mem_read(uint16_t addr);
+// A memory read on the bus with D0-D7 charged first, as bm_in_charged (also where the DPI is RAM-1V: the bus itself)
+uint8_t bm_mem_read_charged(uint16_t addr, uint8_t charge);
 // Memory cycles with a strobe of 1.5 us instead of 600 ns, for cards that serve the CPU only in a window of their
 // own and need RDY for it (AND-1V: once per 397 ns; the DPI-1 does not see RDY as bus master). Kept until changed.
 void bm_mem_slow(bool on);

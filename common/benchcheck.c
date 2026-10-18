@@ -38,6 +38,9 @@ static int n_res;
 static uint32_t checked_ms;             // 0 = never
 static bool pending = true;             // the first check after the start
 static uint32_t running_since;
+static bool busy_retry;                 // a memory check met the Z80 on the RAM disk (63h is shared): again in 1 s
+static uint32_t retry_at;
+static int retries;
 
 void bench_check_request(void) {
     pending = true;
@@ -189,6 +192,53 @@ static void judge(int i, kind_t k, const rd_t *rd, int n) {
     }
 }
 
+#if defined(DPI_BOARD_DPI1)
+// firmware/sapimem.c: memory reads with the bus charged, MAP1/MAP2 switched for the moment (63h of the Z80 kept)
+const char *sapimem_probe(uint8_t map, uint16_t addr, uint16_t step, uint32_t n, bool slow, uint8_t *a, uint8_t *b,
+                          uint8_t *seen);
+
+// Memory cards (DPI-1): bytes spread over their range read with the bus charged to 00h and FFh (measured 2026-10-18:
+// an empty range reads the charge back even with the slow strobe, RAM-1V, AND-1V and CGA-1V drive every bit). The
+// map of the author's rack (mereni.md): RAM-1V 0000h-BFFFh always, AND-1V F800h with MAP1 = L, CGA-1V C000h with
+// MAP1 = MAP2 = H. The graphics cards answer in their own windows: the slow strobe.
+static void mem_check(int j, const char *name) {
+    static const struct {
+        const char *prefix;
+        uint8_t map;                    // FFh: as the Z80 has it
+        uint16_t addr, step;
+        uint8_t n;
+        bool slow;
+        const char *where;
+    } t[] = {
+        {"RAM-", 0xFF, 0x0000, 0x1000, 12, false, "0000h-BFFFh"},
+        {"AND-", 0x00, 0xF800, 0x0080, 16, true, "F800h-FFFFh (MAP1 = L)"},
+        {"CGA-", 0xC0, 0xC000, 0x0400, 16, true, "C000h-FFFFh (MAP1 = MAP2 = H)"},
+    };
+    size_t i;
+    for (i = 0; i < sizeof(t) / sizeof(t[0]) && strncasecmp(name, t[i].prefix, strlen(t[i].prefix)); i++) {}
+    if (i == sizeof(t) / sizeof(t[0])) {
+        set(j, R_CANNOT, "a memory card, where it answers is not known");
+        return;
+    }
+    uint8_t a[16], b[16], seen = 0;
+    const char *err = sapimem_probe(t[i].map, t[i].addr, t[i].step, t[i].n, t[i].slow, a, b, &seen);
+    if (err && strstr(err, "using")) {
+        busy_retry = true;
+        set(j, R_CANNOT, "the Z80 uses the RAM disk (63h), again in a second");
+        return;
+    }
+    if (err) {
+        set(j, R_ERROR, "bus master: %s", err);
+        return;
+    }
+    int ok = 0;
+    for (int k = 0; k < t[i].n; k++) ok += a[k] == b[k];
+    if (ok == t[i].n) set(j, R_OK, "%d of %d bytes in %s answer", ok, t[i].n, t[i].where);
+    else if (!ok) set(j, R_MISSING, "nothing answers in %s", t[i].where);
+    else set(j, R_MISSING, "only %d of %d bytes in %s answer", ok, t[i].n, t[i].where);
+}
+#endif
+
 void bench_check_run(void) {
     static bench_card_t c[MAX_CARDS];
     static rd_t rd[MAX_CARDS][MAX_READS];
@@ -240,7 +290,7 @@ void bench_check_run(void) {
 #if defined(DPI_BOARD_DPI1L)
             set(j, R_CANNOT, "a memory card, the DPI-1L sees only I/O");
 #else
-            set(j, R_CANNOT, "a memory card, not checked yet on the DPI-1");
+            mem_check(j, res[j].name);
 #endif
             break;
         case K_NOREAD:
@@ -258,7 +308,10 @@ void bench_check_run(void) {
     }
     uint32_t now = to_ms_since_boot(get_absolute_time());
     checked_ms = now ? now : 1u;         // 0 = never (not now | 1: that may be 1 ms ahead of the clock)
-    pending = false;
+    pending = busy_retry && retries++ < 30;
+    if (!pending) retries = 0;
+    busy_retry = false;
+    retry_at = now + 1000u;
 }
 
 void bench_check_poll(void) {
@@ -268,7 +321,7 @@ void bench_check_poll(void) {
         return;
     }
     if (!running_since) running_since = now ? now : 1u;
-    if (pending && now - running_since > 2000u) bench_check_run();
+    if (pending && now - running_since > 2000u && (int32_t)(now - retry_at) >= 0) bench_check_run();
 }
 
 void bench_check_print(void) {

@@ -1496,3 +1496,14 @@ desky OK, `DPI INFO`: „DPI-1L v0.3.0 (REVD 0.3 'D', board 01)“, web `"fw":"0
 - Martin: MPH-1V odebrat. `bench remove MPH-1V` (kontrola proběhne hned), `dpi restart`: porty 50h–57h volné,
   `bench check` jen ✓ a ?. Opraveno cestou: čas kontroly `now | 1` mohl být o 1 ms před hodinami („71582 min ago“,
   a hned po startu bez 2s čekání); po `bench add`/`remove` se kontroluje hned, ne až v hlavní smyčce.
+
+## 2026-10-18 noc: `bench check` na DPI-1, paměťové karty
+
+DPI-1 zpět v rámu (DPI-1L venku), MPH-1V v `[bench]` schválně nechaná (Martin). Nabité čtení přes U3 (`charge()` v
+`bm_dpi1.c`): prázdné porty 90h, A0h, F0h, FEh, 01h, 03h, 50h–57h, 61h, 63h vrátí nabití 00/FF/55/AA, DSM-1V a hodiny
+ZRMD-1 odpovídají jako na DPI-1L. **Paměť** (`bus map … probe`, nabití 00h/FFh, normální strobe 600 ns i pomalý 1,5 µs):
+- prázdné C000h (mapa 40) a F800h (mapa 40): 00/FF na každém bajtu, i s pomalým strobe (od uvolnění do vzorku 1,6 µs);
+- RAM-1V 8000h, AND-1V F800h (mapa 00, text ECMONu), CGA-1V C000h (mapa C0): každý bajt stejný s oběma nabitími.
+`bench check`: JPR-1V, ZRMD-1, DSM-1V ✓, MPH-1V ✗, **RAM-1V 12/12, AND-1V 16/16, CGA-1V 16/16 ✓**. CP/M po všech
+přepnutích mapy běží (63h se vrací). Větev „Z80 používá RAM disk, znovu za 1 s“ se během `PIP` z A: nepodařilo
+trefit (15 kontrol, PIP čte A: krátce); stejnou kontrolu má `bus map`, ta v souběhu správně odmítla (výše).

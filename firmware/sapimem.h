@@ -35,6 +35,11 @@ const char *sapimem_cpm_start(int argc, char **argv, uint32_t end);
 // and read into d, 63h back. *seen: MAP1 | MAP2 << 1 read in U6 while switched. At most 1 KB (~4 ms); refused while
 // the Z80 uses the RAM disk. CGA-1V (author): C000h at MAP1 = MAP2 = H, so map = C0h.
 const char *sapimem_mapped(uint8_t map, uint16_t addr, const uint8_t *w, uint8_t *d, uint32_t n, uint8_t *seen);
+// Is there memory? n bytes from addr (every step bytes) read twice in one bus hold with D0-D7 charged to 00h (a) and
+// FFh (b) first (bm_mem_read_charged): an empty bus reads the charge back, a memory its byte. map as above, or FFh:
+// as the Z80 has it (63h not written). slow: the strobe of 1.5 us for the graphics cards. At most 256 bytes.
+const char *sapimem_probe(uint8_t map, uint16_t addr, uint16_t step, uint32_t n, bool slow, uint8_t *a, uint8_t *b,
+                          uint8_t *seen);
 
 // A message bar on the top line of the AND-1V screen (F800h, 64 characters, text in UTF-8 -> KOI-8cs2). The line
 // under it is kept and put back by sapimem_say(NULL), unless the screen has changed it meanwhile (scrolled).

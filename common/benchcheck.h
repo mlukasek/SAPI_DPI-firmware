@@ -1,6 +1,6 @@
 // Are the physical cards of DPI.INI [bench] in the rack? Bus master reads of registers without side effects, each
 // with D0-D7 charged to 00h and to FFh first (bm_in_charged): an empty bus reads the charge back, a card its own
-// value. Signatures from SAPIemu docs/desky (2026-10-18). Memory cards only on the DPI-1 (not yet).
+// value. Signatures from SAPIemu docs/desky (2026-10-18). Memory cards (RAM-1V, AND-1V, CGA-1V) only on the DPI-1.
 #pragma once
 
 #include <stdbool.h>

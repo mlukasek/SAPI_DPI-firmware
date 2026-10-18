@@ -295,6 +295,49 @@ const char *sapimem_mapped(uint8_t map, uint16_t addr, const uint8_t *w, uint8_t
     return err;
 }
 
+const char *sapimem_probe(uint8_t map, uint16_t addr, uint16_t step, uint32_t n, bool slow, uint8_t *a, uint8_t *b,
+                          uint8_t *seen) {
+    if (n > 256 || !step || (uint32_t)addr + (n - 1) * step > 0xFFFFu) return "at most 256 bytes, within 64 KB";
+    bool switched = map != 0xFFu;
+    zrd_shadow_t sh = zrd_shadow();
+    if (switched && sh.accesses && time_us_32() - sh.last_access_us < 50000u)
+        return "the Z80 is using the RAM disk now, try later";
+    bm_init();
+    const char *err = bm_begin();                   // interrupts off from here: the shadow cannot change
+    if (err) return err;
+    sh = zrd_shadow();
+    uint8_t back = sh.known63 ? sh.r63 : (uint8_t)(map_now() << 6);
+    uint8_t latch = dpi1_latch();
+    if (switched) {
+        bm_out(MAP_PORT, (uint8_t)((back & 0x3Fu) | (map & 0xC0u)));
+        if (memwin_ram()) {
+            dpi1_latch_raw((uint8_t)((latch & ~(DPI1_L_MAP1 | DPI1_L_MAP2)) | dpi1_map_bits(map)));
+            memwin_bm_map(map & 0xC0u);
+        }
+        busy_wait_us(1);
+    }
+    *seen = map_now();
+    bm_mem_slow(slow);
+    for (uint32_t i = 0; i < n; i++) {
+        uint16_t x = (uint16_t)(addr + i * step);
+        a[i] = bm_mem_read_charged(x, 0x00);
+        b[i] = bm_mem_read_charged(x, 0xFF);
+    }
+    bm_mem_slow(false);
+    if (switched) {
+        if (memwin_ram()) {
+            memwin_bm_map(-1);
+            dpi1_latch_raw(latch);
+        }
+        bm_out(MAP_PORT, back);
+        busy_wait_us(1);
+    }
+    uint8_t after = map_now();
+    err = bm_end();
+    if (!err && switched && after != (uint8_t)(back >> 6)) err = "MAP1/MAP2 did not come back (U6)";
+    return err;
+}
+
 static uint8_t say_saved[SAY_LEN], say_shown[SAY_LEN];
 static bool say_have;
 

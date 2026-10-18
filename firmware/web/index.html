@@ -1035,7 +1035,7 @@ function pageRack(root) {
       h('button', { class: 'btn', onclick: async () => { await cmd('bench check', { quiet: true }); draw(); } }, 'Check now'),
       h('span', { class: 'note' }, 'Checked ' + (when || 'not yet') + '. The DPI reads only registers that do not change the card ' +
         '(the status of a UART, the clock of the ZRMD-1 …) as bus master; a card answers when its value does not depend on ' +
-        'what was on the empty bus before. Memory cards: the DPI-1 only.')));
+        'what was on the empty bus before. Memory cards (RAM-1V, AND-1V, CGA-1V): on the DPI-1 only.')));
     if (changed) box.append(h('div', { style: 'display:flex;align-items:center;gap:12px;margin-top:14px;color:var(--warn);flex-wrap:wrap' },
       'Changed since the DPI started.', h('button', { class: 'btn', onclick: restartDPI }, 'Restart the DPI to apply')));
   }

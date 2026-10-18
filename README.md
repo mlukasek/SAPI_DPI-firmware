@@ -84,7 +84,8 @@ Porty jdou v `DPI.INI` přesunout, když v rámu sedí skutečná karta stejnéh
 `[bench]` a DPI pak žádnou kartu nepustí na port, kde by s nimi kolidovala při čtení (dvě karty na datové sběrnici).
 DPI navíc **ověří, jestli karty z `[bench]` v rámu opravdu jsou** (`bench check`): jako bus master čte jen registry,
 které kartu nezmění, a pozná, jestli odpovídá karta, nebo prázdná sběrnice. Na webu má každá fyzická karta v rámu
-fajfku ✓ (odpovídá), ✗ (neodpovídá) nebo ? (nejde ověřit, třeba paměťová karta na DPI-1L)
+fajfku ✓ (odpovídá), ✗ (neodpovídá) nebo ? (nejde ověřit, třeba paměťová karta na DPI-1L; DPI-1 ověří i RAM-1V,
+AND-1V a CGA-1V čtením jejich paměti)
 ([docs/konfigurace.md](docs/konfigurace.md)).
 
 ### Záloha skutečného RAM disku
@@ -106,7 +107,8 @@ DPI-1 vidí i paměťové cykly a umí sběrnici převzít (/HOLD), proto má na
 - **Paměť SAPI z PC:** `tools/sapimem.py` (nebo `bus load`, `bus go`, `bus run` v konzoli) nahraje `.HEX`, `.COM` nebo
   binární soubor kamkoli do paměti a spustí ho přes **NMI**, i když SAPI zrovna něco dělá. `bus run PROGRAM.COM`
   spustí program CP/M ze SD karty, jako by ho uživatel napsal. `sapimem.py say "text"` napíše zprávu na horní řádek
-  AND-1V. Výpis a zápis paměti `bus peek`/`poke`, s přepnutými linkami MAP i do VRAM CGA-1V (`bus map`)
+  AND-1V. Výpis a zápis paměti `bus peek`/`poke`, s přepnutými linkami MAP i do VRAM CGA-1V (`bus map`; `bus map …
+  probe` pozná, jestli na adrese nějaká paměť odpovídá)
   ([docs/funkce/sapimem.md](docs/funkce/sapimem.md)).
 - **Přerušení /INT0** (`bus int0`, IM 1) a **NMI** přes /INT1 (`bus nmi`).
 - **Okno paměti:** 16 KB paměti DPI na C000h–FFFFh po `OUT 63h,40h`, čtení i kód **bez čekacích taktů** (PIO + DMA,
