@@ -44,7 +44,7 @@
 | [sapiemu_dpi.md](sapiemu_dpi.md) | zadání pro SAPIemu: síťová část DPI-1L (Repository API + NET), záznamy ze skutečné karty |
 | [sapiemu_dpi_repo.md](sapiemu_dpi_repo.md) | referenční záznamy zbytku Repository API (soubory, nastavení, RTC, TCP/DNS) ze skutečné karty pro SAPIemu |
 | [emulace_karet.md](emulace_karet.md) | které karty SAPI-1 jde emulovat, jak je používá software, pořadí |
-| [konfigurace.md](konfigurace.md) | návrh konfigurace (`DPI.INI`, sekce karet, `[bench]`) |
+| [konfigurace.md](konfigurace.md) | návrh konfigurace (`DPI.INI`, sekce karet, `[bench]`, kontrola karet v rámu `bench check`) |
 | [porty.md](porty.md) | mapa I/O portů karet SAPI-1, okno DPI |
 | [devio.md](devio.md) | rámec portů: varianty a měření ceny |
 | [dpi1.md](dpi1.md) | DPI-1 (plná karta): rozdíly proti DPI-1L, rizika, co ve firmwaru závisí na desce, postup |

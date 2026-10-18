@@ -32,6 +32,7 @@ sapimem say                                řádek pod zprávou zpět
 | `bus go <addr>` | spuštění přes NMI |
 | `bus run <soubor.COM>\|- [parametry]` | program CP/M ze SD (`-`: už je na 0100h) jako od CCP |
 | `bus map <b7b6> peek\|poke\|fill …` | paměť s MAP1/MAP2 na chvíli přepnutými přes port 63h (CGA-1V: `C0`) |
+| `bus map <b7b6>\|FF probe <adresa> [n] [slow]` | je tam paměť? každý bajt čtený se sběrnicí nabitou na 00h a FFh, `*` = nic nebudí (prázdná sběrnice vrátí nabití); `FF` = mapa jak ji má Z80, `slow` = strobe 1,5 µs pro grafické karty; totéž dělá `bench check` (`konfigurace.md`) |
 | `bus say [text]`, `bus say "text?"` | zpráva na horním řádku AND-1V; bez textu řádek zpět; `?` jen v uvozovkách |
 | `memput <addr> <hex> <součet>`, `memdump <addr> <len>` | pro `tools/sapimem.py` (neukazují se v nápovědě) |
 

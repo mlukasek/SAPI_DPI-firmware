@@ -419,7 +419,7 @@ pod tagem **`kroky-01-21`** (`git checkout kroky-01-21`), měření z nich v [do
 | 0.1 | 2026-10-14 | vývojové kroky na DPI-1L: odposlech sběrnice, WAIT, bus master, Repository API, Wi-Fi, síť |
 | 0.2 | 2026-10-15 | jeden firmware ve `firmware/`, emulované karty, web a telnet, tiskárna, RAM disk jako Intel HEX |
 | **0.3.0** | 2026-10-18 | **karta DPI-1**: volba desky při překladu a kontrola při startu, porty v PIO + DMA bez čekacího taktu, bus master do celé paměti, NMI a `tools/sapimem.py`, /INT0, okno paměti a emulace RAM-1V. Pro obě karty: bus master ZRMD-1 po 512 B (znaky z terminálu se neztrácí), záloha RAM disku zkusí dlouhý WAIT Repository znovu, `bus poke` až 64 bajtů. Verze má tři čísla: REV `DPI-1 v0.3.0`, REVD dál `00 03 'D' deska` |
-| po 0.3.0 | 2026-10-18 | **`bench check`**: jsou fyzické karty z `[bench]` opravdu v rámu? (čtení s nabitou sběrnicí, podpisy karet; fajfky ✓ ✗ ? pod kartami v rámu na webu a na stránce Rack), `bus in <port> <nabití>` |
+| po 0.3.0 | 2026-10-18 | **`bench check`**: jsou fyzické karty z `[bench]` opravdu v rámu? (čtení s nabitou sběrnicí, podpisy karet; fajfky ✓ ✗ ? pod kartami v rámu na webu a na stránce Rack; na DPI-1 i paměťové karty RAM-1V, AND-1V, CGA-1V), `bus in <port> <nabití>`, `bus map … probe` |
 
 ## Poznámky
 
