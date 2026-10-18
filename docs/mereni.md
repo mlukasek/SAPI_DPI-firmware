@@ -1272,6 +1272,40 @@ Analogově 1,5625 MS/s (640 ns), okna po 2 s, export binárně (skripty ve scrat
   1 936 zápisů z bootu do okna (šly i do RAM-1V), neškodí.
 - Cache RAM disku na DPI-1 40 bloků (okno 16 KB), halda 11,3 KB volných.
 
+## 2026-10-18 odpoledne: časová rezerva čtení na RAM-1V (Saleae, ch 12 CLK, 13 /M1, 14 D0, 15 D7, 11 ~OE_D)
+
+- Zapojení ověřeno: hodiny 248 ns (4 MHz), /M1 dole asi 500 ns s /MR. D0, D7 (s D1–D3) na náběžné /MR přesně
+  podle trasy snifferu: M1 47h, E6h, 28h, DBh, čtení 80h, F9h, 0Ch. ~OE_D (GP10 na J3) dole při každém z 1024 čtení
+  bus masterem (880–940 ns); poprvé byl drát na GND (pin vedle).
+- Smyčka CCP, 16 000 čtení: /MR 40–48 ns po sestupné hraně T1 (168 ns po náběžné). **RAM-1V má data do 48–56 ns
+  po /MR. Z80 je bere 328 ns po /MR** (náběžná T3; M1 i čtení), běžné čtení až na sestupné T3 (456 ns).
+
+## 2026-10-18 odpoledne: rychlé okno (`mem1.pio` druhá verze: čtení z PIO a DMA, bez čekání)
+
+- Do 32 instrukcí se nevejde rychlé čtení, zápis i I/O jako v devio1. Proto PIO dělá jen paměť, I/O cyklus jen
+  podrží WAIT a jádro 1 ho obslouží samo přes `exec` (brány) a SIO (data). Okno půjčené z cache RAM disku na adrese
+  ≡ C000h mod 64 KB, aby PIO poskládalo adresu jako `Y << 16 | A15–A0` (`ramdisk_borrow`).
+- Chyby při oživení:
+  1. 4 náhodné zápisy z 16 384 nedošly (C71Bh, CDF4h, CFDBh, DBA6h). Příčina: kontrola U6 1× za ms zastavila
+     automat v libovolnou chvíli a zápis, který právě začal, nečekal (/MW padá při vzorkování WAIT). S kontrolou
+     1× za 100 ms 0 chyb. Oprava: kontrola až po sestupné hraně /M1. Potom 3 × 16 384 zápisů, 1158 kontrol, 0 chyb.
+  2. První 2–5 čtení LDIR po `OUT 63h` dostala B0h (operační kód LDIR, plovoucí sběrnice). Kruh při zavření okna
+     začínal až slovem pro C004h, automat je vůbec neposlal. `mem1_program_init` pouštěl WAIT (`set pins, 16`)
+     uprostřed přepínání. Z80 tak jel asi 35 µs s vypnutým automatem (RDY se pustil po 49,8 µs, přepnutí trvá
+     84 µs). Oprava: WAIT pustí jen `release_cycle` na konci a hned automat zapne.
+- **Výsledek:** `WINT.COM` 3× po sobě: text z okna celý, 16 KB zapsáno a přečteno, 0 rozdílů, čtení 3 × 16 448
+  (všechna obslouží PIO). **WINLOOP 210 274 čtení z okna za s = 0 čekacích taktů** (teoreticky 210 526: 2 čtení
+  na 38 T; rozdíl jsou kontroly U6). Přepnutí okna: Z80 čeká v OUT asi 85 µs.
+- **Časování za WINLOOP** (32 230 čtení, okno A5h): /MR → ~OE_D 244–272 ns, data nejpozději 280 ns, T3 náběžná
+  328 ns, sestupná 456 ns; D0, D7 správně na sestupné T3 ve 100 %, RDY nikdy dole.
+- **`WINX.COM`** (podprogram v okně volaný 10 000×): „calls into the window 2710h“. M1 z okna (39 791):
+  /MR → ~OE_D 228–280 ns, data nejpozději 288 ns, T3 náběžná 328 ns, **rezerva pro M1 asi 40 ns** (katalogová
+  přípravná doba Z80A 35 ns a k tomu buffer na JPR-1V).
+- **Reset uprostřed WINLOOP:** kontrola U6 našla MAP1 = 0, zpět na `devio1`, CP/M naběhlo.
+- Mezi testy se SAPI jednou samo resetovalo a ECMON vzal z 003Bh hodnotu 2 (varianta „BIOS-3K, B,C: MFC1“ visí
+  na řadiči disket, 117 000 IN/s). Kdy přesně, nevím (čítač resetů se nahráním firmwaru nuluje). Opraveno `bus poke
+  003B 03` a `sapi reset`.
+
 ## 2026-10-18 odpoledne: mapa paměti sestavy podle MAP1/MAP2 (`bus map`, jen čtení)
 
 Každý blok 2 KB (vzorek 16 B uprostřed, dvakrát) pro všechny čtyři hodnoty 63h, porovnáno se stavem 00. Plovoucí

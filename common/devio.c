@@ -55,6 +55,7 @@ static volatile uint32_t n_reads, n_writes, n_wait_writes, n_recoveries, n_loops
 // (statistics, bus log, printer, ZRD tracker). A read of a foreign port goes there with data FFh: its byte is not
 // read.
 void devio_init(void) {
+    memwin_init();                      // 16 KB of the RAM disk cache, before the cache is used
     sniffer_init();
 }
 
@@ -91,11 +92,7 @@ static void __not_in_flash_func(devio_core1_loop)(void) {
         } else if (ev == DPI1_EV_CYCLE) {
             w = v;                          // the 'all' mode: memory too
             if (!dpi_cycle_is_io(w)) continue;
-        } else if (ev == DPI1_EV_MREAD) {   // the memory window (mem1): every memory read waits for this
-            uint8_t d;
-            dpi1_bus_answer(memwin_read((uint16_t)v, &d) ? 0x100u | d : 0u);
-            continue;
-        } else if (ev == DPI1_EV_MWRITE) {
+        } else if (ev == DPI1_EV_MWRITE) {   // the memory window (mem1): the PIO answers the reads itself
             memwin_write((uint16_t)(v >> 8), (uint8_t)v);
             continue;
         } else {

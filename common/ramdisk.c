@@ -33,17 +33,15 @@
 #define RMD_FIRST NBLK                  // the first block of the RMD-1 in map[]
 #define RMD_NBLK 256                    // 1 MB
 #define ALL (NBLK + RMD_NBLK)
-#if defined(DPI_BOARD_DPI1)
-#define SLOTS 40                        // 160 KB: 16 KB went to the memory window (memwin.c, 2026-10-18)
-#else
-#define SLOTS 44                        // 176 KB of RAM (48 until 2026-10-18: the heap of the DPI-1 had 3.8 KB left)
-#endif
+#define SLOTS 44                        // 176 KB of RAM (48 until 2026-10-18: the heap of the DPI-1 had 3.8 KB left);
+                                        // the memory window of the DPI-1 borrows 16 KB of it (ramdisk_borrow)
 #define AHEAD 3                         // blocks read ahead of a stream
 #define TOUCH 16
 #define QUEUE 16
 #define WRITE_DELAY_MS 500
 
-static uint8_t data[SLOTS][BLK];
+static uint8_t data[SLOTS][BLK] __attribute__((aligned(BLK)));
+static bool reserved[SLOTS];            // lent out (ramdisk_borrow): never a cache slot
 static volatile int16_t map[ALL];       // block -> slot or -1 (written under the lock; core 1 also polls it)
 static int16_t slot_blk[SLOTS];         // slot -> block or -1 (core 0; changed under the lock)
 static uint32_t slot_use[SLOTS];        // last use (core 1 tick)
@@ -285,6 +283,7 @@ static int victim(void) {
     int best = -1;
     uint32_t oldest = 0, now = tick;
     for (int s = 0; s < SLOTS; s++) {
+        if (reserved[s]) continue;
         if (slot_blk[s] < 0) return s;
         int32_t d = (int32_t)(now - slot_use[s]);
         uint32_t age = d > 0 ? (uint32_t)d : 0;
@@ -459,6 +458,24 @@ static void cache_init(void) {
     for (int b = 0; b < ALL; b++) map[b] = -1;
     for (int s = 0; s < SLOTS; s++) slot_blk[s] = -1;
     cache_ready = true;
+}
+
+uint8_t *ramdisk_borrow(uint32_t align, uint32_t offset, uint32_t size) {
+    uintptr_t lo = (uintptr_t)data, hi = lo + sizeof(data);
+    uintptr_t p = (lo - offset + align - 1u) / align * align + offset;     // the first p >= lo, p % align == offset
+    if (p + size > hi) return NULL;
+    cache_init();
+    for (uintptr_t s = (p - lo) / BLK; s <= (p + size - 1u - lo) / BLK; s++) {
+        if (slot_blk[s] >= 0) {         // out of sight of core 1, its content back to the card
+            dpi_lock(&lock);
+            map[slot_blk[s]] = -1;
+            dpi_unlock(&lock);
+            write_back((int)s);
+            slot_blk[s] = -1;
+        }
+        reserved[s] = true;
+    }
+    return (uint8_t *)p;
 }
 
 // a new image of E5h (an empty CP/M disk); at the start, while the cache is empty, so its first slot is the buffer

@@ -1291,6 +1291,10 @@ static void c_bus_map(int argc, char **argv, char *raw) {
 static void c_bus_win(int argc, char **argv, char *raw) {
     UNUSED;
     uint8_t *m = memwin_data();
+    if (!m) {
+        printf("no memory window: the RAM disk cache could not lend 16 KB\n");
+        return;
+    }
     if (argc > 0 && (!strcmp(argv[0], "on") || !strcmp(argv[0], "off"))) {
         dpi1_win_enable(argv[0][1] == 'n');
     } else if (argc > 1 && !strcmp(argv[0], "fill")) {
@@ -1322,20 +1326,17 @@ static void c_bus_win(int argc, char **argv, char *raw) {
         printf("bus win [on|off | fill <byte> | load <file> | peek <addr> [n] | text <addr> <text>]\n");
         return;
     }
-    uint32_t swaps, lost;
-    dpi1_win_counts(&swaps, &lost);
+    uint32_t swaps, lost, checks;
+    int st;
+    dpi1_win_counts(&swaps, &lost, &checks, &st);
     memwin_counts_t c = memwin_counts();
+    sniffer_counts_t k = sniffer_counts();
     printf("memory window C000h-FFFFh (OUT 63h with MAP1 = H, MAP2 = L): %s, %s\n",
            dpi1_win_enabled() ? "on" : "off", dpi1_win_active() ? "MAPPED now (mem1)" : "not mapped (devio1)");
-    printf("switches %lu, lost by U6 %lu; the Z80 read %lu, wrote %lu, refused %lu\n", (unsigned long)swaps,
-           (unsigned long)lost, (unsigned long)c.reads, (unsigned long)c.writes, (unsigned long)c.refused);
-    if (sh_detail()) {
-        uint32_t nw, un, a, b;
-        int st;
-        dpi1_win_diag(&nw, &un, &a, &b, &st);
-        printf("U6 checks: not waiting %lu, unstable %lu, last pins %08lX %08lX, U6 %02X\n", (unsigned long)nw,
-               (unsigned long)un, (unsigned long)a, (unsigned long)b, st & 0xFF);
-    }
+    printf("switches %lu, lost by U6 %lu, U6 read %lu times (last %02X); the Z80 wrote %lu bytes into it\n",
+           (unsigned long)swaps, (unsigned long)lost, (unsigned long)checks, st & 0xFF, (unsigned long)c.writes);
+    printf("window accesses seen: reads %lu, writes %lu (the PIO answers the reads itself)\n",
+           (unsigned long)k.mem_r, (unsigned long)k.mem_w);
     zrd_shadow_t z = zrd_shadow();
     if (z.known63) printf("63h last written by the Z80: %02X\n", z.r63);
     else printf("63h not written by the Z80 since the DPI started\n");

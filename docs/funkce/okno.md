@@ -2,10 +2,11 @@
 
 DPI-1 umí být pamětí SAPI: 16 KB RAM Pica, které Z80 vidí na **C000h–FFFFh**, když si okno namapuje zápisem
 na port 63h s **MAP1 = H a MAP2 = L** (`OUT 63h,40h`). RAM-1V tam pak má díru a CGA-1V autora není vybraná (ta je
-na C000h při MAP1 = MAP2 = H), takže se DPI s nikým nepřetahuje. Ověřeno 2026-10-18 (`mereni.md`).
+na C000h při MAP1 = MAP2 = H), takže se DPI s nikým nepřetahuje.
 
-Kód: `common/mem1.pio`, `common/sniffer_dpi1.c` (přepínání, kontrola U6), `common/memwin.c` (16 KB), `devio.c`
-(jádro 1). Konzole: `bus win`.
+**Čtení i zápisy bez čekacích taktů**, i operační kódy (program může běžet přímo v okně). Ověřeno 2026-10-18
+(`mereni.md`). Kód: `common/mem1.pio`, `common/sniffer_dpi1.c` (přepínání, obsluha I/O, kontrola U6),
+`common/memwin.c`, `common/ramdisk.c` (`ramdisk_borrow`). Konzole: `bus win`.
 
 ## Mapa paměti sestavy (změřeno 2026-10-18, `mereni.md`)
 
@@ -16,7 +17,8 @@ Kód: `common/mem1.pio`, `common/sniffer_dpi1.c` (přepínání, kontrola U6), `
 | 80 | L, H | RAM-1V | RAM-1V | AND-1V (MAP2 se nikde nepoužívá) |
 | C0 | H, H | RAM-1V | CGA-1V | CGA-1V |
 
-Okno DPI je stav 40: na C000h–FFFFh tam nikdo jiný neodpovídá.
+Okno DPI je stav 40: na C000h–FFFFh tam nikdo jiný neodpovídá. MAP2 sám pro DPI rezervovat nebudeme (Martin:
+Libor má DGD-1V spolu s CGA-1V, MAP2 se bude používat).
 
 ## Použití
 
@@ -26,7 +28,7 @@ bus win fill 00                obsah okna
 bus win load /CESTA/SOUBOR     soubor ze SD do okna (nejvýš 16 KB od C000h)
 bus win text C000 "text$"      text do okna
 bus win peek C000 64           obsah okna, jak ho DPI má
-bus win                        stav: zapnuto, namapováno, přepnutí, čtení, zápisy, odmítnutá čtení, poslední 63h
+bus win                        stav: zapnuto, namapováno, přepnutí, kontroly U6, zápisy, poslední 63h
 ```
 
 Na Z80 (program pod C000h, s vlastním zásobníkem pod C000h a s DI, protože BDOS, BIOS i CCP jsou při
@@ -34,41 +36,67 @@ namapovaném okně pryč):
 
 ```text
         ld a,(bity 0-5 od ZRMD-1) or 40h
-        out (63h),a             ; okno je tu (DPI mezitím přepne program PIO, Z80 čeká)
-        ...                     ; čtení a zápisy C000h-FFFFh jdou do DPI
+        out (63h),a             ; okno je tu (DPI mezitím přepne program PIO, Z80 čeká asi 85 us)
+        ...                     ; čtení, zápisy i kód v C000h-FFFFh jdou do DPI
         ld a,(původní 63h)
         out (63h),a             ; zpět RAM-1V
 ```
 
 **Port 63h nese i banku RAM disku ZRMD-1 (b0–5)**, ze kterého běží CP/M. Program ji musí zachovat a na konci vrátit.
 Port je jen pro zápis; poslední hodnotu od Z80 ukáže `bus win` (`63h last written by the Z80`). Testy:
-`tests/z80/wint.asm` (parametr = hodnota 63h), `tests/z80/winloop.asm` (smyčka pro test resetu).
+`tests/z80/wint.asm` (text z okna, 16 KB zapsat a přečíst; parametr = hodnota 63h), `tests/z80/winx.asm` (10 000
+volání podprogramu v okně, kód `tests/z80/winx_c000.bin` přes `bus win load`), `tests/z80/winloop.asm` (smyčka
+čtení pro měření a test resetu).
 
 ## Jak to funguje
 
 - **Normálně** běží `devio1.pio` (jen I/O). Každý OUT čeká na jádro 1. Když jádro 1 uvidí `OUT 63h` s b7–b6 = 01
   a `bus win on`, ještě během toho OUTu (Z80 stojí ve WAIT) vymění program za **`mem1.pio`**. Při jiném zápisu na 63h
-  vrátí stejně `devio1`.
-- **`mem1.pio`** (32 instrukcí) bere **každý cyklus**: WAIT, A0–A7 (U1), A8–A15 (U2) a D0–D7 (U3), každá brána
-  40 ns. Jádru 1 pošle jedno slovo `stroby << 24 | A0–A7 << 16 | A8–A15 << 8 | D`.
-  - Zápis do paměti nečeká: /MW padá v T2, kdy Z80 WAIT vzorkuje, takže by WAIT přišel pozdě. Data platí od T1 a
-    snímek je asi 150 ns po /MW, ten trvá 250 ns.
-  - Čtení z paměti, IN i OUT čekají na odpověď jádra 1: bajt (budit, DIR_D = 0) nebo pustit. Emulované porty tedy
-    fungují i v okně (IN přes stejnou cestu).
-- **Odpověď jen na právě čekající cyklus** (`waiting_this`): žádné novější slovo v RX FIFO ani v kruhu. Jinak by
-  odpověď pustila až další cyklus a všechny další by dostaly odpověď toho předchozího. To se při ladění stalo:
-  čtení dostávala odpověď z M1 před nimi.
-- **Pojistka proti přetahování s RAM-1V:** než DPI pustí bajt na sběrnici, jádro 1 na chvíli otevře U6 (automat
-  stojí, brány zavřené) a přečte MAP1, MAP2 a /RES (`dpi1_win_mapped`). U6 čte nejméně jednou za 1 ms. Když okno
-  namapované není (reset SAPI vynuluje registr 63h), čtení nebudí a při nejbližším čtení se vrátí `devio1`.
-- **Rychlost:** každé čtení z paměti v okně čeká na jádro 1, asi 5 čekacích taktů. Smyčka `LD A,(C000h)` běží
-  asi 2,3× pomaleji (456 000 čtení za s). Bez namapovaného okna se nic nemění (devio1, jen I/O).
-- **Omezení:**
-  - Za oknem nefunguje režim „vše“ snifferu (`bus trace`, `bus cycles all`) ani bus master (`bus peek`, …).
-  - Stavový registr čte za okna jen jádro 1, monitor /RES je proto slepý. Proto se po resetu kontroluje U6
-    při čtení.
-  - Zápisy po resetu, než první čtení z C000h+ zjistí ztrátu mapy, se uloží i do okna (do RAM-1V jdou taky).
+  vrátí stejně `devio1`. WAIT pustí až úplně nakonec, když běží DMA i automat (`release_cycle`, z RAM).
+- **`mem1.pio`** (32 instrukcí, dělič hodin 2 = 8 ns na takt, každá brána otevřená 40 ns):
+  - **Paměťový cyklus** (/MR nebo /MW): A8–A15 (U2), mimo C000h–FFFFh nic dalšího. V okně A0–A7 (U1) a slovo
+    `báze | A15–A0` (autopush 16 bitů). Řetěz DMA jako v I/O režimu (A: RX → kruh, B: kruh → adresa čtení C,
+    C: bajt z té adresy → TX FIFO) přinese bajt okna. Okno leží na `báze + C000h`, kde báze je násobek 64 KB:
+    `memwin.c` si těch 16 KB půjčí z cache RAM disku na takové adrese (`ramdisk_borrow`).
+  - **Čtení:** ten bajt přes U3 na sběrnici, dokud /MR nevystoupí. Bez WAIT a bez jádra 1.
+  - **Zápis:** D0–D7 (U3) jako druhé slovo `báze | 00h | D` (stránka 0 nikdy není adresa okna). Jádro 1 bajt zapíše
+    do okna, slova bere z kruhu v pořadí. Zápis nečeká: /MW padá v T2, kdy Z80 vzorkuje WAIT, a trvá 250 ns. Data
+    platí od T1 a snímek je asi 180 ns po /MW.
+  - **I/O cyklus:** WAIT, automat stojí na `io_wait`. Jádro 1 ho obslouží samo (`win_io_take`, `win_io_answer`):
+    port z U1 a data OUT z U3 přes `exec`, bajt pro IN našeho portu přes SIO a U3, WAIT off, počká, až strobe
+    vystoupí, a slovem do TX pustí automat dál. Emulované porty tedy fungují i v okně, každý IN a OUT ale čeká na
+    jádro 1 (asi 1 µs).
+- **Pojistka proti přetahování s RAM-1V:** jádro 1 čte MAP1, MAP2 a /RES v U6 při každém I/O a navíc nejméně jednou
+  za 1 ms (`win_check`). Kontrola začíná hned po sestupné hraně /M1: automat stojí, WAIT je zapnutý a Z80 tak počká
+  v M1, ve kterém se nic nezapisuje. Když okno namapované není (reset SAPI vynuluje registr 63h), vrátí se `devio1`.
+  Po resetu tedy DPI může budit nejvýš asi 1 ms. Při zkouškách to bylo bez potíží, CP/M naběhlo normálně.
+- **Za oknem nefunguje** režim „vše“ snifferu (`bus trace`, `bus cycles all`) ani bus master (`bus peek`, …).
+  Stavový registr čte za okna jen jádro 1.
+
+## Časování (změřeno 2026-10-18, 4 MHz)
+
+| | od /MR na sběrnici |
+|---|---|
+| Z80 bere data u M1 (náběžná T3) | 328 ns |
+| Z80 bere data u čtení (sestupná T3) | 456 ns |
+| RAM-1V: data platná | 48–56 ns |
+| DPI: ~OE_D (U3 začne budit) | 228–280 ns (medián 244–252) |
+| DPI: data platná | nejpozději 288 ns |
+
+Čtení mají rezervu asi 170 ns. **U operačních kódů zbývá jen asi 40 ns** proti katalogové přípravné době Z80A
+35 ns a bufferu na JPR-1V. Funguje to (WINX 10 000 × bez chyby), ale pro emulaci celé RAM-1V je potřeba ještě
+zrychlit: řetěz DMA o jeden krok kratší (RX přímo do adresy C, kruh až potom), adresu číst už před /MR (Z80 ji
+dává asi 100 ns předem).
+
+## Ladění: pasti
+
+- `mov isr, x` se do čítače posunu nepočítá (autopush musí být na počet bitů z `in`).
+- Odpovídat jen na cyklus, na který automat právě čeká. Jinak se odpovědi posunou o cyklus.
+- WAIT pouštět až po spuštění DMA a automatu, z RAM a bez kódu z flash mezi tím (jinak první čtení po
+  `OUT 63h` dostala plovoucí sběrnici).
+- Kontrolu U6 dělat jen na začátku M1. Kdykoli jindy občas propadl zápis, který právě začal.
 
 ## RAM
 
-Okno má 16 KB statické RAM. Na DPI-1 je proto cache RAM disku 40 bloků (160 KB) místo 44 (`common/ramdisk.c`).
+Okno nemá vlastní RAM: 16 KB si při startu půjčí z cache RAM disku (4 bloky ze 44 už nikdy nedostane cache).
+Statická RAM je stejná jako bez okna.
