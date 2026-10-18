@@ -51,7 +51,7 @@ sapimem say                                řádek pod zprávou zpět
 
 - VRAM AND-1V je v tomto SAPI na F800h (MAP1 = L), 64 × 20 znaků, řádek = 64 B, znaky KOI-8čs2, bez atributů.
 - `bus say` napíše na řádek 0 pruh: 3× plný blok (BFh, semigrafika 2×3), mezera, text (UTF-8 → KOI-8čs2, nejvýš
-  asi 57 znaků), mezera, zbytek plné bloky. Původní obsah řádku si DPI pamatuje a `bus say` bez textu ho vrátí,
+  58 znaků, delší se ořízne), mezera, zbytek plné bloky. Původní obsah řádku si DPI pamatuje a `bus say` bez textu ho vrátí,
   pokud se řádek mezitím nezměnil (když obrazovka odrolovala, nechá ho být).
 - AND-1V obsluhuje CPU jen ve svém okně (jednou za 397 ns) a čeká přes RDY. Bus master DPI-1 RDY nevidí, proto
   cykly od F800h mají strobe 1,5 µs místo 600 ns (`bm_mem_slow`).

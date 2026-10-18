@@ -38,7 +38,7 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
   - z PC `tools/sapimem.py` (`load` .HEX/.COM/.BIN, `run`, `go`, `dump`, `say`; USB i `--web`), `bus load`,
     `bus go`, `bus say`, `firmware/sapimem.c`, popis `docs/funkce/sapimem.md`.
   - **Zprávy pro Martina na AND-1V (dohoda 2026-10-18):** když beru SAPI pro sebe (testy, resety, NMI), napsat
-    to na obrazovku: `python tools/sapimem.py say "Claude: …"` (česky, do ~57 znaků); po skončení nebo když potřebuji
+    to na obrazovku: `python tools/sapimem.py say "Claude: …"` (česky, nejvýš 58 znaků); po skončení nebo když potřebuji
     Martina (přepojit, zapnout, podívat se), napsat to tam taky. `say` bez textu vrátí řádek.
   - Příkazy jen pro DPI-1: `bus cycles [all]`, `bus trace <addr|any|out <port>> [n]`, `bus led on|off`, `pins`
     ukazuje U6 a U9.

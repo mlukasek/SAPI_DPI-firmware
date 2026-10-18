@@ -265,8 +265,8 @@ const char *sapimem_say(const char *text) {
     }
     if (!say_have) memcpy(say_saved, now, SAY_LEN);
     // a bar of full blocks with the text inside: "### text #####..."
-    uint8_t koi[SAY_LEN];
-    utf8_to_koi8(text, koi, sizeof(koi) - 8);
+    uint8_t koi[2 * SAY_LEN];                       // the bar takes 58 characters, the rest is cut off
+    utf8_to_koi8(text, koi, sizeof(koi));
     memset(say_shown, BLOCK, SAY_LEN);
     int i = 3;
     say_shown[i++] = ' ';
