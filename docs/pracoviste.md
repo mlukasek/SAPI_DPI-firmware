@@ -10,7 +10,10 @@ Stav 2026-10-14. Karty v rámu se mění, před měřením ověřit.
   Debug Probe připojený. Firmware `-DDPI_BOARD=DPI1` (`docs/dpi1.md`), emuluje porty (IDE-1 58h = B:, C:,
   Repository B0h, RPD-1, RMD-1, DSP-1). SD karta **„DPI1PAT16GB“** (kopie obsahu karty DPI-1L), na ní
   `[card.dsm] enable=0` (kolize s DSM-1V) a `[web] name=dpi1` (`http://dpi1.local/`, IP 192.168.1.173).
-  Konzole CP/M na COM17 (DSM-1V), když byl COM17 při resetu otevřený.
+  Od 2026-10-18 také **DPP-1 zapnutá (28h, PMD32-SD na 2Ch) a `[card.ide] pmd=0`**: BIOS ze ZRMD-1 (ECMON volba 3)
+  je varianta DPP a PMD32 hledá na 2Ch (D: = `1614.2MB`, E: = `1618_1.8SD`). Záloha předchozího `DPI.INI` ve
+  scratchpadu session. Konzole CP/M na COM17 (DSM-1V), když byl COM17 při resetu otevřený
+  (`load.py --reset serial --com COM17 --port COM8 --boot 3`).
 - **SAPI-1 „V“:** JPR-1V, AND-1V, DSM-1V, ZRD-1V (rev 1.1, bez zámku zápisu), RAM-1V, DKS-1 a **DPI-1L**.
   **Od 2026-10-15 večer jsou DSM-1V i ZRD-1V venku:** na 10h je emulovaná DSM-1 (DPI), terminál COM18 (druhý USB
   port DPI); na 60h emulovaná ZRD-1V (obraz `/RAMDISK/RD68.BIN` s Bad Apple, nebo `/RAMDISK/RD60.BIN` = kopie

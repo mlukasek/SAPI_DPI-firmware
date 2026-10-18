@@ -15,6 +15,9 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
 - **Od 2026-10-14 večer Claude sám překládá, nahrává (picotool), spouští testy, ovládá PicoROM a Saleae**, Martin dělá
   jen fyzické zásahy (propojky, karty, vypínání, klávesnice SAPI). V odpovědi upozornit na zajímavá místa v kódu.
 - Před hardwarovými akcemi (upload do PicoROM, reset SAPI, buzení sběrnice) říct, co se stane.
+- **SAPI je Claudovi plně k dispozici** (Martin 2026-10-18): resetovat, bootovat, spouštět programy smí kdykoli,
+  dokud Martin neřekne „nesahej“. Fyzicky (vypnout, zapnout, přepojit, zapojit sondy) udělá Martin na požádání.
+  Saleae kanály 11–15 jsou teď volné (`docs/pracoviste.md`), zapojí je podle potřeby.
 - **Všechna měření zapisovat** do `docs/mereni.md`, časy souhrnně do `docs/casovani.md`, poučení do `docs/funkce/` nebo `docs/karty/`.
 - Ptát se na nejasnosti, doporučení dávat jako první možnost. Chyby přiznat a opravit i v dokumentaci.
 

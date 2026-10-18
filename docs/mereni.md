@@ -1144,4 +1144,16 @@ Analogově 1,5625 MS/s (640 ns), okna po 2 s, export binárně (skripty ve scrat
   ECMON a pak 31× přepnutí do režimu „vše“ a zpět: ECMON pořád v menu, resetů 0. **Martin:** menu „0-3“ celé
   (kurzor v něm nebliká, asi je to tak normálně), po stisku 3 CP/M naběhl správně.
 - RAM: cache RAM disku 48 → 44 bloků (Martin povolil), volná halda DPI-1 3,8 KB → 20 KB z 28,7 KB.
+
+## 2026-10-18 dopoledne: PMD32-SD na DPI-1 (D:, E:)
+
+- Martin: D: a E: hlásí BDOS Error. Při startu CP/M (ECMON volba 3, BIOS „BI-3K V050815JB“ ze ZRMD-1) bylo
+  „Inic PMD32-SD……… PMD32-SD nenalezen“. Při `DIR D:` BIOS na porty nesahá (zkouší jen při startu).
+- `bus stats` během startu (přes web, COM8 držel `load.py`): BIOS zkouší PMD32 na **2Ch–2Fh** (DPP-1, 8255 č. 2),
+  ne na 5Ch (IDE-1). Tenhle BIOS je varianta DPP; `DPI.INI` na SD DPI-1 měl DPP-1 vypnutou a PMD32 na IDE-1
+  (`pmd=1`, „ECMON IDE-1 variant“). Žádná chyba DPI-1: s DPI-1L předtím šel start přes volbu 1 a jiné nastavení.
+- `DPI.INI` DPI-1: `[card.dpp] enable=1` (PMD32 na kanálu 2, 2Ch), `[card.ide] pmd=0`. Po `dpi restart` a resetu:
+  **„PMD32-SD OK“, „INIT HDD DPI-1 IDE disk“**, `DIR D:` (BASIC…) a `DIR E:` (zdrojáky .MAC) vypíšou obsah.
+- Data: `PUT D:BASCOM.COM` dvakrát (jednou z `B:DPI`) shodné (32 384 B), `B:DPI.COM` = předchozí kopie, `A:DPI.COM`
+  = `cpm/dpi.com`. PMD32 705 sektorů, ztráty/přerušení/watchdog 0, reset SAPI se počítá jednou.
 - Otevřené: v režimu „vše“ dál asi 220 rozbitých cyklů za 100 ms (0,2 %), příčina neznámá.
