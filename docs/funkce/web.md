@@ -11,7 +11,7 @@ Oba používají tutéž tabulku příkazů (`firmware/commands.c`), takže web,
 ## Jak web vypadá
 
 Jedna stránka bez knihoven a bez písem z internetu (`firmware/web/index.html`, asi 64 KB, gzip 19 KB), světlý
-i tmavý vzhled podle systému (přepínač vpravo nahoře). Logo je karta DPI-1L (`SAPI_DPI-1L/docs/DPI-1L_ikona.svg`). Nahoře stav SAPI, Wi-Fi, SD a čas, přepínač `expert`
+i tmavý vzhled podle systému (přepínač vpravo nahoře). Logo (i favikona) je karta: DPI-1L (`SAPI_DPI-1L/docs/DPI-1L_ikona.svg`), na DPI-1 ji stránka po prvním `/api/v1/status` vymění za DPI-1 (`SAPI_DPI-1/docs/DPI-1_ikona.svg`: Pico v rohu, 11 obvodů). V rámu má DPI-1 svůj čelní panel: SD, RST (reset Pico), BTN, LED D3, 3V3 (D4). Nahoře stav SAPI, Wi-Fi, SD a čas, přepínač `expert`
 (přidá registry a čítače jako v konzoli). Vlevo stránky:
 
 | Stránka | Co na ní je |
