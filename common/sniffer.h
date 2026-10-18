@@ -70,6 +70,7 @@ typedef struct {
                                             // cycle that ended before its data were read
     uint32_t cut;                           // cycles cut off by sniffer_pb_take()
     uint32_t watchdog;                      // cycles released by the watchdog (core 1 did not answer)
+    uint32_t resets;                        // /RES low seen by core 1 (resets of SAPI)
 } sniffer_counts_t;
 sniffer_counts_t sniffer_counts(void);
 const volatile uint32_t *sniffer_cut_pcs(void);     // [32]: cut-offs by the program counter of the state machine
@@ -85,4 +86,7 @@ const volatile uint32_t *sniffer_cut_pcs(void);     // [32]: cut-offs by the pro
 void sniffer_trace_arm(uint32_t addr, int n);
 int sniffer_trace_pre(void);
 void sniffer_start(void);           // the state machine runs from now on (devio_start, together with core 1)
+int dpi1_status_sample(void);       // U6 from the pins while devio1 waits for a cycle; -1: not now
+bool dpi1_bus_started(void);        // sniffer_start() done: devio1 runs
+bool dpi1_res_seen(void);           // core 1 saw /RES low since the last call
 int sniffer_trace_get(const uint32_t **words);  // cycle words captured so far; < 0 while armed and not started

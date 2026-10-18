@@ -78,6 +78,12 @@ static inline void sniff1_program_init(PIO pio, uint sm, uint offset) {
     sm_config_set_out_shift(&c, true, false, 32);    // OSR shifts right: 'out null, n' drops the low n bits
     sm_config_set_fifo_join(&c, PIO_FIFO_JOIN_RX);   // RX FIFO 8 words (4 cycles)
     sm_config_set_clkdiv(&c, 1.0f);
-    pio_sm_init(pio, sm, offset, &c);
+    // not pio_sm_init(): its closing 'jmp' has the side-set field 000 = all three gates open (see devio1.pio)
+    pio_sm_set_enabled(pio, sm, false);
+    pio_sm_set_config(pio, sm, &c);
+    pio_sm_clear_fifos(pio, sm);
+    pio_sm_restart(pio, sm);
+    pio_sm_clkdiv_restart(pio, sm);
+    pio_sm_exec(pio, sm, pio_encode_jmp(offset) | pio_encode_sideset(3, 7u));
 }
 %}

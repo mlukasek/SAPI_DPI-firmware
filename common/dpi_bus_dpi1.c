@@ -76,6 +76,17 @@ static uint8_t __not_in_flash_func(status_after)(uint8_t pre) {
 uint8_t __not_in_flash_func(dpi1_status)(void) {
     static uint8_t last = 0xFFu;
     if (!idle) return 0xFFu;
+    if (dpi1_bus_started()) {
+        // devio1 keeps U6 open while it waits for a cycle: read it from the pins, the Z80 does not stop. A cycle
+        // lasts ~1 us; if the bus stays busy for 10 us (the Z80 waits for core 1), the last value.
+        for (int i = 0; i < 100; i++) {
+            int st = dpi1_status_sample();
+            if (st >= 0) return last = (uint8_t)st;
+            busy_wait_at_least_cycles(25);
+        }
+        return last;
+    }
+    // before the port framework runs: the SIO opens U6 itself
     uint32_t s = save_and_disable_interrupts();
     if (!sniffer_pb_take()) {           // the Z80 waits for core 1 (repository): the last value read
         restore_interrupts(s);
@@ -141,6 +152,7 @@ static bool monitor_callback(repeating_timer_t *t) {
     // without power the sniffer hangs in a cycle (the strobes stay low): no status read then, it would cut it off
     // every ms
     bool res = !strobes_all_low && (dpi1_status() & DPI1_S_RES) != 0;
+    if (dpi1_res_seen()) res = false;   // core 1 saw the short /RES pulse (reset through /RTL) since the last ms
     bool now_ok = res;
     if (now_ok && !ok) ok_since_us = time_us_32();
     ok = now_ok;

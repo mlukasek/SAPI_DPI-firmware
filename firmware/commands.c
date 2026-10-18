@@ -1069,6 +1069,7 @@ static void c_bus_cycles(int argc, char **argv, char *raw) {
            (unsigned long)(b.lost - a.lost), (unsigned long)(b.broken - a.broken), (unsigned long)(b.cut - a.cut),
            (unsigned long)(b.watchdog - a.watchdog), (unsigned long)b.lost, (unsigned long)b.broken,
            (unsigned long)b.cut, (unsigned long)b.watchdog);
+    printf("resets of SAPI seen (/RES low): %lu since the start\n", (unsigned long)b.resets);
     if (sh_detail() && b.cut) {
         const volatile uint32_t *pc = sniffer_cut_pcs();
         printf("cut off at the program counter:");

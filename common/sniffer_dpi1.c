@@ -10,7 +10,8 @@
 // DMA A copies every word of the RX FIFO into a ring in RAM; core 1 reads the cycles from there, in order. In the I/O
 // mode A chains to B (the word from the ring into the read address of C) and C copies the table byte into the TX
 // FIFO; in the 'all' mode A runs alone, endless.
-// The ARM borrows PB between two cycles with sniffer_pb_take() (status register U6, latch U9).
+// While devio1 waits for a cycle, the status register U6 is open: dpi1_status_sample() reads it from the pins (the
+// monitor; core 1 watches /RES there). The ARM borrows PB only to write a latch (sniffer_pb_take: WAIT held).
 
 #include "pico/stdlib.h"
 #include "hardware/pio.h"
@@ -27,6 +28,10 @@
 #define PB_MASK     (0xFFu << DPI_PIN_PB0)
 #define GATES       (0xFu << DPI_PIN_OE_AL)    // GP8-11: ~OE_AL, ~OE_AH, ~OE_D, DIR_D
 #define WAIT_MASK   (1u << DPI_PIN_WAIT)
+#define SET_MASK    (0x1Fu << DPI_PIN_WAIT)    // GP18-22: WAIT, CLK_AL, CLK_AH, CLK_CTL, ~OE_ST (devio1 'set')
+#define SET_U6_OPEN  0u                        // devio1 'set' values (devio1.pio)
+#define SET_WAIT     17u
+#define SET_FREE     16u
 #define TAKE_TRIES  200u                       // x ~100 ns: a cycle normally ends within 1 us
 #define IO_CLOSED   pio_encode_sideset(4, 0xFu)    // side-set of an instruction we write: every gate closed
 #define ALL_CLOSED  pio_encode_sideset(3, 7u)
@@ -49,7 +54,8 @@ static bool started;                    // sniffer_start() done: the state machi
 static volatile bool all;               // sniff1 loaded (else devio1)
 static volatile uint32_t all_since;
 static dpi_lock_t answer_lock;          // core 1 answers, or the watchdog on core 0: only one of them
-static volatile uint32_t n_m1, n_mem_r, n_mem_w, n_io_r, n_io_w, n_lost, n_broken, n_cut, n_watchdog;
+static volatile uint32_t n_m1, n_mem_r, n_mem_w, n_io_r, n_io_w, n_lost, n_broken, n_cut, n_watchdog, n_res;
+static volatile bool res_low;           // core 1 saw /RES low (a reset of SAPI) since dpi1_res_seen() asked
 static volatile uint32_t n_cut_pc[32];  // where the state machine stood when a cycle was cut off (diagnostics)
 
 const volatile uint32_t *sniffer_cut_pcs(void) {
@@ -67,12 +73,17 @@ static volatile int trace_pre;          // how many cycles of the trace came bef
 
 // ---- loading the programs ----
 
+// A and B trigger each other: aborted one after the other, the second could start the first again, and the SDK's
+// dma_channel_abort() then waited for ever (2026-10-18: core 0 hung there when 'bus trace' switched modes). So: EN
+// off first (no trigger starts them any more), then all three aborted at once, with a time limit.
 static void dma_stop(void) {
-    for (int k = 0; k < 2; k++) {       // twice: a chained channel may have just been triggered by the other
-        dma_channel_abort(ch_a);
-        dma_channel_abort(ch_b);
-        dma_channel_abort(ch_c);
-    }
+    const uint32_t mask = (1u << ch_a) | (1u << ch_b) | (1u << ch_c);
+    hw_clear_bits(&dma_hw->ch[ch_a].al1_ctrl, DMA_CH0_CTRL_TRIG_EN_BITS);
+    hw_clear_bits(&dma_hw->ch[ch_b].al1_ctrl, DMA_CH0_CTRL_TRIG_EN_BITS);
+    hw_clear_bits(&dma_hw->ch[ch_c].al1_ctrl, DMA_CH0_CTRL_TRIG_EN_BITS);
+    dma_hw->abort = mask;
+    uint32_t t0 = time_us_32();
+    while ((dma_hw->abort & mask) && time_us_32() - t0 < 1000u) tight_loop_contents();
 }
 
 static void dma_start(bool lookup) {
@@ -163,9 +174,44 @@ void sniffer_init(void) {
 
 void sniffer_start(void) {
     // only together with core 1: every I/O cycle waits for its answer (2026-10-18: started in devio_init, the
-    // state machine held the Z80 in every I/O cycle while the DPI was still starting)
+    // state machine held the Z80 in every I/O cycle while the DPI was still starting).
+    // The latch clocks and ~OE_ST go to the PIO now (devio1 'set'), at the levels the SIO holds them: 0, 0, 0, 1.
+    const uint32_t more = SET_MASK & ~WAIT_MASK;
+    pio_sm_set_pins_with_mask(pio, sm, 1u << DPI_PIN_OE_ST, more);
+    pio_sm_set_pindirs_with_mask(pio, sm, more, more);
+    gpio_set_slew_rate(DPI_PIN_OE_ST, GPIO_SLEW_RATE_FAST);
+    for (uint pin = DPI_PIN_CLK_AL; pin <= DPI_PIN_OE_ST; pin++) pio_gpio_init(pio, pin);
     started = true;
     pio_sm_set_enabled(pio, sm, true);
+}
+
+// The status register while devio1 waits for a cycle (U6 open): PC in the idle loop before and after two reads of
+// the pins 50 ns apart that agree (a cycle takes far longer than that, so the state machine stayed there). -1 when
+// not now (a cycle, the 'all' mode, not started).
+int __not_in_flash_func(dpi1_status_sample)(void) {
+    if (!started || all) return -1;
+    uint lo = offset + devio1_offset_idle, hi = offset + devio1_offset_cycle - 1u;
+    uint pc = pio_sm_get_pc(pio, sm);
+    if (pc < lo || pc > hi) return -1;
+    uint32_t a = sio_hw->gpio_in;
+    busy_wait_at_least_cycles(12);      // U6 may have opened just now: it has settled after this
+    uint32_t b = sio_hw->gpio_in;
+    pc = pio_sm_get_pc(pio, sm);
+    if (pc < lo || pc > hi || ((a ^ b) & 0xFFu)) return -1;
+    // ~OE_ST low in both reads: the ARM may have stopped the state machine in its idle loop to write a latch, with
+    // U6 closed and its own byte on PB (2026-10-18: one /RTL counted as three resets)
+    if ((a | b) & (1u << DPI_PIN_OE_ST)) return -1;
+    return (int)(b & 0xFFu);
+}
+
+bool dpi1_bus_started(void) {
+    return started;
+}
+
+bool dpi1_res_seen(void) {
+    bool r = res_low;
+    res_low = false;
+    return r;
 }
 
 // ---- PB for the ARM ----
@@ -196,9 +242,8 @@ bool __not_in_flash_func(sniffer_pb_take)(void) {
         pio_sm_set_enabled(pio, sm, false);
         if (between_cycles()) {
             if (!all) {
-                pio_sm_set_pins_with_mask(pio, sm, WAIT_MASK, WAIT_MASK);          // WAIT on
+                pio_sm_exec(pio, sm, pio_encode_set(pio_pins, SET_WAIT) | IO_CLOSED);  // WAIT on, U6 closed
                 held = true;
-                pio_sm_exec(pio, sm, pio_encode_nop() | IO_CLOSED);    // U1 (open while devio1 waits) closed
             }
             break;
         }
@@ -226,7 +271,10 @@ bool __not_in_flash_func(sniffer_pb_take)(void) {
         pio_sm_clear_fifos(pio, sm);    // no late answer of core 1 for the next cycle
         n_cut++;
     }
-    gpio_set_function_masked(PB_MASK, GPIO_FUNC_SIO);       // PB for the SIO: inputs, output values 0
+    // PB for the SIO (inputs, output values 0), and ~OE_ST and CLK_CTL (closed, low) for the latch U9
+    gpio_put(DPI_PIN_OE_ST, 1);
+    gpio_put(DPI_PIN_CLK_CTL, 0);
+    gpio_set_function_masked(PB_MASK | (1u << DPI_PIN_OE_ST) | (1u << DPI_PIN_CLK_CTL), GPIO_FUNC_SIO);
     return true;
 }
 
@@ -244,13 +292,16 @@ static bool take_wait(uint32_t *irq, uint32_t timeout_us) {
 
 void __not_in_flash_func(sniffer_pb_give)(void) {
     if (!pio) return;
-    gpio_set_function_masked(PB_MASK, (gpio_function_t)(GPIO_FUNC_PIO0 + pio_get_index(pio)));
+    gpio_function_t f = (gpio_function_t)(GPIO_FUNC_PIO0 + pio_get_index(pio));
+    gpio_set_function_masked(PB_MASK, f);
+    if (started) gpio_set_function_masked((1u << DPI_PIN_OE_ST) | (1u << DPI_PIN_CLK_CTL), f);
     if (held) {
         held = false;
-        // (set through the pins of the state machine, whichever program runs: sniffer_mode_all swaps them)
         const uint32_t io = (1u << DPI_PIN_IOR) | (1u << DPI_PIN_IOW);
-        if (all || (gpio_get_all() & io) == io) {
-            pio_sm_set_pins_with_mask(pio, sm, 0, WAIT_MASK);      // nothing waits (or sniff1 now): WAIT off
+        if (all) {
+            pio_sm_set_pins_with_mask(pio, sm, 0, WAIT_MASK);      // sniff1 now (U6 stays closed): WAIT off
+        } else if ((gpio_get_all() & io) == io) {
+            pio_sm_exec(pio, sm, pio_encode_set(pio_pins, SET_U6_OPEN) | IO_CLOSED);  // WAIT off, U6 open again
         }   // else an I/O cycle came meanwhile and waits: the state machine (in its idle loop) takes it
     }
     if (started) pio_sm_set_enabled(pio, sm, true);
@@ -366,7 +417,18 @@ int __not_in_flash_func(dpi1_bus_poll)(uint32_t *word) {
         have_addr = false;
     }
     uint wr = ((uint32_t)dma_hw->ch[ch_a].write_addr - (uint32_t)ring) / 4u % RING_N;
-    if (rd == wr) return DPI1_EV_NONE;
+    if (rd == wr) {
+        // nothing to do: watch /RES (the pulse after /RTL lasts a few us; the Z80 does nothing meanwhile)
+        static uint k;
+        if ((++k & 3u) == 0u && !all) {
+            int st = dpi1_status_sample();
+            if (st >= 0 && !(st & DPI1_S_RES)) {
+                if (!res_low) n_res++;
+                res_low = true;
+            }
+        }
+        return DPI1_EV_NONE;
+    }
     uint32_t v = ring[rd];
     rd = (rd + 1u) % RING_N;
     if (all) return poll_all(v, word);
@@ -467,7 +529,7 @@ uint32_t sniffer_overflows(void) {
 }
 
 sniffer_counts_t sniffer_counts(void) {
-    sniffer_counts_t c = {n_m1, n_mem_r, n_mem_w, n_io_r, n_io_w, n_lost, n_broken, n_cut, n_watchdog};
+    sniffer_counts_t c = {n_m1, n_mem_r, n_mem_w, n_io_r, n_io_w, n_lost, n_broken, n_cut, n_watchdog, n_res};
     return c;
 }
 
