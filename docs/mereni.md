@@ -1271,3 +1271,20 @@ Analogově 1,5625 MS/s (640 ns), okna po 2 s, export binárně (skripty ve scrat
   čtení z C000h+ po resetu, U6 23h = MAP1 0), zpět `devio1`. CP/M normálně naběhlo ze ZRMD-1, `A>`. Mezitím uloženo
   1 936 zápisů z bootu do okna (šly i do RAM-1V), neškodí.
 - Cache RAM disku na DPI-1 40 bloků (okno 16 KB), halda 11,3 KB volných.
+
+## 2026-10-18 odpoledne: mapa paměti sestavy podle MAP1/MAP2 (`bus map`, jen čtení)
+
+Každý blok 2 KB (vzorek 16 B uprostřed, dvakrát) pro všechny čtyři hodnoty 63h, porovnáno se stavem 00. Plovoucí
+sběrnice = dvě čtení se liší. CGA-1V poznaná podle pruhů 1Bh / E4h, které jsem do ní předtím nakreslil.
+
+| 63h b7–b6 | MAP1, MAP2 | 0000h–BFFFh | C000h–F7FFh | F800h–FFFFh |
+|---|---|---|---|---|
+| 00 | L, L | RAM-1V | RAM-1V | AND-1V |
+| 40 | H, L | RAM-1V | nic (díra RAM-1V) | nic (AND-1V jen při MAP1 = L) |
+| 80 | L, H | RAM-1V | RAM-1V | AND-1V (MAP2 se nikde nepoužívá) |
+| C0 | H, H | RAM-1V | CGA-1V | CGA-1V |
+
+- RAM-1V tedy na F800h–FFFFh nikdy není: při MAP1 = L má díru 2 KB (AND-1V), při MAP1 = H díru 16 KB C000h–FFFFh.
+  Díra 16 KB jen podle MAP1, MAP2 RAM-1V ignoruje (jak říká SAPIemu `RAM-1V.md`, rev 1.2). CGA-1V jen při MAP1 =
+  MAP2 = H, AND-1V jen při MAP1 = L.
+- Okno DPI (`funkce/okno.md`) je proto na 40h: jediný stav, kdy na C000h–FFFFh nikdo neodpovídá.

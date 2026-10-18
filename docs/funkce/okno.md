@@ -7,6 +7,17 @@ na C000h při MAP1 = MAP2 = H), takže se DPI s nikým nepřetahuje. Ověřeno 2
 Kód: `common/mem1.pio`, `common/sniffer_dpi1.c` (přepínání, kontrola U6), `common/memwin.c` (16 KB), `devio.c`
 (jádro 1). Konzole: `bus win`.
 
+## Mapa paměti sestavy (změřeno 2026-10-18, `mereni.md`)
+
+| 63h b7–b6 | MAP1, MAP2 | 0000h–BFFFh | C000h–F7FFh | F800h–FFFFh |
+|---|---|---|---|---|
+| 00 | L, L | RAM-1V | RAM-1V | AND-1V |
+| 40 | H, L | RAM-1V | nic (díra RAM-1V) | nic (AND-1V jen při MAP1 = L) |
+| 80 | L, H | RAM-1V | RAM-1V | AND-1V (MAP2 se nikde nepoužívá) |
+| C0 | H, H | RAM-1V | CGA-1V | CGA-1V |
+
+Okno DPI je stav 40: na C000h–FFFFh tam nikdo jiný neodpovídá.
+
 ## Použití
 
 ```text
