@@ -29,7 +29,14 @@ void cards_poll(void);                  // main loop
 void cards_reset(void);                 // SAPI reset (/RES)
 void cards_print(void);                 // console 'cards'
 void cards_pmd_command(char *args);     // console 'pmd [list | mount <A-D> <image> [wp] | eject <A-D>]'
-void cards_bench_print(void);           // console 'bench': the physical cards of DPI.INI [bench]
+void cards_bench_print(void);           // console 'bench': the physical cards of DPI.INI [bench], then 'bench check'
+// DPI.INI [bench] as it is now: one entry per name and key (0 ports, 1 write, 2 other); n entries
+typedef struct {
+    char name[20];
+    char ports[60];         // "00-02h, 10h", or "" for 'other'
+    int key;                // 0 ports, 1 write, 2 other
+} bench_card_t;
+int cards_bench_read(bench_card_t *c, int max);
 const char *cards_bench_add(const char *name, const char *ports, bool writes);  // NULL = done (DPI.INI)
 bool cards_bench_remove(const char *name);  // false = not there
 

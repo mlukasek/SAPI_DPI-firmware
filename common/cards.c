@@ -28,6 +28,7 @@
 #include "rdhex.h"
 #include "devio.h"
 #include "cards.h"
+#include "benchcheck.h"
 #include "repo_fs.h"
 
 #define PMD_SECTION "pmd32"
@@ -186,12 +187,6 @@ void cards_bench(void) {
 
 // ---- console: bench, bench add, bench remove ----
 
-typedef struct {
-    char name[20];
-    char ports[60];         // "00-02h, 10h", or "" for 'other'
-    int key;                // 0 ports, 1 write, 2 other
-} bench_card_t;
-
 // the cards of DPI.INI as they are now (maybe edited since the start), one entry per name and key
 static int bench_read(bench_card_t *c, int max) {
     int n = 0;
@@ -242,7 +237,12 @@ void cards_bench_print(void) {
         if (strcmp(v, bench_start[k])) changed = true;
     }
     if (changed) sh_line("changed", "%ssince the start: 'dpi restart' applies it%s", sh_red(), sh_off());
-    sh_hint("'cards' shows the emulated cards, 'ports' the map of the ports");
+    bench_check_print();
+    sh_hint("'cards' shows the emulated cards, 'ports' the map of the ports; 'bench check' checks the cards now");
+}
+
+int cards_bench_read(bench_card_t *c, int max) {
+    return bench_read(c, max);
 }
 
 // the items of one key without the card 'name'
@@ -277,6 +277,7 @@ bool cards_bench_remove(const char *name) {
             }
         }
     }
+    if (found) bench_check_request();
     return found;
 }
 
@@ -307,6 +308,7 @@ const char *cards_bench_add(const char *name, const char *ports, bool writes) {
     else snprintf(nv, sizeof(nv), "%s%s%s", v, v[0] ? "," : "", name);
     if (strlen(nv) > 250) return "[bench] would be too long";
     if (ini_set(CONFIG_PATH, "bench", bench_keys[k], nv) != FR_OK) return "DPI.INI could not be written";
+    bench_check_request();
     return NULL;
 }
 

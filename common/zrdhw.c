@@ -531,11 +531,12 @@ static void put(const char *a1, const char *a2, const char *a3) {
     else printf("OK %06lX\n", (unsigned long)addr);
 }
 
+// bus in <port> [charge], bus out <port> <value>; a charge: D0-D7 charged to it just before the read (bm_in_charged)
 static void cycle(bool out, const char *a1, const char *a2) {
-    bool ok1 = false, ok2 = !out;
-    uint32_t port = a1 ? hexnum(a1, &ok1) : 0, v = out && a2 ? hexnum(a2, &ok2) : 0;
+    bool ok1 = false, ok2 = !out || a2, charged = !out && a2;
+    uint32_t port = a1 ? hexnum(a1, &ok1) : 0, v = a2 ? hexnum(a2, &ok2) : 0;
     if (!ok1 || !ok2 || port > 0xFF || v > 0xFF) {
-        printf("usage: bus in <port>, bus out <port> <value>  (hex)\n");
+        printf("usage: bus in <port> [charge], bus out <port> <value>  (hex)\n");
         return;
     }
     if (bm_port_emulated((uint8_t)port)) {
@@ -546,11 +547,12 @@ static void cycle(bool out, const char *a1, const char *a2) {
     uint8_t r = 0;
     if (!err) {
         if (out) bm_out((uint8_t)port, (uint8_t)v);
-        else r = bm_in((uint8_t)port);
+        else r = charged ? bm_in_charged((uint8_t)port, (uint8_t)v) : bm_in((uint8_t)port);
         err = bm_end();
     }
     if (err) printf("bus master: %s\n", err);
     else if (out) printf("port %02lX: wrote %02lX\n", (unsigned long)port, (unsigned long)v);
+    else if (charged) printf("port %02lX: %02X (the bus charged to %02lX)\n", (unsigned long)port, r, (unsigned long)v);
     else printf("port %02lX: %02X\n", (unsigned long)port, r);
 }
 

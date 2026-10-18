@@ -82,6 +82,10 @@ Kartu jde vypnout, aniž by se mazala z `DPI.INI` (`enable=0`, na webu tlačítk
 nespustí se a nezabere porty, v rámu na webu je zašedlá a stejně snadno se se všemi parametry zapne zpátky.
 Porty jdou v `DPI.INI` přesunout, když v rámu sedí skutečná karta stejného typu. Fyzické karty se zapíšou do
 `[bench]` a DPI pak žádnou kartu nepustí na port, kde by s nimi kolidovala při čtení (dvě karty na datové sběrnici).
+DPI navíc **ověří, jestli karty z `[bench]` v rámu opravdu jsou** (`bench check`): jako bus master čte jen registry,
+které kartu nezmění, a pozná, jestli odpovídá karta, nebo prázdná sběrnice. Na webu má každá fyzická karta v rámu
+fajfku ✓ (odpovídá), ✗ (neodpovídá) nebo ? (nejde ověřit, třeba paměťová karta na DPI-1L)
+([docs/konfigurace.md](docs/konfigurace.md)).
 
 ### Záloha skutečného RAM disku
 
@@ -138,7 +142,7 @@ konzole: web, telnet i USB tak říkají vždy totéž. Popis, API a poučení z
 | **Disks & tape** | diskety PMD32-SD a RPD-1, kazeta DSM-1: vložit (výběr ze souborů na SD), vysunout, ochrana proti zápisu, zápis změn; **RAM disk** stáhnout a nahrát (Intel HEX nebo BIN, emulovaný i fyzický), záloha, porovnání, výsledek úlohy zeleně nebo červeně a oznámení, když doběhne |
 | **Files** | **správce souborů na SD**: procházení složek, stažení a nahrání (tlačítko i přetažení myší, s průběhem), přejmenování, smazání, nová složka. Soubory, které má emulovaná karta otevřené, jsou označené *in use* |
 | **Ports** | mapa všech 256 portů: emulované karty, fyzické karty, kolize |
-| **Rack** | fyzické karty v rámu (`bench`) |
+| **Rack** | fyzické karty v rámu (`bench`), jestli opravdu odpovídají (`bench check`, tlačítko Check now) |
 | **Network**, **SD card & USB** | Wi-Fi, síťová hra, SD karta, půjčení karty do PC |
 | **Configuration** | hodnoty v použití, **editor `DPI.INI`** (stará verze zůstane jako `DPI.BAK`), celý log |
 | **Console** | příkazová řádka v prohlížeči s barvami a historií |
@@ -317,7 +321,7 @@ přehled. Výzva `DPI>` je běžný režim, po `expert` je `DPI#` a přibudou v�
 | `status` | přehled: SAPI, čas, Wi-Fi, SD karta, karty |
 | `cards`, `ports` | emulované karty a jejich stav (i vypnuté); mapa portů, i fyzické karty z `[bench]` |
 | `card on\|off <karta>` | vypnout nebo zapnout emulovanou kartu, nastavení zůstane (`enable=` v `DPI.INI`) |
-| `bench [add\|remove]` | fyzické karty v rámu: seznam, přidat (`bench add MPH-1V 50-57`, `bench add CGA-1V`), odebrat |
+| `bench [add\|remove\|check]` | fyzické karty v rámu: seznam, přidat (`bench add MPH-1V 50-57`, `bench add CGA-1V`), odebrat, ověřit, že jsou v rámu |
 | `disk [list\|mount\|eject\|flush]` | disky PMD32-SD a diskety RPD-1: `disk mount pmd A CPM.PMD`, `disk eject rpd B` |
 | `tape [load\|new\|eject\|rewind\|wp]` | kazeta DSM-1 |
 | `ramdisk [flush\|save\|load\|verify\|stop]` | RAM disk: emulovaný (cache, zápis změn na SD); záloha, nahrání a porovnání se souborem na SD (`.bin`, `.hex`): fyzická ZRD-1V jako bus master, nebo emulovaný RAM disk na jejím portu |
@@ -344,6 +348,8 @@ Po `expert`:
 | `sd spi\|reinit\|test\|probe\|stress` | SD karta: takt SPI, zotavení, zkoušky |
 | `usb`, `usb reconnect` | navíc čítače druhého COM portu (SOF, uspání, DTR, bajty), nové vyjmenování |
 | `wifi drop <s>`, `net relay …`, `net get <host>` | zkouška ztráty Wi-Fi, jiná relay, HTTP GET přes TCP Repository |
+
+`bus in <port> <nabití>` přečte port se sběrnicí nabitou na zvolenou hodnotu (prázdný port ji vrátí).
 
 Výpisy mají jednotný vzhled: název karty s porty, pod ním popisek a hodnota. Po `expert` přibudou registry
 a čítače. Stará jména (`pmd`, `rpd`, `zrd`, `bm`, `sdcard`, `ngame`, `rtl`, `rdir`, `zrdsave`, `bmin`, `pins` …) fungují dál, jen je

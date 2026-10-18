@@ -1481,3 +1481,15 @@ desky OK, `DPI INFO`: „DPI-1L v0.3.0 (REVD 0.3 'D', board 01)“, web `"fw":"0
 - „sniffer overflows 1“ je hned po startu, ještě před prvním cyklem Z80 (známé: sniffer běží dřív než jádro 1), za
   provozu nepřibývá.
 - 10× reset SAPI (střídavě ECMON 3 a 1) 10/10, 2× nahrání s `dpi keep`: CP/M pokaždé běží dál (B:, D:).
+
+## 2026-10-18 noc: kontrola `[bench]` proti rámu (`bench check`, DPI-1L)
+
+- **Čtení s nabitou sběrnicí** (`bus in <port> <nabití>`, `bm_in_charged`: D0–D7 100 ns buzené bez strobe, pak
+  pustit a číst): prázdné porty 90h, A0h, F0h, FEh, 61h, 63h vrátí přesně nabití 00, FF, 55, AA. Sběrnice podrží
+  hodnotu nejméně 700 ns (setup 100 ns + strobe 600 ns).
+- Karty: DSM-1V 10h/14h F0, **11h/15h 7F** (stav 6402, b5–b0 = 1), 13h FF; ZRMD-1 hodiny **70h–7Fh F_h** (horní
+  4 bity 1, 7Fh = F4: 24 h, běží); vše nezávisle na nabití. **JPR-1V 01h–03h vrátí nabití**: porty procesorové karty
+  bus masteru neodpovídají. **MPH-1V 50h–57h vrátí nabití: v rámu není** (je v `[bench]`; Martin dřív: volný slot).
+- `bench check` (sám 2 s po běhu SAPI): JPR-1V ok (SAPI běží), MPH-1V missing (53h), ZRMD-1 ok (hodiny 22:12:54
+  = PC), DSM-1V ok (oba kanály), RAM-1V, CGA-1V, AND-1V nejde ověřit (DPI-1L nevidí paměť). Na webu fajfky pod
+  kartami v rámu a sloupec na stránce Rack. CP/M dál běží.

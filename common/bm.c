@@ -121,6 +121,14 @@ uint8_t __not_in_flash_func(bm_in)(uint8_t port) {
     return (uint8_t)(pins >> DPI_PIN_D0);
 }
 
+uint8_t __not_in_flash_func(bm_in_charged)(uint8_t port, uint8_t charge) {
+    gpio_put_masked(ADDR_MASK | DATA_MASK, ((uint32_t)port << DPI_PIN_A0) | ((uint32_t)charge << DPI_PIN_D0));
+    gpio_set_dir_out_masked(DATA_MASK);              // no strobe: nobody takes it
+    delay_cycles(setup_c);
+    gpio_set_dir_in_masked(DATA_MASK);               // let go: only the charge of the lines is left
+    return bm_in(port);
+}
+
 const char *__not_in_flash_func(bm_end)(void) {
     // rule 4: release everything we drove (pull-ups keep /IOR, /IOW high), only then /HOLD
     gpio_set_dir_in_masked(ADDR_MASK | DATA_MASK | STROBE_MASK);

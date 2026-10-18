@@ -137,6 +137,34 @@ enable=0                ; 1 = 64 KB RAM Pica jako paměť SAPI (konzole 'bus ram
 Skutečně hotové jsou `[card.dpp]`, `[card.ide]`, `[pmd32]`, `[card.dsm]`, `[card.zrd]`, `[time]`, `[card.rtc]`, `[card.rpd]`, `[card.rtc1]`, `[card.dsp]`, `[card.ram1v]` (DPI-1) a `[bench]`. Každá karta má pevné
 jméno sekce. `[bench]` jde upravit i z konzole (`bench add`, `bench remove`, platí po `dpi restart`).
 
+### Kontrola `[bench]` proti rámu (`bench check`, od 2026-10-18)
+
+DPI ověří, jestli fyzické karty z `[bench]` v rámu opravdu jsou (`common/benchcheck.c`). Jako bus master čte jen
+registry, jejichž čtení kartu nezmění, a každý port dvakrát: s datovou sběrnicí nabitou na 00h a na FFh
+(`bm_in_charged`). Prázdná sběrnice podrží, co na ní bylo (změřeno: prázdný port vrátí přesně nabití, SAPIemu
+`JPR-1V.md`: Z80 tam čte poslední bajt), karta budí svou hodnotu. Bity, které se nezmění, budí karta; jejich
+hodnota se porovná s podpisem karty (SAPIemu `docs/desky`).
+
+| Karta | Co se čte | Podpis |
+|---|---|---|
+| DSM-1V, DSM-1 | stav 6402 (+1, kanál B +5) | b5–b0 vždy 1 (v klidu 7Fh) |
+| MPH-1V | STATUS (+3) | D2 a D1 vždy 0 |
+| ZRMD-1 | hodiny 72421 (rozsah 16 portů, 70h–7Fh) | horní 4 bity vždy 1; vypíše čas, STOP, TEST |
+| RTC-1 | 8255 port C (+2) | všechny bity buzené |
+| DSP-1 | stav obou 8251 (+1, +3) | všechny bity buzené |
+| IDE-1, DPP-1 | port C obou 8255 (+2, +6) | všechny bity buzené |
+| RPD-1 | stav 25h | D1–D0 vždy 0 |
+| JPR-1V | nic: její porty bus masteru neodpovídají (jen jejímu Z80) | karta je v pořádku, když SAPI běží |
+| RAM-1V, AND-1V, CGA-1V | DPI-1L paměť nevidí; na DPI-1 zatím ne | „nejde ověřit“ |
+| ZRD-1V, RMD-1 | nic: čtení jejich portů mění adresu | „nejde ověřit“ |
+
+Nikdy se nečtou data UARTu (smaže přijatý znak), 60h RAM disku (posune adresu), 42h RMD-1, čítače 8253 (přehodí
+pořadí bajtů) ani port A 8255 v módu 1 a 2. Kontrola běží sama 2 s poté, co SAPI běží (po startu DPI a po každém
+zapnutí SAPI), po `bench add` a `bench remove`, a na příkaz `bench check`. Výsledek je ve výpisu `bench` (blok
+`bench check`) a na webu: fajfky pod fyzickými kartami v rámu na přehledu (✓ odpovídá, ✗ neodpovídá, ? nejde
+ověřit; podrobnosti v bublině) a sloupec „in the rack“ s tlačítkem „Check now“ na stránce Rack. Bus master drží Z80
+při kontrole asi 100 µs. Na DPI-1L musí být propojky JP1/JP2 v BM, jinak kontrola hlásí chybu bus mastera.
+
 ### Pravidla
 
 - **Vypnutí karty** (2026-10-17): `enable=0` v sekci karty (`[card.dpp]`, `[card.ide]`, `[card.dsm]`, `[card.zrd]`,

@@ -207,6 +207,8 @@ table.files tr:hover td { background: var(--panel2); }
 .pnl .zb.r:hover:not(:disabled) { filter: brightness(1.15); }
 .pnl .zb.r:disabled { opacity: .5; cursor: default; }
 .slot .px { font: 10.5px/26px var(--mono); color: #22303d; height: 26px; }
+.ck { font-weight: 700; font-size: 14px; margin-right: 3px; cursor: help; }     /* 'bench check': the card answers, does not, cannot */
+.ck.ok { color: var(--good); } .ck.bad { color: var(--bad); } .ck.unk { color: #8a9097; }
 .legend { display: flex; gap: 16px; flex-wrap: wrap; color: var(--muted); font-size: 12.5px; margin: 10px 0 0; }
 .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -2px; margin-right: 6px; }
 
@@ -611,9 +613,15 @@ function pageOverview(root) {
     h('div', { class: 'legend' }, h('span', {}, h('i', { style: 'background:var(--accent2)' }), 'emulated by the DPI'),
       h('span', {}, h('i', { style: 'background:#8a9097' }), 'emulated, disabled'),
       h('span', {}, h('i', { style: 'background:#3d434a' }), 'physical card (Rack)'),
+      h('span', {}, h('b', { class: 'ck ok' }, '✓'), h('b', { class: 'ck bad' }, '✗'), h('b', { class: 'ck unk' }, '?'),
+        'in the rack: answers, does not answer, cannot be checked'),
       h('span', {}, 'click an emulated card for its details; the numbers are the I/O ports')));
-  let bench = [];
-  view('bench').then(v => { bench = (v[0] ? v[0].lines : []).filter(l => l.l !== 'none' && l.l !== 'changed'); draw(); }).catch(() => {});
+  let bench = [], checks = {};
+  view('bench').then(v => {
+    bench = (v[0] ? v[0].lines : []).filter(l => l.l !== 'none' && l.l !== 'changed');
+    checks = benchChecks(v);
+    draw();
+  }).catch(() => {});
   function tile(label, dot, big, sub, actions) {
     return h('div', { class: 'card tile' },
       h('div', { class: 'label' }, dot ? h('i', { class: 'dot ' + dot }) : null, label), h('div', { class: 'big' }, big),
@@ -635,7 +643,7 @@ function pageOverview(root) {
       tile('USB', S.usb.pc ? 'ok' : '', S.usb.pc ? 'PC connected' : 'No PC',
         S.usb.port2 ? 'second COM port: ' + S.usb.port2 + (S.usb.port2_open ? ' (open)' : '') : 'second COM port not used'));
     rack.innerHTML = '';
-    rack.append(rackPanels(bench));
+    rack.append(rackPanels(bench, checks));
   }
   current.status = draw;
   draw();
@@ -699,13 +707,22 @@ function panelFace(type, badge, port, emu) {
     default: return [B];
   }
 }
-function rackPanels(bench) {
+// 'bench check' (the second block of the view 'bench'): card name -> its line {l, v, s}; s 1 answers, 2 does not
+function benchChecks(v) {
+  const b = (v || []).find(x => x.name === 'bench check');
+  return Object.fromEntries((b ? b.lines : []).map(l => [l.l, l]));
+}
+function benchTick(c) {
+  if (!c) return null;
+  return h('b', { class: 'ck ' + (c.s === 1 ? 'ok' : c.s === 2 ? 'bad' : 'unk'), title: c.v }, c.s === 1 ? '✓' : c.s === 2 ? '✗' : '?');
+}
+function rackPanels(bench, checks = {}) {
   const short = n => /^RAM disk/i.test(n) ? 'ZRD' : n.replace(/[- ].*/, '').slice(0, 3).toUpperCase();
-  const slot = (p, label) => h('div', { class: 'slot' }, p, h('div', { class: 'px' }, label));
+  const slot = (p, label, tick) => h('div', { class: 'slot' }, p, h('div', { class: 'px' }, tick || null, label));
   const screws = () => h('div', { class: 'scr' }, h('i'), h('i'));
-  const panel = (kind, name, port, label, title, onclick) => slot(h('div', { class: 'pnl ' + kind, title, onclick },
+  const panel = (kind, name, port, label, title, onclick, tick) => slot(h('div', { class: 'pnl ' + kind, title, onclick },
     screws(), h('div', { class: 'pt' }, short(name)), h('div', { class: 'pm' }, panelFace(short(name), name, port, kind === 'emu')),
-    h('div', { class: 'pt b' }, short(name)), screws()), label);
+    h('div', { class: 'pt b' }, short(name)), screws()), label, tick);
   const right = [slot(h('div', { class: 'pnl zdr', title: 'the power supply of SAPI' }, screws(), h('div', { class: 'pt' }, 'ZDR'),
     h('div', { class: 'pm' }, h('div', { class: 'zname' }, 'SAPI 1'), h('div', { class: 'zrow' },
       h('div', { class: 'zc' }, h('div', { class: 'pl' }, 'POWER'), h('span', { class: 'zb g' + (S.sapi ? ' on' : ''), title: S.sapi ? 'SAPI is running' : 'SAPI is off or in reset' })),
@@ -715,7 +732,11 @@ function rackPanels(bench) {
     const m = /^([0-9A-F]{2})/.exec(b.v);
     return { name: b.l, port: m ? parseInt(m[1], 16) : 999, label: m ? m[1] + 'h' : 'mem', v: b.v };
   }).sort((a, b) => (short(b.name) === 'JPR') - (short(a.name) === 'JPR') || a.port - b.port);
-  for (const c of phys) right.push(panel('phys', c.name, c.port, c.label, c.name + ' · physical · ' + c.v));
+  for (const c of phys) {
+    const ck = checks[c.name];
+    right.push(panel('phys', c.name, c.port, c.label, c.name + ' · physical · ' + c.v + (ck ? '\nin the rack: ' + ck.v : ''),
+      null, benchTick(ck)));
+  }
   const repo = S.cards.find(c => c.name === 'Repository');
   right.push(panel('dpi', board(), repo ? repo.port : 0xB0, repo ? hex2(repo.port) + 'h' : '', board() + ' · this card'));
   const shown = { 'card.zrd': 'RAM disk', 'card.rtc': 'RTC 72421' };          // as the cards that run are named
@@ -1003,11 +1024,18 @@ function pageRack(root) {
     const lines = v[0] ? v[0].lines : [];
     const changed = lines.find(l => l.l === 'changed');
     const cards = lines.filter(l => l.l !== 'changed' && l.l !== 'none');
+    const checks = benchChecks(v), when = (v.find(x => x.name === 'bench check') || {}).info || '';
     box.innerHTML = '';
-    box.append(h('table', { class: 't' }, h('tr', {}, h('th', {}, 'card'), h('th', {}, 'ports'), h('th', {})),
+    box.append(h('table', { class: 't' }, h('tr', {}, h('th', {}, 'card'), h('th', {}, 'ports'), h('th', {}, 'in the rack'), h('th', {})),
       cards.length ? cards.map(c => h('tr', {}, h('td', {}, h('b', {}, c.l)), h('td', { class: 'm' }, c.v),
+        h('td', {}, checks[c.l] ? [benchTick(checks[c.l]), ' ', checks[c.l].v] : ''),
         h('td', { style: 'text-align:right' }, h('button', { class: 'btn sm danger', onclick: () => confirmDo('Remove ' + c.l, 'Take ' + c.l + ' off the list of the rack?', 'Remove', 'bench remove ' + c.l).then(draw) }, 'Remove'))))
-      : h('tr', {}, h('td', { colspan: 3, class: 'empty' }, 'none: the DPI checks the emulated cards only against each other'))));
+      : h('tr', {}, h('td', { colspan: 4, class: 'empty' }, 'none: the DPI checks the emulated cards only against each other'))));
+    box.append(h('div', { style: 'display:flex;align-items:center;gap:12px;margin-top:14px;flex-wrap:wrap' },
+      h('button', { class: 'btn', onclick: async () => { await cmd('bench check', { quiet: true }); draw(); } }, 'Check now'),
+      h('span', { class: 'note' }, 'Checked ' + (when || 'not yet') + '. The DPI reads only registers that do not change the card ' +
+        '(the status of a UART, the clock of the ZRMD-1 …) as bus master; a card answers when its value does not depend on ' +
+        'what was on the empty bus before. Memory cards: the DPI-1 only.')));
     if (changed) box.append(h('div', { style: 'display:flex;align-items:center;gap:12px;margin-top:14px;color:var(--warn);flex-wrap:wrap' },
       'Changed since the DPI started.', h('button', { class: 'btn', onclick: restartDPI }, 'Restart the DPI to apply')));
   }

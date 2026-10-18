@@ -29,6 +29,7 @@
 #include "config.h"
 #include "usb.h"
 #include "cards.h"
+#include "benchcheck.h"
 #include "systime.h"
 #include "ntp.h"
 #include "commands.h"
@@ -150,6 +151,8 @@ int main(void) {
             netgame_reset();        // SAPI reset or switched off: leave the NET room (no player is left in it)
             cards_reset();          // /RES resets the 8255 of the cards
         }
+        if (!was_running && running) bench_check_request();     // SAPI on: the cards in the rack may have changed
+        if (bus) bench_check_poll();    // [bench] against the rack, 2 s after SAPI runs (benchcheck.h)
         was_running = running;
         if (bus && devio_watchdog()) {
             printf("\n[devio] core 1 did not answer for 50 ms: the watchdog answered FFh\n");

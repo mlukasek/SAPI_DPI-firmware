@@ -21,7 +21,7 @@ i tmavý vzhled podle systému (přepínač vpravo nahoře). Logo (i favikona) j
 | Disks & tape | mechaniky PMD32-SD A–D a RPD-1 A–B: vložit (výběr ze souborů na SD, ochrana proti zápisu), vyměnit, vysunout; kazeta DSM-1: nahrát, převinout, chránit, vysunout, nová; RAM disk: zapsat změny, u fyzické ZRD-1V záloha, nahrání, porovnání |
 | Files | soubory na SD kartě: procházení složek (adresa `#files/DPI/...`, funguje Zpět), velikost a datum, stažení s průběhem a zrušením. Soubor, který má emulovaná karta otevřený pro zápis (vložená disketa, disk IDE, RAM disk, kazeta), má místo tlačítka značku „in use“ (nejdřív vysunout; obraz s ochranou proti zápisu stáhnout jde). **Nahrání** tlačítkem Upload (i víc souborů) nebo přetažením na seznam, s průběhem a zrušením; existující soubor jen po potvrzení „Replace“. U každé položky přejmenování (tužka) a smazání (koš, s potvrzením; složka jen prázdná), nahoře New folder. Složka `/DPI` tlačítka nemá |
 | Ports | mapa všech 256 portů 16 × 16: emulované, fyzické, jen zápis, kolize; pod ní rozsahy |
-| Rack | fyzické karty (`bench`): přidat, změnit, odebrat, restart DPI pro použití |
+| Rack | fyzické karty (`bench`): přidat, změnit, odebrat, restart DPI pro použití; sloupec „in the rack“ (`bench check`: ✓ odpovídá, ✗ neodpovídá, ? nejde ověřit) a tlačítko Check now. Stejné fajfky jsou na přehledu pod fyzickými kartami v rámu |
 | Network | `wifi` a `net`, hledání sítí, nové připojení |
 | SD card & USB | `sd` a `usb`, půjčit kartu do PC a vrátit |
 | (každá stránka) | **červený pruh**, když něco z `DPI.INI` při startu neprošlo (kolize portů, chybná hodnota), s odkazy na editor a log; vedle nadpisu „loading …“, když odpověď DPI trvá déle než 350 ms |

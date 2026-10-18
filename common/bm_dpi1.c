@@ -135,6 +135,19 @@ uint8_t __not_in_flash_func(bm_in)(uint8_t port) {
     return read_cycle(DPI_PIN_IOR, strobe_c, port);
 }
 
+uint8_t __not_in_flash_func(bm_in_charged)(uint8_t port, uint8_t charge) {
+    address(port);
+    gpio_put_masked(PB_MASK, (uint32_t)charge << DPI_PIN_PB0);
+    gpio_set_dir_out_masked(PB_MASK);
+    gpio_put(DPI_PIN_DIR_D, 0);                     // U3: Pico -> bus
+    gpio_put(DPI_PIN_OE_D, 0);                      // the charge onto D0-D7, no strobe: nobody takes it
+    delay_cycles(setup_c);
+    gpio_put(DPI_PIN_OE_D, 1);                      // let go: only the charge of the lines is left
+    gpio_put(DPI_PIN_DIR_D, 1);
+    gpio_set_dir_in_masked(PB_MASK);
+    return read_cycle(DPI_PIN_IOR, strobe_c, port);
+}
+
 // RAM-1V emulated by the DPI (memwin.h): its addresses are in the Pico, nobody answers there on the bus
 void __not_in_flash_func(bm_mem_write)(uint16_t addr, uint8_t data) {
     if (memwin_owns(addr)) {

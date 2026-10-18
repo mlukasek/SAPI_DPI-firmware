@@ -20,6 +20,10 @@ const char *bm_begin(void);
 // One I/O cycle as bus master (only between bm_begin and bm_end).
 void bm_out(uint8_t port, uint8_t data);
 uint8_t bm_in(uint8_t port);
+// A read with D0-D7 charged to 'charge' just before it (driven 100 ns without a strobe, then let go): no card on the
+// port, and the lines keep the charge, so an empty bus reads it back; a card drives its own value ('bench check').
+// The Z80 sees the same on an empty bus: the last byte on it (SAPIemu JPR-1V.md: IN A,(n) gives n).
+uint8_t bm_in_charged(uint8_t port, uint8_t charge);
 
 // DPI-1 only (bm_dpi1.c): one memory cycle, 16-bit address (A8-A15 of the I/O cycles are 0).
 void bm_mem_write(uint16_t addr, uint8_t data);

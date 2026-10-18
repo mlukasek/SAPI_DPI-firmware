@@ -139,6 +139,7 @@ target_sources(dpi_cards INTERFACE
     ${CMAKE_CURRENT_LIST_DIR}/rtc1.c       # RTC-1 clock board (8255 + 2x 8253, watchdog), DPI.INI [card.rtc1]
     ${CMAKE_CURRENT_LIST_DIR}/dsp1.c       # DSP-1 two channel serial board (2x 8251), DPI.INI [card.dsp]
     ${CMAKE_CURRENT_LIST_DIR}/zrdhw.c      # the real ZRD-1V as bus master: SD files (bin, HEX), PC protocol
+    ${CMAKE_CURRENT_LIST_DIR}/benchcheck.c # are the cards of [bench] in the rack? (bus master reads)
 )
 target_link_libraries(dpi_cards INTERFACE
     dpi_net

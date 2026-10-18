@@ -32,6 +32,7 @@
 #include "config.h"
 #include "usb.h"
 #include "cards.h"
+#include "benchcheck.h"
 #include "dsm1.h"
 #include "ramdisk.h"
 #include "systime.h"
@@ -695,6 +696,11 @@ static void c_bench_add(int argc, char **argv, char *raw) {     // bench add <na
         return;
     }
     cards_bench_print();
+}
+static void c_bench_check(int argc, char **argv, char *raw) {
+    UNUSED;
+    bench_check_run();
+    bench_check_print();
 }
 static void c_bench_remove(int argc, char **argv, char *raw) {
     (void)raw;
@@ -1573,6 +1579,7 @@ static const sh_cmd_t cmds[] = {
     {"bench add", "<name> [ports] [writes]", "a physical card (no ports: CGA-1V)", U, c_bench_add,
      "bench add MPH-1V 50-57"},
     {"bench remove", "<name>", "take a physical card off the list", U, c_bench_remove, "bench remove MPH-1V"},
+    {"bench check", NULL, "are the cards in the rack? (bus master reads, no side effects)", U, c_bench_check, NULL},
 
     {"disk", NULL, "drives of PMD32-SD and RPD-1", U, c_disk, NULL},
     {"disk list", NULL, "images in the PMD32 folder", U, c_disk_list, NULL},
@@ -1688,7 +1695,7 @@ static const sh_cmd_t cmds[] = {
     {"bus counters", NULL, "framework counters (core 1, watchdog)", E, c_bus_counters, NULL},
     {"bus loop", NULL, "the longest parts of the main loop", E, c_bus_loop, NULL},
     {"bus log", "[clear | port <hex> [in]]", "what the Z80 wrote to port BFh (or another; in: read)", E, c_bus_log, NULL},
-    {"bus in", "<port>", "one bus master read (hex)", E, c_bus_in, "bus in 60"},
+    {"bus in", "<port> [charge]", "one bus master read (hex; charge: D0-D7 charged to it first)", E, c_bus_in, "bus in 60"},
     {"bus out", "<port> <value>", "one bus master write (hex)", E, c_bus_out, "bus out 61 00"},
     {"pins", NULL, "= bus pins", E | A, c_bus_pins, NULL},
     {"stats", NULL, "= bus stats", E | A, c_bus_stats, NULL},
