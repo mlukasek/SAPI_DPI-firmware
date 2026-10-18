@@ -57,8 +57,8 @@ systému je nejjistější reset SAPI.
 
 ## Fyzická ZRD-1V v rámu
 
-Přenos jde přes soubor na SD kartě. DPI kartu čte a zapisuje jako bus master po 4 KB, mezi tím běží Z80
-([zrd_bm.md](zrd_bm.md)).
+Přenos jde přes soubor na SD kartě. DPI kartu čte a zapisuje jako bus master po 4 KB (v relacích po 512 B), mezi
+tím běží Z80 ([zrd_bm.md](zrd_bm.md)).
 - Karta se jmenuje podle `[bench]` na jejím portu (ZRD-1V nebo ZRMD-1), na webu i v konzoli a logu.
 - **Save**, **Load**, **Verify** pracují se souborem v `/ZRMD` na SD kartě (jako `ramdisk save|load|verify`).
 - **Download HEX** spustí `ramdisk save ZRMD/<karta>-RRRRMMDD-HHMM.HEX` (`ZRD-…` nebo `ZRMD-…`), počká na konec

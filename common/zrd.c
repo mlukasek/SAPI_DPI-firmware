@@ -139,10 +139,28 @@ static const char *__not_in_flash_func(zrd_session)(uint32_t addr, uint8_t *buf,
     return bm_end();
 }
 
+// At most PART bytes in one session: the Z80 stands ~0.6 ms, then runs PART_GAP_US. The UART of DSM-1V keeps one
+// received character (1.04 ms at 9600 Bd): with 4 KB sessions (4.6 ms) 28 of 40 typed lines lost characters.
+#define PART 512u
+#define PART_GAP_US 300u
+
+static const char *parts(uint32_t addr, uint8_t *buf, uint32_t len, uint32_t idle_ms, bool write) {
+    for (;;) {
+        uint32_t n = len < PART ? len : PART;
+        const char *err = zrd_session(addr, buf, n, idle_ms, write);   // the Z80 may take the RAM disk meanwhile
+        if (err) return err;
+        addr += n;
+        buf += n;
+        len -= n;
+        if (!len) return NULL;
+        busy_wait_us(PART_GAP_US);
+    }
+}
+
 const char *zrd_read(uint32_t addr, uint8_t *buf, uint32_t len, uint32_t idle_ms) {
-    return zrd_session(addr, buf, len, idle_ms, false);
+    return parts(addr, buf, len, idle_ms, false);
 }
 
 const char *zrd_write(uint32_t addr, const uint8_t *buf, uint32_t len, uint32_t idle_ms) {
-    return zrd_session(addr, (uint8_t *)buf, len, idle_ms, true);   // buf is only read when writing
+    return parts(addr, (uint8_t *)buf, len, idle_ms, true);         // buf is only read when writing
 }

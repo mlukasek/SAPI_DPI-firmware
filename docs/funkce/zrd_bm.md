@@ -12,7 +12,9 @@ Rámec `devio` má D0–D7 a RDY v PIO a jádro 1 odpovídá Z80 na portech emul
 
 1. `bm_begin`: /HOLD, čeká se na /HLDA. Z80 je mimo sběrnici a žádný jeho cyklus nečeká na jádro 1.
 2. `bm_bus_taken` (devio): jádro 1 se zastaví, D0–D7 přejdou z PIO na SIO.
-3. Cykly DPI: adresa 61h–63h, pak data přes 60h po stránkách 256 B (4 KB asi za 4,6 ms).
+3. Cykly DPI: adresa 61h–63h, pak data přes 60h po stránkách 256 B. **Jedna relace má nejvýš 512 B** (asi 0,6 ms),
+   mezi relacemi Z80 běží 300 µs (`zrd.c`, od 2026-10-18): UART DSM-1V drží jeden znak (1,04 ms při 9600 Bd)
+   a relace 4 KB (4,6 ms) ztrácely znaky z terminálu. Úloha `ramdisk` dál čte a zapisuje SD po 4 KB.
 4. Registry 61h–63h se vrátí na hodnoty, které tam nechal Z80 (sleduje je jádro 1 v každém cyklu). Bity MAP1/MAP2
    v 63h zůstanou.
 5. `bm_bus_giving_back` (devio): vlastní cykly se zahodí ze snifferu (jádro 1 je nesmí brát za cykly Z80), D0–D7

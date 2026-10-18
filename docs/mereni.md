@@ -1437,9 +1437,22 @@ RAM-1V). Stav: `bus ram1v` off, latch U9 00, U6 23h (MAP1 = MAP2 = 0 čte karta)
     obsluhuje jádro 0, které zrovna čeká v `bm_begin`: delší limit by nepomohl. Úloha teď „no /HLDA“ bere jako „Z80
     právě používá RAM disk“ a zkusí to za 10 ms znovu (`zrdhw.c busy_error`). Potom 11/11 záloh při `DPI PUT`.
 - **Nalezeno, neopraveno (rozhodne Martin):**
-  - **Bus master drží Z80 až 4,6 ms** (`ramdisk` po 4 KB). UART DSM-1V má jeden znak, při 9600 Bd ~1 ms: znaky
-    psané do konzole CP/M během zálohy se ztrácejí (`B:DPI PUT A:RND.BIN /DPITEST/PUT3.BIN` dorazil jako
-    `/DPITEPUT3`). Návrh: relace sběrnice po 512 B (~0,6 ms), soubor dál po 4 KB.
+- **Bus master držel Z80 až 4,6 ms** (`ramdisk` po 4 KB). UART DSM-1V má jeden znak, při 9600 Bd ~1 ms: znaky
+  psané do konzole CP/M během zálohy se ztrácely (`B:DPI PUT A:RND.BIN /DPITEST/PUT3.BIN` dorazil jako
+  `/DPITEPUT3`). **Opraveno (Martin souhlasil):** `zrd_read`/`zrd_write` (`common/zrd.c`) jdou po relacích 512 B
+  a mezi nimi nechají Z80 běžet 300 µs, soubor na SD dál po 4 KB. Test `typetest.py` (scratchpad: celý řádek
+  `DIR B:DPI.COM` naráz do COM17, mezitím pořád `ramdisk save` celé ZRMD-1):
+
+  | | relace 4 KB | relace 512 B |
+  |---|---|---|
+  | řádky s přesnou ozvěnou | 12 ze 40 | 40 ze 40, 150 ze 150 |
+  | Z80 stojí v kuse | 4,5 ms | 579 µs |
+  | `ramdisk save` 4 MB | 7,3 s | 9,7 s, stejný CRC32 697B3C83 |
+  | `ramdisk verify` 4 MB | 8,0 s | 10,4 s, 0 rozdílů |
+
+  `ramdisk load` 64 KB stejných dat na 200000h (zápis a kontrola čtením po 4 KB) 281 ms, potom `verify` celé karty
+  0 rozdílů. Souběh 3 kola (CP/M čte A: a kopíruje, DPI poke, `bus map`, zálohy, NMI): kopie shodné, CRC zálohy stálé.
+  Přerušení jádra 0 jsou při relaci vypnutá (`bm_begin`), teď tedy nejvýš ~0,6 ms místo 4,6 ms.
 - **Hodiny 72421 na fyzické ZRMD-1 (70h–7Fh) stály:** `bus in` četl rok 14, měsíc 02, den 0Dh, sekundy stály,
   CF = Eh (TEST, 24 h, STOP), CE = 6, CD = 2. DPI tam v režimu s kartou nic nepíše (porty jsou fyzické, `[card.rtc]`
   vypnutá). Martin: baterie se od nastavení několikrát vybila, teď je na kartě superkapacitor (drží asi 2 dny).

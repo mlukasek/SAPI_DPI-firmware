@@ -59,8 +59,8 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
 - **Další kroky DPI-1** (dpi1.md): /INT0 hotové (`bus int0`, IM 1); MAP1/MAP2 s kartou RAM-1V jen číst, při emulaci
   RAM-1V je budí DPI (boot ROM na JPR-1V je lokální, ze sběrnice ji nevidíme ani nezměníme, potvrdil Martin).
   Režim s kartou RAM-1V (devio1, okno) po emulaci RAM-1V prověřen celou regresí (mereni.md, 18. 10. večer).
-  Otevřené: bus master drží Z80 až 4,6 ms (`ramdisk` po 4 KB), znaky z terminálu do DSM-1V se při tom ztrácejí
-  (návrh relace po 512 B, rozhodne Martin). Hodiny 72421 fyzické ZRMD-1 nastavené 18. 10. 19:36:55 (stály ve
+  Bus master ZRMD-1 po relacích 512 B (Z80 stojí nejvýš ~0,6 ms, dřív 4,6 ms a ztrácely se znaky DSM-1V).
+  Hodiny 72421 fyzické ZRMD-1 nastavené 18. 10. 19:36:55 (stály ve
   STOP/TEST): 19. 10. zkontrolovat posun a jestli je superkapacitor udržel (mereni.md).
 - **Pracoviště teď** (`docs/pracoviste.md`): v rámu DPI-1 (DPI-1L venku), DSM-1V zpět (COM17), SAPI startuje
   ze ZRMD-1 (ECMON volba 3), konzole CP/M na COM17 (rtl_watch / `load.py --reset serial --com COM17 --port COM8

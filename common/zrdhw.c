@@ -22,7 +22,7 @@
 #define BM_HINT ", JP1/JP2 in BM"       // the DPI-1L: /HOLD and /HLDA only with the jumpers in BM
 #endif
 
-#define CHUNK 4096u                     // one bus master session (about 4.6 ms)
+#define CHUNK 4096u                     // one step of a job: 8 bus master sessions of 512 B (zrd.c), ~7 ms
 #define IDLE_MS 200u                    // the Z80 has not touched the RAM disk for this long
 #define GAP_US 1000u                    // the Z80 runs between two sessions
 #define RETRY_US 10000u                 // the Z80 uses the RAM disk: look again later
