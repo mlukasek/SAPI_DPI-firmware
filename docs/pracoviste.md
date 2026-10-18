@@ -4,6 +4,8 @@ Stav 2026-10-14. Karty v rámu se mění, před měřením ověřit.
 
 ## Sestava
 
+- **Od 2026-10-18 pozdě v noci je v rámu zase DPI-1L** (COM14, 192.168.1.184, `DPI.INI` s PMD32-SD na DPP-1 jako
+  DPI-1), DPI-1 venku. Zbytek odstavce platí pro DPI-1.
 - **Od 2026-10-18 v noci:** **DSM-1V je zase v rámu** (10h–17h, `[bench] DSM-1V:10-17`, COM17 zase vede na kanál A),
   **SAPI startuje samo ze ZRMD-1**, jiné karty nepotřebuje. Pozor zase na DCD z COM17 při resetu (níže).
   **Nová DPI-1** (plná karta) je od 2026-10-18 v noci **v rámu** (DPI-1L venku), na USB (COM8 konzole, COM19),

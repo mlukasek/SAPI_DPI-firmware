@@ -1460,3 +1460,24 @@ RAM-1V). Stav: `bus ram1v` off, latch U9 00, U6 23h (MAP1 = MAP2 = 0 čte karta)
   výstup STD.P vypnutý, přes JP3 může vést na INT0/NMI), číslice místního času, CF = 4 v celou sekundu
   (2026-10-18 19:36:55, uvolněno o 63 ms později). Za 10 s o 11 s dál, `RTC421.COM` ukazuje 18. 10. 26 19:37 a běží.
   **Zítra zkontrolovat** (`bus in 70`–`7C`, nebo `RTC421`): posun a jestli superkapacitor čip udržel.
+
+## 2026-10-18 noc: DPI-1L s firmwarem 0.3.0 (regrese)
+
+DPI-1L zpět v rámu místo DPI-1 (Martin upravil `[bench]`), firmware 0.2 → 0.3.0 přes `load.py` s `dpi keep`. Kontrola
+desky OK, `DPI INFO`: „DPI-1L v0.3.0 (REVD 0.3 'D', board 01)“, web `"fw":"0.3.0"`, telnet.
+- **`DPI.INI` DPI-1L** měl PMD32-SD na IDE-1 (5Ch, `pmd=1`, DPP-1 vypnutá) pro ECMON varianty IDE-1. V rámu je ECMON
+  varianty DPP, BIOS hlásil „PMD32-SD nenalezen“ (stejně jako ráno na DPI-1). Přepnuto jako na DPI-1: `[card.dpp]
+  enable=1` (PMD32 na 2Ch), `[card.ide] pmd=0`. Původní soubor je na SD jako `/DPI/DPI_IDE-PMD.INI`.
+- Data 40 KB z PC: SD → A: (ZRMD-1) → B:, C: (IDE-1) → E: (PMD32-SD, testovací obraz) → zpět na SD, i přes B: na
+  RPD-1 (ECMON 1): **0 rozdílů**. RPD-1: Z80 nikdy nezaostal.
+- RMD-1: `RMDT S` = součty z PC, `A` OK, `W` 1 MB 0 chyb; obraz zálohovaný (`/RMD/RMD40_20261018.BAK`) a vrácený.
+- DSP-1 X2 a X3 (`DOPCP`, `DOPCPX3`, `DOCPMP`), tiskárna LST: shodné.
+- **Bus master ZRMD-1 po 512 B:** `typetest.py` 100 ze 100 řádků bez ztráty znaku, Z80 stojí nejvýš 514 µs, 4 MB
+  za 9,1 s (CRC 65C41E80 jako večer na DPI-1 se stejným obsahem A:), `verify` 0 rozdílů, `load` 64 KB stejných dat
+  254 ms, potom `verify` 0. Zálohy během `DPI PUT` 5/5, soubory celé.
+- Saleae (kanály 0–10 na DKS-1): náš IN RDY dolů 92–104 ns po /IOR, dole 0,7–0,9 µs; 237 953 paměťových cyklů bez
+  RDY, žádný RDY mimo strobe. CP/M `IN 11h` 160 017/s.
+- `bus in` (hodiny ZRMD-1 běží), `bus poke` s 80 bajty → „too many words, at most 72“.
+- „sniffer overflows 1“ je hned po startu, ještě před prvním cyklem Z80 (známé: sniffer běží dřív než jádro 1), za
+  provozu nepřibývá.
+- 10× reset SAPI (střídavě ECMON 3 a 1) 10/10, 2× nahrání s `dpi keep`: CP/M pokaždé běží dál (B:, D:).

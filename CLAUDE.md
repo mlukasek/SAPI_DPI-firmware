@@ -62,7 +62,9 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
   Bus master ZRMD-1 po relacích 512 B (Z80 stojí nejvýš ~0,6 ms, dřív 4,6 ms a ztrácely se znaky DSM-1V).
   Hodiny 72421 fyzické ZRMD-1 nastavené 18. 10. 19:36:55 (stály ve
   STOP/TEST): 19. 10. zkontrolovat posun a jestli je superkapacitor udržel (mereni.md).
-- **Pracoviště teď** (`docs/pracoviste.md`): v rámu DPI-1 (DPI-1L venku), DSM-1V zpět (COM17), SAPI startuje
+- **Pracoviště teď** (`docs/pracoviste.md`): **od 2026-10-18 noci zase DPI-1L v rámu** (COM14, sériové
+  `A2B45BF3FCC5DE2A`, `http://dpi.local/` 192.168.1.184, `load.py` platí beze změny; `DPI.INI` s PMD32-SD na DPP-1),
+  DPI-1 venku. Pro DPI-1 platí dál: v rámu DPI-1 (DPI-1L venku), DSM-1V zpět (COM17), SAPI startuje
   ze ZRMD-1 (ECMON volba 3), konzole CP/M na COM17 (rtl_watch / `load.py --reset serial --com COM17 --port COM8
   --boot 3`). DPI-1: USB COM8 (+COM19), sériové `DA5F6BF6147BD3F7`, web `http://dpi1.local/` (192.168.1.173),
   SD „DPI1PAT16GB“ (`[card.dsm] enable=0`, `[web] name=dpi1`). Debug Probe (COM15) je na DPI-1.
