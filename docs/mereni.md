@@ -1137,9 +1137,11 @@ Analogově 1,5625 MS/s (640 ns), okna po 2 s, export binárně (skripty ve scrat
      Oprava: vlastní inicializace (`pio_sm_set_config`, `restart`, `jmp` se zavřenými bránami) v `devio1.pio`
      i `sniff1.pio`. `pio_sm_set_pins_with_mask` je bezpečné (side-set při něm vypíná).
   2. **`dma_channel_abort` zasekl jádro 0** (A a B se navzájem řetězí) uprostřed přepínání režimu, s podrženým
-     WAIT: Z80 stál a DRAM (RAM-1V) bez refreshe ztrácela obsah. Oprava: EN vypnout, pak abort všech tří naráz
-     s limitem 1 ms. Přepnutí teď drží WAIT 46 µs (Saleae).
+     WAIT: Z80 stál, dokud se DPI nerestartovalo (a tím pádem 1 shodilo SAPI). Paměti to samo neublížilo: **v sestavě
+     není DRAM, RAM-1V je statická** (Martin; moje první úvaha o ztrátě refreshe byla mylná). Oprava: EN vypnout,
+     pak abort všech tří naráz s limitem 1 ms. Přepnutí teď drží WAIT 46 µs (Saleae).
 - **Ověřeno po opravě:** 5 min jen v normálním režimu ECMON stabilní (IN 01h 60 610/s); nahrání firmwaru za běhu
-  ECMON a pak 31× přepnutí do režimu „vše“ a zpět: ECMON pořád v menu, resetů 0.
+  ECMON a pak 31× přepnutí do režimu „vše“ a zpět: ECMON pořád v menu, resetů 0. **Martin:** menu „0-3“ celé
+  (kurzor v něm nebliká, asi je to tak normálně), po stisku 3 CP/M naběhl správně.
 - RAM: cache RAM disku 48 → 44 bloků (Martin povolil), volná halda DPI-1 3,8 KB → 20 KB z 28,7 KB.
 - Otevřené: v režimu „vše“ dál asi 220 rozbitých cyklů za 100 ms (0,2 %), příčina neznámá.
