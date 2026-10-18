@@ -1224,3 +1224,14 @@ Analogově 1,5625 MS/s (640 ns), okna po 2 s, export binárně (skripty ve scrat
   `all` nastavené), jádro 1 při lichém nic nečte a po přečtení `wr` hodnotu zkontroluje znovu.
 - Potom: 3× `bus cycles all` po 0 rozbitých (M1 480 000/s, čtení 480 000/s, IN 160 000/s, CCP čeká na klávesu),
   od startu jediný (operační kód na 3F7Ah se strobem už nahoře).
+
+## 2026-10-18 odpoledne: /INT0 na DPI-1 (`bus int0`, `tests/z80/int0t.asm`)
+
+- `INT0T.COM` přes `sapimem.py run`: IM 1, obsluha na 0038h (původní 3 bajty se na konci vrátí), I = 0, počítá
+  přerušení a počet píše na BFh. `bus log port BF`, **`bus int0 100`: 100 ze 100 potvrzeno /INTA, /INT0 → /INTA
+  v průměru 3 µs, nejvýš 4 µs**, log BFh 01 02 … 64 bez mezer a navíc. Program vypsal „INT0T: interrupts 64h“ a skončil
+  (DI). Potom `bus int0 3`: 0 ze 3 (DI), jak má být. CP/M dál čeká na příkaz.
+- Výstup šel na AND-1V: SAPI se mezi předchozím testem a tímto někdy resetovalo (na obrazovce čerstvý boot, čítač
+  resetů se nahráním firmwaru nuluje), ECMON pak bez otevřeného COM17 zvolil konzoli AND-1V (IOBYTE 95h místo 97h).
+  Obrazovku jsem přečetl z VRAM (`sapimem.py dump … --addr F800 --len 500`).
+- MAP1 = MAP2 = 0 v U6 (budí je RAM-1V a ZRMD-1), DPI je nezapisuje.

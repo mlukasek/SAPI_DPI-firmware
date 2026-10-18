@@ -68,6 +68,12 @@ bool dpi_bus_led(bool on);
 // jumps to 0066h). Returns false on a board without it (DPI-1L) or before the board check.
 bool dpi_bus_nmi(void);
 
+// One interrupt on /INT0 = Z80 /INT (DPI-1: bit INT0 of the latch U9): /INT0 low until the Z80 answers with /INTA
+// (GP17), at most timeout_us, then released (the level would interrupt again after EI). Returns the microseconds
+// to /INTA, -1 when no /INTA came (interrupts off: DI), -2 on a board without it (DPI-1L: JP1/JP2, not here).
+// The byte of the INTA cycle is not driven: right for IM 1 (RST 38h), IM 0 reads FFh = RST 38h too.
+int dpi_bus_int0(uint32_t timeout_us);
+
 // Print all signals decoded (DPI-1: also the status register and the latch as written), e.g. on the DPI-1L
 //   D=FF A=3C /IOR=1 /IOW=1 RDY=1 /INT0|/HOLD=1 /INTA|/HLDA=1 /RES=1 /RTL=1
 void dpi_bus_print(uint32_t pins);

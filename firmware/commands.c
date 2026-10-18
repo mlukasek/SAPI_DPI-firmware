@@ -1060,6 +1060,32 @@ static void c_bus_nmi(int argc, char **argv, char *raw) {
     }
     printf(dpi_bus_nmi() ? "NMI: the Z80 goes to 0066h\n" : "no NMI on this card (or the wrong board)\n");
 }
+// bus int0 [n]: n interrupts on /INT0, each held until /INTA (at most 10 ms), 1 ms apart
+static void c_bus_int0(int argc, char **argv, char *raw) {
+    UNUSED;
+    if (!dpi_bus_sapi_running()) {
+        printf("SAPI is not running\n");
+        return;
+    }
+    int n = argc > 0 ? atoi(argv[0]) : 1, ok = 0, max = 0;
+    uint32_t sum = 0;
+    for (int i = 0; i < n; i++) {
+        int t = dpi_bus_int0(10000);
+        if (t == -2) {
+            printf("no /INT0 on this card (or the wrong board)\n");
+            return;
+        }
+        if (t >= 0) {
+            ok++;
+            sum += (uint32_t)t;
+            if (t > max) max = t;
+        }
+        sleep_ms(1);
+    }
+    printf("%d of %d interrupts answered by /INTA", ok, n);
+    if (ok) printf(" (/INT0 -> /INTA %lu us on average, at most %d us)", (unsigned long)(sum / (uint32_t)ok), max);
+    printf("%s\n", ok < n ? "; the others: no /INTA within 10 ms (DI?)" : "");
+}
 #if defined(DPI_BOARD_DPI1)
 // bus cycles [all]: the cycles per second, by kind (all: memory cycles too, measured for 100 ms; the emulated
 // ports do not answer meanwhile)
@@ -1482,6 +1508,8 @@ static const sh_cmd_t cmds[] = {
     {"bus pins", NULL, "the bus pins now", E, c_bus_pins, NULL},
     {"bus led", "on|off", "the LED of the card (DPI-1: D3, needs +5 V)", E, c_bus_led, "bus led on"},
     {"bus nmi", NULL, "a pulse on /INT1: NMI, the Z80 jumps to 0066h (DPI-1)", E, c_bus_nmi, NULL},
+    {"bus int0", "[n]", "n interrupts on /INT0, each until /INTA (DPI-1; IM 1 = RST 38h)", E, c_bus_int0,
+     "bus int0 100"},
 #if defined(DPI_BOARD_DPI1)
     {"bus cycles", "[all]", "cycles per second by kind (all: memory too)", E, c_bus_cycles, "bus cycles all"},
     {"bus trace", "[addr|any [n]]", "cycles from the next /M1 fetch at addr", E, c_bus_trace, "bus trace 0000 64"},

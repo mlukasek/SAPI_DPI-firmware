@@ -42,7 +42,7 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
     Martina (přepojit, zapnout, podívat se), napsat to tam taky. `say` bez textu vrátí řádek.
   - Příkazy jen pro DPI-1: `bus cycles [all]`, `bus trace <addr|any|out <port>> [n]`, `bus led on|off`, `pins`
     ukazuje U6 a U9.
-- **Další kroky DPI-1** (dpi1.md): MAP1/MAP2 zápisem, přerušení /INT0;
+- **Další kroky DPI-1** (dpi1.md): /INT0 hotové (`bus int0`, IM 1); MAP1/MAP2 jen číst (budí je RAM-1V a ZRMD-1);
   později emulace paměti (boot ROM na JPR-1V je lokální, ze sběrnice ji nevidíme ani nezměníme, potvrdil Martin).
 - **Pracoviště teď** (`docs/pracoviste.md`): v rámu DPI-1 (DPI-1L venku), DSM-1V zpět (COM17), SAPI startuje
   ze ZRMD-1 (ECMON volba 3), konzole CP/M na COM17 (rtl_watch / `load.py --reset serial --com COM17 --port COM8

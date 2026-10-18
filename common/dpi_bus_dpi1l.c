@@ -112,6 +112,11 @@ bool dpi_bus_nmi(void) {
     return false;                               // /INT1 (NMI) is not on the DPI-1L
 }
 
+int dpi_bus_int0(uint32_t timeout_us) {
+    (void)timeout_us;
+    return -2;                                  // /INT0 only through JP1/JP2 (phase 1, archiv/kroky/08_int)
+}
+
 static inline unsigned bit(uint32_t pins, uint pin) {
     return (pins >> pin) & 1u;
 }

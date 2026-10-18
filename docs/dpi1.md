@@ -169,5 +169,11 @@ zkontroluje (bod 8). Každý krok samostatně, chování DPI-1L se nesmí změni
    **Z PC (2026-10-18 odpoledne):** `firmware/sapimem.c` + `tools/sapimem.py` (`load` .HEX/.COM/.BIN, `run`,
    `go`, `dump`, `say`), přes USB i Wi-Fi; můstek `run` je teď vždy těsně pod CCP; `bus load`, `bus go`,
    `bus say` (zpráva na AND-1V). Popis `funkce/sapimem.md`.
-   Zbývá: MAP1/MAP2, přerušení /INT0.
+   **/INT0, hotovo 2026-10-18:** `dpi_bus_int0()` (bit INT0 latche U9 drží /INT0 dole, dokud nepřijde /INTA na GP17,
+   nejvýš timeout), příkaz `bus int0 [n]`. Bajt cyklu INTA DPI nebudí: stačí pro IM 1 (RST 38h), který používají
+   naše programy (SAPI-FXS4, Bad Apple, `z80/inttest.asm` z DPI-1L); CP/M v SAPI přerušení nepoužívá (Martin).
+   Vektor pro IM 2 by musel dodat PIO při /INTA, zatím není potřeba. Test `tests/z80/int0t.asm` (`mereni.md`).
+   **MAP1/MAP2 (Martin 2026-10-18):** v této sestavě je budí RAM-1V i ZRMD-1 (registr 63h, oba stejně). DPI je umí
+   jen stáhnout do L, proto je nezapisuje. Číst je jde kdykoli ve stavovém registru U6 (`pins`), případně zrcadlit
+   zápisy na 63h. Zápis z DPI bude mít smysl, až DPI samo bude emulovat RAM-1V (emulace paměti).
 5. Později: emulace paměti, /M1, MAP1/2.

@@ -212,6 +212,21 @@ bool dpi_bus_nmi(void) {
     return true;
 }
 
+int dpi_bus_int0(uint32_t timeout_us) {
+    if (!board_ok()) return -2;
+    latch_bit(DPI1_L_INT0, true);       // /INT0 low: level triggered, the Z80 takes it after an instruction (EI)
+    uint32_t t0 = time_us_32(), t = 0;
+    bool seen = false;
+    while (!(seen = !gpio_get(DPI_PIN_INTA)) && (t = time_us_32() - t0) < timeout_us) {
+    }
+    latch_bit(DPI1_L_INT0, false);
+    if (!seen) return -1;
+    t0 = time_us_32();
+    while (!gpio_get(DPI_PIN_INTA) && time_us_32() - t0 < 100u) {
+    }
+    return (int)t;
+}
+
 // ---- print ----
 
 static inline unsigned bit(uint32_t v, uint n) {
