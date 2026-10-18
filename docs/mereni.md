@@ -1212,3 +1212,15 @@ Analogově 1,5625 MS/s (640 ns), okna po 2 s, export binárně (skripty ve scrat
 - **`dump` 0000h–FFFFh** 3,5 s; tentýž obraz zpět `load --addr 0` (celých 64 KB za běžícího CCP, každý kus
   přečten zpět shodně, i VRAM) 16,2 s; CP/M potom dál normálně (`DIR B:`). Zpětný zápis celé paměti za běhu byl
   zbytečný risk (zastaralý obraz zásobníku a proměnných BIOSu), příště jen část.
+
+## 2026-10-18 odpoledne: „rozbité“ cykly v režimu „vše“ vyřešeny
+
+- Rozdělení podle druhu (`bus cycles all` v režimu DPI#): dvě adresy 0, **data bez adresy ~250 na každé spuštění**,
+  strobe už nahoře 1, ztracený zápis 0. Asi 250 = skoro celý kruh DMA (256 slov), nezávisle na délce měření.
+- Příčina: `dma_start` zvýšil `ring_gen` dřív, než DMA začal psát znovu od `ring[0]`. Jádro 1 nastavilo `rd = 0`, ale
+  `wr` četlo ze staré adresy zápisu a zpracovalo až 255 starých slov druhého režimu. Při návratu do I/O režimu stejně
+  (slova sniff1 jako cykly IN/OUT: falešné „write lost“ a čtení).
+- Oprava: `ring_gen` jako seqlock (`sniffer_mode_all`: liché = přepíná se, sudé = nový režim, DMA od `ring[0]`,
+  `all` nastavené), jádro 1 při lichém nic nečte a po přečtení `wr` hodnotu zkontroluje znovu.
+- Potom: 3× `bus cycles all` po 0 rozbitých (M1 480 000/s, čtení 480 000/s, IN 160 000/s, CCP čeká na klávesu),
+  od startu jediný (operační kód na 3F7Ah se strobem už nahoře).

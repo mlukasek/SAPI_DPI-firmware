@@ -45,7 +45,7 @@ static uint ch_a, ch_b, ch_c;           // DMA: RX -> ring (A), ring -> C (B), t
 #define RING_BITS 10                    // 256 words, aligned to 1 KB
 #define RING_N    (1u << (RING_BITS - 2))
 static uint32_t ring[RING_N] __attribute__((aligned(1u << RING_BITS)));
-static volatile uint32_t ring_gen;      // changes when the DMA starts again at ring[0] (mode switch)
+static volatile uint32_t ring_gen;      // odd while the modes switch, then even again: the DMA at ring[0], 'all' set
 // The table (devio1.pio): index x << 8 | port (x: 1 read, 2 write, 3 both strobes low), the next program address
 static uint8_t table[1024] __attribute__((aligned(1024)));
 static bool read_ours[256];             // devio_map: our read ports (the table is built from it)
@@ -60,6 +60,15 @@ static volatile uint32_t n_cut_pc[32];  // where the state machine stood when a 
 
 const volatile uint32_t *sniffer_cut_pcs(void) {
     return n_cut_pc;
+}
+
+// broken cycles by kind (diagnostics): [0] two address words, [1] a snapshot without its address, [2] every strobe
+// high in the first data snapshot, [3] a write of the I/O mode lost; [4..11] the address words of the last kind 2
+static volatile uint32_t n_broken_kind[12];
+static uint broken_i;
+
+const volatile uint32_t *sniffer_broken_kinds(void) {
+    return n_broken_kind;
 }
 static uint32_t addr_word;              // sniff1: the first word of the cycle being put together (core 1 only)
 static bool have_addr;
@@ -111,7 +120,6 @@ static void dma_start(bool lookup) {
         channel_config_set_high_priority(&cc, true);
         dma_channel_configure(ch_c, &cc, &pio->txf[sm], table, 1, false);
     }
-    ring_gen++;
     dma_channel_configure(ch_a, &ca, ring, &pio->rxf[sm], lookup ? 1u : dma_encode_endless_transfer_count(), true);
 }
 
@@ -341,11 +349,17 @@ void sniffer_mode_all(bool want) {
     if (!pio || want == all) return;
     uint32_t s;
     if (!take_wait(&s, 100000u)) return;    // core 1 busy for 100 ms: try again later
+    // Core 1 must not read the ring meanwhile: before 2026-10-18 the generation changed before the DMA started again
+    // at ring[0], core 1 then read up to 255 old words of the other mode ("broken" cycles, 0.2 % in the 'all' mode).
+    ring_gen++;                             // odd: switching
+    __dmb();
     dma_stop();
     pio_remove_program(pio, all ? &sniff1_program : &devio1_program, offset);
     pio_sm_clear_fifos(pio, sm);
     if (want) start_all();
     else start_io();
+    __dmb();
+    ring_gen++;                             // even: the new mode, the DMA from ring[0]
     sniffer_pb_give();
     restore_interrupts(s);
 }
@@ -404,18 +418,24 @@ int sniffer_trace_pre(void) {
 // sniff1: two words per cycle into one cycle word
 static inline int __not_in_flash_func(poll_all)(uint32_t v, uint32_t *word) {
     if (!(v & ADDR_MARK)) {             // the address word
-        if (have_addr) n_broken++;
+        if (have_addr) {
+            n_broken++;
+            n_broken_kind[0]++;
+        }
         addr_word = v;
         have_addr = true;
         return DPI1_EV_NONE;
     }
     if (!have_addr) {                   // a snapshot without its address
         n_broken++;
+        n_broken_kind[1]++;
         return DPI1_EV_NONE;
     }
     have_addr = false;
     if (((v >> DPI_PIN_MR) & 0xFu) == 0xFu) {       // every strobe high already in the first snapshot: no data
         n_broken++;
+        n_broken_kind[2]++;
+        n_broken_kind[4 + broken_i++ % 8u] = addr_word;
         return DPI1_EV_NONE;
     }
     // /MR /MW /IOR /IOW /M1 from the start of the cycle, the address, the data
@@ -432,12 +452,15 @@ static uint32_t rd_gen;
 
 int __not_in_flash_func(dpi1_bus_poll)(uint32_t *word) {
     uint32_t gen = ring_gen;
+    if (gen & 1u) return DPI1_EV_NONE;  // the modes are switching
     if (gen != rd_gen) {                // the DMA started at ring[0] again
         rd_gen = gen;
         rd = 0;
         have_addr = false;
     }
     uint wr = ((uint32_t)dma_hw->ch[ch_a].write_addr - (uint32_t)ring) / 4u % RING_N;
+    __dmb();
+    if (ring_gen != gen) return DPI1_EV_NONE;   // switched while wr was read: next time from ring[0]
     if (rd == wr) {
         // nothing to do: watch /RES (the pulse after /RTL lasts a few us; the Z80 does nothing meanwhile)
         static uint k;
@@ -465,6 +488,7 @@ int __not_in_flash_func(dpi1_bus_poll)(uint32_t *word) {
         while (pio_sm_get_pc(pio, sm) != pc_write_wait || !pio_sm_is_tx_fifo_empty(pio, sm)) {
             if (time_us_32() - t0 > 20u) {  // not there (cut off meanwhile): the write is lost
                 n_broken++;
+                n_broken_kind[3]++;
                 return DPI1_EV_NONE;
             }
         }

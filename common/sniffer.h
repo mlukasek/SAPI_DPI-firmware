@@ -73,7 +73,8 @@ typedef struct {
     uint32_t resets;                        // /RES low seen by core 1 (resets of SAPI)
 } sniffer_counts_t;
 sniffer_counts_t sniffer_counts(void);
-const volatile uint32_t *sniffer_cut_pcs(void);     // [32]: cut-offs by the program counter of the state machine
+const volatile uint32_t *sniffer_cut_pcs(void);
+const volatile uint32_t *sniffer_broken_kinds(void); // [12]: broken cycles by kind, the last address words (dpi1.c)     // [32]: cut-offs by the program counter of the state machine
 
 // Trace: the 'n' cycles (all kinds) from the next /M1 fetch at 'addr' on (SNIFFER_TRACE_ANY: at any address;
 // n up to SNIFFER_TRACE_MAX). sniffer_trace_arm() switches to the 'all' mode; back to the I/O mode when the trace

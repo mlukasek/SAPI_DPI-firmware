@@ -1089,6 +1089,18 @@ static void c_bus_cycles(int argc, char **argv, char *raw) {
         }
         printf("\n");
     }
+    if (sh_detail() && b.broken) {
+        const volatile uint32_t *k = sniffer_broken_kinds();
+        printf("broken by kind: two addresses %lu, data without address %lu, strobes already high %lu, write lost %lu\n",
+               (unsigned long)k[0], (unsigned long)k[1], (unsigned long)k[2], (unsigned long)k[3]);
+        printf("strobes already high, the last ones (A15-A0 /MR /MW /IOR /IOW /M1):");
+        for (int i = 4; i < 12; i++) {
+            uint32_t w = k[i];
+            printf(" %04lX:%u%u%u%u%u", (unsigned long)(w >> 16), (unsigned)(w >> 11) & 1u, (unsigned)(w >> 12) & 1u,
+                   (unsigned)(w >> 13) & 1u, (unsigned)(w >> 14) & 1u, (unsigned)(w >> 15) & 1u);
+        }
+        printf("\n");
+    }
 }
 
 // bus peek <addr> [n]: n bytes (up to 256) of the memory of SAPI as bus master; the Z80 stops for that while

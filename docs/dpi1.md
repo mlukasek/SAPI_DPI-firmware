@@ -150,7 +150,8 @@ zkontroluje (bod 8). Každý krok samostatně, chování DPI-1L se nesmí změni
      RDY změřený analyzátorem (`casovani.md`).
    - **Pasti:** `pio_sm_init()` končí `jmp` se side-set 0 (otevře brány a U3 budí datovou sběrnici!), proto vlastní
      inicializace; `dma_channel_abort` na řetězených kanálech může viset (EN vypnout, abort naráz s limitem).
-   - **Zbývá:** rozbité cykly v režimu „vše“ (0,2 %).
+   - ~~Rozbité cykly v režimu „vše“ (0,2 %)~~ opraveno 2026-10-18: byla to stará slova kruhu DMA po přepnutí
+     režimu (`ring_gen` jako seqlock, `mereni.md`).
 4. **Bus master DPI-1** se stejným API `bm` (pak `zrdhw` beze změny), potom přímé nahrání do RAM bez zavaděče.
    **Hotovo 2026-10-18** (`common/bm_dpi1.c`, `dpi1_bus_lend/return`, `dpi1_latch_raw`, `dpi1_status_raw`):
    I/O i paměťové cykly (`bm_mem_read/write`, 16bitová adresa), příkazy `bus peek`, `bus poke`; `ramdisk
