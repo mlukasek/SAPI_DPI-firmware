@@ -900,8 +900,12 @@ function pageMedia(root) {
              meta: parts.slice(1).filter(x => x !== 'write protected' && !x.startsWith('changes')).join(', ') };
   };
   const dirOf = p => p.includes('/') ? p.slice(0, p.lastIndexOf('/')) || '/' : null;
+  const units = { 'RPD-1': 'rpd', 'PMD32-SD': 'pmd', 'FDC-1': 'fdc', 'MFC-1A': 'mfc' };
+  const unitName = u => Object.keys(units).find(k => units[k] === u);
+  // what a drive takes: RPD-1 .8SD, FDC-1 and MFC-1A plain images (the size says the format, karty/fdc1.md)
+  const filters = { rpd: /\.8SD$/i, fdc: /\.(IMG|8SD|SP1|SP2|DSK)$/i, mfc: /\.(IMG|8SD|SP1|SP2|DSK)$/i };
   async function mount(unit, letter, folder, filter) {
-    const r = await pickFile((unit === 'pmd' ? 'PMD32-SD' : 'RPD-1') + ' drive ' + letter, folder, filter);
+    const r = await pickFile(unitName(unit) + ' drive ' + letter, folder, filter);
     if (r) { await cmd('disk mount ' + unit + ' ' + letter + ' ' + r.name + (r.wp ? ' wp' : '')); draw(); }
   }
   const driveRow = (letter, d, actions) => h('div', { class: 'drive' }, h('div', { class: 'letter' }, letter),
@@ -915,19 +919,19 @@ function pageMedia(root) {
     const [v, tv, rv] = await Promise.all([view('disk', expert).catch(() => []), view('tape', expert).catch(() => []), view('ramdisk', expert).catch(() => [])]);
     disks.innerHTML = '';
     for (const b of v) {
-      const unit = b.name === 'RPD-1' ? 'rpd' : b.name === 'PMD32-SD' ? 'pmd' : null;
+      const unit = units[b.name] || null;
       if (!unit) { disks.append(blockCard(b)); continue; }
       const fl = b.lines.find(l => l.l === 'folder');
-      const folder = fl ? fl.v.split(',')[0] : '/PMD32';
+      const folder = fl ? fl.v.split(',')[0] : unit === 'fdc' || unit === 'mfc' ? '/FDC' : '/PMD32';
       const drives = b.lines.filter(l => /^drive [A-D]$/.test(l.l));
       const rest = b.lines.filter(l => !/^drive [A-D]$/.test(l.l) && l.l !== 'folder');
       disks.append(h('section', { class: 'card' },
-        h('header', {}, h('h3', {}, b.name), h('span', { class: 'chip emu' }, b.info + (unit === 'pmd' ? ' · ' + folder : ''))),
+        h('header', {}, h('h3', {}, b.name), h('span', { class: 'chip emu' }, b.info + (unit !== 'rpd' ? ' · ' + folder : ''))),
         drives.map(l => {
           const letter = l.l.slice(-1), d = parseDrive(l.v);
           const dir = unit === 'rpd' && d && dirOf(d.img) ? dirOf(d.img) : folder;
           return driveRow(letter, d, [
-            h('button', { class: 'btn sm', onclick: () => mount(unit, letter, dir, unit === 'rpd' ? /\.8SD$/i : null) }, d ? 'Change' : 'Insert'),
+            h('button', { class: 'btn sm', onclick: () => mount(unit, letter, dir, filters[unit] || null) }, d ? 'Change' : 'Insert'),
             d ? h('button', { class: 'btn sm danger', onclick: () => confirmDo('Eject', 'Take ' + d.img.split('/').pop() + ' out of drive ' + letter + '?', 'Eject', 'disk eject ' + unit + ' ' + letter).then(draw) }, 'Eject') : null]);
         }),
         rest.length ? h('div', { style: 'margin-top:12px' }, kv(rest)) : null,

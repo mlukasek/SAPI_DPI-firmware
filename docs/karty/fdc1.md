@@ -68,7 +68,8 @@ drive_b=CPM48AF.IMG
 wp_b=1                      ; drive_c, drive_d, wp_c, wp_d
 ```
 
-Konzole: `disk` ukáže jednotky, `disk mount fdc B CPM48AF.IMG wp`, `disk eject fdc B` (i `mfc`), zapíše se to do
+Web: stránka **Disks & tape** ukáže jednotky FDC-1 nebo MFC-1A (vložit ze složky `/FDC`, vyměnit, vysunout, ochrana
+proti zápisu; 2026-10-20). Konzole: `disk` ukáže jednotky (i prázdné a složku), `disk mount fdc B CPM48AF.IMG wp`, `disk eject fdc B` (i `mfc`), zapíše se to do
 `DPI.INI`. V režimu expert i MSR, poslední příkaz 8272 a stav výsledku, registry 8257 a karty. Přidání: `card add
 FDC-1` nebo `card add MFC-1A`. Druhá z nich se přidá i k vypnuté první, s upozorněním.
 
@@ -107,4 +108,4 @@ hlásil overrun (145× za boot, monitor to zkoušel znovu). Teď relace DMA na �
 ## Dál
 
 - ECBIF3/F5 (EC1045, HD 3,5" a 5,25"), `.imd` (FM 14 × 256, 8 × 512), SAPI-1.5 (`.sp2`, MFC-1A).
-- Disketa na webu (stránka Disks), rychlejší smyčka DMA.
+- Rychlejší smyčka DMA.

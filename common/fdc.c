@@ -813,13 +813,14 @@ const char *fdc_image(int drive) {
 void fdc_print(void) {
     if (!f) return;
     sh_head(f->name, "04h-0Fh, emulated (8272, DMA 8257 by bus master)");
+    sh_line("folder", "%s", f->folder);         // the web inserts disks from there (Disks & tape)
     for (int i = 0; i < DRIVES; i++) {
         drive_t *d = &f->drv[i];
         char label[12];
         snprintf(label, sizeof(label), "drive %c", 'A' + i);
-        if (!d->open) {
+        if (!d->open) {                         // empty ones too: the web offers Insert
             if (d->path[0]) sh_line(label, "%s, the SD card is on the PC", sh_path(d->path));
-            else if (sh_detail()) sh_line(label, "empty");
+            else sh_line(label, "empty");
             continue;
         }
         sh_line(label, "%s, %s%s, head on track %d", sh_path(d->path), d->g->name, d->wp ? ", write protected" : "",
