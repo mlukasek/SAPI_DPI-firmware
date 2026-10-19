@@ -1744,5 +1744,9 @@ Podrobně v `docs/karty/fdc1.md`. ECMON z ZRMD-1, COM17 115200, obrazy 8" SS SD 
 - **Ověření (USB zapojené, Saleae, `power_on_capture.py`, vypnuto 7,3 s):** RDY v L **0,4 ms** po náběhu napájení,
   power-on reset 0,9–288,6 ms, Z80 pak jediný fetch a stojí, WAIT uvolněn v 489,9 ms. Log dvakrát: „SAPI switched
   on: held in WAIT 490 ms; ECMON menu: signature cleared“. Pak volba 3 a `DIR D:` v pořádku.
+- **Bez USB (studený start, vypnuto 4,7 s):** RDY v L 70,6 ms po náběhu, power-on reset 0,9–288,9 ms, WAIT 1287 ms,
+  reset od DPI 6,1 ms po uvolnění. Log: „cold start: SAPI held in WAIT 1287 ms until the cards ran, then reset; ECMON
+  menu: signature cleared“. Na AND-1V menu „Zadej 0-3:“ (Martin potvrdil i po obou zapnutích s USB), F792h–F794h =
+  00 00 00.
 - `power_on_capture.py` teď najde zapnutí i v záznamu, který začal se zapnutým SAPI (poslední L na RDY delší než 1 s).
 - Pozor: kratší vypnutí než asi 1,5 s DPI nepozná (/IOR a /IOW drží pull-upy 1,2–1,7 s), pak se nic nemaže.
