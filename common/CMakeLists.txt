@@ -13,6 +13,7 @@ if(DPI_BOARD STREQUAL "DPI1")
         ${CMAKE_CURRENT_LIST_DIR}/mem1.pio)
     set(DPI_MEMWIN_C ${CMAKE_CURRENT_LIST_DIR}/memwin.c)      # the memory window (step 6)
     set(DPI_BM_C ${CMAKE_CURRENT_LIST_DIR}/bm_dpi1.c)
+    set(DPI_FDC_C ${CMAKE_CURRENT_LIST_DIR}/fdc.c)            # FDC-1, MFC-1A: DMA by bus master (2026-10-19)
 else()
     set(DPI_BUS_C ${CMAKE_CURRENT_LIST_DIR}/dpi_bus_dpi1l.c)
     set(DPI_SNIFFER_C ${CMAKE_CURRENT_LIST_DIR}/sniffer.c)
@@ -138,6 +139,7 @@ target_sources(dpi_cards INTERFACE
     ${CMAKE_CURRENT_LIST_DIR}/systime.c    # system time: AON timer (UTC), time zone, published for core 1
     ${CMAKE_CURRENT_LIST_DIR}/rtc72421.c   # RTC 72421 of the ZRMD-1, DPI.INI [card.rtc]
     ${CMAKE_CURRENT_LIST_DIR}/rpd1.c       # RPD-1 floppy controller (8" disks from images), DPI.INI [card.rpd]
+    ${DPI_FDC_C}
     ${CMAKE_CURRENT_LIST_DIR}/rtc1.c       # RTC-1 clock board (8255 + 2x 8253, watchdog), DPI.INI [card.rtc1]
     ${CMAKE_CURRENT_LIST_DIR}/dsp1.c       # DSP-1 two channel serial board (2x 8251), DPI.INI [card.dsp]
     ${CMAKE_CURRENT_LIST_DIR}/zrdhw.c      # the real ZRD-1V as bus master: SD files (bin, HEX), PC protocol

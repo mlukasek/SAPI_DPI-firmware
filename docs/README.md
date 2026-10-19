@@ -24,6 +24,7 @@
 
 | Dokument | Karta | Porty |
 |---|---|---|
+| [karty/fdc1.md](karty/fdc1.md) | FDC-1 a MFC-1A: řadiče disket 8272 s DMA 8257 (DMA bus masterem, jen DPI-1), ECMON volby 0 a 2 | 04h–0Fh |
 | [karty/rpd1.md](karty/rpd1.md) | RPD-1: řadič 8" disket bez DMA, disky B: a C: (ECMON volba 1) | 20h–25h, 3Ch–3Fh |
 | [karty/dpp1.md](karty/dpp1.md) | DPP-1 s emulátorem disket PMD32-SD | 28h–2Fh |
 | [karty/ide1.md](karty/ide1.md) | IDE-1: disk IDE z obrazu, PMD32-SD na IDE-1 | 58h–5Fh |

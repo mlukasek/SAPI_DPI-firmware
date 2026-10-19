@@ -63,6 +63,10 @@ void __not_in_flash_func(bm_uart_cycle)(uint8_t port, bool read, uint8_t value) 
     }
 }
 
+bool bm_uart_chars_quiet(void) {
+    return !any || time_us_32() - last_read_us >= UART_QUIET_US;
+}
+
 bool bm_uart_is_quiet(void) {
     uint32_t t = time_us_32();
     return !any || (t - last_read_us >= UART_QUIET_US && t - last_rts_us >= RTS_QUIET_US);

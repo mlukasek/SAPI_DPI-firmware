@@ -1701,3 +1701,16 @@ picotoolem; první verze to tak brala a SAPI zastavila a resetovala při každé
 - **Zbývá (večer, Martin):** skutečné zapnutí SAPI s DPI bez kabelu USB (`python tools/power_on_capture.py`): kolik
   instrukcí Z80 stihne před WAIT. S kabelem USB zůstává Pico napájené a studený start nenastane; tehdy je otázka,
   jestli DPI stihne zachytit nastavení 8255 od ECMON (dnes ráno CW 9Bh po vypnutí a zapnutí SAPI).
+
+## 2026-10-19 večer: FDC-1 a MFC-1A s DMA (DPI-1)
+
+Podrobně v `docs/karty/fdc1.md`. ECMON z ZRMD-1, COM17 115200, obrazy 8" SS SD v `/FDC`:
+- **FDC-1, varianta 0 (FDC8):** `DIR C:` (Peřina), `DIR B:`, `PIP B:NS.COM=A:MBASIC.COM[V]` a FORM6.COM: bez
+  chyby, NS.COM vytažený z obrazu shodný s MBASIC. 346 sektorů přečteno, 226 zapsáno, sběrnice nejvýš 473 µs.
+- **FORM6** se nejdřív zastavil: SENSE INTERRUPT STATUS vrátil zbylé hlášení „jednotka 1 připravena“ (z resetu při
+  startu DPI) a program čekal na zhasnutí bitu D3 v MSR po RECALIBRATE jednotky 3. Opraveno: hlášení jen po resetu
+  8272 od programu. Pak „O.K.“, celý obraz E5h.
+- **MFC-1A, varianta 2 (MFC8):** po opravě RET v ZRMD-1 (583Dh `0E` → `C9`, záloha `/ZRMD/V2PRED.BIN`) boot, `DIR`,
+  `ERA`, `PIP ...[V]` v pořádku, registr 0Fh = 40h.
+- `card add MFC-1A` k běžící (vypnuté) FDC-1 nejdřív odmítl port 04h; teď porty karty, která je v `DPI.INI` vypnutá
+  nebo odebraná, přidání nezablokují (jen upozornění).

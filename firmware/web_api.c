@@ -53,6 +53,9 @@
 #include "pmd32.h"
 #include "rpd1.h"
 #include "ide1.h"
+#if defined(DPI_BOARD_DPI1)
+#include "fdc.h"
+#endif
 #include "ramdisk.h"
 #include "rdhex.h"
 #include "tape.h"
@@ -243,7 +246,11 @@ static bool secret_file(FIL *f) {
 static int open_images(const char **out, int max) {
     const char *p[] = {pmd32_image(0), pmd32_image(1), pmd32_image(2), pmd32_image(3), rpd1_image(0), rpd1_image(1),
                        ide1_image(0), ide1_image(1), ramdisk_image(0), ramdisk_image(1),
-                       ramdisk_image(2), ramdisk_image(3), tape_image()};
+                       ramdisk_image(2), ramdisk_image(3), tape_image(),
+#if defined(DPI_BOARD_DPI1)
+                       fdc_image(0), fdc_image(1), fdc_image(2), fdc_image(3),
+#endif
+                       };
     int n = 0;
     for (size_t i = 0; i < sizeof(p) / sizeof(p[0]) && n < max; i++) {
         if (!p[i] || !p[i][0]) continue;

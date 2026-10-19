@@ -52,6 +52,7 @@
 #include "sapimem.h"
 #if defined(DPI_BOARD_DPI1)
 #include "memwin.h"
+#include "fdc.h"
 #endif
 #include "pico/stdio_usb.h"
 
@@ -814,6 +815,9 @@ static void c_disk(int argc, char **argv, char *raw) {
     UNUSED;
     cards_pmd_command(NULL);
     rpd1_command(NULL);
+#if defined(DPI_BOARD_DPI1)
+    fdc_print();
+#endif
 }
 static void c_disk_list(int argc, char **argv, char *raw) {
     UNUSED;
@@ -828,7 +832,8 @@ static void c_disk_flush(int argc, char **argv, char *raw) {
 // disk mount|eject pmd|rpd <drive> ...: the rest of the line after the unit goes to the unit
 static void disk_unit(const char *what, int argc, char **argv, char *raw) {
     bool pmd = argc > 0 && sh_is(argv[0], "pmd"), rpd = argc > 0 && sh_is(argv[0], "rpd");
-    if ((!pmd && !rpd) || argc < 2) {
+    bool fdc = argc > 0 && (sh_is(argv[0], "fdc") || sh_is(argv[0], "mfc"));
+    if ((!pmd && !rpd && !fdc) || argc < 2) {
         sh_usage(what[0] == 'm' ? "disk mount" : "disk eject");
         return;
     }
@@ -837,6 +842,9 @@ static void disk_unit(const char *what, int argc, char **argv, char *raw) {
     static char b[160];
     snprintf(b, sizeof(b), "%s %s", what, raw);
     if (pmd) cards_pmd_command(b);
+#if defined(DPI_BOARD_DPI1)
+    else if (fdc) fdc_command(b);
+#endif
     else rpd1_command(b);
 }
 static void c_disk_mount(int argc, char **argv, char *raw) { disk_unit("mount", argc, argv, raw); }
@@ -1645,7 +1653,7 @@ static const sh_cmd_t cmds[] = {
 
     {"disk", NULL, "drives of PMD32-SD and RPD-1", U, c_disk, NULL},
     {"disk list", NULL, "images in the PMD32 folder", U, c_disk_list, NULL},
-    {"disk mount", "pmd|rpd <drive> <image> [wp]", "insert an image (wp = write protected)", U, c_disk_mount,
+    {"disk mount", "pmd|rpd|fdc <drive> <image> [wp]", "insert an image (wp = write protected)", U, c_disk_mount,
      "disk mount pmd A CPM.PMD"},
     {"disk eject", "pmd|rpd <drive>", "take the image out", U, c_disk_eject, "disk eject rpd B"},
     {"disk flush", NULL, "changed RPD-1 tracks to the SD card now", U, c_disk_flush, NULL},

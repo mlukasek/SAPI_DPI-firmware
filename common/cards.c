@@ -31,6 +31,9 @@
 #include "repo_fs.h"
 #include "bm.h"
 #include "pool.h"
+#if defined(DPI_BOARD_DPI1)
+#include "fdc.h"
+#endif
 
 #define PMD_SECTION "pmd32"
 
@@ -363,6 +366,12 @@ static const struct {
      "clock card with the time of the DPI", 16, 0, 0, "", NULL, 0},
     {"DSP-1", "card.dsp", "dsp", NULL, 0x48, dsp1_init, NULL, 1, 0, 0, 0, "DSP-1", "two 8251 serial lines, to TCP",
      5, 0, 0, "backend_x2=raw:2325|backend_x3=raw:2326", NULL, 4192},
+#if defined(DPI_BOARD_DPI1)                 // DMA by bus master into the memory of SAPI: the DPI-1 only (fdc.h)
+    {"FDC-1", "card.fdc", "fdc", NULL, 0x04, fdc1_init, NULL, 1, 0, 0, 0, "FDC-1",
+     "floppy controller 8272 with DMA 8257, disks as images (not with MFC-1A)", 12, 0, 0, "folder=/FDC", NULL, 3500},
+    {"MFC-1A", "card.mfc", "mfc", NULL, 0x04, mfc1a_init, NULL, 1, 0, 0, 0, "MFC-1A",
+     "floppy controller 8272 with DMA 8257, disks as images (not with FDC-1)", 12, 0, 0, "folder=/FDC", NULL, 3500},
+#endif
 };
 #define CARDS (sizeof(card_list) / sizeof(card_list[0]))
 
@@ -521,24 +530,42 @@ const char *cards_enable(const char *which, bool on, const char **section) {
 }
 
 // the first port of [first, first + n) a running card or a card of [bench] has; -1 = all free
+// a card that runs, but is off or gone in DPI.INI now: it leaves the bus at the next start
+static bool leaving(const char *owner) {
+    for (size_t c = 0; c < CARDS; c++) {
+        for (int k = 0; k < card_list[c].max; k++) {
+            if (strcmp(owner, name_of((int)c, k))) continue;
+            return !in_ini((int)c, k) || turned_off(section_of((int)c, k));
+        }
+    }
+    return false;
+}
+
 static int taken_port(uint32_t first, int n) {
     for (uint32_t p = first; p < first + (uint32_t)n && p < 256; p++) {
-        if (devio_owner((uint8_t)p) || devio_bench_name((uint8_t)p)) return (int)p;
+        const char *o = devio_owner((uint8_t)p);
+        if ((o && !leaving(o)) || devio_bench_name((uint8_t)p)) return (int)p;
     }
     return -1;
 }
 
 // ports the cards in DPI.INI will take (on or off): another piece must not land there; read once per 'card add'
 // (every config_get reads the file)
-static uint32_t planned_bits[8];
+static uint32_t planned_bits[8], planned_on_bits[8];     // all the cards of DPI.INI, those that are on
+static const char *planned_off_name;    // a card that is off on the ports asked for (an alternative: FDC-1, MFC-1A)
 
 static void plan_ports(void) {
     memset(planned_bits, 0, sizeof(planned_bits));
+    memset(planned_on_bits, 0, sizeof(planned_on_bits));
     for (size_t c = 0; c < CARDS; c++) {
         for (int k = 0; k < card_list[c].max; k++) {
             if (!in_ini((int)c, k)) continue;
+            bool on = !turned_off(section_of((int)c, k));
             uint32_t b = port_of((int)c, k);
-            for (uint32_t p = b; p < b + card_list[c].span && p < 256; p++) planned_bits[p >> 5] |= 1u << (p & 31);
+            for (uint32_t p = b; p < b + card_list[c].span && p < 256; p++) {
+                planned_bits[p >> 5] |= 1u << (p & 31);
+                if (on) planned_on_bits[p >> 5] |= 1u << (p & 31);
+            }
         }
     }
 }
@@ -548,6 +575,25 @@ static bool planned(uint32_t first, int span) {
         if (planned_bits[p >> 5] & (1u << (p & 31))) return true;
     }
     return false;
+}
+
+static bool planned_on(uint32_t first, int span) {
+    for (uint32_t p = first; p < first + (uint32_t)span && p < 256; p++) {
+        if (planned_on_bits[p >> 5] & (1u << (p & 31))) return true;
+    }
+    return false;
+}
+
+// the name of a card that is off in DPI.INI on these ports, NULL = none
+static const char *off_there(uint32_t first, int span) {
+    for (size_t c = 0; c < CARDS; c++) {
+        for (int k = 0; k < card_list[c].max; k++) {
+            if (!in_ini((int)c, k) || !turned_off(section_of((int)c, k))) continue;
+            uint32_t b = port_of((int)c, k);
+            if (first < b + card_list[c].span && b < first + (uint32_t)span) return name_of((int)c, k);
+        }
+    }
+    return NULL;
 }
 
 // the value of a key of a new section: '#' the number of the piece ("" for the first), "+4" the base + 4
@@ -632,11 +678,12 @@ bool cards_add(const char *which, const char *base_text) {
                o ? "" : " ([bench], the rack)", card_list[i].base_key ? ": another base, e.g. 'card add <type> <port>'" : "");
         return false;
     }
-    if (planned(base, card_list[i].span)) {
-        printf("ports %02Xh-%02Xh belong to a card in DPI.INI that is off: another base\n", (unsigned)base,
+    if (planned_on(base, card_list[i].span)) {
+        printf("ports %02Xh-%02Xh belong to a card that is on in DPI.INI: another base\n", (unsigned)base,
                (unsigned)(base + card_list[i].span - 1));
         return false;
     }
+    planned_off_name = off_there(base, card_list[i].span);
     int pages = (card_list[i].ram + POOL_PAGE - 1u) / POOL_PAGE;
     if (pages && pool_cache_pages() - pages < POOL_CACHE_MIN) {
         printf("no RAM for %s: it needs %u B, the RAM disk cache would fall below %d KB ('mem')\n", card_list[i].name,
@@ -662,6 +709,9 @@ bool cards_add(const char *which, const char *base_text) {
         return false;
     }
     config_log("%s %02Xh added to DPI.INI [%s]", type, (unsigned)base, sec);
+    if (planned_off_name) {             // FDC-1 and MFC-1A: one or the other
+        printf("note: %s (off in DPI.INI) has these ports too: only one of them may be turned on\n", planned_off_name);
+    }
     printf("'dpi restart' starts it; its keys: 'config file', the card's page of the docs\n");
     return true;
 }
@@ -731,6 +781,9 @@ void cards_serve_waits(void) {
 }
 
 void cards_poll(void) {
+#if defined(DPI_BOARD_DPI1)
+    fdc_poll();
+#endif
     if (pmd_on) pmd32_poll();
     ide1_poll();
     dsm1_poll();
@@ -745,6 +798,9 @@ void cards_poll(void) {
 }
 
 void cards_reset(void) {
+#if defined(DPI_BOARD_DPI1)
+    fdc_reset();
+#endif
     dpp1_reset();
     ide1_reset();
     dsm1_reset();
@@ -756,6 +812,9 @@ void cards_reset(void) {
 
 // in the order of their ports
 void cards_print(void) {
+#if defined(DPI_BOARD_DPI1)
+    fdc_print();
+#endif
     dsm1_print();
     if (dsm1_has_tape()) tape_print();
     rpd1_print();
@@ -780,6 +839,9 @@ void dpi_sd_leaving(void) {
     zrdhw_sd_leaving();
     printer_sd_leaving();
     rdhex_sd_leaving();
+#if defined(DPI_BOARD_DPI1)
+    fdc_sd_leaving();
+#endif
 }
 
 void dpi_sd_back(void) {
@@ -788,4 +850,7 @@ void dpi_sd_back(void) {
     tape_sd_back();
     ramdisk_sd_back();
     rpd1_sd_back();
+#if defined(DPI_BOARD_DPI1)
+    fdc_sd_back();
+#endif
 }

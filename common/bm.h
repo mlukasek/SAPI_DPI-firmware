@@ -64,6 +64,7 @@ void bm_hold_refused(void);             // weak, empty
 void bm_uart_port(uint8_t data, uint8_t modem);     // a channel to watch (cards.c from [bench], at the start)
 void bm_uart_cycle(uint8_t port, bool read, uint8_t value);     // core 1: each I/O cycle of the Z80
 bool bm_uart_is_quiet(void);
+bool bm_uart_chars_quiet(void);         // only no character read for 3 ms (the RTS rule left out: fdc.c, 2026-10-19)
 void bm_uart_quiet(uint32_t max_us);
 
 typedef struct {

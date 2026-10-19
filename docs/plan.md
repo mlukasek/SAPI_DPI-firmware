@@ -265,7 +265,8 @@ Frugal Board je stejný koncept jako DPI-1L: Pico bez logiky na sběrnici Z80. A
 
 Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až na ně dojde.
 
-1. **Emulace řadičů s DMA: FDC-1 a MFC-1C (jen DPI-1).** DPI-1 má plný bus master (A0–A15, /MR, /MW), takže může
+1. **Emulace řadičů s DMA: FDC-1 a MFC-1A (jen DPI-1).** **Hotovo 2026-10-19** (`docs/karty/fdc1.md`; „MFC-1C“
+   byl překlep, karta je MFC-1A). DPI-1 má plný bus master (A0–A15, /MR, /MW), takže může
    přenos DMA udělat sama: Z80 zastavit přes /HOLD, sektor zapsat nebo přečíst v RAM SAPI, pustit.
    - Zjistit: obvody na kartách (řadič DMA, FDC), porty, jak je obsluhují BIOSy ECBIF8C/ECBIM8C (sady
      `SAPI-karty/ZRMD-1/SRC`), modely v SAPIemu, pokud jsou.

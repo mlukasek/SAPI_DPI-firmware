@@ -380,6 +380,9 @@ cmake -S . -B build -G Ninja && cmake --build build
 - PIO port s FIFO: když je FIFO prázdná, vystavit poslední hodnotu (ARM nestíhá doplňovat při výpisu přes USB).
 - Na PC: `pyserial` `s.read(n)` blokuje celý timeout portu, na „čekání na ticho“ používat `in_waiting`.
   Souvislý proud výpisu přes USB stdio občas ztratí znaky: přenos po úsecích s kontrolním součtem a opakováním.
+- **FDC-1 a MFC-1A (2026-10-19, `common/fdc.c`, `docs/karty/fdc1.md`, jen DPI-1):** 8272 + 8257 na 04h–0Fh, jádro 1
+  porty, jádro 0 sektor ze SD a DMA bus masterem najednou. Pokusné obrazy v `/FDC` na SD, ECMON volba 0 (FDC8) a 2
+  (MFC8; ZRMD-1 opravená: RET na 583Dh). FDC-1 je v `DPI.INI` zapnutá, MFC-1A vypnutá (stejné porty).
 - **Studený start (2026-10-19, `board_cold_start`, `dpi_bus_hold_wait`, `cold_reset` v `firmware/main.c`):** DPI
   zapnutá spolu se SAPI drží RDY (WAIT) od začátku `main()` přes SIO, `devio_start` předá GP18 PIO (uvolněno), pak
   jeden `sapi_reset_pulse()`. Zapnutí pozná podle značky v POWMAN scratch 0 (přežije každý reset kromě výpadku
