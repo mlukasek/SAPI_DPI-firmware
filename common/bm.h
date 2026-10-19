@@ -45,6 +45,29 @@ void bm_bus_taken(void);
 void bm_bus_giving_back(void);
 bool bm_port_emulated(uint8_t port);
 
+// bm_begin for console commands and 'bench check' (bm_wait.c): when the Z80 does not give the bus ("no /HLDA": it
+// waits in WAIT for core 0, a Repository command, a RAM disk block, a track of RPD-1), bm_hold_refused() serves core
+// 0's side (main.c) and it tries again, for up to max_ms. Each try waits first for a quiet serial line
+// (bm_uart_quiet, at most UART_WAIT_US). A RAM disk job retries from the main loop itself (zrdhw.c).
+#define UART_WAIT_US 50000u
+const char *bm_begin_retry(uint32_t max_ms);
+bool bm_no_hlda(const char *err);       // the error of bm_begin is "no /HLDA ..." (both boards)
+void bm_hold_refused(void);             // weak, empty
+
+// Serial cards in the rack (DSM-1V in [bench]): their UART keeps one received character (1.04 ms at 9600 Bd). Two
+// in one session are one too many (2026-10-19: "DR D:" for a pasted "DIR D:" during 'ramdisk save'). The sniffer
+// notes each Z80 read of their data ports (bm_uart_cycle, core 1); bm_uart_quiet waits until the Z80 has read none
+// for 3 ms (not inside a burst), at most max_us. Typing by hand (chars ~100 ms apart) does not hold anything up.
+void bm_uart_port(uint8_t port);        // a data port to watch (cards.c from [bench], at the start)
+void bm_uart_cycle(uint8_t port);       // core 1: the Z80 read this port
+void bm_uart_quiet(uint32_t max_us);
+
+typedef struct {
+    uint32_t retried_ok, gave_up;       // bm_begin_retry: got the bus after "no /HLDA", or not within max_ms
+    uint32_t quiet_waits, quiet_max_us; // bm_uart_quiet: how often it waited for the serial line, the longest wait
+} bm_wait_stats_t;
+bm_wait_stats_t bm_wait_stats(void);    // since the start ('ramdisk' in expert mode)
+
 // Times of the last session in ns: /HOLD -> /HLDA, bus held, /HOLD released -> /HLDA high
 typedef struct {
     uint32_t grant_ns, held_ns, release_ns;

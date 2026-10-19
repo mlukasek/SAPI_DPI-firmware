@@ -26,7 +26,7 @@
 static const char *piece(uint16_t addr, const uint8_t *d, uint8_t *back, uint32_t n) {
     bool slow = (uint32_t)addr + n > SLOW_FROM;
     bm_init();
-    const char *err = bm_begin();
+    const char *err = bm_begin_retry(2000);
     if (err) return err;
     bm_mem_slow(slow);
     if (d) {
@@ -265,7 +265,7 @@ const char *sapimem_mapped(uint8_t map, uint16_t addr, const uint8_t *w, uint8_t
     zrd_shadow_t sh = zrd_shadow();
     if (sh.accesses && time_us_32() - sh.last_access_us < 50000u) return "the Z80 is using the RAM disk now, try later";
     bm_init();
-    const char *err = bm_begin();                   // interrupts off from here: the shadow cannot change
+    const char *err = bm_begin_retry(2000);                   // interrupts off from here: the shadow cannot change
     if (err) return err;
     sh = zrd_shadow();
     uint8_t back = sh.known63 ? sh.r63 : (uint8_t)(map_now() << 6);     // as the Z80 left it (bank of ZRMD-1 too)
@@ -303,7 +303,7 @@ const char *sapimem_probe(uint8_t map, uint16_t addr, uint16_t step, uint32_t n,
     if (switched && sh.accesses && time_us_32() - sh.last_access_us < 50000u)
         return "the Z80 is using the RAM disk now, try later";
     bm_init();
-    const char *err = bm_begin();                   // interrupts off from here: the shadow cannot change
+    const char *err = bm_begin_retry(2000);                   // interrupts off from here: the shadow cannot change
     if (err) return err;
     sh = zrd_shadow();
     uint8_t back = sh.known63 ? sh.r63 : (uint8_t)(map_now() << 6);

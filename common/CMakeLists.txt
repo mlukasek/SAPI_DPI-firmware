@@ -27,6 +27,7 @@ target_sources(dpi_common INTERFACE
     ${DPI_SNIFFER_C}                          # PIO capture of the bus cycles in their order
     ${CMAKE_CURRENT_LIST_DIR}/shell.c         # console: command table, help, line editing
     ${DPI_BM_C}                               # bus master: I/O cycles (DPI-1: memory too)
+    ${CMAKE_CURRENT_LIST_DIR}/bm_wait.c       # bus master: retry while the Z80 waits for core 0, quiet UART
     ${CMAKE_CURRENT_LIST_DIR}/zrd.c           # ZRD-1V / ZRMD-1: tracking the Z80, reading as bus master
 )
 target_include_directories(dpi_common INTERFACE ${CMAKE_CURRENT_LIST_DIR})

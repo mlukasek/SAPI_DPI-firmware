@@ -147,6 +147,7 @@ static const char *__not_in_flash_func(zrd_session)(uint32_t addr, uint8_t *buf,
 static const char *parts(uint32_t addr, uint8_t *buf, uint32_t len, uint32_t idle_ms, bool write) {
     for (;;) {
         uint32_t n = len < PART ? len : PART;
+        bm_uart_quiet(UART_WAIT_US);    // not inside a burst of received characters (bm.h)
         const char *err = zrd_session(addr, buf, n, idle_ms, write);   // the Z80 may take the RAM disk meanwhile
         if (err) return err;
         addr += n;

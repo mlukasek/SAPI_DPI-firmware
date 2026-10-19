@@ -70,6 +70,7 @@ void __not_in_flash_func(commands_cycle)(uint32_t pins) {
     uint8_t port = dpi_cycle_port(pins);
     if (dpi_cycle_is_read(pins)) {
         port_r[port]++;
+        bm_uart_cycle(port);            // a received character taken from a UART in the rack (bm.h)
         if (log_reads && port == log_port && log_n < LOG_SIZE) log_buf[log_n++] = dpi_cycle_data(pins);
     } else {
         port_w[port]++;
@@ -1161,7 +1162,7 @@ static void c_bus_peek(int argc, char **argv, char *raw) {
     if (n > 256) n = 256;
     static uint8_t buf[256];
     bm_init();
-    const char *err = bm_begin();
+    const char *err = bm_begin_retry(2000);
     if (err) {
         printf("%s\n", err);
         return;
@@ -1190,7 +1191,7 @@ static void c_bus_poke(int argc, char **argv, char *raw) {
     uint8_t v[64], back[64];
     for (int i = 0; i < n; i++) v[i] = (uint8_t)strtoul(argv[1 + i], NULL, 16);
     bm_init();
-    const char *err = bm_begin();
+    const char *err = bm_begin_retry(2000);
     if (err) {
         printf("%s\n", err);
         return;

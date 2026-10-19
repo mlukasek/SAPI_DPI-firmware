@@ -15,6 +15,9 @@ Rámec `devio` má D0–D7 a RDY v PIO a jádro 1 odpovídá Z80 na portech emul
 3. Cykly DPI: adresa 61h–63h, pak data přes 60h po stránkách 256 B. **Jedna relace má nejvýš 512 B** (asi 0,6 ms),
    mezi relacemi Z80 běží 300 µs (`zrd.c`, od 2026-10-18): UART DSM-1V drží jeden znak (1,04 ms při 9600 Bd)
    a relace 4 KB (4,6 ms) ztrácely znaky z terminálu. Úloha `ramdisk` dál čte a zapisuje SD po 4 KB.
+   **Od 2026-10-19 relace počká na tichou linku** (`bm_uart_quiet`, `common/bm_wait.c`): sniffer si všímá, kdy Z80
+   čte data UART karet DSM z `[bench]` (báze+2, kanál B +6). Dokud je poslední přečtený znak mladší než 3 ms (vložený
+   řádek, dávka znaků), relace čeká, nejvýš 50 ms. Psaní rukou nic nezdrží.
 4. Registry 61h–63h se vrátí na hodnoty, které tam nechal Z80 (sleduje je jádro 1 v každém cyklu). Bity MAP1/MAP2
    v 63h zůstanou.
 5. `bm_bus_giving_back` (devio): vlastní cykly se zahodí ze snifferu (jádro 1 je nesmí brát za cykly Z80), D0–D7
@@ -22,6 +25,11 @@ Rámec `devio` má D0–D7 a RDY v PIO a jádro 1 odpovídá Z80 na portech emul
 6. `bm_end`: /HOLD pryč, Z80 pokračuje.
 
 - Mezi relacemi Z80 běží (1 ms). Když Z80 RAM disk zrovna používá (přístup za posledních 200 ms), relace se odloží.
+- **Když Z80 sběrnici nepustí** („no /HLDA within 2 ms“: čeká ve WAIT na jádro 0, např. příkaz Repository API, blok
+  RAM disku, stopa RPD-1): úloha `ramdisk` to zkusí znovu z hlavní smyčky (do minuty). Příkazy konzole (`bus peek`,
+  `bus poke`, `bus in/out`, `sapimem`, NMI) a `bench check` používají `bm_begin_retry(2000)`: obslouží mezitím
+  požadavky jádra 0 (`bm_hold_refused` v `firmware/main.c`: `repo_service`, `ramdisk_poll`, `rpd1_poll`), Z80 tak
+  dokončí čekání a sběrnici pustí. Počty v `ramdisk` v režimu expert (řádek `waits`).
 - Úlohy běží po kouscích v hlavní smyčce, takže konzole i emulované karty jedou dál.
 - Porty, na kterých DPI samo něco emuluje, bus master odmítne (DPI by si odpovídal sám).
 

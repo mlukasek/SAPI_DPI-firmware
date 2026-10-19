@@ -67,7 +67,7 @@ static uint32_t crc32_update(uint32_t crc, const uint8_t *p, uint32_t n) {
 // try again later: the Z80 uses the RAM disk, or (DPI-1) it sits in a long WAIT of an emulated card (Repository
 // writing the SD card, up to ~5 ms) and cannot give /HLDA meanwhile (seen 1 of 56 saves during DPI PUT, 2026-10-18)
 static bool busy_error(const char *err) {
-    return err && (strstr(err, "using") != NULL || !strcmp(err, "no /HLDA within 2 ms"));
+    return err && (strstr(err, "using") != NULL || bm_no_hlda(err));   // DPI-1L words it longer
 }
 
 static const char *sd_path(const char *name, char *out, size_t size) {
@@ -433,6 +433,10 @@ void zrdhw_print(void) {
         bm_times_t t = bm_last_times();
         sh_line("bus", "/HOLD -> /HLDA %lu ns, held %lu us, released in %lu ns", (unsigned long)t.grant_ns,
                 (unsigned long)(t.held_ns / 1000u), (unsigned long)t.release_ns);
+        bm_wait_stats_t w = bm_wait_stats();
+        sh_line("waits", "no /HLDA: %lu times got the bus later, %lu gave up; serial line busy: %lu waits, longest "
+                "%lu us", (unsigned long)w.retried_ok, (unsigned long)w.gave_up, (unsigned long)w.quiet_waits,
+                (unsigned long)w.quiet_max_us);
     }
 }
 
@@ -543,7 +547,7 @@ static void cycle(bool out, const char *a1, const char *a2) {
         printf("%02lXh is a port of an emulated card: the DPI would answer itself\n", (unsigned long)port);
         return;
     }
-    const char *err = bm_begin();
+    const char *err = bm_begin_retry(2000);
     uint8_t r = 0;
     if (!err) {
         if (out) bm_out((uint8_t)port, (uint8_t)v);

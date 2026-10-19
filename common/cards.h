@@ -26,6 +26,7 @@ const char *cards_enable(const char *which, bool on, const char **section);
 void cards_bench(void);                 // DPI.INI [bench]: ports of the physical cards (before anything maps ports)
 void cards_port_check(const char *name);    // after a devio_card(name) and its devio_map: log, off on a collision
 void cards_poll(void);                  // main loop
+void cards_serve_waits(void);           // the RAM disk and RPD-1 work a waiting Z80 needs (bm_hold_refused)
 void cards_reset(void);                 // SAPI reset (/RES)
 void cards_print(void);                 // console 'cards'
 void cards_pmd_command(char *args);     // console 'pmd [list | mount <A-D> <image> [wp] | eject <A-D>]'

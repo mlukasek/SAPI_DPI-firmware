@@ -30,6 +30,7 @@
 #include "cards.h"
 #include "benchcheck.h"
 #include "repo_fs.h"
+#include "bm.h"
 
 #define PMD_SECTION "pmd32"
 
@@ -173,6 +174,10 @@ static void bench_list(const char *key, bool read) {
             continue;
         }
         devio_bench((uint8_t)a, (uint8_t)b, read, name);
+        if (read && !strncasecmp(name, "DSM-1", 5)) {  // the data ports of its 6402 UARTs (+2, channel B +6)
+            if (b >= a + 2) bm_uart_port((uint8_t)(a + 2));
+            if (b >= a + 6) bm_uart_port((uint8_t)(a + 6));
+        }
     }
 }
 
@@ -413,6 +418,12 @@ const char *cards_enable(const char *which, bool on, const char **section) {
         return NULL;
     }
     return "no such card: DPP-1, IDE-1, DSM-1, RAM disk (zrd), RTC 72421 (rtc), RPD-1, RTC-1, DSP-1, RMD-1";
+}
+
+// bm_begin_retry (bm.h): the Z80 does not give the bus while it waits in WAIT for core 0
+void cards_serve_waits(void) {
+    ramdisk_poll();
+    rpd1_poll();
 }
 
 void cards_poll(void) {

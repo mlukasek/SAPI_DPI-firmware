@@ -245,7 +245,7 @@ static void mem_check(int j, const char *name) {
 // the ports of one card, each with the bus charged to 00h and FFh, in one short bus master session
 static const char *read_ports(rd_t *rd, int n) {
     if (!dpi_bus_sapi_running()) return "SAPI is off";
-    const char *err = bm_begin();
+    const char *err = bm_begin_retry(2000);     // 2026-10-19: once "no /HLDA" in a night (a Repository WAIT)
     if (err) return err;
     for (int r = 0; r < n; r++) {
         if (bm_port_emulated(rd[r].port)) continue;     // the DPI itself: not read

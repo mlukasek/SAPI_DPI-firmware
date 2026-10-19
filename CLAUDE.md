@@ -28,7 +28,9 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
   (`tick()` v `common/pmd32.c`, 20 µs), práce se SD v hlavní smyčce až po ACK (`SD()`, `reply()`, `store()`).
   **V přerušení nikdy FatFs** ani nic, co ho volá (`config_log`, `ini_set`, `pmd32_mount`). Popis `docs/karty/dpp1.md`,
   měření `docs/mereni.md`. Vektor IM 2 hotový (`bus int0 <n> <vektor>`). Nápady do budoucna (DMA řadiče, destruktivní
-  test karet, MCP server, přidělování paměti) v `docs/plan.md`. **Pozor:** `sed -i` v Git Bash dělá z CRLF LF, repo
+  test karet, MCP server, přidělování paměti) v `docs/plan.md`. Bus master z konzole a `bench check` přes
+  `bm_begin_retry` (obslouží WAIT Z80, `bm_hold_refused` v `main.c`), relace čeká na tichou linku DSM-1V
+  (`bm_uart_quiet`, `common/bm_wait.c`, `docs/funkce/zrd_bm.md`). **Pozor:** `sed -i` v Git Bash dělá z CRLF LF, repo
   má oboje (`git ls-files --eol`); upravovat Python skriptem, který konce řádků zachová.
 - **DPI-1 (plná karta) běží v SAPI s vlastním firmwarem** (noc 17./18. 10., [docs/dpi1.md](docs/dpi1.md) = plán a
   stav po krocích, měření v [docs/mereni.md](docs/mereni.md) od „první oživení DPI-1“). Hotovo:

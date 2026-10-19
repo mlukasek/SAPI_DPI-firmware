@@ -1586,3 +1586,19 @@ trefit (15 kontrol, PIP čte A: krátce); stejnou kontrolu má `bus map`, ta v s
 - **Síť a časovač:** ping 200× se 20µs časovačem 1–1,5 % ztracených (9 % hned po startu), s časovačem 1 ms
   0,5–1 %: v šumu sítě, časovač Wi-Fi nevadí. 40 stažení `MBASIC.COM` 25 KB: 40/40, průměr 0,14 s.
 - DPI-1L má stejný kód (přeložený), na desce zatím nezkoušený.
+
+## 2026-10-19 poledne: bus master při WAIT Z80 a tichá sériová linka
+
+- **„no /HLDA within 2 ms“** (v noci 1× `bench check`, 1× NMI): Z80 čekal ve WAIT na jádro 0 (příkaz Repository API
+  z `B:DPI PUT`) a jádro 0 bylo zrovna v příkazu konzole, takže WAIT neskončil. Nově `bm_begin_retry(2000)`
+  (`common/bm_wait.c`): mezi pokusy obslouží `repo_service`, `ramdisk_poll`, `rpd1_poll`. `zrdhw` opakování na DPI-1L
+  nepoznal (delší text chyby), opraveno (`bm_no_hlda`).
+  - Zkouška 8 min: CP/M dokola `B:DPI PUT A:MBASIC.COM`, DPI dokola `bench check`, NMI (`sapimem load … --go`),
+    `bus poke/peek`: **551 zásahů, 0 chyb**, 1× Z80 sběrnici napoprvé nepustil a opakování pomohlo. PUT 24/24 (pomalejší,
+    hlavní smyčka je často v příkazech konzole).
+- **Ztracený napsaný znak** při bus masteru (ráno 1× `DR D:` za ~250 řádků): relace teď čeká, až Z80 aspoň 3 ms
+  nečetl znak z UART DSM-1V (12h, 16h z `[bench]`), nejvýš 50 ms. Psaní rukou nic nezdrží, vložený řádek ano.
+  - `ramdisk save` 64 KB dokola + 150× `DIR D:` (30 kol po 5 vložených řádcích): 0 zaseknutí, 0 chyb; `typetest.py`
+    60 řádků během ukládání celé ZRMD-1: 60/60. Pojistka čekala 47×, nejdéle 16,6 ms.
+  - Výchozí stav bez pojistky (týž den): `typetest.py` 100/100, ztráta je tedy vzácná a pojistka ji má vyloučit.
+- Halda DPI-1 4928 B (−40 B).

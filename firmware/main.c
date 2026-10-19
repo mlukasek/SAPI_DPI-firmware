@@ -40,6 +40,7 @@
 #include "vsys.h"
 #include "warm.h"
 #include "printer.h"
+#include "bm.h"
 
 // ---- SD card ----
 
@@ -81,6 +82,13 @@ void loop_print(void) {
         printf("  %-8s %7lu us\n", loop_names[i], (unsigned long)loop_max[i]);
         loop_max[i] = 0;
     }
+}
+
+// bm_begin_retry (bm.h): no /HLDA because the Z80 waits in WAIT for core 0 (a Repository command, a RAM disk block,
+// a track of RPD-1): do that work, then the Z80 goes on and gives the bus.
+void bm_hold_refused(void) {
+    repo_service();
+    cards_serve_waits();
 }
 
 int main(void) {
