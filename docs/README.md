@@ -56,5 +56,5 @@
 | [mereni.md](mereni.md) | deník měření na skutečném SAPI-1 (Saleae, testy ze Z80) |
 | [casovani.md](casovani.md) | souhrn časování sběrnice a odezev DPI-1L |
 | [pracoviste.md](pracoviste.md) | zkušební sestava: karty v rámu, COM porty, PicoROM, Saleae, emulátor |
-| [plan.md](plan.md) | fáze 1: oživení desky (kroky 01–08) |
+| [plan.md](plan.md) | fáze 1: oživení desky (kroky 01–08); na konci nápady do budoucna (DMA řadiče, test karet, MCP server, paměť) |
 | [plan_faze2.md](plan_faze2.md) | fáze 2: bus master, Repository API, emulace karet; stav, otevřené otázky |
