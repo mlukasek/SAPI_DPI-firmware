@@ -1781,3 +1781,24 @@ Podrobně v `docs/karty/fdc1.md`. C: = emulovaná RMD-1 (nový obraz `/RMD/RMDJB
     101“ = chyba CRC dat na SPI 24 MHz). Pokaždé obnova karty (27 µs), soubory opravené, zápis zopakovaný, nic
     neztraceno. Při CP/M ani testech RAM disku dosud nebylo. Podezření: rušení při zátěži hrou (4 MHz, CGA-1V,
     MPH-1V). Noční test to porovná: POP v úvodní smyčce při 24 a 12 MHz.
+
+## 2026-10-20 po půlnoci: noční test se po 35 min zasekl (livelock zámku), oprava, MCP na DPI
+
+- **Příznak (23:50):** konzole na COM8 vracela prázdno, `DIR D:` nedoběhl, web neodpovídal, DPI odpovídalo jen na ping.
+  COM8 zmizel z Windows a po resetu DPI se už nevrátil („Device Descriptor Request Failed“, chce asi přepojit
+  kabel; bez práv správce to nejde obnovit).
+- **Debug Probe (SWD, `openocd` + `arm-none-eabi-gdb`, ELF běžící verze 7a12175 přeložený vedle):** obě jádra
+  opakovaně na stejném místě. Jádro 0 v přerušení časovače PMD32 (`pmd32.c tick`) uvnitř `__atomic_test_and_set`
+  (smyčka LDREXB/STREXB) nad hlavní smyčkou, která držela zámek DPP-1 (`warm.c` ukládal 8255, `i8255_save`).
+  Jádro 1 v `dpp_read` čekalo na tentýž zámek, `ticks_locked` 2773.
+- **Příčina:** `dpi_lock` se točil přímo na test-and-set, takže čekající jádro 1 do bajtu zámku pořád zapisovalo
+  (STREXB) a každým zápisem zrušilo výhradní rezervaci jádra 0. Jeho STREXB pak nikdy neprošel, ač tick zámek jen
+  zkoušel. Přerušení tak neskončilo a hlavní smyčka pod ním zámek nepustila. Stačí, aby tick přišel, zatímco hlavní
+  smyčka drží zámek DPP-1, a Z80 právě četl port DPP-1. Chyba od 2026-10-19 ráno (PMD32 v přerušení).
+- **Oprava (`468e76b`):** zámek test and test-and-set (čekající jen čte, zápis zkusí, až vidí 0), tick přes
+  `dpi_trylock`. Nahráno přes SWD (`openocd program ... verify reset`), protože COM8 chybí.
+- **MCP na DPI** (firmware s opravou): `initialize`, notifikace 202, `tools/list` 18 nástrojů, `show dpi`,
+  `screen` (text AND-1V i s lištou `sapimem say`), `log`, GET 405. Funguje.
+- **Noční test znovu od 00:04** bez COM8: konzole DPI přes web (`POST /api/v1/cmd`, skript `webcon.py`), reset SAPI
+  `rtl` přes web a volba ECMONu přes COM17. Místo uložení 64 KB fyzické ZRMD-1 (emulovaný disk se ukládá jen celý)
+  `ramdisk flush`; NMI z `/DPITEST/NMI50.BIN` (`bus load`, `bus go`).
