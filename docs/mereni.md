@@ -1707,6 +1707,9 @@ picotoolem; první verze to tak brala a SAPI zastavila a resetovala při každé
     fetch (289,1 ms) a stojí;
   - WAIT 1303 ms (do 1372,9 ms), první /M1 po uvolnění za 2,5 µs, **/RES od DPI 6,0 ms po uvolnění**;
   - log: „cold start: SAPI held in WAIT 1302 ms until the cards ran, then reset“.
+  - Na AND-1V: ECMON po resetu od DPI sám zavedl naposledy zvolenou variantu (FDC-1, Martin ji předtím zkoušel),
+    menu nebylo. Podpis ECMONu v RAM nejspíš přežil vypnutí jako 15. 10., Z80 před resetem od DPI nic nezapsal. Pak volba
+    3, /RTL a `DIR D:` v pořádku.
   - Z80 tedy mezi power-on resetem a resetem od DPI nevykoná nic. Vyhodnocení ve skriptu opraveno (dřív bralo
     za WAIT i dobu, kdy bylo SAPI vypnuté).
 - **Zbývá:** S kabelem USB zůstává Pico napájené a studený start nenastane; tehdy je otázka, jestli DPI stihne
