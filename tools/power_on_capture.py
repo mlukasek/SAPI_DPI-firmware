@@ -40,12 +40,16 @@ def lows(ch):
     return out
 
 
-# SAPI is off at the start: every line reads 0. Power comes when RDY (1k pull-up on JPR-1V) rises.
-if c.init[1] == 0 and c.edges[1]:
-    t_on = c.edges[1][0][0]
+# Power comes when RDY (1k pull-up on JPR-1V) rises after a low of more than 1 s: SAPI off at the start of the
+# capture, or switched off and on in it (the DPI powered over USB). The RDY lows of SAPI running are microseconds.
+offs = [(a, b) for a, b in lows(1) if b is not None and b - a > 1.0]
+if offs:
+    t_on = offs[-1][1]
+    if offs[-1][0] > 0:
+        print('SAPI switched off at %.4f s of the capture' % offs[-1][0])
 else:
     t_on = 0.0
-    print('SAPI was on already at the start of the capture')
+    print('SAPI was not switched on in the capture')
 ms = lambda t: (t - t_on) * 1000  # noqa: E731
 m1 = [tt for tt, v in c.edges[13] if v == 0 and tt >= t_on]
 res_lows = [(a, b) for a, b in lows(0) if a >= t_on]   # the low while SAPI was off left out
@@ -59,8 +63,8 @@ if por:
         ms(por[0]), len(chatter), ms(por[0]), '?' if por[1] is None else '%.1f' % ms(por[1])))
 for a, b in rdy_long:
     run = [x for x in m1 if (not por or por[1] is None or x > por[1]) and x < a]
-    inside = [x for x in m1 if a <= x and (b is None or x < b)]
-    print('RDY low (WAIT) %.1f-%s ms, %s; /M1 after the power-on reset before it: %d, inside it: %d' % (
+    inside = [x for x in m1 if a <= x and (b is None or x < b) and (not por or por[1] is None or x > por[1])]
+    print('RDY low (WAIT) %.1f-%s ms, %s; /M1 after the power-on reset: before it %d, inside it %d' % (
         ms(a), '?' if b is None else '%.1f' % ms(b), '?' if b is None else '%.0f ms' % ((b - a) * 1000),
         len(run), len(inside)))
     late = [x for x, _ in res_lows if b and x > b]

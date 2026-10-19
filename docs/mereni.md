@@ -1727,3 +1727,22 @@ Podrobně v `docs/karty/fdc1.md`. ECMON z ZRMD-1, COM17 115200, obrazy 8" SS SD 
   `ERA`, `PIP ...[V]` v pořádku, registr 0Fh = 40h.
 - `card add MFC-1A` k běžící (vypnuté) FDC-1 nejdřív odmítl port 04h; teď porty karty, která je v `DPI.INI` vypnutá
   nebo odebraná, přidání nezablokují (jen upozornění).
+
+## 2026-10-19 večer: zapnutí SAPI s DPI na USB, menu ECMONu
+
+- **Co se dělo:** po vypnutí a zapnutí SAPI ECMON zavedl jinou variantu, než byla naposledy zvolená (3 → 1, 3 → 2),
+  nebo se zasekl. Příčina je v ECMONu (`ECMONM.MAC`, `COLD`): když najde podpis AA 55 00 na F792h (`CHECK`), zavede
+  bez kontroly variantu z 003Bh. Po krátkém vypnutí podpis v RAM přežije, bajt volby se ale rozpadne. Varianta bez
+  svého řadiče (RPD-1, MFC-1A) pak visí. Reset bez vypnutí vždy zavedl správně 3.
+- **Řešení (Martin navrhl smazat paměť bus masterem):** `[bus] ecmon_menu=1` (výchozí, jen DPI-1).
+  - **DPI na USB:** monitor sběrnice pozná zapnutí SAPI (strobe po nejméně 100 ms „všechny v L“ ožijí), hned stáhne
+    RDY přepnutím výstupu GP18 (pad override, PIO pin dál vlastní). Až SAPI 200 ms běží, pustí WAIT a bus masterem
+    zapíše 00 00 00 na F792h. ECMON se mezitím kopíruje na F000h (asi 20 ms), podpis čte až potom a ukáže menu.
+    Reset navíc není potřeba, karty běží.
+  - **Studený start** (DPI bez USB): po uvolnění WAIT stejné smazání podpisu, pak reset jako dosud.
+  - V režimu RAM-1V (`[card.ram1v]`) zapíše do své paměti (`bm_mem_write`). DPI-1L to neumí (bez bus masteru do paměti).
+- **Ověření (USB zapojené, Saleae, `power_on_capture.py`, vypnuto 7,3 s):** RDY v L **0,4 ms** po náběhu napájení,
+  power-on reset 0,9–288,6 ms, Z80 pak jediný fetch a stojí, WAIT uvolněn v 489,9 ms. Log dvakrát: „SAPI switched
+  on: held in WAIT 490 ms; ECMON menu: signature cleared“. Pak volba 3 a `DIR D:` v pořádku.
+- `power_on_capture.py` teď najde zapnutí i v záznamu, který začal se zapnutým SAPI (poslední L na RDY delší než 1 s).
+- Pozor: kratší vypnutí než asi 1,5 s DPI nepozná (/IOR a /IOW drží pull-upy 1,2–1,7 s), pak se nic nemaže.

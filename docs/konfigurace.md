@@ -50,6 +50,8 @@ a [emulace_karet.md](emulace_karet.md).
 dram=0                  ; 1 = v sestavě je DRAM s refreshem ze Z80 (RAM-1, RAM-1Z): WAIT nejvýš asi 1 ms,
                         ;     delší operace na pozadí (bit 6 IN_PROGRESS), viz unicard.md §1
                         ; 0 = jen SRAM (RAM-1V a moderní karty): WAIT do dokončení jako originál Unicard
+ecmon_menu=1            ; DPI-1: po zapnutí SAPI smaže podpis ECMONu (AA 55 00 na F792h), ECMON ukáže menu
+                        ;     volby systému (mereni.md 2026-10-19 večer); 0 = paměť se nechá, jak je
 
 ; zrd_port=60h          ; fyzická ZRD-1V pro zálohu bus masterem (funkce/zrd_bm.md)
 

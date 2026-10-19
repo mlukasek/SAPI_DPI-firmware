@@ -99,6 +99,24 @@ static int64_t cold_timeout(alarm_id_t id, void *user) {
     return 0;
 }
 
+// SAPI switched on: ECMON shows its menu. Its signature AA 55 00 at F792h (CHECK in ECMONM.MAC, also ECMONEC) may
+// outlive a short power-off while the choice at 003Bh decays (3 -> 2 or 1); ECMON boots that choice without a check
+// and hangs in a BIOS without its controller (2026-10-19). The DPI-1 clears the signature by bus master (in the
+// RAM-1V mode its own memory). The Z80 runs ECMON from 0000h meanwhile: it copies itself to F000h first (~20 ms),
+// it reads the signature only after that. Returns NULL or why not.
+#define ECMON_CHECK 0xF792u
+static const char *ecmon_menu(void) {
+    if (!dpi_config.ecmon_menu) return "[bus] ecmon_menu=0";
+#if defined(DPI_BOARD_DPI1)
+    const char *err = bm_begin();
+    if (err) return err;
+    for (uint16_t a = ECMON_CHECK; a < ECMON_CHECK + 3u; a++) bm_mem_write(a, 0x00);
+    return bm_end();
+#else
+    return "no bus master into the memory (DPI-1L)";
+#endif
+}
+
 // The cards run now: one reset of SAPI, so that ECMON starts with them (it may have run a few ms before the WAIT;
 // /RTL gives one short /RES about 20 ms after its edge, the 20 uF of the JPR-1V).
 static void cold_reset(uint32_t t0) {
@@ -107,9 +125,30 @@ static void cold_reset(uint32_t t0) {
         config_log("cold start: SAPI does not run, no reset (WAIT held %lu ms)", (unsigned long)held_ms);
         return;
     }
+    const char *menu = ecmon_menu();
     sapi_reset_pulse();
-    config_log("cold start: SAPI held in WAIT %lu ms%s until the cards ran, then reset", (unsigned long)held_ms,
-               held_ms >= DPI_COLD_WAIT_MS ? " (released at the limit)" : "");
+    config_log("cold start: SAPI held in WAIT %lu ms%s until the cards ran, then reset; ECMON menu: %s",
+               (unsigned long)held_ms, held_ms >= DPI_COLD_WAIT_MS ? " (released at the limit)" : "",
+               menu ? menu : "signature cleared");
+}
+
+// SAPI switched on while the DPI runs (dpi_bus.h): the Z80 waits in its first fetch until SAPI counts as running
+// (200 ms after the power-on reset), then the ECMON signature goes and the Z80 with it. No reset: the cards run.
+#define POWER_ON_LIMIT_US 3000000u
+static void power_on_poll(void) {
+    if (!dpi_bus_power_on_held()) return;
+    uint32_t held = time_us_32() - dpi_bus_power_on_us();
+    bool running = dpi_bus_sapi_running();
+    if (!running && held < POWER_ON_LIMIT_US) return;
+    if (!running) {
+        dpi_bus_power_on_release();
+        config_log("SAPI switched on: not out of reset within 3 s, WAIT released");
+        return;
+    }
+    dpi_bus_power_on_release();
+    const char *menu = ecmon_menu();
+    config_log("SAPI switched on: held in WAIT %lu ms; ECMON menu: %s", (unsigned long)(held / 1000u),
+               menu ? menu : "signature cleared");
 }
 
 int main(void) {
@@ -157,6 +196,7 @@ int main(void) {
         warm_restore();             // after a restart of the DPI: the cards as SAPI left them (warm.h)
         devio_start();              // core 1; a WAIT held since the start goes to the PIO here, released
         if (cold) cold_reset(cold_t0);
+        dpi_bus_power_on_watch(dpi_config.ecmon_menu);  // SAPI switched on later: hold it and clear the signature
     }
     commands_init(sd);              // the console: its commands, DPI.INI [console] color
     telnet_init();                  // the console over telnet, DPI.INI [console] telnet
@@ -189,6 +229,7 @@ int main(void) {
             cards_reset();          // /RES resets the 8255 of the cards
         }
         if (!was_running && running) bench_check_request();     // SAPI on: the cards in the rack may have changed
+        if (bus) power_on_poll();   // SAPI switched on while we run: the ECMON signature, then the Z80 goes on
         if (bus) bench_check_poll();    // [bench] against the rack, 2 s after SAPI runs (benchcheck.h)
         was_running = running;
         if (bus && devio_watchdog()) {

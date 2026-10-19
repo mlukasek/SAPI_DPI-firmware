@@ -155,9 +155,25 @@ static volatile uint32_t ok_since_us;   // ... continuously since then
 static volatile dpi_res_listener_t res_listener;
 static bool res_was;
 
+static volatile bool wait_held;        // cold start (dpi_bus_hold_wait)
+static volatile bool pon_watch, pon_held;
+static volatile uint32_t pon_us;
+static uint32_t off_ms;                 // how long the bus has been without power
+
 static bool monitor_callback(repeating_timer_t *t) {
     (void)t;
     bool strobes_all_low = (gpio_get_all() & STROBES) == 0;    // the bus without power (U4 reads 0 V)
+    if (strobes_all_low) {
+        if (off_ms < DPI_POWER_OFF_MS) off_ms++;
+    } else {
+        if (off_ms >= DPI_POWER_OFF_MS && pon_watch && !pon_held && !wait_held) {
+            gpio_set_outover(DPI_PIN_WAIT, GPIO_OVERRIDE_HIGH);     // 1 = RDY low (74LS05), whatever the PIO says
+            gpio_set_oeover(DPI_PIN_WAIT, GPIO_OVERRIDE_HIGH);
+            pon_us = time_us_32();
+            pon_held = true;
+        }
+        off_ms = 0;
+    }
     // without power the sniffer hangs in a cycle (the strobes stay low): no status read then, it would cut it off
     // every ms
     bool res = !strobes_all_low && (dpi1_status() & DPI1_S_RES) != 0;
@@ -194,8 +210,6 @@ static void latch_bit(uint8_t bit, bool on) {
     dpi1_latch_write((uint8_t)(on ? (latch | bit) : (latch & ~bit)));
 }
 
-static volatile bool wait_held;
-
 void dpi_bus_hold_wait(bool on) {
     if (!board_ok() || !idle) return;
     gpio_put(DPI_PIN_WAIT, on);         // a SIO output since dpi_bus_init_board: 1 = RDY low (74LS05)
@@ -204,6 +218,24 @@ void dpi_bus_hold_wait(bool on) {
 
 bool dpi_bus_wait_held(void) {
     return wait_held;
+}
+
+void dpi_bus_power_on_watch(bool on) {
+    pon_watch = on && board_ok() && idle;
+}
+
+bool dpi_bus_power_on_held(void) {
+    return pon_held;
+}
+
+uint32_t dpi_bus_power_on_us(void) {
+    return pon_us;
+}
+
+void dpi_bus_power_on_release(void) {
+    gpio_set_outover(DPI_PIN_WAIT, GPIO_OVERRIDE_NORMAL);   // the PIO drives it again (0 = RDY released)
+    gpio_set_oeover(DPI_PIN_WAIT, GPIO_OVERRIDE_NORMAL);
+    pon_held = false;
 }
 
 void dpi_bus_rtl(bool low) {

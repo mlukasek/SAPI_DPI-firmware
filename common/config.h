@@ -18,6 +18,7 @@
 
 typedef struct {
     bool dram;                  // [bus] dram: DRAM refreshed by the Z80 in the rack (WAIT limit, from step 16)
+    bool ecmon_menu;            // [bus] ecmon_menu: SAPI switched on, the DPI-1 clears the ECMON signature (menu)
     bool repo_enable;           // [repo] enable
     uint8_t repo_port;          // [repo] port: data port = port + 1
     char relay_host[64];        // [net] relay = host[:port]

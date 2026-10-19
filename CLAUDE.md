@@ -389,6 +389,10 @@ cmake -S . -B build -G Ninja && cmake --build build
   napájení; bity CHIP_RESET hlásí POR i po picotoolu). `dpi restart cold` to vyzkouší. Skutečné zapnutí bez USB
   (2026-10-19 večer): RDY v L za 70 ms od náběhu napájení, power-on reset SAPI trvá 289 ms, Z80 tedy nevykoná nic.
   S kabelem USB zůstává Pico napájené a studený start nenastane.
+- **Zapnutí SAPI a menu ECMONu (2026-10-19 večer, `[bus] ecmon_menu`, `power_on_poll` a `ecmon_menu` v `main.c`,
+  `dpi_bus_power_on_*`):** podpis ECMONu AA 55 00 na F792h přežije krátké vypnutí, volba na 003Bh ne, ECMON ji
+  nekontroluje. DPI-1 po zapnutí SAPI (i na USB: strobe ožijí po 100 ms v L, RDY v L přes pad override GP18) drží
+  WAIT, až SAPI běží 200 ms, pak podpis smaže bus masterem. Při studeném startu před resetem.
 - **/RTL CPU v resetu nedrží** (Martin 2026-10-17, `mereni.md` 2026-10-14): sestupná hrana vybije 20 µF na JPR-1V
   a asi po 20 ms přijde jediný krátký pulz /RES; pak /RTL uvolnit (z) a nechat kondenzátor nabít (τ ≈ 200 ms,
   další reset až za ~1 s). „Reset low, něco udělat, reset z“ tedy nic nedrží: Z80 běží dál už 20 ms po hraně.

@@ -111,6 +111,22 @@ bool dpi_bus_wait_held(void) {
     return wait_held;
 }
 
+// SAPI switched on while the DPI runs: nothing on the DPI-1L (dpi_bus.h)
+void dpi_bus_power_on_watch(bool on) {
+    (void)on;
+}
+
+bool dpi_bus_power_on_held(void) {
+    return false;
+}
+
+uint32_t dpi_bus_power_on_us(void) {
+    return 0;
+}
+
+void dpi_bus_power_on_release(void) {
+}
+
 void dpi_bus_rtl(bool low) {
     if (!board_ok()) return;                    // not our board: hands off the bus
     gpio_set_dir(DPI_PIN_RTL, low ? GPIO_OUT : GPIO_IN);    // open-drain: output 0 = pulled low
