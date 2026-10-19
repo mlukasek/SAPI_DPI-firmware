@@ -8,6 +8,7 @@
 #include "pico/cyw43_arch.h"
 #include "lwip/tcp.h"
 #include "tcpser.h"
+#include "pool.h"
 
 #define RING 1024
 
@@ -101,8 +102,10 @@ static err_t on_accept(void *arg, struct tcp_pcb *pcb, err_t err) {
     return ERR_OK;
 }
 
+// Once per line at the start, from the RAM pool (pool.h; until 2026-10-19 calloc, the heap): a line that cannot
+// listen keeps its 2.1 KB, the DPI has few of them.
 tcpser_t *tcpser_open(uint16_t port, bool telnet) {
-    tcpser_t *t = calloc(1, sizeof(*t));
+    tcpser_t *t = pool_take("TCP lines", sizeof(*t));
     if (!t) return NULL;
     t->telnet = telnet;
     cyw43_arch_lwip_begin();
@@ -114,10 +117,7 @@ tcpser_t *tcpser_open(uint16_t port, bool telnet) {
         tcp_accept(t->listen, on_accept);
     }
     cyw43_arch_lwip_end();
-    if (!t->listen) {
-        free(t);
-        return NULL;
-    }
+    if (!t->listen) return NULL;
     return t;
 }
 

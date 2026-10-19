@@ -611,7 +611,6 @@ function pageOverview(root) {
   const tiles = h('div', { class: 'grid' }), rack = h('div', { class: 'rack' });
   root.append(h('h2', {}, 'At a glance'), tiles, h('h2', {}, 'The rack'), rack,
     h('div', { class: 'legend' }, h('span', {}, h('i', { style: 'background:var(--accent2)' }), 'emulated by the DPI'),
-      h('span', {}, h('i', { style: 'background:#8a9097' }), 'emulated, disabled'),
       h('span', {}, h('i', { style: 'background:#3d434a' }), 'physical card (Rack)'),
       h('span', {}, h('b', { class: 'ck ok' }, '✓'), h('b', { class: 'ck bad' }, '✗'), h('b', { class: 'ck unk' }, '?'),
         'in the rack: answers, does not answer, cannot be checked'),
@@ -739,15 +738,11 @@ function rackPanels(bench, checks = {}) {
   }
   const repo = S.cards.find(c => c.name === 'Repository');
   right.push(panel('dpi', board(), repo ? repo.port : 0xB0, repo ? hex2(repo.port) + 'h' : '', board() + ' · this card'));
-  const shown = { 'card.zrd': 'RAM disk', 'card.rtc': 'RTC 72421' };          // as the cards that run are named
-  const emu = S.cards.filter(c => c !== repo).map(c => ({ ...c, on: true }))
-    .concat((S.off || []).map(c => ({ name: shown[c.section] || c.name, type: c.name, port: c.port, on: false })))
-    .sort((a, b) => a.port - b.port);
+  // only the cards that run: one that is off is kept settings, not a card in the rack (2026-10-19; page Cards)
+  const emu = S.cards.filter(c => c !== repo).sort((a, b) => a.port - b.port);
   for (const c of emu) {
-    if (c.on) right.push(panel('emu', c.name, c.port, hex2(c.port) + 'h', c.name + ' · emulated by the DPI · ' + hex2(c.port) + 'h',
+    right.push(panel('emu', c.name, c.port, hex2(c.port) + 'h', c.name + ' · emulated by the DPI · ' + hex2(c.port) + 'h',
       () => { location.hash = 'cards/' + encodeURIComponent(c.name); }));
-    else right.push(panel('off', c.name, c.port, hex2(c.port) + 'h', c.type + ' · disabled (DPI.INI enable=0) · click to enable it',
-      () => cardSwitch(c.type, true)));
   }
   return h('div', { class: 'rack-in' }, right.reverse());
 }
@@ -781,6 +776,53 @@ async function cardSwitch(name, on) {
   else toast(t, 'ok');
 }
 
+// a new card into DPI.INI: the cards the DPI can emulate and are not there yet (GET /api/v1/catalog)
+async function cardAdd() {
+  const cat = await getJSON('/api/v1/catalog').catch(e => { toast(e.message, 'bad'); return null; });
+  if (!cat) return;
+  const free = cat.cards.filter(c => c.state === 'none');
+  if (!free.length) { toast('All the cards the DPI can emulate are in DPI.INI already (Enable brings back one that is off).', 'ok'); return; }
+  const sel = h('select', { class: 'f', style: 'flex:1;min-width:0' }, free.map((c, i) => h('option', { value: i }, c.name + ' · ' + c.what)));
+  const type = h('select', { class: 'f' }), base = h('input', { class: 'f', style: 'width:6em' }), info = h('p', { class: 'sub' });
+  const row = (l, el) => h('div', { class: 'row', style: 'align-items:center;margin:8px 0;gap:10px' }, h('span', { style: 'width:7em' }, l), el);
+  const upd = () => {
+    const c = free[+sel.value];
+    type.innerHTML = '';
+    c.types.split('|').forEach(t => type.append(h('option', { value: t }, t)));
+    base.value = hex2(c.base) + 'h';
+    base.disabled = c.fixed;
+    const kb = Math.ceil(c.ram / 4096) * 4;
+    info.textContent = (c.fixed ? 'Its ports are fixed. ' : '') + (kb
+      ? 'It takes ' + kb + ' KB of RAM: the RAM disk cache keeps about ' + (cat.cache_kb - kb) + ' KB (now ' + cat.cache_kb + ' KB).'
+      : 'It needs no RAM of its own.');
+  };
+  sel.onchange = upd;
+  upd();
+  const how = await dialog('Add a card', h('div', {},
+    h('p', {}, 'The card gets its section in DPI.INI with the usual settings (they can be changed on the page Configuration). It runs after the DPI starts again; the ports are checked against the running cards and the rack.'),
+    row('Card', sel), row('Type', type), row('Base port', base), info),
+    [{ label: 'Cancel', value: 0 }, { label: 'Only write DPI.INI', value: 1 }, { label: 'Add and restart', value: 2, cls: 'primary' }]);
+  if (!how) return;
+  const c = free[+sel.value];
+  const t = (await cmd('card add ' + type.value + (c.fixed ? '' : ' ' + base.value), { quiet: true })).trim();
+  if (!/dpi restart/.test(t)) { toast(t, 'bad'); return; }
+  if (how === 2) { cmd('dpi restart', { quiet: true }).catch(() => {}); toast('restarting the DPI …'); }
+  else toast(t, 'ok');
+}
+
+// a card out of DPI.INI with all its settings (the file before: /DPI/DPI.BAK)
+async function cardRemove(name, which) {
+  const how = await dialog('Remove ' + name, h('div', {},
+    h('p', {}, name + ' leaves DPI.INI with all its settings; the file before goes to /DPI/DPI.BAK. Its images on the SD card stay. Disable keeps the settings instead.'),
+    h('p', { class: 'sub' }, 'It applies when the DPI starts again.')),
+    [{ label: 'Cancel', value: 0 }, { label: 'Only write DPI.INI', value: 1 }, { label: 'Remove and restart', value: 2, cls: 'danger' }]);
+  if (!how) return;
+  const t = (await cmd('card remove ' + (which || name), { quiet: true })).trim();
+  if (!/dpi restart/.test(t)) { toast(t, 'bad'); return; }
+  if (how === 2) { cmd('dpi restart', { quiet: true }).catch(() => {}); toast('restarting the DPI …'); }
+  else toast(t, 'ok');
+}
+
 async function restartDPI() {
   const yes = await dialog('Restart the DPI', h('p', {}, 'The DPI writes its files to the SD card and starts again. SAPI keeps running; the emulated cards are away for a few seconds and try to come back as SAPI left them, so CP/M at its prompt usually goes on. An operation in progress is lost; Reset SAPI afterwards is the sure way.'),
     [{ label: 'Cancel', value: false }, { label: 'Restart', value: true, cls: 'danger' }]);
@@ -792,7 +834,9 @@ async function restartDPI() {
 // ---- cards
 function pageCards(root) {
   const box = h('div', { class: 'grid wide' }), lines = h('div', { class: 'grid wide', style: 'margin-top:16px' });
-  root.append(box, h('div', { class: 'row', style: 'margin-top:14px;align-items:center' },
+  root.append(h('div', { class: 'row', style: 'margin-bottom:14px;align-items:center' },
+    h('button', { class: 'btn primary', onclick: cardAdd }, 'Add a card'),
+    h('span', { class: 'sub' }, 'another emulated card into DPI.INI')), box, h('div', { class: 'row', style: 'margin-top:14px;align-items:center' },
     h('button', { class: 'btn sm', onclick: () => { setExpert(!expert); go(); } }, expert ? 'Hide the registers' : 'Show the registers and counters'),
     h('span', { class: 'sub' }, 'the same as the switch "expert" at the top right')), lines);
   const want = decodeURIComponent(location.hash.split('/')[1] || '');
@@ -810,14 +854,19 @@ function pageCards(root) {
       done.add(b.name);
       box.append(blockCard(b, { id: 'card-' + b.name, chip: b.name === 'Repository' ? '' : 'emu',
         after: can ? h('div', { class: 'row', style: 'margin-top:10px;justify-content:flex-end' },
-          h('button', { class: 'btn sm', onclick: () => cardSwitch(b.name, false) }, 'Disable')) : null }));
+          h('button', { class: 'btn sm', onclick: () => cardSwitch(b.name, false) }, 'Disable'),
+          h('button', { class: 'btn sm danger', onclick: () => cardRemove(b.name) }, 'Remove')) : null }));
     }
-    for (const c of (S && S.off) || []) {
-      box.append(h('section', { class: 'card offcard' },
-        h('header', {}, h('h3', {}, c.name), h('span', { class: 'chip' }, hex2(c.port) + 'h, disabled')),
-        h('p', { class: 'sub' }, 'Disabled in DPI.INI [' + c.section + '] with enable=0; its settings are kept.'),
-        h('div', { class: 'row', style: 'margin-top:10px;justify-content:flex-end' },
-          h('button', { class: 'btn sm primary', onclick: () => cardSwitch(c.name, true) }, 'Enable'))));
+    const off = (S && S.off) || [];
+    if (off.length) {                                       // kept settings, folded (2026-10-19)
+      const open = box.dataset.offOpen === '1';
+      const d = h('details', { class: 'card offcard', open: open || null, ontoggle: () => { box.dataset.offOpen = d.open ? '1' : ''; } },
+        h('summary', {}, 'Disabled, settings kept in DPI.INI (' + off.length + ')'),
+        off.map(c => h('div', { class: 'row', style: 'margin-top:8px;align-items:center;gap:10px' },
+          h('b', { style: 'min-width:7em' }, c.name), h('span', { class: 'sub', style: 'flex:1' }, hex2(c.port) + 'h, [' + c.section + ']'),
+          h('button', { class: 'btn sm primary', onclick: () => cardSwitch(c.name, true) }, 'Enable'),
+          h('button', { class: 'btn sm danger', onclick: () => cardRemove(c.name, c.section) }, 'Remove'))));
+      box.append(d);
     }
     if (first && want) {
       first = false;

@@ -383,11 +383,12 @@ cmake -S . -B build -G Ninja && cmake --build build
 - **/RTL CPU v resetu nedrží** (Martin 2026-10-17, `mereni.md` 2026-10-14): sestupná hrana vybije 20 µF na JPR-1V
   a asi po 20 ms přijde jediný krátký pulz /RES; pak /RTL uvolnit (z) a nechat kondenzátor nabít (τ ≈ 200 ms,
   další reset až za ~1 s). „Reset low, něco udělat, reset z“ tedy nic nedrží: Z80 běží dál už 20 ms po hraně.
-- **Halda má jen ~15 KB** (od konce statické RAM po zásobníky). Bere si z ní FatFs (dlouhá jména, 512 B na každé
-  volání), `tcpser` (2 KB na TCP server linky) a `f_mkdir` až 32 KB. Každý statický buffer ji zmenšuje. Když dojde,
-  FatFs vrací 17 (`FR_NOT_ENOUGH_CORE`) a vypadá to jako chybějící soubory (`SECRET.INI missing`, bez Wi-Fi,
-  2026-10-17 při kruhu tiskárny 4 KB). Kontrola: `dpi` po `expert`, řádek `heap`; mapa paměti `python tools/memmap.py`,
-  `docs/funkce/pamet.md`.
+- **RAM od 2026-10-19 (`common/pool.c`, `docs/funkce/pamet.md`):** halda pevně 32 KB (vlastní `_sbrk`, FatFs
+  přes `--wrap=ff_memalloc` nejvýš 4 KB), nad ní pool stránek po 4 KB až do konce RAM. Zapnutá karta si bere
+  `pool_take` v `*_init` (vypnutá nic), krátká práce `pool_lend`/`pool_return`, zbytek je cache RAM disku (min.
+  32 KB). **Nová velká pole nedávat do `.bss`** a do `card_list[]` zapsat `ram`. Linker hlídá 128 KB nad statickou
+  RAM (`PICO_HEAP_SIZE`). Kontrola: `mem`, `dpi` (červený řádek `heap`); mapa `python tools/memmap.py`.
+  Do 2026-10-19 měla halda jen ~15 KB a když došla, FatFs vracel 17 (`FR_NOT_ENOUGH_CORE`, „SECRET.INI missing“).
 - Pro Clauda: v heredocu Bash se zpětná lomítka v Pythonu kazí (cesty `..\X`), takové úpravy dělat nástrojem Edit.
   Výpisy stavů nefiltrovat grepem podle části řádku (schovalo to náběh /RES a vedlo k mylnému závěru).
 

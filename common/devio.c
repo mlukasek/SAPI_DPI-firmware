@@ -35,6 +35,10 @@ static const char *bench_name[256];                    // physical card in the r
 const char *devio_bench_name(uint8_t port) {
     return bench_name[port];
 }
+
+const char *devio_owner(uint8_t port) {
+    return owner_r[port] ? owner_r[port] : owner_w[port];
+}
 static bool bench_read[256];                           // ... that answers reads there
 static const char *current = "DPI";
 static int card_errors, n_msg;

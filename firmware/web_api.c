@@ -7,6 +7,7 @@
 //   GET  /api/v1/status          the overview: SAPI, DPI, time, Wi-Fi, SD card, USB, the cards
 //   GET  /api/v1/view?cmd=X      blocks of a read-only console command (detail=1: as after 'expert')
 //   GET  /api/v1/ports           the port map
+//   GET  /api/v1/catalog         the cards the DPI can emulate: in DPI.INI (on, off) or not, ports, RAM ('card list')
 //   GET  /api/v1/files?dir=/X    a directory of the SD card (never SECRET.INI); "u":1 = in use (open for writing)
 //   GET  /api/v1/file?path=/X/Y  download a file (not one an emulated card has open for writing: 409)
 //   PUT  /api/v1/file?path=/X/Y  upload a file, the body is the file (overwrite=1: replace one that is there)
@@ -561,7 +562,7 @@ static void done_json(jb_t *j, web_resp_t *r, char *buf, int st, const char *msg
 
 // console commands a GET may run: they only show
 static const char *const views[] = {"status", "cards", "ports", "bench", "disk", "tape", "ramdisk", "time", "wifi",
-                                    "net", "sd", "config", "usb", "sapi", "dpi", "lines"};
+                                    "net", "sd", "config", "usb", "sapi", "dpi", "lines", "mem"};
 
 static bool is_view(const char *cmd) {
     for (size_t i = 0; i < sizeof(views) / sizeof(views[0]); i++) {
@@ -617,6 +618,8 @@ static void handler(const web_req_t *q, web_resp_t *r, char *buf, size_t size) {
         json(r, 200, buf, shell_capture(arg, detail, true, false, buf, size));
     } else if (get && !strcmp(q->path, "/api/v1/ports")) {
         json(r, 200, buf, devio_ports_json(buf, size));
+    } else if (get && !strcmp(q->path, "/api/v1/catalog")) {
+        json(r, 200, buf, cards_catalog_json(buf, size));
     } else if (get && !strcmp(q->path, "/api/v1/files")) {
         if (!web_query(q->query, "dir", arg, sizeof(arg))) snprintf(arg, sizeof(arg), "/");
         int st = files(&j, arg);

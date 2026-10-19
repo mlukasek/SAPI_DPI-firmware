@@ -176,8 +176,23 @@ Paměťové karty (DPI-1, `sapimem_probe`): mapu přepne jen na tu chvíli přes
 - **Vypnutí karty** (2026-10-17): `enable=0` v sekci karty (`[card.dpp]`, `[card.ide]`, `[card.dsm]`, `[card.zrd]`,
   `[card.rtc]`, `[card.rpd]`, `[card.rtc1]`, `[card.dsp]`). Karta se při startu nespustí a nezabere porty, všechny
   její klíče zůstanou; `enable=1` nebo smazání řádku ji vrátí. Platí po restartu DPI. Konzole `card off <karta>`,
-  `card on <karta>` (jméno, typ, sekce nebo zkratka: `dsp`, `zrd`, `rtc` …), `cards` ukáže vypnuté karty zvlášť;
-  na webu tlačítko Disable / Enable na stránce Cards a klik na zašedlou kartu v rámu (nabídne i restart DPI).
+  `card on <karta>` (jméno, typ, sekce nebo zkratka: `dsp`, `zrd`, `rtc` …), `cards` ukáže vypnuté karty jedním
+  řádkem; na webu tlačítko Disable / Enable na stránce Cards (nabídne i restart DPI). Vypnutí má smysl pro kartu,
+  jejíž nastavení se má zachovat; v rámu na webu vypnuté karty od 2026-10-19 nejsou (byl by nepřehledný).
+
+- **Přidání a odebrání karty** (2026-10-19, Martin: „aby nikde nezavazely“):
+  - `card list`: karty, které DPI umí emulovat, a jestli jsou v `DPI.INI` (zapnuté, vypnuté, `-`).
+  - `card add <typ> [base]`: nová sekce s `type=`, bází a obvyklými klíči z katalogu `card_list[]`
+    (`common/cards.c`), např. `card add DSM-1V 18`. Báze je hex jako všude v konzoli. Předem zkontroluje porty proti
+    běžícím kartám a `[bench]` a RAM poolu (`docs/funkce/pamet.md`). Karta, která v `DPI.INI` je, ale vypnutá, se
+    jen zapne.
+  - `card remove <karta>`: celá sekce karty pryč se všemi klíči. Soubor předtím se uloží do `/DPI/DPI.BAK`, obrazy
+    na SD zůstanou.
+  - Na webu na stránce Cards: **Add a card** (výběr karty, typu a báze, kolik RAM vezme cache), u každé karty
+    **Remove**. Vypnuté karty jsou sbalené v „Disabled, settings kept in DPI.INI“ s Enable a Remove.
+  - API `GET /api/v1/catalog`, změny přes `POST /api/v1/cmd`. Vše platí po `dpi restart`.
+  - Od každého typu zatím nejvýš jedna karta (pevná jména sekcí). Více kusů (sériové karty, RAM disky) je
+    v `docs/plan.md`.
 
 - **Problémy při startu** (2026-10-17): chybná hodnota, kolize I/O portů s jinou kartou nebo s `[bench]`, TCP port
   použitý dvakrát (linky DSM-1 a DSP-1, `[console] telnet`, `[web] port`), USB COM port chtěný dvěma linkami,

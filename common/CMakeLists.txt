@@ -133,6 +133,7 @@ target_sources(dpi_cards INTERFACE
     ${CMAKE_CURRENT_LIST_DIR}/printer.c    # the printer LST: listened on the JPR port, jobs into /PRINT
     ${CMAKE_CURRENT_LIST_DIR}/tape.c       # DSM-1 cassette: .DTP tapes on the SD card
     ${CMAKE_CURRENT_LIST_DIR}/ramdisk.c    # ZRD-1V / ZRMD-1 RAM disk: image + 4 KB block cache, read-ahead
+    ${CMAKE_CURRENT_LIST_DIR}/pool.c       # the RAM by what runs: heap with a reserve, pages for cards and the cache
     ${CMAKE_CURRENT_LIST_DIR}/rdhex.c      # the emulated RAM disk as Intel HEX or raw: web, console jobs
     ${CMAKE_CURRENT_LIST_DIR}/systime.c    # system time: AON timer (UTC), time zone, published for core 1
     ${CMAKE_CURRENT_LIST_DIR}/rtc72421.c   # RTC 72421 of the ZRMD-1, DPI.INI [card.rtc]

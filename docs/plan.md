@@ -286,11 +286,21 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
      (TLS na Pico těžko), paměť pro JSON (halda je malá, viz bod 4), co smí bez potvrzení (zápisy, reset).
 4. **Paměť a zdroje.** Funkcí přibývá a halda DPI-1 je malá (2026-10-19: statická pole `bench check` vzala ~4 KB,
    FatFs pak neotevřel SECRET.INI a Wi-Fi zůstala vypnutá).
+   **Hotovo 2026-10-19 (etapy 1–3):** halda pevně 32 KB s hlídáním, pool stránek pro zapnuté karty a práci, zbytek
+   cache RAM disku (`docs/funkce/pamet.md`); `card add`, `card remove`, `card list`, na webu Add a Remove, rack bez
+   vypnutých karet (`docs/konfigurace.md`).
    - Změřit: mapa statické RAM po modulech, nejvyšší využití haldy a zásobníků v náročných situacích (web +
      telnet + FatFs + Repository najednou).
    - Přidělovat paměť podle karet, které jsou v `DPI.INI` zapnuté (při startu, z jedné oblasti), a zbytek dát cache
      RAM disku, s pevnou rezervou haldy, která se nesmí přeplnit ani v nejhorší situaci.
    - Hlídat to: varování v `dpi`/`status` a na webu, když rezerva klesne pod mez.
+
+5. **Více kusů jedné karty** (Martin 2026-10-19, etapa 4 plánu paměti; jen kde to má smysl, o kterých řekne).
+   - Zatím sériové karty (DSM-1, DSM-1V; dávaly se dvě DSM-1) a RAM disky (ZRD-1V, ZRMD-1, RMD-1).
+   - V katalogu `card_list[]` počet kusů, další kus v sekci `[card.dsm.2]`. Stav karty z globálních proměnných do
+     struktury instance, k portu v `devio` ukazatel na instanci (obsluha na jádře 1 zůstane rychlá), ověřit RDY.
+   - RAM disky sdílejí cache z poolu, `map[]` dostane každý kus z poolu. Kazeta jen u první DSM-1, TCP port
+     každý kus svůj.
 
 ## Ověření fáze 1 jako celku
 

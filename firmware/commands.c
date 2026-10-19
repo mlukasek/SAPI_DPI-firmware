@@ -10,7 +10,6 @@
 #include <stdlib.h>
 #include <string.h>
 #include <ctype.h>
-#include <malloc.h>
 
 #include "pico/stdlib.h"
 #include "hardware/clocks.h"
@@ -44,6 +43,7 @@
 #include "rdhex.h"
 #include "commands.h"
 #include "stackmon.h"
+#include "pool.h"
 #include "vsys.h"
 #include "warm.h"
 #include "serline.h"
@@ -656,13 +656,14 @@ static void c_cards(int argc, char **argv, char *raw) {
         sh_head("Repository", "%02Xh-%02Xh", dpi_config.repo_port, dpi_config.repo_port + 1);
         sh_line("for SAPI", "files on the SD card, time, Wi-Fi, TCP and DNS, NET (DPI.COM, games)");
     }
-    if (cards_off()) {
-        sh_head("Off", "in DPI.INI with enable=0 ('card on <card>', then 'dpi restart')");
-        for (int i = 0; i < cards_off(); i++) {
-            char k[20];
-            snprintf(k, sizeof(k), "%s", cards_off_name(i));
-            sh_line(k, "%02Xh, [%s]", cards_off_port(i), cards_off_section(i));
+    if (cards_off()) {                  // one line: kept settings, not cards in the rack (2026-10-19)
+        static char v[160];
+        int n = 0;
+        for (int i = 0; i < cards_off() && n < (int)sizeof(v) - 24; i++) {
+            n += snprintf(v + n, sizeof(v) - (size_t)n, "%s%s %02Xh", i ? ", " : "", cards_off_name(i), cards_off_port(i));
         }
+        sh_head("Off", "kept in DPI.INI with enable=0 ('card on <card>', 'card remove <card>')");
+        sh_line("cards", "%s", v);
     }
     sh_hint("'bench' shows the physical cards in the rack%s", sh_detail() ? "" : ", 'expert' adds registers and counters");
 }
@@ -681,6 +682,24 @@ static void card_switch(bool on, char *raw) {
 }
 static void c_card_on(int argc, char **argv, char *raw) { (void)argc, (void)argv; card_switch(true, raw); }
 static void c_card_off(int argc, char **argv, char *raw) { (void)argc, (void)argv; card_switch(false, raw); }
+static void c_card_list(int argc, char **argv, char *raw) { UNUSED; cards_list_print(); }
+static void c_card_add(int argc, char **argv, char *raw) {      // card add <type> [base]
+    (void)raw;
+    if (argc < 1 || argc > 2) {
+        sh_usage("card add");
+        return;
+    }
+    cards_add(argv[0], argc > 1 ? argv[1] : NULL);
+}
+static void c_card_remove(int argc, char **argv, char *raw) {   // card remove <card>
+    (void)argc, (void)argv;
+    while (*raw == ' ') raw++;
+    if (!*raw) {
+        sh_usage("card remove");
+        return;
+    }
+    cards_remove(raw);
+}
 
 // bench: the physical cards in the rack (DPI.INI [bench]), applied by 'dpi restart'
 static void c_bench(int argc, char **argv, char *raw) { UNUSED; cards_bench_print(); }
@@ -740,13 +759,19 @@ static void c_dpi(int argc, char **argv, char *raw) {
         sh_line("stack", "at most: core 0 %s%lu%s of %u B, core 1 %s%lu%s of %u B", b0 ? sh_red() : "", (unsigned long)s0,
                 b0 ? sh_off() : "", STACKMON_CORE0_SIZE, b1 ? sh_red() : "", (unsigned long)s1, b1 ? sh_off() : "",
                 STACKMON_CORE1_SIZE);
-        extern char end[], __HeapLimit[];       // the heap: from the end of static RAM to the stacks
-        struct mallinfo mi = mallinfo();
-        uint32_t total = (uint32_t)(__HeapLimit - end), free = total - mi.arena + mi.fordblks;
-        bool bh = free < 2048;                  // FatFs takes 512 B for a long name, a TCP line 2 KB
-        sh_line("heap", "%s%lu%s B free of %lu B (FatFs long names, TCP lines)", bh ? sh_red() : "",
-                (unsigned long)free, bh ? sh_off() : "", (unsigned long)total);
     }
+    bool bh = pool_heap_low();                  // the heap (FatFs) and the pool of the cards: 'mem' (pool.h)
+    if (bh || sh_detail()) {
+        sh_line("heap", "%s%lu B at most of %lu B%s%s, the RAM disk cache %d KB ('mem')", bh ? sh_red() : "",
+                (unsigned long)pool_heap_peak(), (unsigned long)pool_heap_size(),
+                pool_heap_refused() ? ", REFUSED" : "", bh ? sh_off() : "", pool_cache_pages() * (int)POOL_PAGE / 1024);
+    }
+}
+
+// mem: the RAM (pool.h)
+static void c_mem(int argc, char **argv, char *raw) {
+    UNUSED;
+    pool_print();
 }
 static absolute_time_t restart_at;
 static bool restart_due;
@@ -1602,6 +1627,11 @@ static const sh_cmd_t cmds[] = {
     {"cards", NULL, "the emulated cards and their state", U, c_cards, NULL},
     {"card on", "<card>", "turn an emulated card on again (enable=1, after dpi restart)", U, c_card_on, "card on dsp"},
     {"card off", "<card>", "turn an emulated card off, its keys kept (enable=0)", U, c_card_off, "card off dsp"},
+    {"card list", NULL, "the cards the DPI can emulate, in DPI.INI or not", U, c_card_list, NULL},
+    {"card add", "<type> [base]", "a new emulated card into DPI.INI (after dpi restart)", U, c_card_add,
+     "card add DSM-1V 18"},
+    {"card remove", "<card>", "a card out of DPI.INI with all its keys (DPI.BAK keeps the file)", U, c_card_remove,
+     "card remove dsp"},
     {"ports", NULL, "who answers on which port (emulated, [bench])", U, c_ports, NULL},
     {"bench", NULL, "the physical cards in the rack (DPI.INI [bench])", U, c_bench, NULL},
     {"bench add", "<name> [ports] [writes]", "a physical card (no ports: CGA-1V)", U, c_bench_add,
@@ -1673,6 +1703,7 @@ static const sh_cmd_t cmds[] = {
     {"rtl", NULL, "= sapi reset", U | A, c_sapi_reset, NULL},
     {"dpi", NULL, "the DPI: firmware, up time, CPU", U, c_dpi, NULL},
     {"dpi restart", NULL, "restart the DPI (SAPI keeps running)", U, c_dpi_restart, NULL},
+    {"mem", NULL, "the RAM: heap, what the cards took, the RAM disk cache", U, c_mem, NULL},
 
     {"repo", "<cmd> [hex | \"text\" ...]", "a command as from the Z80: status, output", E, c_repo,
      "repo 42 \"/DPI\""},

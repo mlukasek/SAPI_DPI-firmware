@@ -23,6 +23,14 @@ uint8_t cards_off_port(int i);
 const char *cards_off_section(int i);
 // 'card on|off <card>': the card by its name (DSM-1, dsm, card.dsm, RAM disk, zrd ...); NULL = done, else why not
 const char *cards_enable(const char *which, bool on, const char **section);
+// A card into DPI.INI (2026-10-19): its section with type= (a type value, or the card's name: its first type), the
+// base and its keys; or enable=1 when it is there but off. Checks the ports against the running cards and [bench],
+// and the RAM. Messages on the console; true = DPI.INI written (the card runs after 'dpi restart').
+bool cards_add(const char *which, const char *base_text);
+// Its section out of DPI.INI, all its settings (the file before goes to /DPI/DPI.BAK).
+bool cards_remove(const char *which);
+void cards_list_print(void);            // console 'card list': the cards the DPI can emulate, in DPI.INI or not
+size_t cards_catalog_json(char *buf, size_t size);     // the same for the web: GET /api/v1/catalog; 0 = no room
 void cards_bench(void);                 // DPI.INI [bench]: ports of the physical cards (before anything maps ports)
 void cards_port_check(const char *name);    // after a devio_card(name) and its devio_map: log, off on a collision
 void cards_poll(void);                  // main loop

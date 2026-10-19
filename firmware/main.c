@@ -41,6 +41,7 @@
 #include "warm.h"
 #include "printer.h"
 #include "bm.h"
+#include "pool.h"
 
 // ---- SD card ----
 
@@ -93,6 +94,7 @@ void bm_hold_refused(void) {
 
 int main(void) {
     stackmon_paint();               // first: the free stack gets a pattern ('dpi' in expert mode shows the depth)
+    pool_init();                    // the RAM above the heap: pages for the cards and the RAM disk cache (pool.h)
     dpi_bus_init_passive();         // bus pins first: inputs, no pulls
     bool bus = board_check();       // the board the firmware is for? If not, nothing below touches the bus (board.h)
     if (bus) dpi_bus_init_board();  // DPI-1: gates closed, the latch U9 cleared at once (it survives a Pico reset)
@@ -172,6 +174,7 @@ int main(void) {
         t = loop_mark(5, t);
         shell_poll();
         commands_poll();            // 'dpi restart' after its answer went out
+        pool_poll();                // the heap could not give: into LOG.TXT once
         telnet_poll();
         web_poll();
         loop_mark(6, t);

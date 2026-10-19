@@ -82,6 +82,12 @@ pico_enable_stdio_uart(dpi 0)
 # web stopped the DPI with "Out of memory" (2026-10-17).
 target_compile_definitions(dpi PRIVATE PICO_MALLOC_PANIC=0)
 
+# The RAM (common/pool.h, 2026-10-19): the linker keeps 128 KB above the static data free, for the heap (32 KB), the
+# RAM-1V (64 KB) and the smallest cache of the RAM disk (32 KB); a build whose static data leave less fails ("region
+# RAM overflowed") instead of a DPI whose heap runs out. FatFs asks for its buffers through common/pool.c.
+target_compile_definitions(dpi PRIVATE PICO_HEAP_SIZE=0x20000)
+target_link_options(dpi PRIVATE -Wl,--wrap=ff_memalloc)
+
 target_link_libraries(dpi
     pico_stdlib
     hardware_gpio

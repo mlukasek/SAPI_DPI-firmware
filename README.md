@@ -78,8 +78,11 @@ beze změny. Propojky JP1/JP2 na DPI-1L zůstávají v poloze BM (software SAPI 
 | RTC-1 | A0h–AFh | týdenní hodiny (8255 nad čítačem dvousekund), 2× 8253, watchdog na /RTL; čas z NTP | [docs/karty/rtc1.md](docs/karty/rtc1.md) |
 | DSP-1 | 48h–4Ch | dva sériové kanály 8251 (USB nebo telnet / TCP), XMODEM programy J. Bíby | [docs/karty/dsp1.md](docs/karty/dsp1.md) |
 
-Kartu jde vypnout, aniž by se mazala z `DPI.INI` (`enable=0`, na webu tlačítko Disable, v konzoli `card off`):
-nespustí se a nezabere porty, v rámu na webu je zašedlá a stejně snadno se se všemi parametry zapne zpátky.
+Kartu jde přidat a odebrat z konzole i z webu (`card add DSM-1V 18`, `card remove dsp`, na stránce Cards Add a card
+a Remove; DPI předem zkontroluje porty a RAM). Vypnutí (`enable=0`, Disable, `card off`) má smysl pro kartu, jejíž
+nastavení se má zachovat: nespustí se, nezabere porty ani RAM a se všemi parametry se zapne zpátky.
+RAM si berou jen zapnuté karty, halda má pevnou rezervu a zbytek je cache RAM disku
+([docs/funkce/pamet.md](docs/funkce/pamet.md), příkaz `mem`).
 Porty jdou v `DPI.INI` přesunout, když v rámu sedí skutečná karta stejného typu. Fyzické karty se zapíšou do
 `[bench]` a DPI pak žádnou kartu nepustí na port, kde by s nimi kolidovala při čtení (dvě karty na datové sběrnici).
 DPI navíc **ověří, jestli karty z `[bench]` v rámu opravdu jsou** (`bench check`): jako bus master čte jen registry,
@@ -324,6 +327,8 @@ přehled. Výzva `DPI>` je běžný režim, po `expert` je `DPI#` a přibudou v�
 | `status` | přehled: SAPI, čas, Wi-Fi, SD karta, karty |
 | `cards`, `ports` | emulované karty a jejich stav (i vypnuté); mapa portů, i fyzické karty z `[bench]` |
 | `card on\|off <karta>` | vypnout nebo zapnout emulovanou kartu, nastavení zůstane (`enable=` v `DPI.INI`) |
+| `card list\|add\|remove` | karty, které DPI umí emulovat; přidat novou do `DPI.INI` (`card add DSM-1V 18`); odebrat se všemi klíči (záloha `DPI.BAK`) |
+| `mem` | RAM: halda (nejvyšší bod, odmítnutí), co si vzaly karty, půjčené stránky, cache RAM disku, zásobníky |
 | `bench [add\|remove\|check]` | fyzické karty v rámu: seznam, přidat (`bench add MPH-1V 50-57`, `bench add CGA-1V`), odebrat, ověřit, že jsou v rámu |
 | `disk [list\|mount\|eject\|flush]` | disky PMD32-SD a diskety RPD-1: `disk mount pmd A CPM.PMD`, `disk eject rpd B` |
 | `tape [load\|new\|eject\|rewind\|wp]` | kazeta DSM-1 |
@@ -422,6 +427,7 @@ pod tagem **`kroky-01-21`** (`git checkout kroky-01-21`), měření z nich v [do
 | **0.3.0** | 2026-10-18 | **karta DPI-1**: volba desky při překladu a kontrola při startu, porty v PIO + DMA bez čekacího taktu, bus master do celé paměti, NMI a `tools/sapimem.py`, /INT0, okno paměti a emulace RAM-1V. Pro obě karty: bus master ZRMD-1 po 512 B (znaky z terminálu se neztrácí), záloha RAM disku zkusí dlouhý WAIT Repository znovu, `bus poke` až 64 bajtů. Verze má tři čísla: REV `DPI-1 v0.3.0`, REVD dál `00 03 'D' deska` |
 | po 0.3.0 | 2026-10-18 | **`bench check`**: jsou fyzické karty z `[bench]` opravdu v rámu? (čtení s nabitou sběrnicí, podpisy karet; fajfky ✓ ✗ ? pod kartami v rámu na webu a na stránce Rack; na DPI-1 i paměťové karty RAM-1V, AND-1V, CGA-1V), `bus in <port> <nabití>`, `bus map … probe` |
 | po 0.3.0 | 2026-10-19 | **PMD32-SD v přerušení časovače**: výměna bajtů se Z80 už nečeká na hlavní smyčku, práce se SD až po potvrzení příkazu. Při souběhu s prací DPI na SD (`bench check`, `ramdisk save`, web) už žádné „R/W err!“ v CP/M, nanejvýš zpomalení. **Vektor IM 2** v cyklu INTA (`bus int0 <n> <vektor>`, DPI-1). DPI-1: halda zase ~5 KB (`bench check` bez statických polí), `config` hlásí nečitelný SECRET.INI. DPI-1L: sniffer bez falešného přetečení při startu. Noční zátěžový test DPI-1 7,5 h bez chyby DPI (`docs/mereni.md`). Bus master: když Z80 čeká ve WAIT na DPI, příkazy konzole a `bench check` to obslouží a zkusí znovu (žádné „no /HLDA“); relace počká, než Z80 dobere vložené znaky z DSM-1V, a během přenosu XMODEM (DOCPM10, DOPC10, Z80 přepíná RTS) DPI se sběrnicí počká na jeho konec (ověřeno i při 115200 Bd) |
+| po 0.3.0 | 2026-10-19 | **RAM podle karet:** halda pevně 32 KB (dřív zbytek, ~13 KB na DPI-1) s hlídáním, nad ní pool stránek: zapnuté karty si berou jen to, co potřebují (RPD-1, linky TCP, okno, RAM-1V), práce na chvíli si půjčuje (záloha ZRMD-1, `sd stress`), zbytek je cache RAM disku (DPI-1 164 KB). Přepis `DPI.INI` po řádcích, bez limitu 4 KB. **`card add`, `card remove`, `card list`**, na webu Add a card a Remove, rack bez vypnutých karet, `mem` |
 
 Nápady do budoucna (emulace řadičů s DMA FDC-1 a MFC-1C, destruktivní test fyzických karet, MCP server, přidělování
 paměti podle zapnutých karet) jsou v [docs/plan.md](docs/plan.md), sekce „Nápady do budoucna“.

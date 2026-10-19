@@ -6,7 +6,8 @@
 //            MAP1 = L and C000h-FFFFh at MAP1 = H; mem1 runs all the time
 //
 // mem1 puts the Z80 address under a base of 64 KB (Y << 16 | A15-A0) and a DMA channel reads the byte there, so the
-// memory lies at a multiple of 64 KB (window: at base + C000h): borrowed from the RAM disk cache (ramdisk_borrow).
+// memory lies at a multiple of 64 KB (window: at base + C000h): taken from the RAM pool at the start (pool_take_at,
+// pool.h; the RAM-1V first, the cache keeps the rest).
 
 #pragma once
 

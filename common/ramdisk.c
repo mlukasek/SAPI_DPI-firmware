@@ -1,6 +1,7 @@
 // RAM disk ZRMD-1 / ZRD-1V, see ramdisk.h.
 //
-// The cache: SLOTS blocks of 4 KB. map[] finds the slot of a block in one step (core 1, the Z80 waits for each
+// The cache: the pages of the RAM pool (pool.h) that no card took and no job borrowed, 4 KB each; a slot is a
+// page of the pool. map[] finds the slot of a block in one step (core 1, the Z80 waits for each
 // byte). Core 0 owns the file: it loads a block into a free slot (not visible to core 1 yet) and then publishes it
 // in map[] under the lock; before a slot is reused it is taken out of map[] under the lock and written back if the
 // Z80 changed it. Core 1 tells core 0 which block it waits for (miss) and which blocks the Z80 enters (touch ring);
@@ -24,6 +25,7 @@
 #include "ramdisk.h"
 #include "sdhealth.h"
 #include "shell.h"
+#include "pool.h"
 
 #define SECTION "card.zrd"
 #define RMD_SECTION "card.rmd"
@@ -33,15 +35,13 @@
 #define RMD_FIRST NBLK                  // the first block of the RMD-1 in map[]
 #define RMD_NBLK 256                    // 1 MB
 #define ALL (NBLK + RMD_NBLK)
-#define SLOTS 44                        // 176 KB of RAM (48 until 2026-10-18: the heap of the DPI-1 had 3.8 KB left);
-                                        // the memory window of the DPI-1 borrows 16 KB of it (ramdisk_borrow)
+#define SLOTS POOL_MAX_PAGES            // slot = page of the pool; pool_pages of them exist (until 2026-10-19 a
+                                        // static 176 KB, of which the memory window of the DPI-1 borrowed 16 KB)
 #define AHEAD 3                         // blocks read ahead of a stream
 #define TOUCH 16
 #define QUEUE 16
 #define WRITE_DELAY_MS 500
 
-static uint8_t data[SLOTS][BLK] __attribute__((aligned(BLK)));
-static bool reserved[SLOTS];            // lent out (ramdisk_borrow): never a cache slot
 static volatile int16_t map[ALL];       // block -> slot or -1 (written under the lock; core 1 also polls it)
 static int16_t slot_blk[SLOTS];         // slot -> block or -1 (core 0; changed under the lock)
 static uint32_t slot_use[SLOTS];        // last use (core 1 tick)
@@ -156,7 +156,7 @@ static uint8_t __not_in_flash_func(rd_read)(uint8_t port) {
     int s = slot_of(a);
     uint8_t v = 0xFF;
     if (s >= 0) {
-        v = data[s][a & (BLK - 1)];
+        v = pool_page(s)[a & (BLK - 1)];
         slot_use[s] = ++tick;
         note_block((int)(a >> BLK_SHIFT));
     }
@@ -182,7 +182,7 @@ static void __not_in_flash_func(rd_write)(uint8_t port, uint8_t d) {
     if (allowed) s = slot_of(a);        // returns with the lock held
     else dpi_lock(&lock);
     if (s >= 0) {
-        data[s][a & (BLK - 1)] = d;
+        pool_page(s)[a & (BLK - 1)] = d;
         slot_use[s] = ++tick;
         slot_gen[s]++;
         slot_wtime[s] = to_ms_since_boot(get_absolute_time());
@@ -205,7 +205,7 @@ static void __not_in_flash_func(rm_fetch)(void) {      // latch = the byte at th
     uint32_t a = rm_full();
     int b = RMD_FIRST + (int)(a >> BLK_SHIFT);
     int s = slot_of((uint32_t)b << BLK_SHIFT);          // returns with the lock held
-    rm_latch = s >= 0 ? data[s][a & (BLK - 1)] : 0xFF;
+    rm_latch = s >= 0 ? pool_page(s)[a & (BLK - 1)] : 0xFF;
     if (s >= 0) {
         slot_use[s] = ++tick;
         note_block(b);
@@ -234,7 +234,7 @@ static void __not_in_flash_func(rmd_write)(uint8_t port, uint8_t d) {
     int b = RMD_FIRST + (int)(a >> BLK_SHIFT);
     int s = slot_of((uint32_t)b << BLK_SHIFT);
     if (s >= 0) {
-        data[s][a & (BLK - 1)] = d;
+        pool_page(s)[a & (BLK - 1)] = d;
         slot_use[s] = ++tick;
         slot_gen[s]++;
         slot_wtime[s] = to_ms_since_boot(get_absolute_time());
@@ -264,7 +264,7 @@ static bool write_back(int s) {
     FSIZE_t off;
     FIL *f = file_of(slot_blk[s], &off);
     FRESULT fr = f_lseek(f, off);
-    if (fr == FR_OK) fr = f_write(f, data[s], BLK, &bw);
+    if (fr == FR_OK) fr = f_write(f, pool_page(s), BLK, &bw);
     if (fr != FR_OK || bw != BLK) {
         write_errors++;
         last_error = fr;
@@ -282,8 +282,8 @@ static bool write_back(int s) {
 static int victim(void) {
     int best = -1;
     uint32_t oldest = 0, now = tick;
-    for (int s = 0; s < SLOTS; s++) {
-        if (reserved[s]) continue;
+    for (int s = 0; s < pool_pages; s++) {
+        if (!pool_is_cache(s)) continue;    // a card took it, or a job borrowed it (pool.h)
         if (slot_blk[s] < 0) return s;
         int32_t d = (int32_t)(now - slot_use[s]);
         uint32_t age = d > 0 ? (uint32_t)d : 0;
@@ -298,6 +298,7 @@ static int victim(void) {
 static bool load(int b, bool ahead) {
     if (map[b] >= 0 || !(b < RMD_FIRST ? open_ : rm_open)) return true;
     int s = victim();
+    if (s < 0) return false;            // no page for the cache (pool.h keeps at least POOL_LEND_MIN)
     if (slot_blk[s] >= 0) {
         dpi_lock(&lock);                // out of sight of core 1 first, then the old content goes to the card
         map[slot_blk[s]] = -1;
@@ -310,14 +311,14 @@ static bool load(int b, bool ahead) {
     FSIZE_t off;
     FIL *f = file_of(b, &off);
     FRESULT fr = f_lseek(f, off);
-    if (fr == FR_OK) fr = f_read(f, data[s], BLK, &br);
+    if (fr == FR_OK) fr = f_read(f, pool_page(s), BLK, &br);
     if (fr != FR_OK) {
         load_errors++;
         last_error = fr;
         sd_health_error("RAM disk read", fr);
         return false;
     }
-    if (br < BLK) memset(data[s] + br, 0xFF, BLK - br);
+    if (br < BLK) memset(pool_page(s) + br, 0xFF, BLK - br);
     t = time_us_32() - t;
     if (t > load_us_max) load_us_max = t;
     loads++;
@@ -372,7 +373,7 @@ void ramdisk_poll(void) {
         if (map[b] < 0) load(b, true);
     }
     uint32_t now = to_ms_since_boot(get_absolute_time());
-    for (int s = 0; s < SLOTS && miss < 0; s++) {       // changed blocks, some time after the last write
+    for (int s = 0; s < pool_pages && miss < 0; s++) {  // changed blocks, some time after the last write
         if (slot_blk[s] >= 0 && slot_gen[s] != slot_saved[s] && now - slot_wtime[s] > WRITE_DELAY_MS) {
             FSIZE_t off;
             FIL *f = file_of(slot_blk[s], &off);
@@ -385,7 +386,7 @@ void ramdisk_poll(void) {
 
 void ramdisk_flush(void) {
     if (!open_ && !rm_open) return;
-    for (int s = 0; s < SLOTS; s++) write_back(s);
+    for (int s = 0; s < pool_pages; s++) write_back(s);
     if (open_) f_sync(&fil);
     if (rm_open) f_sync(&rm_fil);
 }
@@ -415,7 +416,7 @@ static void drop_cache(void) {
     dpi_lock(&lock);
     for (int b = 0; b < ALL; b++) map[b] = -1;
     dpi_unlock(&lock);
-    for (int s = 0; s < SLOTS; s++) {
+    for (int s = 0; s < pool_pages; s++) {
         slot_blk[s] = -1;
         slot_gen[s] = slot_saved[s] = 0;
     }
@@ -460,27 +461,27 @@ static void cache_init(void) {
     cache_ready = true;
 }
 
-uint8_t *ramdisk_borrow(uint32_t align, uint32_t offset, uint32_t size) {
-    uintptr_t lo = (uintptr_t)data, hi = lo + sizeof(data);
-    uintptr_t p = (lo - offset + align - 1u) / align * align + offset;     // the first p >= lo, p % align == offset
-    if (p + size > hi) return NULL;
+bool ramdisk_page_taken(int s) {
     cache_init();
-    for (uintptr_t s = (p - lo) / BLK; s <= (p + size - 1u - lo) / BLK; s++) {
-        if (slot_blk[s] >= 0) {         // out of sight of core 1, its content back to the card
-            dpi_lock(&lock);
-            map[slot_blk[s]] = -1;
-            dpi_unlock(&lock);
-            write_back((int)s);
-            slot_blk[s] = -1;
-        }
-        reserved[s] = true;
+    int b = slot_blk[s];
+    if (b < 0) return true;
+    dpi_lock(&lock);                    // out of sight of core 1, then its content back to the card
+    map[b] = -1;
+    dpi_unlock(&lock);
+    if (!write_back(s)) {               // the SD card failed: the block stays in the cache
+        dpi_lock(&lock);
+        map[b] = (int16_t)s;
+        dpi_unlock(&lock);
+        return false;
     }
-    return (uint8_t *)p;
+    slot_blk[s] = -1;
+    return true;
 }
 
-// a new image of E5h (an empty CP/M disk); at the start, while the cache is empty, so its first slot is the buffer
+// a new image of E5h (an empty CP/M disk), a page of the pool borrowed for it
 static FRESULT create_image(FIL *f, const char *path, uint32_t blocks) {
-    uint8_t *e5 = data[0];
+    uint8_t *e5 = pool_lend("RAM disk image", BLK);
+    if (!e5) return FR_NOT_ENOUGH_CORE;
     memset(e5, 0xE5, BLK);
     FRESULT fr = f_open(f, path, FA_WRITE | FA_CREATE_NEW);
     if (fr == FR_NO_PATH) {
@@ -491,13 +492,17 @@ static FRESULT create_image(FIL *f, const char *path, uint32_t blocks) {
         f_mkdir(dir);
         fr = f_open(f, path, FA_WRITE | FA_CREATE_NEW);
     }
-    if (fr != FR_OK) return fr;
+    if (fr != FR_OK) {
+        pool_return(e5);
+        return fr;
+    }
     f_expand(f, (FSIZE_t)blocks << BLK_SHIFT, 1);
     for (uint32_t b = 0; b < blocks && fr == FR_OK; b++) {
         UINT bw;
         fr = f_write(f, e5, BLK, &bw);
     }
     f_close(f);
+    pool_return(e5);
     return fr;
 }
 
@@ -562,14 +567,15 @@ uint8_t ramdisk_base(void) {
 void ramdisk_print(void) {
     if (!on) return;
     int used = 0, dirty = 0;
-    for (int s = 0; s < SLOTS; s++) {
+    for (int s = 0; s < pool_pages; s++) {
         if (slot_blk[s] >= 0 && slot_blk[s] < RMD_FIRST) used++;
         if (slot_blk[s] >= 0 && slot_blk[s] < RMD_FIRST && slot_gen[s] != slot_saved[s]) dirty++;
     }
     sh_head(zrmd ? "ZRMD-1" : "ZRD-1V", "%02Xh-%02Xh, emulated", base, base + 3);
     sh_line("image", "%s%s", sh_path(path_), away ? ", the SD card is on the PC" : "");
-    if (dirty) sh_line("cache", "%d of %d blocks, %d changed (not on the SD card yet)", used, SLOTS, dirty);
-    else sh_line("cache", "%d of %d blocks, nothing to write", used, SLOTS);
+    int slots = pool_cache_pages();
+    if (dirty) sh_line("cache", "%d of %d blocks, %d changed (not on the SD card yet)", used, slots, dirty);
+    else sh_line("cache", "%d of %d blocks, nothing to write", used, slots);
     sh_line("Z80", "%lu reads, %lu writes, waited %lu times (%lu ms in all)", (unsigned long)reads,
             (unsigned long)writes, (unsigned long)misses, (unsigned long)(stall_us_total / 1000));
     if (load_errors || write_errors) {
@@ -607,7 +613,7 @@ int ramdisk_read(uint32_t a, uint8_t *buf, uint32_t n) {
         if (k > n - done) k = n - done;
         dpi_lock(&lock);
         int s = map[p >> BLK_SHIFT];
-        if (s >= 0) memcpy(buf + done, data[s] + o, k);
+        if (s >= 0) memcpy(buf + done, pool_page(s) + o, k);
         dpi_unlock(&lock);
         if (s < 0) {                    // not in the cache: only core 0 loads blocks, so the image has it
             UINT br = 0;
@@ -638,7 +644,7 @@ int ramdisk_write(uint32_t a, const uint8_t *buf, uint32_t n) {
         dpi_lock(&lock);
         int s = map[p >> BLK_SHIFT];
         if (s >= 0) {
-            memcpy(data[s] + o, buf + done, k);
+            memcpy(pool_page(s) + o, buf + done, k);
             slot_gen[s]++;
             slot_wtime[s] = now;
         }
@@ -732,7 +738,7 @@ bool rmd1_on(void) {
 void rmd1_print(void) {
     if (!rm_on) return;
     int used = 0, dirty = 0;
-    for (int s = 0; s < SLOTS; s++) {
+    for (int s = 0; s < pool_pages; s++) {
         if (slot_blk[s] >= RMD_FIRST) used++;
         if (slot_blk[s] >= RMD_FIRST && slot_gen[s] != slot_saved[s]) dirty++;
     }

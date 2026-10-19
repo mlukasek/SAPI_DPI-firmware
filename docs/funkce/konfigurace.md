@@ -42,7 +42,7 @@ Komentář za hodnotou (`;` nebo `#` po mezeře) se ignoruje.
   zůstane ve stejném sloupci, ostatní řádky beze změny, chybějící sekce se přidá na konec. Zápis přes `DPI.INI.TMP`,
   takže přerušení soubor neztratí. Platí **od dalšího startu** (jako MZPico).
 - Chyba 2: sekce s `[ ]`, klíč s `= ; # [`, konec řádku v hodnotě, sekce nad 32, klíč nad 15, hodnota nad 63 znaků.
-  Soubor nad 4 KB: chyba FatFs (FR_DENIED).
+  Velikost souboru už není omezená (od 2026-10-19 se přepisuje po řádcích, dřív nejvýš 4 KB).
 - `SECRET.INI` tyto příkazy nikdy nečtou ani nemění.
 
 ## Konzole
@@ -56,8 +56,10 @@ Komentář za hodnotou (`;` nebo `#` po mezeře) se ignoruje.
 
 - `file_is` v `common/config.c`: zástupný `SECRET.INI` se pozná přečtením, ale jen soubor přesně stejné délky jako
   zástupný text. Skutečný soubor s heslem se tak nikdy nenačte do paměti.
-- `ini_set` v `common/ini.c`: jeden průchod souborem, prázdné řádky na konci sekce se pozdrží, aby nový klíč šel
-  před ně. Zápis přes dočasný soubor a `f_rename`.
+- `ini_set` v `common/ini.c`: jeden průchod souborem po řádcích (od 2026-10-19 bez bufferu na celý soubor, každý
+  řádek si nechá svůj konec řádku), prázdné řádky na konci sekce se pozdrží, aby nový klíč šel před ně. Zápis přes
+  dočasný soubor a `f_rename`. Stejně `ini_remove_section` (celá sekce s klíči a komentáři až po další sekci,
+  `card remove`) a `ini_copy` (záloha `DPI.BAK`).
 - `netgame_reset` bere zámek lwIP jen tehdy, když je co rušit. Konfigurace relay totiž přichází před `wifi_init`,
   kdy lwIP ještě neběží.
 

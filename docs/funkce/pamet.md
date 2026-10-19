@@ -1,64 +1,80 @@
-# Paměť firmwaru (2026-10-17)
+# Paměť firmwaru (2026-10-17, od 2026-10-19 pool podle karet)
 
-Kolik RAM a flash zabírá který modul. Čísla jsou z mapy linkeru po překladu, zopakovat jde příkazem
-`python tools/memmap.py` (`--modules` po modulech, `--top 40` největší kusy). Volná halda za běhu je v konzoli
-v `dpi` po `expert`.
+Kolik RAM a flash zabírá který modul a jak se RAM dělí za běhu. Čísla statické části jsou z mapy linkeru,
+zopakovat jde příkazem `python tools/memmap.py` (`--modules` po modulech, `--top 40` největší kusy). Za běhu ukáže
+rozdělení příkaz **`mem`**, na webu blok `mem` (`GET /api/v1/view?cmd=mem`).
 
 ## RP2350 na Pico 2 W
 
 | Paměť | Velikost | Co v ní je |
 |---|---|---|
-| SRAM 0x20000000–0x2007FFFF | 512 KB | proměnné, kód z RAM, halda |
+| SRAM 0x20000000–0x2007FFFF | 512 KB | proměnné, kód z RAM, halda, pool |
 | scratch X 0x20080000 | 4 KB | spodní 2 KB zásobník jádra 1, nad tím začátek zásobníku jádra 0 |
 | scratch Y 0x20081000 | 4 KB | zásobník jádra 0 (celkem 6 KB, `common/stackmon.h`) |
 | flash (XIP) 0x10000000 | 4 MB | program, data jen pro čtení, firmware čipu Wi-Fi |
 
 PSRAM Pico 2 W nemá. SD karta je jen úložiště souborů, do paměťového prostoru se nemapuje.
 
-## Rozložení SRAM
+## Rozdělení RAM od 2026-10-19 (`common/pool.c`)
+
+Martin chtěl, aby vypnuté a nepoužité karty nezabíraly RAM (karet bude přibývat), aby halda nepřetekla za žádných
+okolností a aby cache RAM disku byla dostatečná, ne co největší, a nezvětšovala se na úkor SD karty nebo webu.
 
 ```
-0x20000000  vektory přerušení                            272 B
-0x20000110  stav karet přes restart (warm.c, neinicializováno) 664 B
-0x200003A8  .data: kód v RAM (obsluhy portů, __not_in_flash) 24 KB
-            a inicializované proměnné                     4 KB
-0x20007400  .bss: nulované proměnné a buffery             468 KB
-0x2007C4C8  halda (malloc) až po zásobníky                14,8 KB
-0x20080000  scratch X, Y: zásobníky obou jader            8 KB
+0x20000000  vektory, stav karet přes restart (warm.c), .data (kód v RAM), .bss   ~277 KB (DPI-1), ~261 KB (DPI-1L)
+end         halda: pevně POOL_HEAP = 32 KB (zarovnáno na 4 KB)
+            pool: stránky po 4 KB až do konce RAM                               200 KB (DPI-1), 216 KB (DPI-1L)
+0x20080000  scratch X, Y: zásobníky obou jader                                   8 KB
 ```
 
-Statická RAM má **497 KB z 512**, haldě zbývá **14,8 KB**. Za běhu je z haldy volných asi **4,5 KB** (Martinova
-konfigurace se čtyřmi TCP linkami, 2026-10-17).
+- **Halda** má pevnou velikost. Vlastní `_sbrk` v `pool.c` (místo slabého ze SDK) ji nepustí do poolu, počítá
+  nejvyšší bod a každé odmítnutí (`mem`, červeně v `dpi`, jednou do `LOG.TXT`).
+- **Pool** je všechno nad haldou. Každá změna statických polí ho sama zmenší nebo zvětší, halda zůstane.
+- **Linker hlídá rezervu:** `PICO_HEAP_SIZE=0x20000` (`firmware/CMakeLists.txt`). Nad statickou RAM musí zbýt
+  128 KB (halda 32 KB, RAM-1V 64 KB, nejmenší cache 32 KB), jinak překlad skončí „region RAM overflowed“.
 
-## RAM podle funkcí
+### Kdo si z poolu bere
 
-| Funkce | RAM | % z 512 KB | Největší kusy |
-|---|---:|---:|---|
-| RAM disk ZRD-1V / ZRMD-1 | 184,7 KB | 36 % | cache 44 bloků × 4 KB (176 KB; do 2026-10-18 48 bloků; na DPI-1 si 4 z nich půjčí okno paměti `memwin.c`), mapa bloků 2 KB, blok E5h 4 KB |
-| lwIP, Wi-Fi | 61,8 KB | 12 % | 24 bufferů pro příjem (PBUF_POOL, 36 KB), halda lwIP `MEM_SIZE` (16 KB) pro odesílaná data, stav CYW43 |
-| web | 56,0 KB | 11 % | odpovědi 16 KB, kruh pro nahrávání 16 KB, 4 spojení 9 KB, kruh pro stahování 8 KB |
-| emulované karty | 44,0 KB | 9 % | RPD-1 (2 mechaniky 8 KB a 4 KB kódu v RAM), PMD32-SD (disky 2,7 KB), IDE, RTC, kazeta, tiskárna 2 KB |
-| Repository API, NET | 32,1 KB | 6 % | příjem TCP 16 KB (víc než okno TCP), soubor Unicardu 4 KB, NET 2 KB |
-| ZRD-1V jako bus master | 24,2 KB | 5 % | řádky HEX 12 KB, dva bloky po 4 KB (čtení a kontrola) |
-| konzole | 22,4 KB | 4 % | 3 terminály (USB, telnet, rezerva) 7 KB, záznam portu `bus log` 4 KB, čítače portů 2 KB, výstup pro web 2,4 KB |
-| konfigurace, `DPI.INI` | 14,9 KB | 3 % | čtení a přepis `DPI.INI` 2 × 4 KB, seznam problémů 1 KB |
-| SD karta, FatFs | 14,1 KB | 3 % | buffery `sd stress` 9 KB, struktury FatFs |
-| USB | 12,0 KB | 2 % | USB disk 4 KB, druhý COM port 2 × 1 KB, ovladač |
-| devio (porty, jádro 1) | 8,3 KB | 2 % | tabulky 256 portů (obsluhy, vlastníci), jména |
-| ostatní: SDK, libc | 6,4 KB | 1 % | malloc, zámky, dělení 64 bitů |
+| Jak | Kdo | Kolik |
+|---|---|---|
+| `pool_take_at` při startu, jen když běží | okno paměti DPI-1 (`memwin.c`), nebo celá RAM-1V | 16 KB, nebo 64 KB na násobku 64 KB |
+| `pool_take` při startu, jen zapnutá karta | RPD-1: dvě mechaniky se stopou | 8 KB |
+| | linky TCP (`tcpser`: DSM-1, DSP-1, tiskárna, telnet), do 2026-10-19 z haldy | 2,1 KB na linku |
+| `pool_lend` na dobu práce | `ramdisk save/load/verify` a `zrddump/zrdput` (fyzická ZRMD-1 bus masterem) | 20 KB |
+| | `sd stress` | 9 KB |
+| | nový obraz RAM disku (blok E5h) | 4 KB |
+| zbytek | **cache RAM disku** (ZRD-1V/ZRMD-1 emulovaná, RMD-1) | DPI-1 dnes 164 KB (41 stránek), s RAM-1V asi 116 KB |
 
-## Halda (14,8 KB)
+- Malé části si berou stránky odspodu a pokračují v další stránce, aby se jich víc vešlo do jedné. Půjčuje se
+  shora. Před předáním stránky se blok RAM disku v ní zapíše na SD (`ramdisk_page_taken`). Když zápis selže
+  (SD u PC), stránka zůstane cache a půjčka vrátí NULL. Příkaz to ohlásí, nic nespadne.
+- **Pojistky:** cache má vždy aspoň `POOL_CACHE_MIN` = 8 stránek (32 KB). Karta, která by ji zmenšila víc, se
+  nespustí a zapíše problém do konfigurace („RPD-1: no … B in the RAM pool“). Půjčka nechá aspoň `POOL_LEND_MIN`
+  = 4 stránky.
+- **Přepis `DPI.INI`** (`ini_set`, nově i `ini_remove_section`) jde po řádcích ze souboru do `.TMP`. Nepotřebuje
+  žádný buffer na celý soubor a INI může mít libovolnou velikost. Do 2026-10-19 to byly 2 × 4 KB a limit 4 KB.
 
-Z haldy si berou:
-- `tcpser`: 2 KB za každý TCP server linky. Martin má 4 (DSM-1 2323, DSP-1 2325 a 2326, tiskárna 9100).
-- FatFs: 512 B na dlouhé jméno při každém volání, které pracuje se jménem (`FF_USE_LFN 3`).
-- `f_mkdir`: až 32 KB. Když je nedostane, vrátí chybu (`PICO_MALLOC_PANIC=0`).
-- knihovna newlib.
+### Halda
 
-Každý statický buffer navíc haldu zmenšuje. Když dojde, FatFs vrací 17 (`FR_NOT_ENOUGH_CORE`). Vypadá to pak jako
-chybějící soubory (`SECRET.INI missing`) a Wi-Fi se nepřipojí. Stalo se to 2026-10-17 s kruhem tiskárny 4 KB.
+Na haldě zůstal jen FatFs (dlouhá jména 1,1 KB na volání, `FF_USE_LFN 3` s exFAT) a newlib (buffer `stdout`
+1 KB po prvním `fputs`). FatFs při mazání nové složky chce až 32 KB a bere menší, když nedostane. Obal
+`__wrap_ff_memalloc` (`-Wl,--wrap=ff_memalloc`) mu nad `POOL_FATFS_MAX` = 4 KB rovnou řekne ne, takže si nikdy
+nevezme skoro celou haldu. Změřeno 2026-10-19: po startu nejvýš 2,7 KB, po nové složce přes web 10,9 KB (newlib
+zvětšuje haldu po 4 KB stránkách) z 34,6 KB.
 
-## Flash (667 KB ze 4 MB, volné 3,3 MB)
+### Co zůstalo statické (DPI-1, 2026-10-19)
+
+| Funkce | RAM | Poznámka |
+|---|---:|---|
+| lwIP, Wi-Fi | 63 KB | 24 bufferů pro příjem (36 KB), halda lwIP 16 KB; rychlost webu se nemění |
+| web | 51 KB | odpovědi 16 KB, kruh pro nahrávání 16 KB, stahování 8 KB, 4 spojení 9 KB |
+| kód v RAM (`__not_in_flash_func`) | 36 KB | DPI-1L 29 KB |
+| Repository API, NET | 32 KB | příjem TCP 16 KB |
+| konzole | 22 KB | 3 terminály 7 KB, `bus log` 4 KB |
+| emulované karty | ~30 KB | PMD32-SD, IDE, kazeta, tiskárna, DSM, mapa bloků RAM disku 2,5 KB |
+| ~30 objektů FIL | 18 KB | každý s vlastním bufferem sektoru (`FF_FS_TINY=0`; sdílený buffer by zpomalil SD) |
+
+## Flash (667 KB ze 4 MB, volné 3,3 MB; 2026-10-17)
 
 | Funkce | Flash |
 |---|---:|
@@ -72,27 +88,18 @@ chybějící soubory (`SECRET.INI missing`) a Wi-Fi se nepřipojí. Stalo se to 
 
 Flash je dost i pro Bluetooth (BTstack). Úzké místo je RAM.
 
-## Kde jde RAM ušetřit, když bude potřeba
+## Nová karta a paměť
 
-Podle velikosti a rizika:
-1. **Cache RAM disku** (192 KB): každý blok navíc je 4 KB. 40 bloků místo 48 uvolní 32 KB a předčítání stále
-   stačí (3 bloky dopředu). Pro Bluetooth by to byl hlavní zdroj.
-2. **Buffery, které se nikdy nepoužijí naráz**, mohou sdílet jedno místo:
-   - `sd stress` 9 KB, jen vývojářský test;
-   - bus master ZRD-1V 20 KB, jen při `ramdisk save|load`;
-   - přepis `DPI.INI` 8 KB, jen při uložení;
-   - záznam `bus log` 4 KB.
-
-   Jeden společný pracovní buffer s vlastníkem by uvolnil asi 20–25 KB.
-3. **lwIP:** 24 bufferů pro příjem (36 KB) je dimenzováno na okno TCP 8 × 1460 B. Menší okno zpomalí nahrávání
-   na web.
-4. **Web:** kruh pro nahrávání 16 KB a odpovědi 16 KB se používají jen při nahrávání a u velkých výpisů.
-
-Zatím se nic z toho nedělá, RAM stačí.
+- Velká pole karty nepatří do `.bss`. Karta si je vezme v `*_init` přes `pool_take` až ve chvíli, kdy je zapnutá,
+  a když dostane NULL, zapíše `config_problem` a zůstane vypnutá. Do `card_list[]` (`common/cards.c`) se zapíše
+  `ram`, aby `card add` a web ukázaly, kolik cache ubude.
+- Pole na krátkou práci (příkaz, úloha) si stránky půjčí přes `pool_lend` a vrátí je přes `pool_return`. Pozor
+  na všechny cesty konce (chyba, `stop`, SD karta odchází k PC).
+- Jádro 1 smí číst jen stránky, které mu jádro 0 dalo při startu (okno, RAM-1V), a cache RAM disku přes `map[]`.
 
 ## Pro stahování a nahrávání RAM disku v HEXu
 
 Nové velké buffery nebudou potřeba:
 - **Stahování:** HEX se vyrábí za běhu po řádcích do kruhu pro stahování (8 KB, `web.c`). Data jdou z obrazu na SD
-  (emulovaný RAM disk) nebo po blocích přes bus master (fyzická ZRD-1V, buffery `zrdhw`).
+  (emulovaný RAM disk) nebo po blocích přes bus master (fyzická ZRD-1V, půjčené stránky `zrdhw`).
 - **Nahrávání:** HEX přichází kruhem pro nahrávání (16 KB). Řádky se zpracují hned a zapisují po blocích.

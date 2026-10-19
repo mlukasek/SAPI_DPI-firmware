@@ -115,106 +115,189 @@ bool ini_nth(const char *path, const char *section, unsigned n, char *key, size_
     return found;
 }
 
-// As MZPico rewrite_ini: inside [section] the first "key=" line is replaced (dropped for an empty value), else
-// "key=value" goes after the last line of the section; a missing section is added at the end. Everything else is
-// copied as it is. Written to path.TMP and swapped in. Files above INI_MAX_SIZE are refused.
-#define INI_MAX_SIZE 4096
-FRESULT ini_set(const char *path, const char *section, const char *key, const char *value) {
-    static char in[INI_MAX_SIZE + 1], out[INI_MAX_SIZE + 256];
-    static FIL f;
-    FILINFO fi;
-    size_t sz = 0;
-    FRESULT fr = f_stat(path, &fi);
-    if (fr == FR_OK) {
-        if (fi.fsize > INI_MAX_SIZE) return FR_DENIED;
-        UINT br;
-        fr = f_open(&f, path, FA_READ);
-        if (fr != FR_OK) return fr;
-        fr = f_read(&f, in, (UINT)fi.fsize, &br);
-        f_close(&f);
-        if (fr != FR_OK || br != fi.fsize) return fr != FR_OK ? fr : FR_DISK_ERR;
-        sz = br;
-    } else if (fr != FR_NO_FILE) {
+// ---- rewriting a file: ini_set, ini_remove_section ----
+//
+// As MZPico rewrite_ini: line by line from path to path.TMP, which then takes its place. Nothing of the file is held
+// in RAM, so it may be of any size (until 2026-10-19 the whole file was: 8.5 KB of static buffers, at most 4 KB).
+// Every line keeps its own line end; a line longer than the buffer comes in pieces and only the first is looked at.
+
+typedef struct {
+    FIL f;
+    char buf[256];
+    UINT n, pos;
+    FRESULT err;
+} reader_t;
+
+// the next piece of a line with its line end: the whole line, or size - 1 bytes of a longer one; 0 = the end
+static size_t read_piece(reader_t *r, char *out, size_t size) {
+    size_t len = 0;
+    while (len + 1 < size) {
+        if (r->pos == r->n) {
+            r->pos = r->n = 0;
+            if (r->err != FR_OK) break;
+            r->err = f_read(&r->f, r->buf, sizeof(r->buf), &r->n);
+            if (r->err != FR_OK || !r->n) break;
+        }
+        char c = r->buf[r->pos++];
+        out[len++] = c;
+        if (c == '\n') break;
+    }
+    out[len] = '\0';
+    return len;
+}
+
+typedef struct {
+    FIL f;
+    FRESULT err;
+    bool any;                           // something written
+    char last;
+} writer_t;
+
+static void put(writer_t *w, const char *p, size_t n) {
+    if (!n || w->err != FR_OK) return;
+    UINT bw;
+    w->err = f_write(&w->f, p, (UINT)n, &bw);
+    if (w->err == FR_OK && bw != n) w->err = FR_DISK_ERR;
+    w->any = true;
+    w->last = p[n - 1];
+}
+
+static void put_s(writer_t *w, const char *s) {
+    put(w, s, strlen(s));
+}
+
+static void put_kv(writer_t *w, const char *key, const char *value) {
+    if (!value[0]) return;              // an empty value: the key goes
+    put_s(w, key);
+    put_s(w, "=");
+    put_s(w, value);
+    put_s(w, "\r\n");
+}
+
+static reader_t r;                      // static: the core 0 stack is small
+static writer_t w;
+
+// key NULL: the whole section goes (ini_remove_section); else as ini_set
+static FRESULT rewrite(const char *path, const char *section, const char *key, const char *value) {
+    static char line[160], tmp[64];
+    snprintf(tmp, sizeof(tmp), "%.56s.TMP", path);
+    FRESULT fr = f_open(&r.f, path, FA_READ);
+    bool have = fr == FR_OK;
+    if (!have && fr != FR_NO_FILE) return fr;
+    if (!have && !key) return FR_OK;    // no file, no section to remove
+    fr = f_open(&w.f, tmp, FA_WRITE | FA_CREATE_ALWAYS);
+    if (fr != FR_OK) {
+        if (have) f_close(&r.f);
         return fr;
     }
-    in[sz] = '\0';
+    r.n = r.pos = 0;
+    r.err = FR_OK;
+    w.err = FR_OK;
+    w.any = false;
+    w.last = '\n';
 
-    size_t o = 0, kl = strlen(key), vl = strlen(value);
-    bool ovf = false, in_sec = false, done = false, seen = false;
-    size_t held = 0;                    // blank lines held back at the end of the section (the new key goes before)
-    #define EMIT(p, n) do { size_t n_ = (n); if (o + n_ <= sizeof(out)) { memcpy(out + o, (p), n_); o += n_; } \
-                            else ovf = true; } while (0)
-    #define FLUSH() do { while (held) { EMIT("\r\n", 2); held--; } } while (0)
-    #define EMIT_KV() do { if (vl) { EMIT(key, kl); EMIT("=", 1); EMIT(value, vl); EMIT("\r\n", 2); } \
-                           done = true; } while (0)
-    for (char *p = in; *p;) {
-        char *nl = strchr(p, '\n');
-        size_t len = nl ? (size_t)(nl - p + 1) : strlen(p);
-        const char *t = p + strspn(p, " \t");
+    bool in_sec = false, done = false, seen = false, start = true, skip = false;
+    unsigned held = 0;                  // blank lines held back at the end of the section (the new key goes before)
+    size_t len;
+    while (have && (len = read_piece(&r, line, sizeof(line))) > 0) {
+        bool first = start;             // this piece starts a line
+        start = line[len - 1] == '\n';
+        if (!first) {                   // the rest of a long line
+            if (!skip && !(in_sec && !key)) put(&w, line, len);
+            continue;
+        }
+        skip = false;
+        const char *t = line + strspn(line, " \t");
         if (*t == '[') {
-            if (in_sec && !done) EMIT_KV();
-            FLUSH();
+            if (key && in_sec && !done) {
+                put_kv(&w, key, value);
+                done = true;
+            }
+            for (; held; held--) put_s(&w, "\r\n");
             in_sec = section_line(t, section);
             seen |= in_sec;
-            EMIT(p, len);
+            if (key || !in_sec) put(&w, line, len);
+        } else if (in_sec && !key) {
+            // the section goes, line by line
         } else if (in_sec && (*t == '\r' || *t == '\n' || *t == '\0')) {
             held++;
         } else if (in_sec && !done && key_line(t, key)) {
-            FLUSH();
-            const char *c = strchr(t, '=') + 1, *end = p + len;      // an inline comment stays in its column
+            for (; held; held--) put_s(&w, "\r\n");
+            const char *c = strchr(t, '=') + 1, *end = line + len;     // an inline comment stays in its column
             while (c < end && !((*c == ';' || *c == '#') && (c[-1] == ' ' || c[-1] == '\t'))) c++;
-            if (vl && c < end) {
-                size_t col = (size_t)(c - p), w = kl + 1 + vl;
+            if (value[0] && c < end && start) {
+                size_t col = (size_t)(c - line), wd = strlen(key) + 1 + strlen(value);
                 size_t clen = (size_t)(end - c);
                 while (clen && (c[clen - 1] == '\r' || c[clen - 1] == '\n')) clen--;
-                EMIT(key, kl);
-                EMIT("=", 1);
-                EMIT(value, vl);
-                do { EMIT(" ", 1); } while (++w < col);
-                EMIT(c, clen);
-                EMIT("\r\n", 2);
-                done = true;
+                put_s(&w, key);
+                put_s(&w, "=");
+                put_s(&w, value);
+                do { put_s(&w, " "); } while (++wd < col);
+                put(&w, c, clen);
+                put_s(&w, "\r\n");
             } else {
-                EMIT_KV();              // replaced, or dropped for an empty value
+                put_kv(&w, key, value); // replaced, or dropped for an empty value
+                skip = !start;          // the rest of a long old line goes with it
             }
+            done = true;
         } else {
-            FLUSH();
-            EMIT(p, len);
+            for (; held; held--) put_s(&w, "\r\n");
+            put(&w, line, len);
         }
-        p += len;
     }
-    if (in_sec && !done) {
-        if (o && out[o - 1] != '\n') EMIT("\r\n", 2);
-        EMIT_KV();
+    if (key && in_sec && !done) {
+        if (w.last != '\n') put_s(&w, "\r\n");
+        put_kv(&w, key, value);
+        done = true;
     }
-    FLUSH();
-    if (!seen && vl) {
-        if (o && out[o - 1] != '\n') EMIT("\r\n", 2);
-        if (o) EMIT("\r\n", 2);         // a blank line before the new section
-        EMIT("[", 1);
-        EMIT(section, strlen(section));
-        EMIT("]\r\n", 3);
-        EMIT_KV();
+    for (; held && !(in_sec && !key); held--) put_s(&w, "\r\n");
+    if (key && !seen && value[0]) {
+        if (w.last != '\n') put_s(&w, "\r\n");
+        if (w.any) put_s(&w, "\r\n");   // a blank line before the new section
+        put_s(&w, "[");
+        put_s(&w, section);
+        put_s(&w, "]\r\n");
+        put_kv(&w, key, value);
     }
-    #undef EMIT
-    #undef FLUSH
-    #undef EMIT_KV
-    if (ovf) return FR_DENIED;
-
-    static char tmp[64];
-    snprintf(tmp, sizeof(tmp), "%.56s.TMP", path);
-    fr = f_open(&f, tmp, FA_WRITE | FA_CREATE_ALWAYS);
-    if (fr != FR_OK) return fr;
-    UINT bw;
-    fr = f_write(&f, out, (UINT)o, &bw);
-    FRESULT fc = f_close(&f);
-    if (fr == FR_OK && bw != o) fr = FR_DISK_ERR;
-    if (fr == FR_OK) fr = fc;
-    if (fr == FR_OK) {
-        fr = f_unlink(path);
-        if (fr == FR_NO_FILE) fr = FR_OK;
+    memset(line, 0, sizeof(line));      // the line may have held a password
+    memset(r.buf, 0, sizeof(r.buf));
+    if (have) f_close(&r.f);
+    FRESULT fc = f_close(&w.f);
+    fr = r.err != FR_OK ? r.err : w.err != FR_OK ? w.err : fc;
+    if (fr == FR_OK && !key && !seen) {     // nothing removed: the file stays as it was
+        f_unlink(tmp);
+        return FR_OK;
     }
+    if (fr == FR_OK && have) fr = f_unlink(path);
     if (fr == FR_OK) fr = f_rename(tmp, path);
     if (fr != FR_OK) f_unlink(tmp);
     return fr;
+}
+
+FRESULT ini_set(const char *path, const char *section, const char *key, const char *value) {
+    return rewrite(path, section, key, value ? value : "");
+}
+
+FRESULT ini_remove_section(const char *path, const char *section) {
+    return rewrite(path, section, NULL, "");
+}
+
+FRESULT ini_copy(const char *from, const char *to) {
+    FRESULT fr = f_open(&r.f, from, FA_READ);
+    if (fr != FR_OK) return fr;
+    fr = f_open(&w.f, to, FA_WRITE | FA_CREATE_ALWAYS);
+    if (fr != FR_OK) {
+        f_close(&r.f);
+        return fr;
+    }
+    UINT n, bw;
+    while ((fr = f_read(&r.f, r.buf, sizeof(r.buf), &n)) == FR_OK && n) {
+        fr = f_write(&w.f, r.buf, n, &bw);
+        if (fr == FR_OK && bw != n) fr = FR_DISK_ERR;
+        if (fr != FR_OK) break;
+    }
+    memset(r.buf, 0, sizeof(r.buf));
+    f_close(&r.f);
+    FRESULT fc = f_close(&w.f);
+    return fr != FR_OK ? fr : fc;
 }

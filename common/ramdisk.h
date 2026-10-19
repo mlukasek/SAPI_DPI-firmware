@@ -30,9 +30,9 @@ void ramdisk_flush(void);               // all changed blocks to the SD card now
 void ramdisk_sd_leaving(void);
 void ramdisk_sd_back(void);
 const char *ramdisk_image(void);        // the open image, NULL = none
-// The memory window of the DPI-1 (memwin.c) borrows its RAM from the cache, once at the start: size bytes at an
-// address that is 'offset' modulo 'align'. Those blocks are never used by the cache again. NULL: not possible.
-uint8_t *ramdisk_borrow(uint32_t align, uint32_t offset, uint32_t size);
+// The cache is the rest of the RAM pool (pool.h): before the pool gives page s to a card or a job, the block in it
+// leaves the cache (changed: to the SD card first). false: that write failed, the block stays.
+bool ramdisk_page_taken(int s);
 
 // RMD-1 / RMD-1Z (2026-10-17): RAM disk of 256 KB or 1 MB on 40h-45h, the image on the SD card, the same cache.
 //   [card.rmd]

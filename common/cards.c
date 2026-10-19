@@ -31,6 +31,7 @@
 #include "benchcheck.h"
 #include "repo_fs.h"
 #include "bm.h"
+#include "pool.h"
 
 #define PMD_SECTION "pmd32"
 
@@ -328,22 +329,36 @@ void cards_port_check(const char *name) {
 }
 
 // one card: its ports are checked as it maps them
-// the emulated cards: the name for messages, the section of DPI.INI, a short name for 'card on|off', where the
-// port of a card that is off comes from (its key, or the default)
+// The emulated cards: the name for messages, the section of DPI.INI, a short name for 'card on|off', where the
+// port of a card that is off comes from (its key, or the default). For 'card add' and the web (2026-10-19): the
+// type= values it takes (the first is the default), what it is, its ports from the base (no key: fixed) and more of
+// its own, the keys a new section gets besides type= and the base, and the RAM it takes from the pool (pool.h).
 static const struct {
     const char *name, *section, *alias, *base_key;
     uint8_t base;
     bool (*init)(void);
+    const char *types, *what;
+    uint8_t span, base2, span2;
+    const char *keys;                   // "key=value|key=value"
+    uint16_t ram;
 } card_list[] = {
-    {"DPP-1", "card.dpp", "dpp", "base", 0x28, dpp1_init},
-    {"IDE-1", "card.ide", "ide", "ide_base", 0x58, ide1_init},
-    {"DSM-1", "card.dsm", "dsm", "base", 0x10, dsm1_init},
-    {"RAM disk", "card.zrd", "zrd", "base", 0x60, ramdisk_init},
-    {"RMD-1", "card.rmd", "rmd", "base", 0x40, rmd1_init},
-    {"RTC 72421", "card.rtc", "rtc", "base", 0x70, rtc72421_init},
-    {"RPD-1", "card.rpd", "rpd", NULL, 0x20, rpd1_init},
-    {"RTC-1", "card.rtc1", "rtc1", "base", 0xA0, rtc1_init},
-    {"DSP-1", "card.dsp", "dsp", NULL, 0x48, dsp1_init},
+    {"DPP-1", "card.dpp", "dpp", "base", 0x28, dpp1_init, "DPP-1", "two 8255 parallel ports, PMD32-SD on channel 2",
+     8, 0, 0, "pmd_channel=2", 0},
+    {"IDE-1", "card.ide", "ide", "ide_base", 0x58, ide1_init, "IDE-1", "IDE disk as an image on the SD card",
+     4, 0x5C, 4, "pmd_base=5Ch|image=/IDE/SAPI_HDD.IMG", 0},
+    {"DSM-1", "card.dsm", "dsm", "base", 0x10, dsm1_init, "DSM-1|DSM-1V",
+     "serial line and cassette (DSM-1V: two lines), to USB or TCP", 8, 0, 0, "backend=usb", 0},
+    {"RAM disk", "card.zrd", "zrd", "base", 0x60, ramdisk_init, "ZRD-1V|ZRMD-1", "RAM disk of 4 MB, an image on the SD card",
+     4, 0, 0, "image=/RAMDISK/RD.BIN", 0},
+    {"RMD-1", "card.rmd", "rmd", "base", 0x40, rmd1_init, "RMD-1|RMD-1Z", "RAM disk of 1 MB, an image on the SD card",
+     6, 0, 0, "size=1024", 0},
+    {"RTC 72421", "card.rtc", "rtc", "base", 0x70, rtc72421_init, "RTC-72421|ZRMD-1-RTC",
+     "clock 72421 (as on the ZRMD-1) with the time of the DPI", 16, 0, 0, "", 0},
+    {"RPD-1", "card.rpd", "rpd", NULL, 0x20, rpd1_init, "RPD-1", "8-inch floppy controller, the disks as images",
+     6, 0x3C, 4, "folder=/PMD32", 8192},
+    {"RTC-1", "card.rtc1", "rtc1", "base", 0xA0, rtc1_init, "RTC-1", "clock card with the time of the DPI", 16, 0, 0, "", 0},
+    {"DSP-1", "card.dsp", "dsp", NULL, 0x48, dsp1_init, "DSP-1", "two 8251 serial lines, to TCP", 5, 0, 0,
+     "backend_x2=raw:2325|backend_x3=raw:2326", 4192},
 };
 #define CARDS (sizeof(card_list) / sizeof(card_list[0]))
 
@@ -418,6 +433,177 @@ const char *cards_enable(const char *which, bool on, const char **section) {
         return NULL;
     }
     return "no such card: DPP-1, IDE-1, DSM-1, RAM disk (zrd), RTC 72421 (rtc), RPD-1, RTC-1, DSP-1, RMD-1";
+}
+
+// ---- adding and removing a card (2026-10-19) ----
+
+// the n-th of the '|' separated values of list into out; false: no more
+static bool nth_of(const char *list, int n, char *out, size_t size) {
+    while (n-- > 0) {
+        list = strchr(list, '|');
+        if (!list) return false;
+        list++;
+    }
+    size_t len = strcspn(list, "|");
+    if (!len) return false;
+    snprintf(out, size, "%.*s", (int)len, list);
+    return true;
+}
+
+// a card by its name, section, alias or one of its type= values; the type= to write into type
+static int find_card(const char *which, char *type, size_t size) {
+    for (size_t i = 0; i < CARDS; i++) {
+        bool named = !strcasecmp(which, card_list[i].name) || !strcasecmp(which, card_list[i].section) ||
+                     !strcasecmp(which, card_list[i].alias);
+        char t[24];
+        for (int k = 0; nth_of(card_list[i].types, k, t, sizeof(t)); k++) {
+            if (named ? k == 0 : !strcasecmp(which, t)) {
+                snprintf(type, size, "%s", t);
+                return (int)i;
+            }
+        }
+    }
+    return -1;
+}
+
+static bool in_ini(int i) {
+    char t[24];
+    return config_get(card_list[i].section, "type", t, sizeof(t)) && t[0];
+}
+
+static uint8_t port_of(int i) {
+    uint32_t n = card_list[i].base;
+    char b[8];
+    if (card_list[i].base_key && config_get(card_list[i].section, card_list[i].base_key, b, sizeof(b))) {
+        if (!config_num(b, 0xFF, &n)) n = card_list[i].base;
+    }
+    return (uint8_t)n;
+}
+
+// the first port of [first, first + n) a running card or a card of [bench] has; -1 = all free
+static int taken_port(uint8_t first, int n) {
+    for (int p = first; p < first + n && p < 256; p++) {
+        if (devio_owner((uint8_t)p) || devio_bench_name((uint8_t)p)) return p;
+    }
+    return -1;
+}
+
+bool cards_add(const char *which, const char *base_text) {
+    char type[24];
+    int i = find_card(which, type, sizeof(type));
+    if (i < 0) {
+        printf("no such card: 'card list' shows the cards the DPI can emulate\n");
+        return false;
+    }
+    const char *sec = card_list[i].section;
+    if (in_ini(i)) {
+        if (!turned_off(sec)) {
+            printf("%s is in DPI.INI already [%s] ('card remove %s' first, for a new one)\n", card_list[i].name, sec,
+                   card_list[i].alias);
+            return false;
+        }
+        const char *e = cards_enable(sec, true, NULL);
+        if (e) {
+            printf("%s\n", e);
+            return false;
+        }
+        printf("%s was off in DPI.INI [%s]: on again with its settings; 'dpi restart' starts it\n", card_list[i].name, sec);
+        return true;
+    }
+    uint32_t base = card_list[i].base;
+    if (base_text) {
+        if (!card_list[i].base_key) {
+            printf("%s has fixed ports (%02Xh)\n", card_list[i].name, card_list[i].base);
+            return false;
+        }
+        char *end;                      // hex as the ports everywhere in the console: 18, 18h
+        base = strtoul(base_text, &end, 16);
+        if (*end == 'h' || *end == 'H') end++;
+        if (end == base_text || *end || base + card_list[i].span > 256) {
+            printf("base %s: a port 00h-FFh (hex)\n", base_text);
+            return false;
+        }
+    }
+    int p = taken_port((uint8_t)base, card_list[i].span);
+    if (p < 0 && card_list[i].span2) p = taken_port(card_list[i].base2, card_list[i].span2);
+    if (p >= 0) {
+        const char *o = devio_owner((uint8_t)p);
+        printf("port %02Xh is taken by %s%s%s\n", (unsigned)p, o ? o : devio_bench_name((uint8_t)p),
+               o ? "" : " ([bench], the rack)", card_list[i].base_key ? ": another base, e.g. 'card add <type> <port>'" : "");
+        return false;
+    }
+    int pages = (card_list[i].ram + POOL_PAGE - 1u) / POOL_PAGE;
+    if (pages && pool_cache_pages() - pages < POOL_CACHE_MIN) {
+        printf("no RAM for %s: it needs %u B, the RAM disk cache would fall below %d KB ('mem')\n", card_list[i].name,
+               card_list[i].ram, POOL_CACHE_MIN * (int)POOL_PAGE / 1024);
+        return false;
+    }
+    FRESULT fr = ini_set(CONFIG_PATH, sec, "type", type);
+    char v[48], k[16];
+    if (fr == FR_OK && card_list[i].base_key) {
+        snprintf(v, sizeof(v), "%02Xh", (unsigned)base);
+        fr = ini_set(CONFIG_PATH, sec, card_list[i].base_key, v);
+    }
+    for (int n = 0; fr == FR_OK && nth_of(card_list[i].keys, n, v, sizeof(v)); n++) {
+        char *eq = strchr(v, '=');
+        if (!eq) continue;
+        snprintf(k, sizeof(k), "%.*s", (int)(eq - v), v);
+        fr = ini_set(CONFIG_PATH, sec, k, eq + 1);
+    }
+    if (fr != FR_OK) {
+        printf("DPI.INI could not be written (FatFs %d)\n", fr);
+        return false;
+    }
+    config_log("%s %02Xh added to DPI.INI [%s]", type, (unsigned)base, sec);
+    printf("'dpi restart' starts it; its keys: 'config file', the card's page of the docs\n");
+    return true;
+}
+
+bool cards_remove(const char *which) {
+    char type[24];
+    int i = find_card(which, type, sizeof(type));
+    if (i < 0 || !in_ini(i)) {
+        printf("%s is not in DPI.INI ('card list')\n", which);
+        return false;
+    }
+    FRESULT fr = ini_copy(CONFIG_PATH, "0:/DPI/DPI.BAK");
+    if (fr == FR_OK) fr = ini_remove_section(CONFIG_PATH, card_list[i].section);
+    if (fr != FR_OK) {
+        printf("DPI.INI could not be written (FatFs %d)\n", fr);
+        return false;
+    }
+    config_log("%s: [%s] removed from DPI.INI with its settings (the file before: /DPI/DPI.BAK)", card_list[i].name,
+               card_list[i].section);
+    printf("'dpi restart' takes it off the bus; its images stay on the SD card\n");
+    return true;
+}
+
+void cards_list_print(void) {
+    sh_head("Cards", "the DPI can emulate ('card add <type> [base]', 'card remove <card>')");
+    for (size_t i = 0; i < CARDS; i++) {
+        bool there = in_ini((int)i);
+        char state[40];
+        if (!there) snprintf(state, sizeof(state), "-");
+        else if (turned_off(card_list[i].section)) snprintf(state, sizeof(state), "%02Xh, off", port_of((int)i));
+        else snprintf(state, sizeof(state), "%02Xh, on", port_of((int)i));
+        sh_line(card_list[i].name, "%-9s %s (%s)", state, card_list[i].what, card_list[i].types);
+    }
+}
+
+size_t cards_catalog_json(char *buf, size_t size) {
+    size_t n = (size_t)snprintf(buf, size, "{\"cache_kb\":%d,\"min_kb\":%d,\"cards\":[",
+                                pool_cache_pages() * (int)POOL_PAGE / 1024, POOL_CACHE_MIN * (int)POOL_PAGE / 1024);
+    for (size_t i = 0; i < CARDS && n < size; i++) {
+        const char *st = !in_ini((int)i) ? "none" : turned_off(card_list[i].section) ? "off" : "on";
+        n += (size_t)snprintf(buf + n, size - n,
+                              "%s{\"name\":\"%s\",\"section\":\"%s\",\"alias\":\"%s\",\"types\":\"%s\",\"what\":\"%s\","
+                              "\"base\":%u,\"fixed\":%s,\"span\":%u,\"port\":%u,\"state\":\"%s\",\"ram\":%u}",
+                              i ? "," : "", card_list[i].name, card_list[i].section, card_list[i].alias, card_list[i].types,
+                              card_list[i].what, card_list[i].base, card_list[i].base_key ? "false" : "true",
+                              card_list[i].span, port_of((int)i), st, card_list[i].ram);
+    }
+    if (n < size) n += (size_t)snprintf(buf + n, size - n, "]}");
+    return n < size ? n : 0;
 }
 
 // bm_begin_retry (bm.h): the Z80 does not give the bus while it waits in WAIT for core 0

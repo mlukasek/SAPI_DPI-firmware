@@ -1632,3 +1632,28 @@ trefit (15 kontrol, PIP čte A: krátce); stejnou kontrolu má `bus map`, ta v s
   už ne; mezi tím DPI do ZRMD nic nezapisovalo, ale Martin SAPI vypnul a zapnul (přepnutí DSM-1V). Typický zápis
   `00` na adresu 0 při výpadku napájení SRAM. Záloha celé ZRMD-1 před změnou: `/ZRMD/TT.BIN` (11:19). Varianta 3
   (HDD), kterou SAPI bootuje, to nepoužívá.
+  - **Vráceno 2026-10-19 14:20 (Martin souhlasil):** `ramdisk save /ZRMD/PRED.BIN 0 10000` (CRC `89F0613C`, proti
+    `TT.BIN` se liší jen bajt 0), jednobajtový `/ZRMD/B0.BIN` (D5) přes web a `ramdisk load /ZRMD/B0.BIN 0`
+    (přečteno zpět). Kontrola `ramdisk save /ZRMD/PO.BIN 0 10000`: CRC `38928284` jako v 11:19.
+
+## 2026-10-19 odpoledne: RAM podle karet (pool), přidání a odebrání karty (DPI-1)
+
+- **Rozložení:** statická RAM DPI-1 277 KB (dřív 497 KB), halda 34,6 KB (dřív 13 KB), pool 200 KB = 50 stránek.
+  DPI-1L: statická 261 KB, pool 216 KB.
+- **`mem` po startu (Martinova konfigurace):** okno 16 KB, RPD-1 8 KB, linky TCP 4 × 2,1 KB (DSP-1 X2 a X3,
+  tiskárna, telnet), cache RAM disku 41 stránek = 164 KB (dřív 160 KB). Halda nejvýš 2,7 KB po startu, 10,9 KB po
+  nové složce přes web (FatFs chtěl 3× víc než 4 KB a vzal menší buffer).
+- **Půjčené stránky:** `ramdisk save /ZRMD/NSOAK.BIN 0 10000` (CRC `38928284`), `ramdisk save .HEX` a `verify`
+  (0 rozdílů), `zrd.py dump` 8 KB (shodné s `TT.BIN`), `sd stress 5` (0 chyb); stránky se pokaždé vrátily (41).
+- **`DPI.INI` po řádcích:** `card off dsp` a `card on dsp` dají soubor bajt po bajtu stejný. `card remove rtc1`
+  odebere jen sekci, `DPI.BAK` = soubor předtím. `card add RTC-1 28` odmítne (port 28h má DPP-1), `card add RTC-1
+  2x` odmítne, `card add RTC-1 C0h` zapíše `type`, `base`; karta, která je v souboru vypnutá, se jen zapne. Původní
+  `DPI.INI` vrácen přes web (shodný).
+- **CP/M při 115200:** `DIR D:`, `PIP C:NS.COM=A:MBASIC.COM[V]`, `B:DPI PUT` (shodné s A:), `ERA`.
+- **RMD-1 přes cache v poolu:** `RMDT A` OK, `RMDT S` 16 součtů řad (1 MB přes 164 KB cache) shodných s obrazem
+  `/RMD/RMD40.BIN` staženým po vypnutí karty.
+- **Web:** stránka Cards s Add a card (dialog, RPD-1: „takes 8 KB, the cache keeps about 156 KB“), Remove, sbalené
+  vypnuté karty; rack na Overview jen s běžícími kartami.
+- **Otevřené:** po prvním nahrání nového firmwaru (picotool, `dpi keep`) CP/M visel v `DIR D:` (Z80 četl 2Ch a 2Eh
+  27 000×/s, PMD32-SD „commands 0“). Po resetu SAPI v pořádku; `dpi restart` a další nahrání firmwaru s CP/M na
+  promptu to už nezopakovaly. Nevím, jestli souvisí s novým firmwarem; hlídá noční test.

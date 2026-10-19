@@ -11,6 +11,7 @@
 #include "repo_fs.h"
 #include "sdhealth.h"
 #include "shell.h"
+#include "pool.h"
 
 #define TRACKED 8
 #define MSGS 4
@@ -274,12 +275,19 @@ static void stress_fill(uint8_t *b, uint32_t blk, uint8_t gen) {
 
 void sd_health_stress(unsigned seconds) {
     static FIL f;
-    static uint8_t buf[STRESS_BLK], chk[STRESS_BLK], gen[STRESS_BLOCKS];
+    // 9 KB borrowed from the RAM pool for the test (pool.h): the RAM disk cache has them the rest of the time
+    uint8_t *buf = pool_lend("sd stress", 2u * STRESS_BLK + STRESS_BLOCKS);
+    if (!buf) {
+        printf("stress: no RAM now ('mem')\n");
+        return;
+    }
+    uint8_t *chk = buf + STRESS_BLK, *gen = chk + STRESS_BLK;
     UINT n;
     uint32_t t0 = now_ms();
     FRESULT fr = f_open(&f, STRESS_PATH, FA_READ | FA_WRITE | FA_OPEN_ALWAYS);
     if (fr != FR_OK) {
         printf("stress: open %d\n", fr);
+        pool_return(buf);
         return;
     }
     {                                   // every run: the blocks of an earlier run hold later writes
@@ -291,7 +299,7 @@ void sd_health_stress(unsigned seconds) {
         if (fr == FR_OK) fr = f_sync(&f);
         printf("stress: 4 MB in %lu ms, FatFs %d\n", (unsigned long)(now_ms() - t0), fr);
     }
-    memset(gen, 0, sizeof(gen));
+    memset(gen, 0, STRESS_BLOCKS);
     uint32_t ops = 0, writes = 0, bad = 0, fails = 0, max_us = 0, rnd = time_us_32(), next_print = now_ms() + 5000;
     uint32_t err0 = errors;
     uint32_t end = now_ms() + seconds * 1000u;
@@ -355,6 +363,7 @@ void sd_health_stress(unsigned seconds) {
         }
     }
     f_close(&f);
+    pool_return(buf);
     printf("stress done: %lu operations (%lu writes, %lu MB), %lu wrong blocks, %lu failures, longest %lu us, "
            "SD errors %lu\n", (unsigned long)ops, (unsigned long)writes, (unsigned long)(ops * STRESS_BLK >> 20),
            (unsigned long)bad, (unsigned long)fails, (unsigned long)max_us, (unsigned long)(errors - err0));

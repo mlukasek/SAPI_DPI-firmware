@@ -15,6 +15,7 @@
 #include "shell.h"
 #include "devio.h"
 #include "board.h"
+#include "pool.h"
 
 #if defined(DPI_BOARD_DPI1)
 #define BM_HINT ""                      // the DPI-1 asks for the bus itself (latch U9)
@@ -50,10 +51,29 @@ static struct {
     UINT rlen, rpos;
 } job;
 
-static uint8_t buf[CHUNK], back[CHUNK];
 static char last[200];                  // the result of the last job ('ramdisk')
 static bool last_bad;                   // it stopped, or the compare found differences (red on the web)
-static char text[CHUNK * 3];            // HEX lines of one chunk (32 bytes = 77 characters)
+
+// A chunk, its read back and its HEX lines (32 bytes = 77 characters): 20 KB borrowed from the RAM pool while a job
+// or zrddump/zrdput runs (pool.h, 2026-10-19), the RAM disk cache has them the rest of the time.
+static uint8_t *buf, *back;
+static char *text;
+
+static bool borrow(void) {
+    if (buf) return true;
+    uint8_t *p = pool_lend("ramdisk save/load/verify", CHUNK * 5u);
+    if (!p) return false;
+    buf = p;
+    back = p + CHUNK;
+    text = (char *)(p + 2u * CHUNK);
+    return true;
+}
+
+static void give_back(void) {
+    pool_return(buf);
+    buf = back = NULL;
+    text = NULL;
+}
 
 static uint32_t crc32_update(uint32_t crc, const uint8_t *p, uint32_t n) {
     crc = ~crc;
@@ -107,6 +127,7 @@ static void finish(const char *err) {
     last_bad = err || job.diffs;
     config_log("%s: %s", card_name(), last);    // the console, and /DPI/LOG.TXT; 'ramdisk' shows it again
     job.kind = J_NONE;
+    give_back();
 }
 
 // a bus master session: 1 done, 0 later (the Z80 uses the RAM disk), -1 failed (finish called)
@@ -376,6 +397,11 @@ static bool start(kind_t kind, const char *name, uint32_t addr, uint32_t len) {
         printf("%s: FatFs error %d\n", path, fr);
         return false;
     }
+    if (!borrow()) {
+        f_close(&job.f);
+        printf("no 20 KB of RAM for the job now ('mem'), try again\n");
+        return false;
+    }
     snprintf(job.name, sizeof(job.name), "%s", path + 2);
     job.kind = kind;
     job.hex = is_hex(name);
@@ -393,6 +419,7 @@ static bool start(kind_t kind, const char *name, uint32_t addr, uint32_t len) {
                    (unsigned long)addr);
             f_close(&job.f);
             job.kind = J_NONE;
+            give_back();
             return false;
         }
         job.offset = addr;
@@ -599,9 +626,15 @@ bool zrdhw_command(const char *cmd, char *a1, char *a2, char *a3) {
         }
         start(cmd[3] == 'l' ? J_LOAD : J_VERIFY, a1, addr, 0);
     } else if (!strcmp(cmd, "zrddump")) {
-        dump(a1, a2);
+        bool mine = !buf;               // a job may have them already
+        if (borrow()) dump(a1, a2);
+        else printf("ERROR no RAM now ('mem')\n");
+        if (mine) give_back();
     } else if (!strcmp(cmd, "zrdput")) {
-        put(a1, a2, a3);
+        bool mine = !buf;
+        if (borrow()) put(a1, a2, a3);
+        else printf("ERR no RAM now ('mem')\n");
+        if (mine) give_back();
     } else if (!strcmp(cmd, "bmin") || !strcmp(cmd, "bmout")) {
         cycle(cmd[2] == 'o', a1, a2);
     } else {

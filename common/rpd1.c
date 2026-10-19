@@ -23,6 +23,7 @@
 #include "sdhealth.h"
 #include "shell.h"
 #include "warm.h"
+#include "pool.h"
 
 #define SECTION "card.rpd"
 #define TRACKS 77
@@ -62,7 +63,7 @@ typedef struct {
     uint16_t dcrc[SECTORS];             // CRC of every data field (FB + 128 B)
 } drive_t;
 
-static drive_t drv[DRIVES];
+static drive_t *drv;                    // DRIVES of them (8.4 KB), from the RAM pool while the card is on (pool.h)
 static dpi_lock_t lock;
 static bool on;
 static char folder[48] = "/PMD32";
@@ -592,6 +593,11 @@ bool rpd1_init(void) {
         config_problem("DPI.INI [" SECTION "] type=%s: RPD-1, card off", v);
         return false;
     }
+    drv = pool_take("RPD-1", sizeof(drive_t) * DRIVES);
+    if (!drv) {
+        config_problem("RPD-1: no %u B in the RAM pool ('mem'), card off", (unsigned)(sizeof(drive_t) * DRIVES));
+        return false;
+    }
     if (config_get(SECTION, "folder", v, sizeof(v)) && v[0]) snprintf(folder, sizeof(folder), "%s", v);
     if (config_get(SECTION, "step_ms", v, sizeof(v)) && config_num(v, 50, &n) && n) step_t = (uint64_t)n * 2000u;
     if (config_get(SECTION, "settle_ms", v, sizeof(v)) && config_num(v, 500, &n)) settle_t = (uint64_t)n * 2000u;
@@ -716,5 +722,5 @@ void rpd1_sd_back(void) {
 
 // the image open in it (as given when mounted), NULL = none; the web marks it "in use" (firmware/web_api.c)
 const char *rpd1_image(int drive) {
-    return drive >= 0 && drive < DRIVES && drv[drive].open ? drv[drive].path : NULL;
+    return drv && drive >= 0 && drive < DRIVES && drv[drive].open ? drv[drive].path : NULL;
 }
