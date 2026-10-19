@@ -380,11 +380,17 @@ cmake -S . -B build -G Ninja && cmake --build build
 - PIO port s FIFO: když je FIFO prázdná, vystavit poslední hodnotu (ARM nestíhá doplňovat při výpisu přes USB).
 - Na PC: `pyserial` `s.read(n)` blokuje celý timeout portu, na „čekání na ticho“ používat `in_waiting`.
   Souvislý proud výpisu přes USB stdio občas ztratí znaky: přenos po úsecích s kontrolním součtem a opakováním.
+- **Zámek `dpi_lock` (2026-10-20, `common/dpi_lock.h`):** test and test-and-set, v přerušení jen `dpi_trylock`.
+  Točení přímo na test-and-set (STREXB jádra 1) rušilo výhradní rezervaci jádra 0: livelock po 35 min nočního
+  testu (tick PMD32 nad hlavní smyčkou se zámkem DPP-1), nalezeno přes Debug Probe (SWD, `openocd`, `gdb`).
+- **`bench test` (2026-10-20, `firmware/benchtest.c`, `docs/funkce/benchtest.md`, jen DPI-1):** skutečný test karet
+  z `[bench]`, Z80 v `DI; HALT` (NMI) mezi relacemi, otázky `bench yes/no` (konzole, web Rack, MCP), ZRMD-1 přes
+  úlohy `zrdhw` (záloha `/ZRMD/BTEST.BIN`), na konci reset SAPI. Na kartách zatím neověřeno.
 - **MCP server (2026-10-20, `firmware/mcp.c`, `docs/funkce/mcp.md`):** `POST /mcp` na webu, JSON-RPC 2.0 jen
   s odpověďmi JSON (bez SSE a relace), nástroje obalují `shell_capture` a pomocné funkce `web_api.c`
   (`web_api_read/files/delete/is_view`), text se na místě převede na řetězec JSON v bufferu webu (16 KB), halda
   nic. Heslo Bearer = `[web] password`, ochrana `Content-Type: application/json`. Test na PC: MSVC s náhradními
-  funkcemi (scratchpad `mcptest/`), na DPI ověřit.
+  funkcemi (scratchpad `mcptest/`), na DPI ověřeno curl (initialize, tools/list, show, screen, log).
 - **FDC-1 a MFC-1A (2026-10-19, `common/fdc.c`, `docs/karty/fdc1.md`, jen DPI-1):** 8272 + 8257 na 04h–0Fh, jádro 1
   porty, jádro 0 sektor ze SD a DMA bus masterem najednou. Pokusné obrazy v `/FDC` na SD, ECMON volba 0 (FDC8) a 2
   (MFC8; ZRMD-1 opravená: RET na 583Dh). FDC-1 je v `DPI.INI` zapnutá, MFC-1A vypnutá (stejné porty).
