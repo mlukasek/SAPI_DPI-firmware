@@ -64,6 +64,7 @@ add_executable(dpi
     commands.c             # the console commands (common/shell)
     sapimem.c              # the memory of SAPI as bus master (DPI-1): loading, NMI start, AND-1V messages
     web_api.c              # the web page and its JSON API (common/web)
+    mcp.c                  # MCP server on the web: POST /mcp for AI assistants
     ${CMAKE_CURRENT_BINARY_DIR}/web_assets.c
     hw_config.c            # microSD on SPI1
 )

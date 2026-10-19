@@ -380,6 +380,11 @@ cmake -S . -B build -G Ninja && cmake --build build
 - PIO port s FIFO: když je FIFO prázdná, vystavit poslední hodnotu (ARM nestíhá doplňovat při výpisu přes USB).
 - Na PC: `pyserial` `s.read(n)` blokuje celý timeout portu, na „čekání na ticho“ používat `in_waiting`.
   Souvislý proud výpisu přes USB stdio občas ztratí znaky: přenos po úsecích s kontrolním součtem a opakováním.
+- **MCP server (2026-10-20, `firmware/mcp.c`, `docs/funkce/mcp.md`):** `POST /mcp` na webu, JSON-RPC 2.0 jen
+  s odpověďmi JSON (bez SSE a relace), nástroje obalují `shell_capture` a pomocné funkce `web_api.c`
+  (`web_api_read/files/delete/is_view`), text se na místě převede na řetězec JSON v bufferu webu (16 KB), halda
+  nic. Heslo Bearer = `[web] password`, ochrana `Content-Type: application/json`. Test na PC: MSVC s náhradními
+  funkcemi (scratchpad `mcptest/`), na DPI ověřit.
 - **FDC-1 a MFC-1A (2026-10-19, `common/fdc.c`, `docs/karty/fdc1.md`, jen DPI-1):** 8272 + 8257 na 04h–0Fh, jádro 1
   porty, jádro 0 sektor ze SD a DMA bus masterem najednou. Pokusné obrazy v `/FDC` na SD, ECMON volba 0 (FDC8) a 2
   (MFC8; ZRMD-1 opravená: RET na 583Dh). FDC-1 je v `DPI.INI` zapnutá, MFC-1A vypnutá (stejné porty).

@@ -11,6 +11,7 @@
 | [funkce/usb.md](funkce/usb.md) | USB zařízení: konzole, SD karta jako USB disk pro PC, druhý COM port |
 | [funkce/konzole.md](funkce/konzole.md) | konzole na USB: přivítání, režimy `DPI>` a `DPI#`, nápověda, editor řádku, barvy, stará jména |
 | [funkce/web.md](funkce/web.md) | web `http://dpi/` (stránky, API `/api/v1`, bezpečnost) a telnet konzole |
+| [funkce/mcp.md](funkce/mcp.md) | MCP server `POST /mcp` pro Claude Code: nástroje, heslo, protokol (2026-10-20) |
 | [funkce/sd.md](funkce/sd.md) | SD karta: chyby, zotavení za běhu, zátěžové testy, rychlost SPI |
 | [funkce/zrd_bm.md](funkce/zrd_bm.md) | bus master: záloha a nahrání fyzické ZRD-1V (SD, `.bin`, `.hex`, PC) |
 | [funkce/ramdisk_hex.md](funkce/ramdisk_hex.md) | RAM disk do PC a zpět přes web a konzoli: Intel HEX, BIN, emulovaný i fyzický, rychlosti |

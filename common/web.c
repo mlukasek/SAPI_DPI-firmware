@@ -307,6 +307,19 @@ static bool parse(conn_t *c, web_req_t *r) {
             while (*v == ' ') v++;
             char *e = strstr(v, "\r\n");
             snprintf(r->password, sizeof(r->password), "%.*s", (int)(e - v), v);
+        } else if (!strncasecmp(p, "Authorization:", 14) && !r->password[0]) {     // Bearer <password> (MCP)
+            char *v = p + 14;
+            while (*v == ' ') v++;
+            if (!strncasecmp(v, "Bearer ", 7)) {
+                v += 7;
+                while (*v == ' ') v++;
+                char *e = strstr(v, "\r\n");
+                snprintf(r->password, sizeof(r->password), "%.*s", (int)(e - v), v);
+            }
+        } else if (!strncasecmp(p, "Content-Type:", 13)) {
+            char *v = p + 13;
+            while (*v == ' ') v++;
+            r->json = !strncasecmp(v, "application/json", 16);
         } else if (!strncasecmp(p, "X-DPI:", 6)) {
             r->x_dpi = true;
         } else if (!strncasecmp(p, "Content-Length:", 15)) {
@@ -322,6 +335,7 @@ static bool parse(conn_t *c, web_req_t *r) {
 static const char *reason(int status) {
     switch (status) {
     case 200: return "OK";
+    case 202: return "Accepted";
     case 400: return "Bad Request";
     case 401: return "Unauthorized";
     case 403: return "Forbidden";

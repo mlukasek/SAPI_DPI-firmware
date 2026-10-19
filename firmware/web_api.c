@@ -59,6 +59,7 @@
 #include "ramdisk.h"
 #include "rdhex.h"
 #include "tape.h"
+#include "mcp.h"
 
 extern const unsigned char web_index_gz[];
 extern const unsigned int web_index_gz_len;
@@ -556,6 +557,65 @@ static int folder_new(const char *rpath, const char **msg) {
     return st;
 }
 
+// ---- for the MCP server (mcp.c) ----
+
+size_t web_api_files(const char *dir, char *buf, size_t size, int *status) {
+    jb_t j = {buf, 0, size};
+    buf[0] = 0;
+    *status = files(&j, dir);
+    if (*status != 200) {
+        j.n = 0;
+        jb_raw(&j, *status == 503 ? "the SD card is on the PC" : *status == 404 ? "no such directory" : "bad directory");
+    }
+    return j.n;
+}
+
+// A file of the SD card (never SECRET.INI), up to size - 1 bytes from offset from (negative: that many bytes before
+// the end) into out, 0-ended. Uses the FIL of the downloads (no RAM of its own): busy while one runs.
+int web_api_read(const char *rpath, int32_t from, char *out, size_t size, size_t *len, uint32_t *total,
+                 const char **msg) {
+    static char path[96], dir[96], fpath[100];
+    *len = 0;
+    *total = 0;
+    out[0] = 0;
+    *msg = "bad path";
+    if (!clean_path(rpath, path, sizeof(path))) return 400;
+    const char *slash = strrchr(path, '/');
+    if (!slash[1]) return 400;
+    snprintf(dir, sizeof(dir), "%.*s", (int)(slash - path), path);
+    *msg = "no such file";
+    if (hidden(dir[0] ? dir : "/", slash + 1)) return 404;
+    *msg = "the SD card is on the PC";
+    if (usb_disk_state() == USB_DISK_PC) return 503;
+    *msg = "a download is running, try again";
+    if (web_streaming() || dl_open) return 503;
+    snprintf(fpath, sizeof(fpath), "0:%s", path);
+    FRESULT fr = f_open(&dl, fpath, FA_READ);
+    if (fr == FR_LOCKED) {
+        *msg = "in use: an emulated card has it open (eject it first)";
+        return 409;
+    }
+    *msg = "no such file";
+    if (fr != FR_OK) return 404;
+    if (secret_file(&dl)) {
+        f_close(&dl);
+        return 404;
+    }
+    uint32_t sz = f_size(&dl), back = from < 0 ? (uint32_t)(-(int64_t)from) : 0;
+    uint32_t start = from >= 0 ? (uint32_t)from : back >= sz ? 0 : sz - back;
+    UINT got = 0;
+    if (start < sz && f_lseek(&dl, start) == FR_OK) f_read(&dl, out, (UINT)(size - 1), &got);
+    f_close(&dl);
+    out[got] = 0;
+    *len = got;
+    *total = sz;
+    return 0;
+}
+
+int web_api_delete(const char *rpath, const char **msg) {
+    return file_delete(rpath, msg);
+}
+
 static void done_json(jb_t *j, web_resp_t *r, char *buf, int st, const char *msg) {
     if (st) {
         jb_raw(j, "{");
@@ -580,6 +640,10 @@ static bool is_view(const char *cmd) {
     return false;
 }
 
+bool web_api_is_view(const char *cmd) {
+    return is_view(cmd);
+}
+
 static void json(web_resp_t *r, int status, char *buf, size_t n) {
     r->status = status;
     r->type = "application/json";
@@ -598,6 +662,10 @@ static void handler(const web_req_t *q, web_resp_t *r, char *buf, size_t size) {
         r->body = web_index_gz;
         r->len = web_index_gz_len;
         r->gzip = true;
+        return;
+    }
+    if (!strcmp(q->path, "/mcp") && mcp_enabled()) {           // the MCP server, its own checks (mcp.c)
+        mcp_handle(q, r, buf, size);
         return;
     }
     if (strncmp(q->path, "/api/", 5)) return;                   // 404
@@ -725,6 +793,7 @@ void web_api_init(void) {
         config_problem("DPI.INI [web] port=%s: a port or 0, 80 kept", v);
         port = 80;
     }
+    mcp_init();                         // DPI.INI [mcp] (mcp.h)
     if (!port || !config_tcp_port((uint16_t)port, "the web ([web] port)")) return;
     if (!web_init((uint16_t)port, handler)) config_problem("web: port %lu could not be opened", (unsigned long)port);
     else wifi_mdns_http((uint16_t)port);      // announced once Wi-Fi is up

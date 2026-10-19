@@ -23,8 +23,9 @@ typedef struct {
     char method[8];             // GET, POST, PUT
     char path[96];              // decoded, without the query
     char query[512];            // as it came ("cmd=disk&detail=1"); a rename has two encoded paths
-    char password[64];          // X-Password header
+    char password[64];          // X-Password header (or Authorization: Bearer, for the MCP server)
     bool x_dpi;                 // X-DPI header: only our page sends it (a page of another site can not)
+    bool json;                  // Content-Type: application/json (neither: a page of another site, unasked)
     const char *body;           // POST body (not 0-terminated past body_len... it is: a 0 follows)
     size_t body_len;
     bool upload;                // PUT: the body is not here, it comes to put (see web_resp_t)

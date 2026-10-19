@@ -301,6 +301,7 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
      s označením jen čte / mění stav (Claude Code se před zápisem zeptá). Přístup: Bearer = `[web] password`
      ze SECRET.INI, `[mcp] enable`. Konzole CP/M zatím ne (fyzickou DSM-1V DPI nevidí; později emulovaná DSM-1
      nebo bod 6). Jen místní síť a Claude Code (Desktop a claude.ai chtějí HTTPS).
+   - **Hotovo 2026-10-20 v noci** (`docs/funkce/mcp.md`): přeloženo, test na PC; na DPI ověřit.
 4. **Paměť a zdroje.** Funkcí přibývá a halda DPI-1 je malá (2026-10-19: statická pole `bench check` vzala ~4 KB,
    FatFs pak neotevřel SECRET.INI a Wi-Fi zůstala vypnutá).
    **Hotovo 2026-10-19 (etapy 1–3):** halda pevně 32 KB s hlídáním, pool stránek pro zapnuté karty a práci, zbytek
