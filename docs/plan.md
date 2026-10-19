@@ -279,12 +279,28 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
    - Se spoluprací uživatele: vzor na obrazovce AND-1V/CGA-1V („vidíš šachovnici?“), loopback do sériového
      portu DSM-1V, tlačítko, LED. Dotazy a výsledky v konzoli i na webu.
    - Předtím varování a souhlas, případně záloha toho, co se přepíše (RAM disk, obsah paměti).
+   - **Rozhodnuto (Martin, 2026-10-19 v noci):** `bench test [karta]` v konzoli i na webu (průběh, otázky ano/ne,
+     výsledky do logu), jen fyzické karty z `[bench]`. Z80 stojí (/HOLD) po dobu testu karty, nic se neukládá,
+     **na konci vždy reset SAPI** (jen ZRMD-1 se zálohuje a obnoví). První verze všechny karty:
+     - RAM-1V (0000h–BFFFh, banky přes MAP 63h: datové bity, adresní vodiče, 00/FF/55/AA), AND-1V (2 KB + šachovnice
+       a znaková sada s otázkou), CGA-1V (16 KB + barevné pruhy s otázkou);
+     - ZRMD-1: registry adresy (A0–A19), přepínače S1–S4, celé 4 MB po záloze (`/ZRMD/`), obnova a kontrola; hodiny
+       72421 jen čtení a běh sekund;
+     - MPH-1V: časovače YM3812 (detekce jako AdLib: status E0h → C0h), tón s otázkou, tlačítko joysticku K4;
+     - DSM-1V: registry UART 6402, přenos s propojkou TX→RX; JPR-1V: „stiskni klávesu“ (8255 00h–02h).
 3. **MCP server v DPI-1 (a případně DPI-1L).** Konzole už všechno umí, MCP by přidal:
    - Nástroje s popsanými parametry a výsledky (stav, `bench check`, paměť a porty SAPI, nahrání a spuštění
      programu, soubory na SD, konzole CP/M) přímo pro AI asistenta, bez skriptů na PC a bez USB, i přes Wi-Fi.
    - Prostředky (resources): log, měření, `DPI.INI`, obsah obrazovky AND-1V jako text.
    - Zvážit: protokol (JSON-RPC přes HTTP, streamable HTTP), přihlášení heslem ze SECRET.INI, jen v místní síti
      (TLS na Pico těžko), paměť pro JSON (halda je malá, viz bod 4), co smí bez potvrzení (zápisy, reset).
+   - **Rozhodnuto (Martin, 2026-10-19 v noci):** ve firmwaru, `POST /mcp` na webu DPI (JSON-RPC 2.0, streamable HTTP
+     jen s JSON odpověďmi, bez stavu), obal nad `POST /api/v1/cmd` (buffery webu, halda se nezvětší). Nástroje:
+     obecný `console` a typované (`status`, `cards`, `bench_check`, `log`, `ini`, `screen`, `peek`, `disk`,
+     `ramdisk`, `files`; měnící stav `poke`, `run`, `reset_sapi`, `file_put/delete`, `card_*`, `dpi_restart`)
+     s označením jen čte / mění stav (Claude Code se před zápisem zeptá). Přístup: Bearer = `[web] password`
+     ze SECRET.INI, `[mcp] enable`. Konzole CP/M zatím ne (fyzickou DSM-1V DPI nevidí; později emulovaná DSM-1
+     nebo bod 6). Jen místní síť a Claude Code (Desktop a claude.ai chtějí HTTPS).
 4. **Paměť a zdroje.** Funkcí přibývá a halda DPI-1 je malá (2026-10-19: statická pole `bench check` vzala ~4 KB,
    FatFs pak neotevřel SECRET.INI a Wi-Fi zůstala vypnutá).
    **Hotovo 2026-10-19 (etapy 1–3):** halda pevně 32 KB s hlídáním, pool stránek pro zapnuté karty a práci, zbytek
@@ -305,6 +321,24 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
      struktury instance, k portu v `devio` ukazatel na instanci (obsluha na jádře 1 zůstane rychlá), ověřit RDY.
    - RAM disky sdílejí cache z poolu, `map[]` dostane každý kus z poolu. Kazeta jen u první DSM-1, TCP port
      každý kus svůj.
+
+6. **AND-1V: odposlech zápisů a rekonstrukce obrazu, případně emulace karty** (Martin, 2026-10-19 v noci; zatím jen
+   zapsané, **nejdřív probrat, kolik to vezme zdrojů**).
+   - **Odposlech (karta v rámu):** DPI-1 by si všímala zápisů Z80 do F800h–FFFFh (při MAP1 = L) a držela si kopii
+     2 KB obrazovky. Obsah obrazovky jako text na webu, v konzoli, pro MCP (bod 3) a pro testy (dnes se čte bus
+     masterem `sapimem dump F800`, který zastaví Z80). Na začátku jednou přečíst bus masterem, pak jen zápisy.
+   - **Emulace (karta venku):** DPI odpovídá na F800h–FFFFh sama (jako okno a RAM-1V, `memwin.c`) a obraz kreslí
+     na webu (případně telnet). Výstup na monitor DPI nemá, takže jen jako náhrada pro sestavy bez AND-1V.
+   - **Zdroje k probrání:**
+     - PIO: dnes se sledují jen I/O cykly (`devio1.pio`); paměťové cykly vidí jen režim „all“ (`sniff1.pio`, jen na
+       chvíli) a okno (`mem1.pio`). Blok PIO je plný (32 instrukcí, programy se střídají). Odposlech zápisů do
+       paměti by potřeboval další stavový automat (třetí blok PIO, jeden má CYW43) nebo úpravu `devio1`.
+     - DMA kanály a kruh cyklů: zápisů do paměti je mnohem víc než I/O (při 4 MHz až stovky tisíc za sekundu,
+       Prince of Persia na CGA-1V), filtr na F800h–FFFFh musí být v PIO, ne na jádře 1.
+     - Jádro 1: zápis bajtu do kopie je levný, ale nesmí zdržet odpovědi na porty (RDY).
+     - RAM 2 KB (+ atributy a kurzor podle karty), web: obnova obrazu (dotazování nebo WebSocket).
+     - CGA-1V (16 KB a více, MAP) by bylo totéž ve větším, zatím ne.
+   - Zjistit: přesné mapování AND-1V (řádky × sloupce, kurzor, atributy) ze SAPIemu `docs/desky/AND-1V.md`.
 
 ## Ověření fáze 1 jako celku
 
