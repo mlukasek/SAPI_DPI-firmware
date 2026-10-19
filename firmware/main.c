@@ -30,6 +30,7 @@
 #include "usb.h"
 #include "cards.h"
 #include "benchcheck.h"
+#include "benchtest.h"
 #include "systime.h"
 #include "ntp.h"
 #include "commands.h"
@@ -231,6 +232,7 @@ int main(void) {
         if (!was_running && running) bench_check_request();     // SAPI on: the cards in the rack may have changed
         if (bus) power_on_poll();   // SAPI switched on while we run: the ECMON signature, then the Z80 goes on
         if (bus) bench_check_poll();    // [bench] against the rack, 2 s after SAPI runs (benchcheck.h)
+        if (bus) benchtest_poll();      // 'bench test': the next piece (benchtest.h)
         was_running = running;
         if (bus && devio_watchdog()) {
             printf("\n[devio] core 1 did not answer for 50 ms: the watchdog answered FFh\n");

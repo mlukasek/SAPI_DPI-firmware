@@ -24,4 +24,6 @@ void zrdhw_poll(void);                  // main loop: the next piece of a job
 bool zrdhw_command(const char *cmd, char *a1, char *a2, char *a3);   // console; false = not one of ours
 void zrdhw_print(void);                 // the real card: the job, the last job (details: registers, bus)
 bool zrdhw_busy(void);                  // a job runs or has a result to show
+bool zrdhw_running(void);               // a job runs (firmware/benchtest.c waits for its backup)
+const char *zrdhw_last(bool *bad);      // the result of the last job, "" = none; *bad: it stopped or differed
 void zrdhw_sd_leaving(void);            // the SD card goes to the PC: a job with a file stops

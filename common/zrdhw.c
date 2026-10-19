@@ -436,6 +436,15 @@ bool zrdhw_busy(void) {
     return job.kind != J_NONE || last[0];
 }
 
+bool zrdhw_running(void) {
+    return job.kind != J_NONE;
+}
+
+const char *zrdhw_last(bool *bad) {
+    if (bad) *bad = last_bad;
+    return last;
+}
+
 void zrdhw_print(void) {
     zrd_shadow_t s = zrd_shadow();
     sh_head(card_name(), "%02Xh-%02Xh, the real card (bus master" BM_HINT ")", zrd_base(), zrd_base() + 3);

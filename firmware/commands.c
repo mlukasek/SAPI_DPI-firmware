@@ -32,6 +32,7 @@
 #include "usb.h"
 #include "cards.h"
 #include "benchcheck.h"
+#include "benchtest.h"
 #include "dsm1.h"
 #include "ramdisk.h"
 #include "systime.h"
@@ -703,7 +704,20 @@ static void c_card_remove(int argc, char **argv, char *raw) {   // card remove <
 }
 
 // bench: the physical cards in the rack (DPI.INI [bench]), applied by 'dpi restart'
-static void c_bench(int argc, char **argv, char *raw) { UNUSED; cards_bench_print(); }
+static void c_bench(int argc, char **argv, char *raw) {
+    UNUSED;
+    cards_bench_print();
+    benchtest_print();
+}
+// bench test [card|all]: the destructive test (benchtest.h); it asks first, the answers 'bench yes' / 'bench no'
+static void c_bench_test(int argc, char **argv, char *raw) {
+    (void)raw;
+    const char *e = benchtest_start(argc ? argv[0] : NULL);
+    if (e) printf("%s\n", e);
+}
+static void c_bench_yes(int argc, char **argv, char *raw) { UNUSED; benchtest_answer(true); }
+static void c_bench_no(int argc, char **argv, char *raw) { UNUSED; benchtest_answer(false); }
+static void c_bench_stop(int argc, char **argv, char *raw) { UNUSED; benchtest_stop(); }
 static void c_bench_add(int argc, char **argv, char *raw) {     // bench add <name> [ports] [writes]
     (void)raw;
     bool writes = argc > 1 && sh_is(argv[argc - 1], "writes");
@@ -1650,6 +1664,11 @@ static const sh_cmd_t cmds[] = {
      "bench add MPH-1V 50-57"},
     {"bench remove", "<name>", "take a physical card off the list", U, c_bench_remove, "bench remove MPH-1V"},
     {"bench check", NULL, "are the cards in the rack? (bus master reads, no side effects)", U, c_bench_check, NULL},
+    {"bench test", "[card|all]", "test the cards for real (DPI-1): memory overwritten, ZRMD-1 saved and back, SAPI reset",
+     U, c_bench_test, "bench test MPH-1V"},
+    {"bench yes", NULL, "answer a question of 'bench test' with yes", U, c_bench_yes, NULL},
+    {"bench no", NULL, "answer a question of 'bench test' with no (skips that part)", U, c_bench_no, NULL},
+    {"bench stop", NULL, "stop 'bench test' (SAPI is reset when it has changed something)", U, c_bench_stop, NULL},
 
     {"disk", NULL, "drives of PMD32-SD and RPD-1", U, c_disk, NULL},
     {"disk list", NULL, "images in the PMD32 folder", U, c_disk_list, NULL},

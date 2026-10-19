@@ -288,6 +288,9 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
        72421 jen čtení a běh sekund;
      - MPH-1V: časovače YM3812 (detekce jako AdLib: status E0h → C0h), tón s otázkou, tlačítko joysticku K4;
      - DSM-1V: registry UART 6402, přenos s propojkou TX→RX; JPR-1V: „stiskni klávesu“ (8255 00h–02h).
+   - **Napsáno 2026-10-20 v noci** (`docs/funkce/benchtest.md`): Z80 v `DI; HALT` přes NMI mezi krátkými relacemi
+     (relace běží s vypnutými přerušeními), klávesnice programem Z80 (porty JPR-1V bus master nevidí), registry
+     CGA-1V vynechané; přeloženo, na kartách ověřit.
 3. **MCP server v DPI-1 (a případně DPI-1L).** Konzole už všechno umí, MCP by přidal:
    - Nástroje s popsanými parametry a výsledky (stav, `bench check`, paměť a porty SAPI, nahrání a spuštění
      programu, soubory na SD, konzole CP/M) přímo pro AI asistenta, bez skriptů na PC a bez USB, i přes Wi-Fi.

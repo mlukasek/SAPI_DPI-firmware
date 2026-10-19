@@ -1084,18 +1084,43 @@ function pageRack(root) {
       name.value = ports.value = ''; wr.checked = false; draw();
     } }, name, ports, h('label', { class: 'check' }, wr, 'writes only'), h('button', { class: 'btn primary' }, 'Save')),
       h('p', { class: 'note' }, 'Hex ports, several ranges with a comma: 60-63,68. A card without I/O ports (CGA-1V): leave the ports empty. Saving a card that is there gives it the new ports.')));
+  const test = h('div');
+  root.append(test);
+  let again = null;
+  // 'bench test' (DPI-1): the firmware asks before it starts, its questions get Yes / No here (= 'bench yes' / 'no')
+  const startTest = which => cmd('bench test' + (which ? ' ' + which : ''), { quiet: true }).then(t => { if (t.trim()) toast(t.trim(), 'bad'); draw(); });
+  const answer = yes => cmd(yes ? 'bench yes' : 'bench no', { quiet: true }).then(draw);
   async function draw() {
     const v = await view('bench').catch(() => []);
     const lines = v[0] ? v[0].lines : [];
     const changed = lines.find(l => l.l === 'changed');
     const cards = lines.filter(l => l.l !== 'changed' && l.l !== 'none');
     const checks = benchChecks(v), when = (v.find(x => x.name === 'bench check') || {}).info || '';
+    const bt = v.find(x => x.name === 'bench test'), running = bt && !/^done/.test(bt.info);
     box.innerHTML = '';
     box.append(h('table', { class: 't' }, h('tr', {}, h('th', {}, 'card'), h('th', {}, 'ports'), h('th', {}, 'in the rack'), h('th', {})),
       cards.length ? cards.map(c => h('tr', {}, h('td', {}, h('b', {}, c.l)), h('td', { class: 'm' }, c.v),
         h('td', {}, checks[c.l] ? [benchTick(checks[c.l]), ' ', checks[c.l].v] : ''),
-        h('td', { style: 'text-align:right' }, h('button', { class: 'btn sm danger', onclick: () => confirmDo('Remove ' + c.l, 'Take ' + c.l + ' off the list of the rack?', 'Remove', 'bench remove ' + c.l).then(draw) }, 'Remove'))))
+        h('td', { style: 'text-align:right;white-space:nowrap' },
+          h('button', { class: 'btn sm', disabled: running, title: 'a real test of this card: SAPI stops and is reset after', onclick: () => startTest(c.l) }, 'Test'), ' ',
+          h('button', { class: 'btn sm danger', onclick: () => confirmDo('Remove ' + c.l, 'Take ' + c.l + ' off the list of the rack?', 'Remove', 'bench remove ' + c.l).then(draw) }, 'Remove'))))
       : h('tr', {}, h('td', { colspan: 4, class: 'empty' }, 'none: the DPI checks the emulated cards only against each other'))));
+    test.innerHTML = '';
+    test.append(h('h2', {}, 'Bench test'));
+    const q = bt && bt.lines.find(l => l.l === 'question');
+    test.append(h('div', { class: 'card' },
+      h('p', { class: 'note', style: 'margin-top:0' }, 'A real test of the cards (DPI-1): the DPI stops the Z80, writes and reads the memory cards, ' +
+        'ZRMD-1 is saved to the SD card first and loaded back, MPH-1V plays a tone, DSM-1V sends, the keyboard is asked for a key. ' +
+        'The memory of SAPI is lost and SAPI is reset at the end.'),
+      q ? h('div', { style: 'display:flex;align-items:center;gap:12px;margin:12px 0;flex-wrap:wrap' },
+            h('b', { style: 'color:var(--warn)' }, q.v.replace(/\s*\('bench yes' \/ 'bench no'\)\s*$/, '')),
+            h('button', { class: 'btn primary', onclick: () => answer(true) }, 'Yes'), h('button', { class: 'btn', onclick: () => answer(false) }, 'No')) : null,
+      bt ? h('div', {}, h('p', { class: 'sub' }, bt.info), kv(bt.lines.filter(l => l.l !== 'question'))) : null,
+      h('div', { class: 'row', style: 'margin-top:12px' },
+        running ? h('button', { class: 'btn danger', onclick: () => cmd('bench stop').then(draw) }, 'Stop the test')
+                : h('button', { class: 'btn danger', disabled: !cards.length, onclick: () => startTest('all') }, 'Test all cards'))));
+    clearTimeout(again);
+    if (running && current.id === 'rack') again = setTimeout(draw, 1500);
     box.append(h('div', { style: 'display:flex;align-items:center;gap:12px;margin-top:14px;flex-wrap:wrap' },
       h('button', { class: 'btn', onclick: async () => { await cmd('bench check', { quiet: true }); draw(); } }, 'Check now'),
       h('span', { class: 'note' }, 'Checked ' + (when || 'not yet') + '. The DPI reads only registers that do not change the card ' +
