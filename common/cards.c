@@ -30,7 +30,6 @@
 #include "cards.h"
 #include "benchcheck.h"
 #include "repo_fs.h"
-#include "bm.h"
 
 #define PMD_SECTION "pmd32"
 
@@ -414,18 +413,6 @@ const char *cards_enable(const char *which, bool on, const char **section) {
         return NULL;
     }
     return "no such card: DPP-1, IDE-1, DSM-1, RAM disk (zrd), RTC 72421 (rtc), RPD-1, RTC-1, DSP-1, RMD-1";
-}
-
-// PMD32-SD runs from the main loop in real time, and the BIOS gives it 5 ms per byte, 4 tries, then "R/W err!" and
-// waits for a key: 2026-10-19 the night soak hung 30x in DIR D: while the DPI saved 64 KB of the ZRMD-1 (~7 ms per
-// 4 KB step) or ran 'bench check' (DPI.INI read line by line once per key, tens of ms). So it is also served from
-// inside such work: per INI line (ini.c), between the SD writes of a RAM disk job and after each bus master session.
-void cards_rt_poll(void) {
-    if (pmd_on) pmd32_poll();           // it guards itself against being entered twice
-}
-
-void bm_z80_runs(void) {
-    cards_rt_poll();
 }
 
 void cards_poll(void) {

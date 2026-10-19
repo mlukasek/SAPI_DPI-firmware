@@ -3,10 +3,8 @@
 #include <stdio.h>
 #include <string.h>
 #include <strings.h>
-#include "pico/stdlib.h"
 #include "ff.h"
 #include "ini.h"
-#include "cards.h"
 
 bool ini_get(const char *path, const char *section, const char *key, char *out, size_t size) {
     static FIL f;                       // static: the core 0 stack is small
@@ -17,7 +15,6 @@ bool ini_get(const char *path, const char *section, const char *key, char *out, 
     bool in_section = false, found = false;
     size_t sl = strlen(section), kl = strlen(key);
     while (!found && f_gets(line, sizeof(line), &f)) {
-        cards_rt_poll();                // a long DPI.INI takes tens of ms (cards.h)
         char *p = line + strspn(line, " \t");
         p[strcspn(p, "\r\n")] = '\0';
         if (*p == ';' || *p == '#' || *p == '\0') {
@@ -93,7 +90,6 @@ bool ini_nth(const char *path, const char *section, unsigned n, char *key, size_
     static char line[160];
     bool in_section = false, found = false;
     while (!found && f_gets(line, sizeof(line), &f)) {
-        cards_rt_poll();
         char *p = line + strspn(line, " \t");
         p[strcspn(p, "\r\n")] = '\0';
         if (*p == ';' || *p == '#' || *p == '\0') continue;

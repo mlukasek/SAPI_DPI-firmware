@@ -1566,3 +1566,23 @@ trefit (15 kontrol, PIP čte A: krátce); stejnou kontrolu má `bus map`, ta v s
   bajty PMD32 posílat mimo hlavní smyčku (SD jen v ní), nebo delší čekání v ovladači BIOS.
 - Vedlejší: při `ramdisk save` jednou ztracený napsaný znak (`DR D:` místo `DIR D:`), relace 512 B ho omezují,
   ale nevylučují (UART DSM-1V drží jeden znak).
+
+## 2026-10-19 dopoledne: PMD32-SD v přerušení časovače (oprava „R/W err!“ úplně)
+
+- **Změna** (`common/pmd32.c`, `docs/karty/dpp1.md`): protokol PMD32-SD (`run()`) běží v přerušení časovače na
+  jádru 0 každých 20 µs, jeden průchod drží zámek 8255 (jen ho zkusí, jinak další tik). Práci se SD (čtení a
+  zápis sektoru, adresář, M, H, N) předá hlavní smyčce a čeká; vždy až po ACK příkazu, kde BIOS čeká na výsledek
+  ~15 s (ECMON `WaitErrT15`). Ranní záplaty (obsluha PMD32 z `bm_end`, `ini_get`, `config_log`, mezi zápisy
+  `ramdisk save`) jsou zase pryč, nejsou potřeba. Martin: zpomalení a čekání při kolizi jsou v pořádku, chyby ne.
+- **Rychlost:** `DIR D:` 1,03 s jako dřív. Nejdelší průchod přerušení 9–16 µs. Halda 4968 B (−40 B).
+- **`DIR D:` se zátěží DPI:** s `bench check` 125× (98 kontrol) **0 zaseknutí**; s `ramdisk save` 200× (44 uložení)
+  **0** (Z80 čekal na hlavní smyčku nejvýš 24,7 ms). Předtím se zaseklo skoro každé kolo.
+- **Zápis na D:** (vlastní prázdný obraz `NSTEST.2MB` místo `1614.2MB`, pak vráceno a smazáno):
+  25× `PIP D:NSW.COM=A:MBASIC.COM[V]`, `DIR D:`, `ERA` se střídavým `ramdisk save` a `bench check` (140 zásahů):
+  **0 chyb**, 5382 zapsaných a 19193 přečtených sektorů. Zápis sektoru na SD průměrně 3 ms, **nejvýš 54 ms**, Z80
+  čekal nejvýš 55 ms (dovolí ~15 s). Tak dlouho by dřív hlavní smyčka nesměla trvat ani mezi bajty.
+- **Zátěžový test jako v noci, 50 min:** 85 kol, **0 zaseknutí CP/M** (noční tempo by dalo 3–4), kopie 84/84
+  shodné, poke, save, NMI, bench po 34/34. Jedno stažení webem se nespojilo (timeout spojení, kolo 38).
+- **Síť a časovač:** ping 200× se 20µs časovačem 1–1,5 % ztracených (9 % hned po startu), s časovačem 1 ms
+  0,5–1 %: v šumu sítě, časovač Wi-Fi nevadí. 40 stažení `MBASIC.COM` 25 KB: 40/40, průměr 0,14 s.
+- DPI-1L má stejný kód (přeložený), na desce zatím nezkoušený.

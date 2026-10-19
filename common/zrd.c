@@ -153,10 +153,7 @@ static const char *parts(uint32_t addr, uint8_t *buf, uint32_t len, uint32_t idl
         buf += n;
         len -= n;
         if (!len) return NULL;
-        uint32_t t0 = time_us_32();
-        do {
-            bm_z80_runs();              // PMD32-SD goes on (bm.h)
-        } while (time_us_32() - t0 < PART_GAP_US);
+        busy_wait_us(PART_GAP_US);
     }
 }
 

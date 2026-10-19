@@ -35,7 +35,7 @@ void zrd_track_pins(uint32_t pins);
 zrd_shadow_t zrd_shadow(void);
 
 // Read len bytes from RAM disk address addr (0 .. 4 MB) into buf, in bus master sessions of 512 B (~0.6 ms each,
-// the Z80 runs 300 us between them, bm_z80_runs() is called there).
+// the Z80 runs 300 us between them).
 // Refuses unless SAPI runs and the Z80 has not touched 60h-63h for idle_ms milliseconds.
 // Afterwards 61h-63h are restored to what the Z80 left there (MAP1/MAP2 in 63h are always preserved).
 // Returns NULL or an error text.

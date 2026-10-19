@@ -8,6 +8,8 @@ J1) a shoduje se s `SAPI_DPI-1/docs/navrh.md`.
 bez čekacího taktu, sniffer celé sběrnice, bus master do paměti a I/O, NMI (`bus run`, `tools/sapimem.py`), /INT0,
 okno paměti, emulace RAM-1V bez karty a celá regrese s kartou RAM-1V zpět v rámu (`mereni.md`), vektor pro IM 2
 (`bus int0 <n> <vektor>`). Zbývá podle potřeby: jiná okna (ROM). `bench check` ověří na DPI-1 i paměťové karty.
+Nápady do budoucna (DMA řadiče FDC-1 a MFC-1C, destruktivní test karet, MCP server, přidělování paměti):
+`plan.md`, sekce „Nápady do budoucna“.
 
 ## Rozdíly v zapojení
 

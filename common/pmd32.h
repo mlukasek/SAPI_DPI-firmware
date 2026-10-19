@@ -1,6 +1,8 @@
 // PMD32-SD floppy drive emulator (Roman Bórik, firmware v3.2) on the peripheral side of an 8255 in mode 2, step 17.
 // Ported from SAPIemu (src/chips/pmd32sd.*): the firmware main loop is a resumable state machine. Here it runs on
-// core 0 from the main loop (pmd32_poll) in real time, so its timeouts (15/10/30/5/500 ms) are the original ones.
+// core 0 in a timer interrupt every 20 us in real time, so its timeouts (15/10/30/5/500 ms) are the original ones;
+// its SD card work (sectors, directories, mounting) is done by the main loop (pmd32_poll), only after the ACK of a
+// command, where the BIOS waits ~15 s for the result (2026-10-19).
 // The "SD card" of the PMD32-SD is a folder on our SD card (default /PMD32) with images.cfg in it.
 // Docs: SAPIemu docs/desky/PMD32-SD.md, here docs/emulace_karet.md and 17_dpp1/README.md.
 
@@ -22,7 +24,7 @@ enum {
 void pmd32_init(i8255_t *ppi, dpi_lock_t *lock, const char *root);
 int pmd32_mount(int drive, const char *path, bool wp);     // path relative to the root, UTF-8; PMD32_* result
 void pmd32_eject(int drive);
-void pmd32_poll(void);                  // main loop, core 0
+void pmd32_poll(void);                  // main loop, core 0: the SD card work
 void pmd32_sd_leaving(void);            // the SD card goes to the PC (USB disk): close the images
 void pmd32_sd_back(void);               // ... and back: open them again
 void pmd32_print(void);                 // console: drives, protocol state, counters

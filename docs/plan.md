@@ -261,6 +261,37 @@ Frugal Board je stejný koncept jako DPI-1L: Pico bez logiky na sběrnici Z80. A
 - DSM-1V a ZRD-1V / ZRMD-1, s modelem registrů z SAPIemu (`src/cards/dsm1.cpp`, `zrmd1.cpp`, `chips/mhb1012.h`).
 - Repository API jako nová karta SAPI.
 
+## Nápady do budoucna (Martin, 2026-10-19; zatím se nedělají)
+
+Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až na ně dojde.
+
+1. **Emulace řadičů s DMA: FDC-1 a MFC-1C (jen DPI-1).** DPI-1 má plný bus master (A0–A15, /MR, /MW), takže může
+   přenos DMA udělat sama: Z80 zastavit přes /HOLD, sektor zapsat nebo přečíst v RAM SAPI, pustit.
+   - Zjistit: obvody na kartách (řadič DMA, FDC), porty, jak je obsluhují BIOSy ECBIF8C/ECBIM8C (sady
+     `SAPI-karty/ZRMD-1/SRC`), modely v SAPIemu, pokud jsou.
+   - Obrazy disket na SD (jako PMD32-SD a RPD-1), časování jako originál tam, kde na něm BIOS závisí.
+   - Pozor na délku relace bus mastera (DSM-1V drží jeden znak, relace teď po 512 B).
+2. **Destruktivní test fyzických karet bus masterem („bench test“).** Na rozdíl od `bench check` (jen čte, nic
+   nemění) by kartu opravdu vyzkoušel a nakonec vynutil reset SAPI.
+   - Paměti (RAM-1V, ZRMD-1, AND-1V, CGA-1V): vzorky po bitech a adresách, celá kapacita, banky přes 63h.
+   - I/O karty: registry, 8255 (DPP-1, IDE-1) směry a čtení zpět, hodiny 72421, UART DSM-1V.
+   - Se spoluprací uživatele: vzor na obrazovce AND-1V/CGA-1V („vidíš šachovnici?“), loopback do sériového
+     portu DSM-1V, tlačítko, LED. Dotazy a výsledky v konzoli i na webu.
+   - Předtím varování a souhlas, případně záloha toho, co se přepíše (RAM disk, obsah paměti).
+3. **MCP server v DPI-1 (a případně DPI-1L).** Konzole už všechno umí, MCP by přidal:
+   - Nástroje s popsanými parametry a výsledky (stav, `bench check`, paměť a porty SAPI, nahrání a spuštění
+     programu, soubory na SD, konzole CP/M) přímo pro AI asistenta, bez skriptů na PC a bez USB, i přes Wi-Fi.
+   - Prostředky (resources): log, měření, `DPI.INI`, obsah obrazovky AND-1V jako text.
+   - Zvážit: protokol (JSON-RPC přes HTTP, streamable HTTP), přihlášení heslem ze SECRET.INI, jen v místní síti
+     (TLS na Pico těžko), paměť pro JSON (halda je malá, viz bod 4), co smí bez potvrzení (zápisy, reset).
+4. **Paměť a zdroje.** Funkcí přibývá a halda DPI-1 je malá (2026-10-19: statická pole `bench check` vzala ~4 KB,
+   FatFs pak neotevřel SECRET.INI a Wi-Fi zůstala vypnutá).
+   - Změřit: mapa statické RAM po modulech, nejvyšší využití haldy a zásobníků v náročných situacích (web +
+     telnet + FatFs + Repository najednou).
+   - Přidělovat paměť podle karet, které jsou v `DPI.INI` zapnuté (při startu, z jedné oblasti), a zbytek dát cache
+     RAM disku, s pevnou rezervou haldy, která se nesmí přeplnit ani v nejhorší situaci.
+   - Hlídat to: varování v `dpi`/`status` a na webu, když rezerva klesne pod mez.
+
 ## Ověření fáze 1 jako celku
 
 - `iotest.py` hlásí PASS pro všech 18 vstupů.

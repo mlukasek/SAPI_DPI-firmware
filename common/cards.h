@@ -26,9 +26,6 @@ const char *cards_enable(const char *which, bool on, const char **section);
 void cards_bench(void);                 // DPI.INI [bench]: ports of the physical cards (before anything maps ports)
 void cards_port_check(const char *name);    // after a devio_card(name) and its devio_map: log, off on a collision
 void cards_poll(void);                  // main loop
-// From inside long work of core 0 (SD files, bus master jobs): the emulations with real-time limits go on.
-// PMD32-SD runs in the main loop and the BIOS gives it 5 ms per byte (cards.c).
-void cards_rt_poll(void);
 void cards_reset(void);                 // SAPI reset (/RES)
 void cards_print(void);                 // console 'cards'
 void cards_pmd_command(char *args);     // console 'pmd [list | mount <A-D> <image> [wp] | eject <A-D>]'

@@ -1,12 +1,14 @@
 // PMD32-SD floppy drive emulator, see pmd32.h. The protocol part follows SAPIemu src/chips/pmd32sd.cpp (itself a
 // line by line state machine of pmd32.c of firmware v3.2, Roman Bórik 2012); the file part is FatFs.
-// Core 0 only (FatFs). The 8255 is shared with core 1: every access holds its lock.
+// Core 0: the protocol (run) in a timer interrupt, the SD card work (FatFs) in the main loop (pmd32_poll), see tick().
+// The 8255 is shared with core 1: the interrupt holds its lock for each whole pass.
 
 #include <stdio.h>
 #include <string.h>
 #include <strings.h>
 
 #include "pico/stdlib.h"
+#include "hardware/sync.h"
 #include "ff.h"
 #include "koi8.h"
 #include "pmd32.h"
@@ -56,6 +58,15 @@ static uint8_t buffer[640];
 static char cur_dir[PATH_MAX_PMD];      // UTF-8, relative to the root
 static DIR listing_dir;
 static int listing_state;               // 0 none, 1 "[..]" next, 2 entries, 3 end
+
+// SD card work asked by run() (timer interrupt) and done by pmd32_poll (main loop): FatFs is not reentrant and its
+// calls take ms. Asked only after the ACK of a command, where the BIOS waits ~15 s for the result (ECMON
+// ReadAckErr/WaitErrT15); between the bytes it waits only ~5 ms (IsIntra).
+enum { J_REPLY, J_STORE };
+static volatile bool job_pending;
+static int job;
+static uint8_t job_val;
+static uint32_t job_t0, jobs, job_wait_max_us;
 
 static uint32_t commands, sectors_read, sectors_written, errors;
 static uint32_t read_us, read_max_us, write_us, write_max_us;   // time on the SD card (FatFs)
@@ -371,7 +382,7 @@ static uint8_t change_dir(const char *name) {
     return PMD32_OK;
 }
 
-// ---- primitive operations of the main sequence ----
+// ---- primitive operations of the main sequence (in the timer interrupt, which holds the lock of the 8255) ----
 
 static void start_op(int kind, uint8_t value, uint32_t ms) {
     op_kind = kind;
@@ -380,9 +391,7 @@ static void start_op(int kind, uint8_t value, uint32_t ms) {
     op_ok = false;
     op_start = now_ms();
     if (kind == OP_SEND) {
-        dpi_lock(lock);
         i8255_strobe_a(ppi, value);
-        dpi_unlock(lock);
     }
 }
 
@@ -391,9 +400,7 @@ static bool expired(void) {
 }
 
 static void strobe(uint8_t v) {
-    dpi_lock(lock);
     i8255_strobe_a(ppi, v);
-    dpi_unlock(lock);
 }
 
 // true when the operation finished (op_ok tells the result)
@@ -405,18 +412,14 @@ static bool op_step(void) {
         op_ok = true;
         return true;
     case OP_SEND:
-        dpi_lock(lock);
         full = i8255_a_input_full(ppi);
-        dpi_unlock(lock);
         if (op_ms == 0 || !full) { op_ok = true; return true; }
         if (expired()) { op_ok = false; return true; }
         return false;
     case OP_READ:
     case OP_READ_EX:
-        dpi_lock(lock);
         full = i8255_a_output_full(ppi);
         if (full) op_byte = i8255_ack_a(ppi);
-        dpi_unlock(lock);
         if (full) {
             if (op_kind == OP_READ_EX) crc ^= op_byte;
             op_ok = true;
@@ -428,10 +431,8 @@ static bool op_step(void) {
         return true;
     case OP_CRC_CHECK:
         if (op_stage == 0) {
-            dpi_lock(lock);
             full = i8255_a_output_full(ppi);
             if (full) op_byte = i8255_ack_a(ppi);
-            dpi_unlock(lock);
             if (full) {
                 crc ^= op_byte;
                 if (crc == 0) {
@@ -450,9 +451,7 @@ static bool op_step(void) {
             op_ok = false;
             return true;
         }
-        dpi_lock(lock);
         full = i8255_a_input_full(ppi);
-        dpi_unlock(lock);
         if (!full) { op_ok = true; return true; }
         if (expired()) {
             strobe(NAK);
@@ -468,6 +467,92 @@ static bool op_step(void) {
 #define PT_BEGIN() switch (pt) { case 0:
 #define PT_END() } pt = 0;
 #define DO(kind, value, ms) do { start_op(kind, value, ms); pt = __LINE__; /* fall through */ case __LINE__: if (!op_step()) return; } while (0)
+// SD card work by the main loop (pmd32_poll): run() returns until it is done
+#define SD(kind) do { job = (kind); job_t0 = time_us_32(); __dmb(); job_pending = true; pt = __LINE__; /* fall through */ case __LINE__: if (job_pending) return; __dmb(); } while (0)
+
+// J_REPLY: the data of G, K, L, P or of a sector into buffer and length; job_val PMD32_OK, PMD32_BD (G, P) or
+// PMD32_RE (the sector could not be read)
+static void reply(void) {
+    job_val = PMD32_OK;
+    if (command == 'G') {
+        if (drvnum >= PMD32_DRIVES) {
+            job_val = PMD32_BD;
+            return;
+        }
+        memset(buffer, 0, sizeof(buffer));
+        buffer[1] = drives[drvnum].wp ? 1 : 0;
+        length = (uint16_t)utf8_to_koi8(drives[drvnum].path, buffer + 3, 64);
+        buffer[2] = (uint8_t)length;
+        length += 3;
+    } else if (command == 'K') {
+        length = (uint16_t)utf8_to_koi8(cur_dir, buffer + 1, 64);
+        buffer[0] = (uint8_t)length;
+        length++;
+    } else if (command == 'L') {
+        if (val == 0) listing_start();
+        listing_next();
+    } else if (command == 'P') {
+        if (drvnum >= PMD32_DRIVES) {
+            job_val = PMD32_BD;
+            return;
+        }
+        drive_t *d = &drives[drvnum];
+        buffer[0] = d->open ? d->tracks : 0;
+        buffer[1] = d->open ? d->sectors : 0;
+        buffer[2] = d->open ? d->phys : 0;
+        length = 3;
+    } else if (!prepare_sector()) {
+        errors++;
+        job_val = PMD32_RE;
+    }
+}
+
+// J_STORE: what came with M, H, N, or the data of T, W, S (F: the track) onto the SD card; job_val = the result
+static void store(void) {
+    static char name[PATH_MAX_PMD * 3];     // UTF-8 of a KOI-8cs2 name
+    if (command == 'M') {
+        buffer[idx] = 0;
+        koi8_to_utf8(buffer, name, sizeof(name));
+        job_val = change_dir(name);
+    } else if (command == 'H' || command == 'N') {
+        buffer[idx] = 0;
+        if (command == 'H' && drvnum >= PMD32_DRIVES) {
+            job_val = PMD32_BD;
+        } else if (command == 'H' && buffer[0] == 0xFF) {
+            drives[drvnum].wp = sector != 0;
+            pmd32_drive_changed(drvnum, drives[drvnum].path, drives[drvnum].wp);
+            job_val = PMD32_OK;
+        } else if (length == 0) {
+            if (command == 'H') {
+                pmd32_eject(drvnum);
+                pmd32_drive_changed(drvnum, "", false);
+                job_val = PMD32_OK;
+            } else {
+                job_val = PMD32_CE;
+            }
+        } else if (strlen(cur_dir) + 1 + length >= PATH_MAX_PMD) {
+            job_val = PMD32_TL;
+        } else {
+            koi8_to_utf8(buffer, name, sizeof(name));
+            if (command == 'H') {
+                static char rel[PATH_MAX_PMD * 4];
+                if (cur_dir[0]) snprintf(rel, sizeof(rel), "%s/%s", cur_dir, name);
+                else snprintf(rel, sizeof(rel), "%s", name);
+                job_val = (uint8_t)pmd32_mount(drvnum, rel, sector != 0);
+                if (job_val == PMD32_OK) pmd32_drive_changed(drvnum, rel, sector != 0);
+            } else {
+                job_val = (uint8_t)create_image(name);
+            }
+        }
+    } else if (command != 'U' && drives[drvnum < PMD32_DRIVES ? drvnum : 0].wp) {
+        job_val = PMD32_WP;
+    } else if (command == 'U' || write_sector()) {
+        job_val = PMD32_OK;
+    } else {
+        errors++;
+        job_val = (command == 'F') ? PMD32_FE : PMD32_WE;
+    }
+}
 
 static void run(void) {
     PT_BEGIN();
@@ -523,8 +608,7 @@ static void run(void) {
                 DO(OP_READ_EX, 0, WAIT_BYTE_TIMEOUT);
                 if (op_ok) {
                     val = op_byte;
-                    if (command == 'L') { if (val == 0) listing_start(); }
-                    else drvnum = val;
+                    if (command != 'L') drvnum = val;   // L: the listing starts in reply() (SD card, after the ACK)
                     DO(OP_CRC_CHECK, 0, WAIT_BYTE_TIMEOUT);
                     if (op_ok) op = (command != 'I') ? FW_SEND_DATA : FW_NO_TRANSFER;
                 }
@@ -578,46 +662,13 @@ static void run(void) {
                     if (!op_ok) op = FW_ERROR;
                 }
             } else if (op == FW_SEND_DATA) {
-                if (command == 'G') {
-                    if (drvnum >= PMD32_DRIVES) {
-                        DO(OP_SEND, PMD32_BD, SEND_TIMEOUT);
+                if (command != 'C') {
+                    SD(J_REPLY);
+                    if (job_val != PMD32_OK) {
+                        DO(OP_SEND, job_val, SEND_TIMEOUT);
                         op = FW_ERROR;
-                    } else {
-                        memset(buffer, 0, sizeof(buffer));
-                        buffer[1] = drives[drvnum].wp ? 1 : 0;
-                        length = (uint16_t)utf8_to_koi8(drives[drvnum].path, buffer + 3, 64);
-                        buffer[2] = (uint8_t)length;
-                        length += 3;
-                    }
-                } else if (command == 'K') {
-                    length = (uint16_t)utf8_to_koi8(cur_dir, buffer + 1, 64);
-                    buffer[0] = (uint8_t)length;
-                    length++;
-                } else if (command == 'L') {
-                    listing_next();
-                } else if (command == 'P') {
-                    if (drvnum >= PMD32_DRIVES) {
-                        DO(OP_SEND, PMD32_BD, SEND_TIMEOUT);
-                        op = FW_ERROR;
-                    } else {
-                        DO(OP_SEND, PMD32_OK, SEND_TIMEOUT);
-                        if (!op_ok) {
-                            op = FW_ERROR;
-                        } else {
-                            drive_t *d = &drives[drvnum];
-                            buffer[0] = d->open ? d->tracks : 0;
-                            buffer[1] = d->open ? d->sectors : 0;
-                            buffer[2] = d->open ? d->phys : 0;
-                            length = 3;
-                        }
-                    }
-                } else if (command != 'C') {
-                    if (!prepare_sector()) {
-                        errors++;
-                        DO(OP_SEND, PMD32_RE, SEND_TIMEOUT);
-                        op = FW_ERROR;
-                    } else {
-                        DO(OP_SEND, PMD32_OK, SEND_TIMEOUT);
+                    } else if (command != 'G' && command != 'K' && command != 'L') {
+                        DO(OP_SEND, PMD32_OK, SEND_TIMEOUT);    // P and the sectors: the result first
                         if (!op_ok) op = FW_ERROR;
                     }
                 }
@@ -654,51 +705,10 @@ static void run(void) {
                 }
 
                 if (op != FW_ERROR) {
-                    static char name[PATH_MAX_PMD * 3];     // UTF-8 of a KOI-8cs2 name
-                    if (command == 'M') {
-                        buffer[idx] = 0;
-                        koi8_to_utf8(buffer, name, sizeof(name));
-                        val = change_dir(name);
-                    } else if (command == 'H' || command == 'N') {
-                        buffer[idx] = 0;
-                        if (command == 'H' && drvnum >= PMD32_DRIVES) {
-                            val = PMD32_BD;
-                        } else if (command == 'H' && buffer[0] == 0xFF) {
-                            drives[drvnum].wp = sector != 0;
-                            pmd32_drive_changed(drvnum, drives[drvnum].path, drives[drvnum].wp);
-                            val = PMD32_OK;
-                        } else if (length == 0) {
-                            if (command == 'H') {
-                                pmd32_eject(drvnum);
-                                pmd32_drive_changed(drvnum, "", false);
-                                val = PMD32_OK;
-                            } else {
-                                val = PMD32_CE;
-                            }
-                        } else if (strlen(cur_dir) + 1 + length >= PATH_MAX_PMD) {
-                            val = PMD32_TL;
-                        } else {
-                            koi8_to_utf8(buffer, name, sizeof(name));
-                            if (command == 'H') {
-                                static char rel[PATH_MAX_PMD * 4];
-                                if (cur_dir[0]) snprintf(rel, sizeof(rel), "%s/%s", cur_dir, name);
-                                else snprintf(rel, sizeof(rel), "%s", name);
-                                val = (uint8_t)pmd32_mount(drvnum, rel, sector != 0);
-                                if (val == PMD32_OK) pmd32_drive_changed(drvnum, rel, sector != 0);
-                            } else {
-                                val = (uint8_t)create_image(name);
-                            }
-                        }
-                    } else if (command != 'U' && drives[drvnum < PMD32_DRIVES ? drvnum : 0].wp) {
-                        val = PMD32_WP;
-                    } else if (command == 'U' || write_sector()) {
-                        val = PMD32_OK;
-                        if (command == 'F') {
-                            DO(OP_DELAY, 0, 200);
-                        }
-                    } else {
-                        errors++;
-                        val = (command == 'F') ? PMD32_FE : PMD32_WE;
+                    SD(J_STORE);
+                    val = job_val;
+                    if (command == 'F' && val == PMD32_OK) {
+                        DO(OP_DELAY, 0, 200);
                     }
                     DO(OP_SEND, val, SEND_TIMEOUT);
                     if (!op_ok) op = FW_ERROR;
@@ -711,28 +721,56 @@ static void run(void) {
     PT_END();
 }
 
-// One pass per main loop. Staying here while bytes move (up to 2 ms) did not speed anything up: the BIOS loop on
-// the Z80 is the limit, about 90 us per byte (measured 2026-10-15, docs/mereni.md).
-// Also called from inside long work of core 0 (cards_rt_poll), so also from inside run() itself (a drive change
-// logs it, config_log polls): not entered twice. gap_max_us: the longest time without a pass since the last 'pmd'
-// (the BIOS gives 5 ms per byte, cards.h).
-static uint32_t last_poll_us, gap_max_us;
-void pmd32_poll(void) {
-    static bool in;
-    if (!ppi || in) return;
+// The byte exchange with the Z80 (the BIOS waits ~5 ms per byte, then tries the command again, 4x, then
+// "R/W err!" and a key): a timer interrupt on core 0, so that long work of the main loop cannot hold it up (SD card
+// writes take 5-9 ms each, 'bench check' and 'ramdisk save' tens of ms: 2026-10-19 the night soak hung 30x in DIR D:
+// while run() was polled from the main loop). One pass holds the lock of the 8255; when it is taken (core 1, or the
+// main loop of core 0 under this interrupt) the pass is left to the next tick. A pass waiting for the SD card does
+// nothing. The BIOS loop takes ~90 us per byte (measured 2026-10-15), the tick adds ~TICK_US/2 to it.
+#define TICK_US 20
+static repeating_timer_t timer;
+static bool timer_on;
+static uint32_t ticks_locked, tick_max_us;
+
+static bool tick(repeating_timer_t *rt) {
+    (void)rt;
+    if (__atomic_test_and_set((void *)lock, __ATOMIC_ACQUIRE)) {
+        ticks_locked++;
+        return true;
+    }
     uint32_t t = time_us_32();
-    if (last_poll_us && t - last_poll_us > gap_max_us) gap_max_us = t - last_poll_us;
-    last_poll_us = t;
-    in = true;
     run();
-    in = false;
+    dpi_unlock(lock);
+    t = time_us_32() - t;
+    if (t > tick_max_us) tick_max_us = t;
+    return true;
+}
+
+// Main loop: the SD card work asked by run(). The timer starts on the first call (the drives are mounted by then).
+void pmd32_poll(void) {
+    if (!ppi) return;
+    if (!timer_on) timer_on = add_repeating_timer_us(-TICK_US, tick, NULL, &timer);
+    if (!job_pending) return;
+    __dmb();
+    uint32_t waited = time_us_32() - job_t0;
+    if (waited > job_wait_max_us) job_wait_max_us = waited;
+    if (job == J_REPLY) reply();
+    else store();
+    jobs++;
+    __dmb();
+    job_pending = false;
 }
 
 void pmd32_init(i8255_t *p, dpi_lock_t *l, const char *r) {
+    if (timer_on) {
+        cancel_repeating_timer(&timer);
+        timer_on = false;
+    }
     ppi = p;
     lock = l;
     strncpy(root, r, sizeof(root) - 1);
     pt = 0;
+    job_pending = false;
     cur_dir[0] = 0;
 }
 
@@ -762,9 +800,11 @@ void pmd32_print(void) {
         sh_line("SD time", "per sector: read %lu us (max %lu), write %lu us (max %lu)",
                 (unsigned long)(sectors_read ? read_us / sectors_read : 0), (unsigned long)read_max_us,
                 (unsigned long)(sectors_written ? write_us / sectors_written : 0), (unsigned long)write_max_us);
-        sh_line("poll gap", "at most %lu us since the last look (the BIOS waits 5 ms per byte)",
-                (unsigned long)gap_max_us);
-        gap_max_us = 0;
+        sh_line("SD jobs", "%lu, the Z80 waited for the main loop at most %lu us (it allows ~15 s)", (unsigned long)jobs,
+                (unsigned long)job_wait_max_us);
+        sh_line("timer", "every %u us, longest pass %lu us, %lu passes left to the next tick (8255 locked)",
+                TICK_US, (unsigned long)tick_max_us, (unsigned long)ticks_locked);
+        job_wait_max_us = tick_max_us = 0;
     }
 }
 
