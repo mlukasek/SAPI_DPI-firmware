@@ -15,6 +15,7 @@
 #include "board.h"
 #include "shell.h"
 #include "usb.h"
+#include "cards.h"
 
 #define OLD_SECRET  "0:/DPI.INI"            // step 12 kept the Wi-Fi password here
 #define LOG_OLD     "0:/DPI/LOG.OLD"
@@ -71,12 +72,15 @@ void config_log(const char *fmt, ...) {
         f_unlink(LOG_OLD);
         f_rename(LOG_PATH, LOG_OLD);
     }
+    cards_rt_poll();                        // each of these calls takes ms (PMD32-SD, cards.h)
     if (f_open(&f, LOG_PATH, FA_WRITE | FA_OPEN_APPEND) != FR_OK) return;
+    cards_rt_poll();
     static char out[224];
     uint32_t s = to_ms_since_boot(get_absolute_time()) / 1000;  // no wall clock yet (NTP comes later)
     int n = snprintf(out, sizeof(out), "%5lu s  %s\r\n", (unsigned long)s, line);
     UINT bw;
     f_write(&f, out, (UINT)n, &bw);
+    cards_rt_poll();
     f_close(&f);
 }
 

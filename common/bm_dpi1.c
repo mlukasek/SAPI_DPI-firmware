@@ -46,6 +46,9 @@ bool __attribute__((weak)) bm_port_emulated(uint8_t port) {
     return false;
 }
 
+void __attribute__((weak)) bm_z80_runs(void) {
+}
+
 static inline uint32_t cycles(void) {
     return m33_hw->dwt_cyccnt;
 }
@@ -242,6 +245,7 @@ const char *bm_end(void) {
     last.grant_ns = to_ns(t_grant - t_start);
     last.held_ns = to_ns(t_free - t_grant);
     last.release_ns = to_ns(t_back - t_free);
+    bm_z80_runs();
     return err;
 }
 

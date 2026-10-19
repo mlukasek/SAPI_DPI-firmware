@@ -713,8 +713,19 @@ static void run(void) {
 
 // One pass per main loop. Staying here while bytes move (up to 2 ms) did not speed anything up: the BIOS loop on
 // the Z80 is the limit, about 90 us per byte (measured 2026-10-15, docs/mereni.md).
+// Also called from inside long work of core 0 (cards_rt_poll), so also from inside run() itself (a drive change
+// logs it, config_log polls): not entered twice. gap_max_us: the longest time without a pass since the last 'pmd'
+// (the BIOS gives 5 ms per byte, cards.h).
+static uint32_t last_poll_us, gap_max_us;
 void pmd32_poll(void) {
-    if (ppi) run();
+    static bool in;
+    if (!ppi || in) return;
+    uint32_t t = time_us_32();
+    if (last_poll_us && t - last_poll_us > gap_max_us) gap_max_us = t - last_poll_us;
+    last_poll_us = t;
+    in = true;
+    run();
+    in = false;
 }
 
 void pmd32_init(i8255_t *p, dpi_lock_t *l, const char *r) {
@@ -751,6 +762,9 @@ void pmd32_print(void) {
         sh_line("SD time", "per sector: read %lu us (max %lu), write %lu us (max %lu)",
                 (unsigned long)(sectors_read ? read_us / sectors_read : 0), (unsigned long)read_max_us,
                 (unsigned long)(sectors_written ? write_us / sectors_written : 0), (unsigned long)write_max_us);
+        sh_line("poll gap", "at most %lu us since the last look (the BIOS waits 5 ms per byte)",
+                (unsigned long)gap_max_us);
+        gap_max_us = 0;
     }
 }
 

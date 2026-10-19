@@ -1530,3 +1530,39 @@ trefit (15 kontrol, PIP čte A: krátce); stejnou kontrolu má `bus map`, ta v s
   zkrácené výsledky (~1,3 KB); výpis `bench` má svou kopii `[bench]` taky na zásobníku. Potom **halda 5 016 B volných
   z 13 492 B**, Wi-Fi, SECRET.INI, `bench check` stejně. `config` teď u chyby jiné než „soubor není“ píše „not
   readable (FatFs n)“ místo „missing“. Release v0.3.0 to netýká (přeložený z tagu, bez `bench check`).
+
+## 2026-10-18/19: noční zátěžový test DPI-1 (23:53–7:31) a „R/W err!“ u PMD32-SD
+
+- **Test** (skript `nightsoak.py` ve scratchpadu session): CP/M dokola `PIP C:NS.COM=A:MBASIC.COM[V]`,
+  `B:DPI PUT C:NS.COM /DPITEST/NSOAK.COM`, `ERA C:NS.COM`, `DIR D:`; PC každou kopii stáhne webem a porovná
+  s originálem. Souběžně DPI každých ~20 s `bus poke/peek` 0050h, `ramdisk save` 64 KB ZRMD-1, `bench check`, NMI
+  („Hi“ na BFh); každých 10 min zdraví DPI a hodiny ZRMD-1 proti PC.
+- **Výsledek:** 684 kol, **kopie 655× bez rozdílu, 0 špatných**, `DIR D:` 655× shodný; poke 315/315, save 315/315
+  (CRC 38928284), NMI 314/315, bench 314/315 (obě chyby 03:30 a 03:36: „no /HLDA within 2 ms“, Z80 byl zrovna ve WAIT
+  Repository API). DPI bez restartu (up 7,5 h), halda stále 5016 B, watchdog, ztracené, rozbité a uříznuté cykly 0,
+  SD bez chyb, Wi-Fi celou noc. **Hodiny 72421 na ZRMD-1 proti PC −1 až 0 s celou noc**, ráno 9:10:05 přesně.
+- **Ale 30× se CP/M zaseklo v `DIR D:`** (D: = PMD32-SD, emuluje DPI na DPP-1 2Ch), výpis vždy uťatý na hranici
+  řádku (4 jména = jeden 128B záznam adresáře, tedy po čtení z disku); Z80 ve smyčce `IN 11h / RLA / JP NC`
+  (F33Fh, DSMIN v ECMON = CONIN, čeká na klávesu). Pak reset a pokračování.
+- **Hledání:** status DSM-1V 11h čtený 2,6 milionu× (sám, při `bench check`, `ramdisk save`, `bus poke`, NMI) ani
+  2100× po čtení adresáře D: nikdy falešně nehlásí DR. `DIR D:` 300× bez zásahů DPI: 0 zaseknutí, s 248 NMI také 0.
+  **Se `ramdisk save` nebo `bench check` se zasekne skoro každé kolo** a BIOS vypíše **„R/W err!“**: ECBIHDC
+  `READ` → `MREAD` (ECMON, ovladač PMD32 R. Bořík) čeká na každý bajt jen ~5 ms (`IsIntra`, 205 smyček), 4 pokusy,
+  pak „R/W err!“ a `MCONIN` (čeká na klávesu, ESC = chyba, jiná = znovu). PMD32-SD na DPI běží v hlavní smyčce
+  jádra 0 (`pmd32_poll`) a dlouhá práce jádra 0 ji zdrží: `bench check` čte DPI.INI pro každý klíč řádek po řádku
+  (desítky ms), `ramdisk save` 7 ms na 4 KB + zápis na SD. (Noční výpisy hlášku „R/W err!“ neobsahují, mechanismus
+  a místo uťnutí jsou ale stejné; ověří další noční test.)
+- **Měření** (nový řádek `poll gap` v `pmd` v režimu expert: nejdelší mezera mezi průchody PMD32 od minulého
+  výpisu): v klidu 0,9 ms, `bench check` po opravě 2,9–3,1 ms, `ramdisk save` 14 ms. Jednotlivá volání FatFs se
+  zápisem: `f_open` se zkrácením 8,4 ms, `f_close` 5,5 ms, řádek do LOG.TXT 7,9 ms, `f_mkdir` 1,6 ms, `f_write`
+  512 B občas 3,4 ms.
+- **Oprava:** `cards_rt_poll()` (PMD32-SD) z dlouhé práce jádra 0: po každé relaci bus mastera (`bm_z80_runs()` na
+  konci `bm_end`, i v 300µs mezerách mezi 512B relacemi ZRMD), při každém řádku INI (`ini_get`, `ini_nth`), mezi
+  512B zápisy `ramdisk save` a mezi voláními FatFs v `finish`/`start` a `config_log`. `pmd32_poll` se nevnoří (změna
+  disku sama loguje).
+- **Po opravě:** `DIR D:` se `bench` (čtení DPI.INI) 50× / 0, s plným `bench check` 100× + 75× / **0 zaseknutí**
+  (předtím 100× / 20 kol z 20); se `ramdisk save` 50× `DIR D:` při 24 uloženích **1 zaseknutí** (předtím každé).
+  Zbytek: jedno volání FatFs se zápisem trvá 5–9 ms a uvnitř něj PMD32 obsloužit nejde. Úplná oprava by chtěla
+  bajty PMD32 posílat mimo hlavní smyčku (SD jen v ní), nebo delší čekání v ovladači BIOS.
+- Vedlejší: při `ramdisk save` jednou ztracený napsaný znak (`DR D:` místo `DIR D:`), relace 512 B ho omezují,
+  ale nevylučují (UART DSM-1V drží jeden znak).

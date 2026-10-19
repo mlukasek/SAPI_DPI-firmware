@@ -45,6 +45,11 @@ void bm_bus_taken(void);
 void bm_bus_giving_back(void);
 bool bm_port_emulated(uint8_t port);
 
+// bm_end calls bm_z80_runs() last (interrupts on, the Z80 runs again), zrd.c also in the gaps between its sessions:
+// cards.c serves the emulations with short timeouts there (PMD32-SD: the BIOS gives 5 ms per byte). A job of many
+// sessions ('ramdisk save', 'bench check') keeps core 0 away from the main loop for tens of ms. Weak, empty here.
+void bm_z80_runs(void);
+
 // Times of the last session in ns: /HOLD -> /HLDA, bus held, /HOLD released -> /HLDA high
 typedef struct {
     uint32_t grant_ns, held_ns, release_ns;

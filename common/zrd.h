@@ -34,10 +34,11 @@ void zrd_track_pins(uint32_t pins);
 
 zrd_shadow_t zrd_shadow(void);
 
-// Read len bytes from RAM disk address addr (0 .. 4 MB) into buf, in ONE bus master session.
+// Read len bytes from RAM disk address addr (0 .. 4 MB) into buf, in bus master sessions of 512 B (~0.6 ms each,
+// the Z80 runs 300 us between them, bm_z80_runs() is called there).
 // Refuses unless SAPI runs and the Z80 has not touched 60h-63h for idle_ms milliseconds.
 // Afterwards 61h-63h are restored to what the Z80 left there (MAP1/MAP2 in 63h are always preserved).
-// Returns NULL or an error text. Keep len small enough for one session (4 KB = about 4.6 ms).
+// Returns NULL or an error text.
 const char *zrd_read(uint32_t addr, uint8_t *buf, uint32_t len, uint32_t idle_ms);
 
 // Write len bytes from buf to RAM disk address addr, the same way (one session, same checks and restore).

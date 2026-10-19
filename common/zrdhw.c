@@ -15,6 +15,7 @@
 #include "shell.h"
 #include "devio.h"
 #include "board.h"
+#include "cards.h"
 
 #if defined(DPI_BOARD_DPI1)
 #define BM_HINT ""                      // the DPI-1 asks for the bus itself (latch U9)
@@ -90,7 +91,8 @@ static const char *card_name(void) {
 
 static void finish(const char *err) {
     uint32_t ms = (time_us_32() - job.t0) / 1000u;
-    if (job.kind != J_NONE) f_close(&job.f);
+    if (job.kind != J_NONE) f_close(&job.f);   // 5.5 ms, the log line 7.9 ms: PMD32-SD between them (cards.h)
+    cards_rt_poll();
     const char *what = job.kind == J_SAVE ? "save" : job.kind == J_LOAD ? "load" : "verify";
     if (err) {
         snprintf(last, sizeof(last), "%s %s stopped at %06lX: %s", what, job.name, (unsigned long)job.addr, err);
@@ -185,9 +187,13 @@ static void step_save(void) {
         len = hex_lines(job.addr, buf, n);
         out = text;
     }
-    if (f_write(&job.f, out, len, &w) != FR_OK || w != len) {
-        finish("SD card write failed");
-        return;
+    for (uint32_t o = 0; o < len; o += w) {    // 512 B per write, PMD32-SD between them (cards.h)
+        uint32_t k = len - o < 512u ? len - o : 512u;
+        if (f_write(&job.f, (const uint8_t *)out + o, k, &w) != FR_OK || w != k) {
+            finish("SD card write failed");
+            return;
+        }
+        cards_rt_poll();
     }
     job.crc = crc32_update(job.crc, buf, n);
     job.addr += n;
@@ -365,6 +371,7 @@ static bool start(kind_t kind, const char *name, uint32_t addr, uint32_t len) {
         if (slash && slash > dir + 3) {
             *slash = 0;
             f_mkdir(dir);
+            cards_rt_poll();            // 1.6 ms, then the open 8.4 ms (cards.h)
         }
     }
     FRESULT fr = f_open(&job.f, path, kind == J_SAVE ? (FA_WRITE | FA_CREATE_ALWAYS) : FA_READ);
