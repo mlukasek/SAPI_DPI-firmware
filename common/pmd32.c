@@ -734,7 +734,7 @@ static uint32_t ticks_locked, tick_max_us;
 
 static bool tick(repeating_timer_t *rt) {
     (void)rt;
-    if (__atomic_test_and_set((void *)lock, __ATOMIC_ACQUIRE)) {
+    if (!dpi_trylock(lock)) {           // test first: never stores while it is taken (dpi_lock.h, 2026-10-20)
         ticks_locked++;
         return true;
     }
