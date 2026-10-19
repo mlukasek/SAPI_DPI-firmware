@@ -287,7 +287,7 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
      - ZRMD-1: registry adresy (A0–A19), přepínače S1–S4, celé 4 MB po záloze (`/ZRMD/`), obnova a kontrola; hodiny
        72421 jen čtení a běh sekund;
      - MPH-1V: časovače YM3812 (detekce jako AdLib: status E0h → C0h), tón s otázkou, tlačítko joysticku K4;
-     - DSM-1V: registry UART 6402, přenos s propojkou TX→RX; JPR-1V: „stiskni klávesu“ (8255 00h–02h).
+     - DSM-1V: registry UART 6402, přenos s propojkou TX→RX; JPR-1V: „stiskni klávesu“ (latche 3212 na 01h–03h, bus master je nevidí: program Z80).
    - **Napsáno 2026-10-20 v noci** (`docs/funkce/benchtest.md`): Z80 v `DI; HALT` přes NMI mezi krátkými relacemi
      (relace běží s vypnutými přerušeními), klávesnice programem Z80 (porty JPR-1V bus master nevidí), registry
      CGA-1V vynechané; přeloženo, na kartách ověřit.
