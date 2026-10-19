@@ -13,7 +13,7 @@ import threading
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from logic_capture import capture  # noqa: E402
+from logic_capture import capture, level_at  # noqa: E402
 
 secs = float(sys.argv[1]) if len(sys.argv) > 1 else 20.0
 out = os.path.join(os.getcwd(), 'work', 'cap_power_on')
@@ -40,9 +40,9 @@ def lows(ch):
     return out
 
 
-# Power comes when RDY (1k pull-up on JPR-1V) rises after a low of more than 1 s: SAPI off at the start of the
-# capture, or switched off and on in it (the DPI powered over USB). The RDY lows of SAPI running are microseconds.
-offs = [(a, b) for a, b in lows(1) if b is not None and b - a > 1.0]
+# Power comes when RDY (1k pull-up on JPR-1V) rises after a low of more than 1 s with /RES low too: SAPI off at the
+# start of the capture, or switched off and on in it. The WAIT of a cold start is as long, but /RES is high in it.
+offs = [(a, b) for a, b in lows(1) if b is not None and b - a > 1.0 and level_at(c, 0, (a + b) / 2) == 0]
 if offs:
     t_on = offs[-1][1]
     if offs[-1][0] > 0:
