@@ -14,6 +14,10 @@
 
 #include <stdbool.h>
 
-bool ide1_init(void);
+bool ide1_init(const char *section, int n);     // piece n of CARD_MAX ([card.ide], [card.ide.2], 2026-10-19)
 void ide1_reset(void);
 void ide1_print(void);
+void ide1_poll(void);                   // main loop: the sectors of the disks
+void ide1_sd_leaving(void);
+void ide1_sd_back(void);
+const char *ide1_image(int n);          // the image open in piece n, NULL = none

@@ -16,6 +16,8 @@
 //   backend=usb                ; usb | telnet:2323 | raw:2324 | none (telnet/raw: TCP over Wi-Fi, one client)
 //   base_b=1Ch                 ; DSM-1V channel B (off without it), baud_b, backend_b
 //   tape=/TAPE/TOOL80.DTP      ; DSM-1: the cassette in the recorder at start (common/tape.c), tape_wp=1
+// A second card (2026-10-19): [card.dsm.2] with its own bases (the four channel bases are shared by both cards);
+// the cassette stays with the first DSM-1.
 // Not emulated: the interrupt (INT0; the software polls, the jumpers stay in BM) and the DSM-1V reset latch that
 // waits for a memory read (the DPI does not see memory cycles).
 
@@ -24,10 +26,11 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-bool dsm1_init(void);
+bool dsm1_init(const char *section, int n);     // card n of CARD_MAX ([card.dsm], [card.dsm.2])
 void dsm1_poll(void);                   // main loop: characters on their time, the PC side
 void dsm1_reset(void);                  // SAPI reset: modem control 0, UART reset
 void dsm1_print(void);
 bool dsm1_has_tape(void);              // a DSM-1 with the cassette (not DSM-1V)
-void dsm1_lines(uint8_t port[2], uint32_t baud[2]);    // for the web: line A and B, port 0 = none
+uint8_t dsm1_tape_port(void);           // its base, 0 = none
+int dsm1_lines(uint8_t port[4], uint32_t baud[4], uint8_t card[4]);    // for the web: all lines, the card of each
 void dsm1_tape_command(char *args);     // console 'tape ...' (DSM-1 only)

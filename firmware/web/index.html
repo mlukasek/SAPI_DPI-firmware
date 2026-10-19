@@ -687,9 +687,12 @@ function panelFace(type, badge, port, emu) {
   const dsm = emu && S.dsm ? S.dsm.lines : [], dsp = emu && S.dsp ? S.dsp : [];
   switch (type) {
     case 'JPR': return [l('K3'), P.hdr(84), h('div', { class: 'pr' }, P.led('#e5484d'), B), P.hdr(84), l('K2')];
-    case 'DSM': return /V$/i.test(badge)                          // DSM-1V has D-sub connectors, DSM-1 two FRB30
-      ? [l('#' + hex2(port), 'K3', '"A"'), P.dsub(56), B, P.dsub(56), l('K2', '"B"')]
-      : [tag(line(dsm[0]), P.frb30()), B, tag(emu && S.dsm && S.dsm.tape ? 'KAZ' : line(dsm[1]), P.frb30(), true)];
+    case 'DSM': {                                                 // lines [port, baud, card]: two cards (2026-10-19)
+      const mine = dsm.find(x => x[0] === port), own = mine ? dsm.filter(x => x[2] === mine[2]) : [];
+      return /V( #\d)?$/i.test(badge)                            // DSM-1V has D-sub connectors, DSM-1 two FRB30
+        ? [l('#' + hex2(port), 'K3', '"A"'), P.dsub(56), B, P.dsub(56), l('K2', '"B"')]
+        : [tag(line(own[0]), P.frb30()), B, tag(emu && S.dsm && S.dsm.tape === port ? 'KAZ' : line(own[1]), P.frb30(), true)];
+    }
     case 'AND': case 'CGA': return [l('K2'), P.dsub(52), l('VGA'), B];
     case 'MPH': return [l('K4', 'OVL'), P.dsub(44), l('K3'), P.jack(), l('ZVUK'), P.dsub(44), l('K2', 'MYŠ'), B];
     case 'IDE': return [l('HDD'), P.idc(78), h('div', { class: 'pr' }, P.led('#e5484d'), B), P.dsub(66), l('PMD32')];
@@ -786,16 +789,18 @@ async function cardSwitch(name, on) {
 async function cardAdd() {
   const cat = await getJSON('/api/v1/catalog').catch(e => { toast(e.message, 'bad'); return null; });
   if (!cat) return;
-  const free = cat.cards.filter(c => c.state === 'none');
+  const free = cat.cards.filter(c => c.count < c.max);      // a card not there yet, or another piece of it
   if (!free.length) { toast('All the cards the DPI can emulate are in DPI.INI already (Enable brings back one that is off).', 'ok'); return; }
-  const sel = h('select', { class: 'f', style: 'flex:1;min-width:0' }, free.map((c, i) => h('option', { value: i }, c.name + ' · ' + c.what)));
+  const sel = h('select', { class: 'f', style: 'flex:1;min-width:0' }, free.map((c, i) => h('option', { value: i },
+    c.name + (c.count ? ' #' + (c.count + 1) : '') + ' · ' + c.what)));
   const type = h('select', { class: 'f' }), base = h('input', { class: 'f', style: 'width:6em' }), info = h('p', { class: 'sub' });
   const row = (l, el) => h('div', { class: 'row', style: 'align-items:center;margin:8px 0;gap:10px' }, h('span', { style: 'width:7em' }, l), el);
   const upd = () => {
     const c = free[+sel.value];
     type.innerHTML = '';
     c.types.split('|').forEach(t => type.append(h('option', { value: t }, t)));
-    base.value = hex2(c.base) + 'h';
+    base.value = c.count ? '' : hex2(c.base) + 'h';           // another piece: the DPI finds a free base
+    base.placeholder = 'free';
     base.disabled = c.fixed;
     const kb = Math.ceil(c.ram / 4096) * 4;
     info.textContent = (c.fixed ? 'Its ports are fixed. ' : '') + (kb
@@ -810,7 +815,8 @@ async function cardAdd() {
     [{ label: 'Cancel', value: 0 }, { label: 'Only write DPI.INI', value: 1 }, { label: 'Add and restart', value: 2, cls: 'primary' }]);
   if (!how) return;
   const c = free[+sel.value];
-  const t = (await cmd('card add ' + type.value + (c.fixed ? '' : ' ' + base.value), { quiet: true })).trim();
+  const b = base.value.trim();
+  const t = (await cmd('card add ' + type.value + (c.fixed || !b ? '' : ' ' + b), { quiet: true })).trim();
   if (!/dpi restart/.test(t)) { toast(t, 'bad'); return; }
   if (how === 2) { cmd('dpi restart', { quiet: true }).catch(() => {}); toast('restarting the DPI …'); }
   else toast(t, 'ok');

@@ -1658,3 +1658,26 @@ trefit (15 kontrol, PIP čte A: krátce); stejnou kontrolu má `bus map`, ta v s
 - **Otevřené:** po prvním nahrání nového firmwaru (picotool, `dpi keep`) CP/M visel v `DIR D:` (Z80 četl 2Ch a 2Eh
   27 000×/s, PMD32-SD „commands 0“). Po resetu SAPI v pořádku; `dpi restart` a další nahrání firmwaru s CP/M na
   promptu to už nezopakovaly. Nevím, jestli souvisí s novým firmwarem; hlídá noční test.
+
+## 2026-10-19 odpoledne: dva kusy karet (DPI-1)
+
+- **Martinova konfigurace (po jednom kusu)** po nahrání beze změny: boot karet, `DIR D:`, `RMDT A`. Stavy karet
+  se berou z poolu: statická RAM 273 KB, cache 168 KB.
+- **`card add` bez báze** dal druhým kusům volné porty: DPP-1 30h, ZRD-1V 64h, RMD-1 68h, DSM-1V 18h (10h–17h je
+  fyzická DSM-1V v `[bench]`), IDE-1 80h (60h–7Fh zabírá rám a vypnuté karty). Po `dpi restart` vytvořené obrazy
+  `RD2.BIN` 4 MB (1,8 s), `RMD68.BIN` 1 MB, `SAPI_HDD2.IMG` 128 MB (1,1 s); cache 160 KB.
+- **Ze Z80 (MBASIC, COM17 115200):**
+
+  | Kus | Zkouška | Výsledek |
+  |---|---|---|
+  | DPP-1 #2 30h | CW 80h, A5h na 30h, 5Ah na 31h, čtení zpět | 165, 90 |
+  | ZRD-1V #2 64h | adresa 0, zápis 123 a 45, adresa 0, dvě čtení | 123, 45 |
+  | RMD-1 #2 68h | řada 0, adresa 0, zápis 77 a 88, adresa 0, 6Bh, dvě čtení | 77, 88 |
+  | DSM-1V #2 18h | stav, znak na 1Ah | TBRE 1, „2 B sent“ |
+  | IDE-1 #2 80h | stav disku přes 8255 (PC = CS1 + reg 7, DIOR) | 50h |
+  | první kusy | `DIR D:` (PMD32-SD na DPP-1), `RMDT A` (RMD-1 40h) | v pořádku |
+
+- **Rack na webu** ukazuje druhé kusy se svými porty, vypnuté zašedle. `card remove dpp #2`, `DSM-1V #2`,
+  `card.zrd.2`, `rmd#2`, `IDE-1 #2` vrátí `DPI.INI` do původní podoby (prázdné řádky před odebranou sekcí se
+  nově nechají na to, co následuje). Martinův `DPI.INI` vrácen.
+- Na SD zůstaly testovací obrazy `/RAMDISK/RD2.BIN`, `/RMD/RMD68.BIN`, `/IDE/SAPI_HDD2.IMG`.

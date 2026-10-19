@@ -5,12 +5,13 @@
 //   type=DPP-1
 //   base=28h
 //   pmd_channel=2              ; the PMD32-SD ([pmd32]) on channel 1 or 2, 0 = not connected
+// A second piece (2026-10-19): [card.dpp.2], another base (e.g. 30h), pmd_channel=0 by default.
 // The Z80 side runs on core 1 (devio). See common/cards.h.
 
 #pragma once
 
 #include <stdbool.h>
 
-bool dpp1_init(void);                   // false = off (no [card.dpp] type=DPP-1)
+bool dpp1_init(const char *section, int n);     // piece n of CARD_MAX ([card.dpp], [card.dpp.2]); false = off
 void dpp1_reset(void);                  // SAPI reset (/RES): both 8255 back to mode 0, inputs
 void dpp1_print(void);

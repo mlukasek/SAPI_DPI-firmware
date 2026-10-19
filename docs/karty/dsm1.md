@@ -1,5 +1,8 @@
 # DSM-1 / DSM-1V: sériová karta a kazeta
 
+**Dvě karty** (2026-10-19, dávaly se dvě DSM-1): `[card.dsm.2]`, kanály obou karet na 10h, 14h, 18h, 1Ch
+(jádro 1 je najde podle bitů 3–2 portu), druhá karta `backend=telnet:2324`. Kazeta jen u první DSM-1.
+
 DPI emuluje sériovou kartu **DSM-1** (jeden kanál a kazeta) nebo **DSM-1V** (dva kanály,
 bez kazety). Linka vede do PC přes **druhý COM port USB** DPI nebo přes **telnet / TCP** po Wi-Fi.
 Kazeta je v souborech `.DTP` (formát „bajty s mezerami“, rozhodl Martin 2026-10-15).

@@ -1,5 +1,10 @@
 # RAM disk ZRD-1V / ZRMD-1 z obrazu na SD
 
+**Dva kusy** (2026-10-19): `[card.zrd.2]` (64h, `/RAMDISK/RD2.BIN`). Všechny RAM disky (ZRD i RMD) sdílejí
+jednu cache z poolu (`docs/funkce/pamet.md`), blok v cache je disk + blok v něm, každý disk má vlastní mapu bloků
+(2 KB) a registry z poolu. Web a záloha bus masterem pracují s diskem na portu `zrd_port`, jinak s prvním.
+Ověřeno z MBASICu: zápis 123, 45 na 64h a čtení zpět.
+
 DPI emuluje RAM disk **ZRD-1V** nebo **ZRMD-1**: 4 MB za čtyřmi porty, obsah je obraz
 na SD kartě a v RAM Pico je cache s předčítáním. Sekvenční čtení (boot CP/M, dema jako Bad Apple, které čtou data
 průběžně) tak na SD kartu skoro nečeká.

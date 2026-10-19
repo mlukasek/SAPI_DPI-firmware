@@ -386,7 +386,9 @@ cmake -S . -B build -G Ninja && cmake --build build
 - **RAM od 2026-10-19 (`common/pool.c`, `docs/funkce/pamet.md`):** halda pevně 32 KB (vlastní `_sbrk`, FatFs
   přes `--wrap=ff_memalloc` nejvýš 4 KB), nad ní pool stránek po 4 KB až do konce RAM. Zapnutá karta si bere
   `pool_take` v `*_init` (vypnutá nic), krátká práce `pool_lend`/`pool_return`, zbytek je cache RAM disku (min.
-  32 KB). **Nová velká pole nedávat do `.bss`** a do `card_list[]` zapsat `ram`. Linker hlídá 128 KB nad statickou
+  32 KB). **Nová velká pole nedávat do `.bss`** a do `card_list[]` zapsat `ram`. Karty s více kusy (DPP-1, IDE-1,
+  DSM-1, RAM disky; `CARD_MAX` 2, sekce `[card.x.2]`) mají `init_n(section, n)`, stav v struktuře z poolu a obsluha
+  na jádře 1 najde kus podle portu (`of_port`, `__force_inline`). Linker hlídá 128 KB nad statickou
   RAM (`PICO_HEAP_SIZE`). Kontrola: `mem`, `dpi` (červený řádek `heap`); mapa `python tools/memmap.py`.
   Do 2026-10-19 měla halda jen ~15 KB a když došla, FatFs vracel 17 (`FR_NOT_ENOUGH_CORE`, „SECRET.INI missing“).
 - Pro Clauda: v heredocu Bash se zpětná lomítka v Pythonu kazí (cesty `..\X`), takové úpravy dělat nástrojem Edit.

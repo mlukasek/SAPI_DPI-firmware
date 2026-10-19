@@ -20,145 +20,124 @@ enum { JOB_NONE, JOB_LOAD, JOB_STORE };
 #define HEADS 16
 #define SPT 63
 
-static dpi_lock_t *lock;
-
-// core 0
-static FIL fil;
-static bool open_;                      // the image is open
-static bool card_away;                  // the SD card is lent to the PC
-static char path_[64];
-static bool readonly;
-
-// shared (lock): registers, buffer, job
-static volatile bool present;           // a disk is attached (an image was given and could be opened once)
-static uint32_t sectors;
-static int cyls;
-static uint8_t error, features, count, lba0, lba1, lba2, head, status, devctl;
-static uint8_t buffer[512];
-static int buf_pos, xfer, remaining;
-static volatile int job;
-static uint32_t job_lba;
-
-static uint32_t loads, stores, failures, load_us_max, store_us_max;
-
-void ide_disk_init(dpi_lock_t *l) {
-    lock = l;
+void ide_disk_init(ide_disk_t *d, dpi_lock_t *l) {
+    d->lock = l;
 }
 
 // ---- registers (core 1, lock held) ----
 
-void __not_in_flash_func(ide_disk_reset)(void) {
-    error = 0x01;                       // diagnostic code: no error
-    count = 1;
-    lba0 = 1;
-    lba1 = lba2 = 0;
-    head = 0;
-    status = ST_DRDY | ST_DSC;
-    xfer = XFER_NONE;
-    buf_pos = 0;
-    remaining = 0;
-    job = JOB_NONE;
+void __not_in_flash_func(ide_disk_reset)(ide_disk_t *d) {
+    d->error = 0x01;                       // diagnostic code: no error
+    d->count = 1;
+    d->lba0 = 1;
+    d->lba1 = d->lba2 = 0;
+    d->head = 0;
+    d->status = ST_DRDY | ST_DSC;
+    d->xfer = XFER_NONE;
+    d->buf_pos = 0;
+    d->remaining = 0;
+    d->job = JOB_NONE;
 }
 
-static bool __not_in_flash_func(current_lba)(uint32_t *lba) {
-    if (head & 0x40) {
-        *lba = ((uint32_t)(head & 0x0F) << 24) | ((uint32_t)lba2 << 16) | ((uint32_t)lba1 << 8) | lba0;
+static bool __not_in_flash_func(current_lba)(ide_disk_t *d, uint32_t *lba) {
+    if (d->head & 0x40) {
+        *lba = ((uint32_t)(d->head & 0x0F) << 24) | ((uint32_t)d->lba2 << 16) | ((uint32_t)d->lba1 << 8) | d->lba0;
     } else {                            // CHS: lba0 = sector (1-based), lba1/lba2 = cylinder
-        uint32_t cyl = ((uint32_t)lba2 << 8) | lba1;
-        if (lba0 == 0) return false;
-        *lba = (cyl * HEADS + (head & 0x0F)) * SPT + (uint32_t)(lba0 - 1);
+        uint32_t cyl = ((uint32_t)d->lba2 << 8) | d->lba1;
+        if (d->lba0 == 0) return false;
+        *lba = (cyl * HEADS + (d->head & 0x0F)) * SPT + (uint32_t)(d->lba0 - 1);
     }
-    return *lba < sectors;
+    return *lba < d->sectors;
 }
 
-static void __not_in_flash_func(advance_address)(void) {
+static void __not_in_flash_func(advance_address)(ide_disk_t *d) {
     uint32_t lba;
-    if (!current_lba(&lba)) return;
+    if (!current_lba(d, &lba)) return;
     lba++;
-    if (head & 0x40) {
-        lba0 = (uint8_t)lba;
-        lba1 = (uint8_t)(lba >> 8);
-        lba2 = (uint8_t)(lba >> 16);
-        head = (uint8_t)((head & 0xF0) | ((lba >> 24) & 0x0F));
+    if (d->head & 0x40) {
+        d->lba0 = (uint8_t)lba;
+        d->lba1 = (uint8_t)(lba >> 8);
+        d->lba2 = (uint8_t)(lba >> 16);
+        d->head = (uint8_t)((d->head & 0xF0) | ((lba >> 24) & 0x0F));
     } else {
         uint32_t s = lba % SPT, t = lba / SPT, cyl = t / HEADS;
-        lba0 = (uint8_t)(s + 1);
-        head = (uint8_t)((head & 0xF0) | (t % HEADS));
-        lba1 = (uint8_t)cyl;
-        lba2 = (uint8_t)(cyl >> 8);
+        d->lba0 = (uint8_t)(s + 1);
+        d->head = (uint8_t)((d->head & 0xF0) | (t % HEADS));
+        d->lba1 = (uint8_t)cyl;
+        d->lba2 = (uint8_t)(cyl >> 8);
     }
 }
 
-static void __not_in_flash_func(abort_cmd)(uint8_t err) {
-    error = err;
-    status = ST_DRDY | ST_DSC | ST_ERR;
-    xfer = XFER_NONE;
+static void __not_in_flash_func(abort_cmd)(ide_disk_t *d, uint8_t err) {
+    d->error = err;
+    d->status = ST_DRDY | ST_DSC | ST_ERR;
+    d->xfer = XFER_NONE;
 }
 
 // a sector for core 0: BSY until it is done
-static void __not_in_flash_func(start_job)(int kind, uint32_t lba) {
-    job_lba = lba;
-    status = ST_BSY | ST_DRDY | ST_DSC;
-    job = kind;
+static void __not_in_flash_func(start_job)(ide_disk_t *d, int kind, uint32_t lba) {
+    d->job_lba = lba;
+    d->status = ST_BSY | ST_DRDY | ST_DSC;
+    d->job = kind;
 }
 
-static void put_string(int word, int words, const char *s) {
+static void put_string(ide_disk_t *d, int word, int words, const char *s) {
     size_t n = strlen(s);
-    for (int i = 0; i < words * 2; i++) buffer[word * 2 + (i ^ 1)] = (uint8_t)(i < (int)n ? s[i] : ' ');
+    for (int i = 0; i < words * 2; i++) d->buffer[word * 2 + (i ^ 1)] = (uint8_t)(i < (int)n ? s[i] : ' ');
 }
 
-static void put_word(int word, uint16_t v) {
-    buffer[word * 2] = (uint8_t)v;
-    buffer[word * 2 + 1] = (uint8_t)(v >> 8);
+static void put_word(ide_disk_t *d, int word, uint16_t v) {
+    d->buffer[word * 2] = (uint8_t)v;
+    d->buffer[word * 2 + 1] = (uint8_t)(v >> 8);
 }
 
-static void identify(void) {
-    memset(buffer, 0, sizeof(buffer));
-    put_word(0, 0x0040);                // fixed disk
-    put_word(1, (uint16_t)cyls);
-    put_word(3, HEADS);
-    put_word(6, SPT);
-    put_string(10, 10, "DPI1L0001");
-    put_string(23, 4, "1.0");
-    put_string(27, 20, DPI_BOARD_NAME " IDE disk");
-    put_word(47, 0x8001);
-    put_word(49, 0x0200);               // LBA supported
-    put_word(53, 0x0001);
-    put_word(54, (uint16_t)cyls);
-    put_word(55, HEADS);
-    put_word(56, SPT);
-    uint32_t chs = (uint32_t)cyls * HEADS * SPT;
-    put_word(57, (uint16_t)chs);
-    put_word(58, (uint16_t)(chs >> 16));
-    put_word(60, (uint16_t)sectors);
-    put_word(61, (uint16_t)(sectors >> 16));
+static void identify(ide_disk_t *d) {
+    memset(d->buffer, 0, sizeof(d->buffer));
+    put_word(d, 0, 0x0040);                // fixed disk
+    put_word(d, 1, (uint16_t)d->cyls);
+    put_word(d, 3, HEADS);
+    put_word(d, 6, SPT);
+    put_string(d, 10, 10, "DPI1L0001");
+    put_string(d, 23, 4, "1.0");
+    put_string(d, 27, 20, DPI_BOARD_NAME " IDE disk");
+    put_word(d, 47, 0x8001);
+    put_word(d, 49, 0x0200);               // LBA supported
+    put_word(d, 53, 0x0001);
+    put_word(d, 54, (uint16_t)d->cyls);
+    put_word(d, 55, HEADS);
+    put_word(d, 56, SPT);
+    uint32_t chs = (uint32_t)d->cyls * HEADS * SPT;
+    put_word(d, 57, (uint16_t)chs);
+    put_word(d, 58, (uint16_t)(chs >> 16));
+    put_word(d, 60, (uint16_t)d->sectors);
+    put_word(d, 61, (uint16_t)(d->sectors >> 16));
 }
 
-static void command(uint8_t cmd) {
+static void command(ide_disk_t *d, uint8_t cmd) {
     uint32_t lba;
-    error = 0;
-    xfer = XFER_NONE;
+    d->error = 0;
+    d->xfer = XFER_NONE;
     switch (cmd) {
     case 0xEC:                          // IDENTIFY DEVICE (built at once: no SD card work)
-        identify();
-        buf_pos = 0;
-        remaining = 1;
-        xfer = XFER_READ;
-        status = ST_DRDY | ST_DSC | ST_DRQ;
+        identify(d);
+        d->buf_pos = 0;
+        d->remaining = 1;
+        d->xfer = XFER_READ;
+        d->status = ST_DRDY | ST_DSC | ST_DRQ;
         break;
     case 0x20: case 0x21:               // READ SECTORS
-        remaining = count ? count : 256;
-        if (!current_lba(&lba)) { abort_cmd(ER_IDNF); break; }
-        buf_pos = 0;
-        xfer = XFER_READ;
-        start_job(JOB_LOAD, lba);
+        d->remaining = d->count ? d->count : 256;
+        if (!current_lba(d, &lba)) { abort_cmd(d, ER_IDNF); break; }
+        d->buf_pos = 0;
+        d->xfer = XFER_READ;
+        start_job(d, JOB_LOAD, lba);
         break;
     case 0x30: case 0x31:               // WRITE SECTORS
-        remaining = count ? count : 256;
-        if (!current_lba(&lba)) { abort_cmd(ER_IDNF); break; }
-        buf_pos = 0;
-        xfer = XFER_WRITE;
-        status = ST_DRDY | ST_DSC | ST_DRQ;
+        d->remaining = d->count ? d->count : 256;
+        if (!current_lba(d, &lba)) { abort_cmd(d, ER_IDNF); break; }
+        d->buf_pos = 0;
+        d->xfer = XFER_WRITE;
+        d->status = ST_DRDY | ST_DSC | ST_DRQ;
         break;
     case 0x10: case 0x11: case 0x12: case 0x13:   // RECALIBRATE
     case 0x91:                                    // INITIALIZE DEVICE PARAMETERS
@@ -169,84 +148,84 @@ static void command(uint8_t cmd) {
     case 0xC6:                                    // SET MULTIPLE MODE
     case 0x40: case 0x41:                         // READ VERIFY
     case 0x70:                                    // SEEK
-        if (cmd == 0xE5) count = 0xFF;            // active / idle
-        status = ST_DRDY | ST_DSC;
+        if (cmd == 0xE5) d->count = 0xFF;            // active / idle
+        d->status = ST_DRDY | ST_DSC;
         break;
     case 0x90:                                    // EXECUTE DEVICE DIAGNOSTIC
-        error = 0x01;
-        status = ST_DRDY | ST_DSC;
+        d->error = 0x01;
+        d->status = ST_DRDY | ST_DSC;
         break;
     default:
-        abort_cmd(ER_ABRT);
+        abort_cmd(d, ER_ABRT);
         break;
     }
 }
 
-uint16_t __not_in_flash_func(ide_disk_read_reg)(bool cs1, int reg) {
-    if (!present) return 0xFFFF;        // no drive: floating bus
+uint16_t __not_in_flash_func(ide_disk_read_reg)(ide_disk_t *d, bool cs1, int reg) {
+    if (!d->present) return 0xFFFF;        // no drive: floating bus
     reg &= 7;
-    if (!cs1) return reg == 6 ? status : 0xFF;   // alternate status; drive address not used
-    if ((head & 0x10) && reg != 6) return 0x00;  // slave selected, not present
+    if (!cs1) return reg == 6 ? d->status : 0xFF;   // alternate status; drive address not used
+    if ((d->head & 0x10) && reg != 6) return 0x00;  // slave selected, not present
     switch (reg) {
     case 0: {
-        if (xfer != XFER_READ || (status & ST_BSY)) return 0xFFFF;
-        uint16_t w = (uint16_t)(buffer[buf_pos] | (buffer[buf_pos + 1] << 8));
-        buf_pos += 2;
-        if (buf_pos >= 512) {
+        if (d->xfer != XFER_READ || (d->status & ST_BSY)) return 0xFFFF;
+        uint16_t w = (uint16_t)(d->buffer[d->buf_pos] | (d->buffer[d->buf_pos + 1] << 8));
+        d->buf_pos += 2;
+        if (d->buf_pos >= 512) {
             uint32_t lba;
-            buf_pos = 0;
-            remaining--;
-            advance_address();
-            if (remaining > 0 && current_lba(&lba)) {
-                start_job(JOB_LOAD, lba);
+            d->buf_pos = 0;
+            d->remaining--;
+            advance_address(d);
+            if (d->remaining > 0 && current_lba(d, &lba)) {
+                start_job(d, JOB_LOAD, lba);
             } else {
-                xfer = XFER_NONE;
-                status = ST_DRDY | ST_DSC;
+                d->xfer = XFER_NONE;
+                d->status = ST_DRDY | ST_DSC;
             }
         }
         return w;
     }
-    case 1: return error;
-    case 2: return count;
-    case 3: return lba0;
-    case 4: return lba1;
-    case 5: return lba2;
-    case 6: return head;
-    default: return status;
+    case 1: return d->error;
+    case 2: return d->count;
+    case 3: return d->lba0;
+    case 4: return d->lba1;
+    case 5: return d->lba2;
+    case 6: return d->head;
+    default: return d->status;
     }
 }
 
-void __not_in_flash_func(ide_disk_write_reg)(bool cs1, int reg, uint16_t value) {
-    if (!present) return;
+void __not_in_flash_func(ide_disk_write_reg)(ide_disk_t *d, bool cs1, int reg, uint16_t value) {
+    if (!d->present) return;
     reg &= 7;
     uint8_t v = (uint8_t)value;
     if (!cs1) {
         if (reg == 6) {
-            if ((v & 0x04) && !(devctl & 0x04)) ide_disk_reset();     // SRST
-            devctl = v;
+            if ((v & 0x04) && !(d->devctl & 0x04)) ide_disk_reset(d);     // SRST
+            d->devctl = v;
         }
         return;
     }
     switch (reg) {
     case 0:
-        if (xfer != XFER_WRITE || (status & ST_BSY)) return;
-        buffer[buf_pos] = (uint8_t)value;
-        buffer[buf_pos + 1] = (uint8_t)(value >> 8);
-        buf_pos += 2;
-        if (buf_pos >= 512) {
+        if (d->xfer != XFER_WRITE || (d->status & ST_BSY)) return;
+        d->buffer[d->buf_pos] = (uint8_t)value;
+        d->buffer[d->buf_pos + 1] = (uint8_t)(value >> 8);
+        d->buf_pos += 2;
+        if (d->buf_pos >= 512) {
             uint32_t lba;
-            buf_pos = 0;
-            if (!current_lba(&lba)) { abort_cmd(ER_IDNF); return; }
-            start_job(JOB_STORE, lba);
+            d->buf_pos = 0;
+            if (!current_lba(d, &lba)) { abort_cmd(d, ER_IDNF); return; }
+            start_job(d, JOB_STORE, lba);
         }
         break;
-    case 1: features = v; break;
-    case 2: count = v; break;
-    case 3: lba0 = v; break;
-    case 4: lba1 = v; break;
-    case 5: lba2 = v; break;
-    case 6: head = v; break;
-    default: command(v); break;
+    case 1: d->features = v; break;
+    case 2: d->count = v; break;
+    case 3: d->lba0 = v; break;
+    case 4: d->lba1 = v; break;
+    case 5: d->lba2 = v; break;
+    case 6: d->head = v; break;
+    default: command(d, v); break;
     }
 }
 
@@ -254,146 +233,146 @@ void __not_in_flash_func(ide_disk_write_reg)(bool cs1, int reg, uint16_t value) 
 
 // a new image: allocated (contiguous if possible) without writing it all; the CP/M directory areas of the
 // 8 MB slots of the SAPI BIOS (first 24 KB of each) get E5h, so B: and C: (and the others) start empty
-static FRESULT create_image(const char *p, uint32_t mb) {
+static FRESULT create_image(ide_disk_t *d, const char *p, uint32_t mb) {
     static uint8_t e5[512];
     memset(e5, 0xE5, sizeof(e5));
-    FRESULT fr = f_open(&fil, p, FA_READ | FA_WRITE | FA_CREATE_NEW);
+    FRESULT fr = f_open(&d->fil, p, FA_READ | FA_WRITE | FA_CREATE_NEW);
     if (fr != FR_OK) return fr;
     FSIZE_t size = (FSIZE_t)mb << 20;
-    fr = f_expand(&fil, size, 1);
-    if (fr != FR_OK) fr = f_lseek(&fil, size);          // not contiguous: just make the file that long
+    fr = f_expand(&d->fil, size, 1);
+    if (fr != FR_OK) fr = f_lseek(&d->fil, size);          // not contiguous: just make the file that long
     for (FSIZE_t slot = 0; fr == FR_OK && slot < size; slot += (FSIZE_t)8 << 20) {
-        fr = f_lseek(&fil, slot);
+        fr = f_lseek(&d->fil, slot);
         for (int i = 0; fr == FR_OK && i < 48; i++) {
             UINT bw;
-            fr = f_write(&fil, e5, sizeof(e5), &bw);
+            fr = f_write(&d->fil, e5, sizeof(e5), &bw);
         }
     }
-    f_close(&fil);
+    f_close(&d->fil);
     return fr;
 }
 
-static bool open_image(void) {
-    FRESULT fr = f_open(&fil, path_, readonly ? FA_READ : (FA_READ | FA_WRITE));
+static bool open_image(ide_disk_t *d) {
+    FRESULT fr = f_open(&d->fil, d->path_, d->readonly ? FA_READ : (FA_READ | FA_WRITE));
     if (fr != FR_OK) return false;
-    open_ = true;
-    sd_health_track(&fil);
+    d->open_ = true;
+    sd_health_track(&d->fil);
     return true;
 }
 
-bool ide_disk_open(const char *p, bool ro, uint32_t create_mb) {
-    snprintf(path_, sizeof(path_), "0:/%s", p[0] == '/' ? p + 1 : p);
-    readonly = ro;
+bool ide_disk_open(ide_disk_t *d, const char *p, bool ro, uint32_t create_mb) {
+    snprintf(d->path_, sizeof(d->path_), "0:/%s", p[0] == '/' ? p + 1 : p);
+    d->readonly = ro;
     FILINFO fi;
-    if (f_stat(path_, &fi) != FR_OK && create_mb) {
+    if (f_stat(d->path_, &fi) != FR_OK && create_mb) {
         char dir[64];
-        strcpy(dir, path_);
+        strcpy(dir, d->path_);
         char *sl = strrchr(dir, '/');
         if (sl && sl > dir + 3) {
             *sl = 0;
             f_mkdir(dir);
         }
         uint32_t t = to_ms_since_boot(get_absolute_time());
-        FRESULT fr = create_image(path_, create_mb);
-        config_log("IDE: created %s, %lu MB (%lu ms, FatFs %d)", path_, (unsigned long)create_mb,
+        FRESULT fr = create_image(d, d->path_, create_mb);
+        config_log("IDE: created %s, %lu MB (%lu ms, FatFs %d)", d->path_, (unsigned long)create_mb,
                    (unsigned long)(to_ms_since_boot(get_absolute_time()) - t), fr);
     }
-    if (!open_image()) {
-        config_problem("IDE: no image %s, the disk is not attached", path_);
+    if (!open_image(d)) {
+        config_problem("IDE: no image %s, the disk is not attached", d->path_);
         return false;
     }
-    dpi_lock(lock);
-    sectors = (uint32_t)(f_size(&fil) / 512);
-    cyls = (int)(sectors / (HEADS * SPT));
-    if (cyls > 16383) cyls = 16383;
-    if (cyls < 1) cyls = 1;
-    ide_disk_reset();
-    present = true;
-    dpi_unlock(lock);
+    dpi_lock(d->lock);
+    d->sectors = (uint32_t)(f_size(&d->fil) / 512);
+    d->cyls = (int)(d->sectors / (HEADS * SPT));
+    if (d->cyls > 16383) d->cyls = 16383;
+    if (d->cyls < 1) d->cyls = 1;
+    ide_disk_reset(d);
+    d->present = true;
+    dpi_unlock(d->lock);
     return true;
 }
 
-void ide_disk_poll(void) {
-    int j = job;
+void ide_disk_poll(ide_disk_t *d) {
+    int j = d->job;
     if (j == JOB_NONE) return;
     static uint8_t tmp[512];
-    uint32_t lba = job_lba, t = time_us_32();
+    uint32_t lba = d->job_lba, t = time_us_32();
     bool ok = false;
     UINT n;
     if (j == JOB_LOAD) {
-        ok = open_ && f_lseek(&fil, (FSIZE_t)lba * 512) == FR_OK && f_read(&fil, tmp, 512, &n) == FR_OK && n == 512;
-        if (!ok && open_) sd_health_error("IDE read", (FRESULT)fil.err);
+        ok = d->open_ && f_lseek(&d->fil, (FSIZE_t)lba * 512) == FR_OK && f_read(&d->fil, tmp, 512, &n) == FR_OK && n == 512;
+        if (!ok && d->open_) sd_health_error("IDE read", (FRESULT)d->fil.err);
         t = time_us_32() - t;
-        loads++;
-        if (t > load_us_max) load_us_max = t;
-        dpi_lock(lock);
-        if (job == JOB_LOAD && job_lba == lba) {    // not reset meanwhile
+        d->loads++;
+        if (t > d->load_us_max) d->load_us_max = t;
+        dpi_lock(d->lock);
+        if (d->job == JOB_LOAD && d->job_lba == lba) {    // not reset meanwhile
             if (ok) {
-                memcpy(buffer, tmp, 512);
-                buf_pos = 0;
-                status = ST_DRDY | ST_DSC | ST_DRQ;
+                memcpy(d->buffer, tmp, 512);
+                d->buf_pos = 0;
+                d->status = ST_DRDY | ST_DSC | ST_DRQ;
             } else {
-                abort_cmd(ER_UNC);
+                abort_cmd(d, ER_UNC);
             }
-            job = JOB_NONE;
+            d->job = JOB_NONE;
         }
-        dpi_unlock(lock);
+        dpi_unlock(d->lock);
     } else {
-        dpi_lock(lock);
-        memcpy(tmp, buffer, 512);
-        dpi_unlock(lock);
+        dpi_lock(d->lock);
+        memcpy(tmp, d->buffer, 512);
+        dpi_unlock(d->lock);
         // whole aligned sectors go to the card at once (FatFs writes them directly, the file size stays)
-        ok = readonly || (open_ && f_lseek(&fil, (FSIZE_t)lba * 512) == FR_OK &&
-                          f_write(&fil, tmp, 512, &n) == FR_OK && n == 512);
-        if (!ok && open_) sd_health_error("IDE write", (FRESULT)fil.err);
+        ok = d->readonly || (d->open_ && f_lseek(&d->fil, (FSIZE_t)lba * 512) == FR_OK &&
+                          f_write(&d->fil, tmp, 512, &n) == FR_OK && n == 512);
+        if (!ok && d->open_) sd_health_error("IDE write", (FRESULT)d->fil.err);
         t = time_us_32() - t;
-        stores++;
-        if (t > store_us_max) store_us_max = t;
-        dpi_lock(lock);
-        if (job == JOB_STORE && job_lba == lba) {
+        d->stores++;
+        if (t > d->store_us_max) d->store_us_max = t;
+        dpi_lock(d->lock);
+        if (d->job == JOB_STORE && d->job_lba == lba) {
             if (!ok) {
-                abort_cmd(ER_IDNF);
+                abort_cmd(d, ER_IDNF);
             } else {
-                remaining--;
-                advance_address();
-                status = remaining > 0 ? (ST_DRDY | ST_DSC | ST_DRQ) : (ST_DRDY | ST_DSC);
-                if (remaining <= 0) xfer = XFER_NONE;
+                d->remaining--;
+                advance_address(d);
+                d->status = d->remaining > 0 ? (ST_DRDY | ST_DSC | ST_DRQ) : (ST_DRDY | ST_DSC);
+                if (d->remaining <= 0) d->xfer = XFER_NONE;
             }
-            job = JOB_NONE;
+            d->job = JOB_NONE;
         }
-        dpi_unlock(lock);
+        dpi_unlock(d->lock);
     }
-    if (!ok) failures++;
+    if (!ok) d->failures++;
 }
 
-void ide_disk_sd_leaving(void) {
-    card_away = true;
-    if (open_) {
-        f_close(&fil);
-        open_ = false;
+void ide_disk_sd_leaving(ide_disk_t *d) {
+    d->card_away = true;
+    if (d->open_) {
+        f_close(&d->fil);
+        d->open_ = false;
     }
 }
 
-void ide_disk_sd_back(void) {
-    card_away = false;
-    if (present && !open_image()) config_problem("IDE: %s cannot be opened again", path_);
+void ide_disk_sd_back(ide_disk_t *d) {
+    d->card_away = false;
+    if (d->present && !open_image(d)) config_problem("IDE: %s cannot be opened again", d->path_);
 }
 
-void ide_disk_print(void) {
-    if (!present) {
+void ide_disk_print(ide_disk_t *d) {
+    if (!d->present) {
         sh_line("disk", "none");
         return;
     }
-    sh_line("disk", "%s, %lu MB%s%s", sh_path(path_), (unsigned long)(sectors / 2048), readonly ? ", read only" : "",
-            card_away ? ", the SD card is on the PC" : "");
-    if (failures) sh_line("errors", "%s%lu failed SD card accesses%s", sh_red(), (unsigned long)failures, sh_off());
+    sh_line("disk", "%s, %lu MB%s%s", sh_path(d->path_), (unsigned long)(d->sectors / 2048), d->readonly ? ", read only" : "",
+            d->card_away ? ", the SD card is on the PC" : "");
+    if (d->failures) sh_line("errors", "%s%lu failed SD card accesses%s", sh_red(), (unsigned long)d->failures, sh_off());
     if (sh_detail()) {
-        sh_line("IDE", "status %02X, %lu loads (max %lu us), %lu stores (max %lu us)", status, (unsigned long)loads,
-                (unsigned long)load_us_max, (unsigned long)stores, (unsigned long)store_us_max);
+        sh_line("IDE", "status %02X, %lu loads (max %lu us), %lu stores (max %lu us)", d->status, (unsigned long)d->loads,
+                (unsigned long)d->load_us_max, (unsigned long)d->stores, (unsigned long)d->store_us_max);
     }
 }
 
 // the image open in it (as given when mounted), NULL = none; the web marks it "in use" (firmware/web_api.c)
-const char *ide_disk_image(void) {
-    return open_ ? path_ : NULL;
+const char *ide_disk_image(ide_disk_t *d) {
+    return d->open_ ? d->path_ : NULL;
 }

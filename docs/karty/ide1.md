@@ -1,5 +1,8 @@
 # IDE-1: disk IDE a PMD32-SD na IDE-1
 
+**Dva kusy** (2026-10-19): `[card.ide.2]` (`ide_base`, `pmd_base` = báze + 4, obraz `/IDE/SAPI_HDD2.IMG`,
+vytvoří se 128 MB). Ověřeno: stav disku #2 na 80h přečtený přes 8255 = 50h.
+
 DPI emuluje kartu **IDE-1** na 58h–5Fh: disk IDE na první 8255 (58h–5Bh) dává BIOSu
 ECBIHD (volba 3 ECMONu) disky **B:** a **C:**. Na druhou 8255 (5Ch–5Fh) jde připojit PMD32-SD, stejně jako
 u skutečné desky (ECMON ve variantě pro IDE-1).

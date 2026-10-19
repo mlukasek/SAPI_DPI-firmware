@@ -296,6 +296,7 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
    - Hlídat to: varování v `dpi`/`status` a na webu, když rezerva klesne pod mez.
 
 5. **Více kusů jedné karty** (Martin 2026-10-19, etapa 4 plánu paměti; jen kde to má smysl, o kterých řekne).
+   **Hotovo 2026-10-19** pro DSM-1, ZRD-1V/ZRMD-1, RMD-1, DPP-1 a IDE-1, dva kusy (`docs/konfigurace.md`).
    - Sériové karty (DSM-1, DSM-1V; dávaly se dvě DSM-1), RAM disky (ZRD-1V, ZRMD-1, RMD-1), **DPP-1**
      (konfigurovatelná, mohou být dvě) a **IDE-1** (stejná karta jako DPP-1, jen s konektory přímo pro IDE a PMD32-SD).
    - PMD32-SD zůstává jedna jednotka (jeden kabel): připojí se ke kanálu té karty, která ji má v sekci.

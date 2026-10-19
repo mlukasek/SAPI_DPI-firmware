@@ -19,7 +19,9 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-bool ramdisk_init(void);
+// A second piece (2026-10-19): [card.zrd.2] (base 64h, image /RAMDISK/RD2.BIN by default), [card.rmd.2] (48h).
+// All the RAM disks share the cache; the web, rdhex and 'ramdisk' of zrdhw use the ZRD on the port of zrd.c.
+bool ramdisk_init(const char *section, int n);  // piece n of CARD_MAX
 void ramdisk_poll(void);                // main loop: misses, read-ahead, write-back
 void ramdisk_reset(void);               // SAPI reset
 void ramdisk_print(void);
@@ -29,7 +31,7 @@ uint8_t ramdisk_base(void);             // its first port
 void ramdisk_flush(void);               // all changed blocks to the SD card now
 void ramdisk_sd_leaving(void);
 void ramdisk_sd_back(void);
-const char *ramdisk_image(void);        // the open image, NULL = none
+const char *ramdisk_image(int n);       // the image open in disk n (ZRD pieces, then RMD), NULL = none
 // The cache is the rest of the RAM pool (pool.h): before the pool gives page s to a card or a job, the block in it
 // leaves the cache (changed: to the SD card first). false: that write failed, the block stays.
 bool ramdisk_page_taken(int s);
@@ -40,13 +42,12 @@ bool ramdisk_page_taken(int s);
 //   base=40h                   ; ports base+0 row, +1 and +5 address, +2 data, +3 prepare read
 //   size=1024                  ; KB: 256 (4164) or 1024 (41256)
 //   image=/RMD/RMD40.BIN       ; created filled with E5h if missing; the real card forgets all at power off
-bool rmd1_init(void);
-bool rmd1_on(void);
+bool rmd1_init(const char *section, int n);     // piece n of CARD_MAX
 void rmd1_print(void);
-const char *rmd1_image(void);           // the open image, NULL = none
 
 // The content for the web and the console (common/rdhex.c; core 0): as the Z80 sees it, the cache included.
 uint32_t ramdisk_size(void);            // bytes (0 = not emulated)
 bool ramdisk_writable(void);            // an image is open for writing (not readonly, the SD card here)
+const char *ramdisk_main_image(void);   // its image, NULL = none
 int ramdisk_read(uint32_t a, uint8_t *buf, uint32_t n);           // the count, < 0 = an error
 int ramdisk_write(uint32_t a, const uint8_t *buf, uint32_t n);    // 0, < 0 = an error

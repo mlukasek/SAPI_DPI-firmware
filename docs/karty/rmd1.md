@@ -1,5 +1,8 @@
 # RMD-1 / RMD-1Z: RAM disk 256 KB nebo 1 MB (2026-10-17)
 
+**Dva kusy** (2026-10-19): `[card.rmd.2]` (např. 68h, obraz `/RMD/RMD68.BIN`), stejná cache. Ověřeno z MBASICu
+(77, 88 zpět) a `RMDT A` na první RMD-1 souběžně.
+
 RAM disk z DRAM bez baterie, ovládaný jen porty 40h–45h. Používají ho CP/M R. Peřiny (E:), ELIS (C:) a J. Bíby
 (C:). RMD-1 a RMD-1Z se liší jen názvem. Podklady a model jsou ze SAPIemu (`docs/desky/RMD-1.md`, `src/cards/rmd1.cpp`,
 jen čteno). Kód v DPI: `common/ramdisk.c` (sdílí cache s emulovanou ZRD-1V / ZRMD-1).

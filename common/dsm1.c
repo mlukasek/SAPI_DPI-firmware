@@ -2,6 +2,9 @@
 // port goes to the shift register (TBRE again) when the previous one is out and leaves after one character time;
 // a received character is on the line for one character time before DR is set, and the next one is taken only
 // after the Z80 read the previous one (no overrun from a fast PC).
+//
+// Up to CARD_MAX cards (2026-10-19: two DSM-1 were common), each from the RAM pool (pool.h). The channels sit on
+// 10h, 14h, 18h, 1Ch: core 1 finds one by bits 3-2 of the port. The cassette belongs to the first DSM-1.
 
 #include <stdio.h>
 #include <string.h>
@@ -12,18 +15,22 @@
 #include "dpi_lock.h"
 #include "warm.h"
 #include "config.h"
+#include "cards.h"
+#include "pool.h"
 #include "usb.h"
 #include "serline.h"
 #include "tape.h"
 #include "dsm1.h"
 #include "shell.h"
 
-#define SECTION "card.dsm"
+typedef struct dsm dsm_t;
 
 typedef struct {
     bool on;
     uint8_t base;
     uint32_t baud;
+    dsm_t *card;
+    int ab;                             // 0 line A, 1 line B (DSM-1V)
     serline_t line;                     // the PC side
     char backend[48];                   // its DPI.INI value
     // registers (lock): the Z80 side on core 1, the line on core 0
@@ -38,16 +45,23 @@ typedef struct {
     uint32_t tx_done, rx_done, rx_ready;
     uint32_t last_us;                   // the cassette: tape time goes on by the time between runs
     uint32_t sent, received;
+    volatile bool dcd;                  // copied by core 0 (the backend state is not for core 1)
 } chan_t;
 
-static chan_t ch[2];
-static dpi_lock_t lock;
-static bool cassette_card;              // DSM-1 (has KAZ), not DSM-1V
-static bool on;
+struct dsm {
+    bool dsm1v;
+    char name[12], tag[24];
+    chan_t ch[2];
+};
 
-static chan_t *__not_in_flash_func(find)(uint8_t port) {
-    uint8_t b = port & 0xFC;
-    return ch[0].on && ch[0].base == b ? &ch[0] : &ch[1];
+static dsm_t *card[CARD_MAX];
+static int n_card;
+static chan_t *chan[4];                 // by the base: 10h, 14h, 18h, 1Ch
+static dsm_t *tape_card;                // the DSM-1 with the cassette (the first one)
+static dpi_lock_t lock;
+
+static __force_inline chan_t *find(uint8_t port) {
+    return chan[(port >> 2) & 3];
 }
 
 static bool connected(chan_t *c) {
@@ -62,8 +76,6 @@ static int pc_read(chan_t *c) {
     return serline_read(&c->line);
 }
 
-static volatile bool dcd[2];            // copied by core 0 (the backend state is not for core 1)
-
 static uint8_t __not_in_flash_func(dsm_read)(uint8_t port) {
     chan_t *c = find(port);
     uint8_t v = 0xFF;
@@ -71,7 +83,7 @@ static uint8_t __not_in_flash_func(dsm_read)(uint8_t port) {
     switch (port & 3) {
     case 0:
         v = 0x10;                       // CTS, DSR active (0); RXD idle (1)
-        if (!dcd[c - ch]) v |= 0x20;    // no terminal: DCD inactive
+        if (!c->dcd) v |= 0x20;         // no terminal: DCD inactive
         if (c->pe) v |= 0x08;
         if (c->fe) v |= 0x04;
         if (c->oe) v |= 0x02;
@@ -125,7 +137,7 @@ static int frame_bits(const chan_t *c) {
 
 // DSM-1 with KAZ: the UART clock comes from the recorder interface, 2400 Bd
 static bool on_tape(const chan_t *c) {
-    return cassette_card && c == &ch[0] && (c->modem_ctrl & 0x10);
+    return c->card == tape_card && c->ab == 0 && (c->modem_ctrl & 0x10);
 }
 
 static uint32_t char_us(const chan_t *c) {
@@ -135,7 +147,7 @@ static uint32_t char_us(const chan_t *c) {
 
 // a byte from the tape: on the receive line now; the tape does not wait for the Z80 (overrun if it is late)
 static void tape_deliver(uint8_t b) {
-    chan_t *c = &ch[0];
+    chan_t *c = &tape_card->ch[0];
     dpi_lock(&lock);
     c->oe = c->dr;
     c->rx_data = b & (uint8_t)((1u << c->word_bits) - 1);
@@ -147,18 +159,18 @@ static void tape_deliver(uint8_t b) {
 
 // ---- the line (core 0) ----
 
-static void run(chan_t *c, int i) {
+static void run(chan_t *c) {
     uint32_t now = time_us_32();
     uint32_t elapsed = now - c->last_us;
     c->last_us = now;
     bool kaz = on_tape(c);              // DSM-1 on the cassette: the terminal is off
     bool motor = kaz && (c->modem_ctrl & 0x20), rd = (c->modem_ctrl & 0x08) != 0;
-    if (cassette_card && i == 0) {
+    if (c->card == tape_card && c->ab == 0) {
         if (motor && rd) tape_play(elapsed, tape_deliver);
         else if (motor) tape_record_advance(elapsed);
         else tape_stop();
     }
-    dcd[i] = !kaz && connected(c);
+    c->dcd = !kaz && connected(c);
     uint8_t mask = (uint8_t)((1u << c->word_bits) - 1);
 
     // transmitter
@@ -210,146 +222,185 @@ static void run(chan_t *c, int i) {
 }
 
 void dsm1_poll(void) {
-    if (!on) return;
-    for (int i = 0; i < 2; i++) {
-        if (!ch[i].on) continue;
-        run(&ch[i], i);
-        serline_poll(&ch[i].line);
+    for (int k = 0; k < n_card; k++) {
+        for (int i = 0; i < 2; i++) {
+            chan_t *c = &card[k]->ch[i];
+            if (!c->on) continue;
+            run(c);
+            serline_poll(&c->line);
+        }
     }
 }
 
 void dsm1_reset(void) {
-    if (!on) return;
     dpi_lock(&lock);
-    for (int i = 0; i < 2; i++) {
-        ch[i].modem_ctrl = 0;           // /RES: terminal mode, motor off
-        uart_reset(&ch[i]);
+    for (int k = 0; k < n_card; k++) {
+        for (int i = 0; i < 2; i++) {
+            card[k]->ch[i].modem_ctrl = 0;  // /RES: terminal mode, motor off
+            uart_reset(&card[k]->ch[i]);
+        }
     }
     dpi_unlock(&lock);
 }
 
-// over a restart of the DPI (warm.h): the frame and the modem control the BIOS set
+// over a restart of the DPI (warm.h): the frame and the modem control the BIOS set; a pair of functions per card
 typedef struct {
     uint8_t modem_ctrl, word_bits;
     bool no_parity, two_stop, even;
 } kept_t;
 
-static void keep_save(void *buf) {
+static void keep_save_d(dsm_t *d, void *buf) {
     kept_t *k = buf;
     dpi_lock(&lock);
     for (int i = 0; i < 2; i++) {
-        k[i].modem_ctrl = ch[i].modem_ctrl;
-        k[i].word_bits = (uint8_t)ch[i].word_bits;
-        k[i].no_parity = ch[i].no_parity;
-        k[i].two_stop = ch[i].two_stop;
-        k[i].even = ch[i].even;
+        k[i].modem_ctrl = d->ch[i].modem_ctrl;
+        k[i].word_bits = (uint8_t)d->ch[i].word_bits;
+        k[i].no_parity = d->ch[i].no_parity;
+        k[i].two_stop = d->ch[i].two_stop;
+        k[i].even = d->ch[i].even;
     }
     dpi_unlock(&lock);
 }
 
-static void keep_restore(const void *buf) {
+static void keep_restore_d(dsm_t *d, const void *buf) {
     const kept_t *k = buf;
     for (int i = 0; i < 2; i++) {
-        if (!ch[i].on || k[i].word_bits < 5 || k[i].word_bits > 8) continue;
-        ch[i].modem_ctrl = k[i].modem_ctrl;
-        ch[i].word_bits = k[i].word_bits;
-        ch[i].no_parity = k[i].no_parity;
-        ch[i].two_stop = k[i].two_stop;
-        ch[i].even = k[i].even;
+        chan_t *c = &d->ch[i];
+        if (!c->on || k[i].word_bits < 5 || k[i].word_bits > 8) continue;
+        c->modem_ctrl = k[i].modem_ctrl;
+        c->word_bits = k[i].word_bits;
+        c->no_parity = k[i].no_parity;
+        c->two_stop = k[i].two_stop;
+        c->even = k[i].even;
     }
 }
 
+static void keep_save_0(void *buf) { keep_save_d(card[0], buf); }
+static void keep_save_1(void *buf) { keep_save_d(card[1], buf); }
+static void keep_restore_0(const void *buf) { keep_restore_d(card[0], buf); }
+static void keep_restore_1(const void *buf) { keep_restore_d(card[1], buf); }
+
 // ---- configuration ----
 
-static bool config_channel(chan_t *c, const char *base_key, const char *baud_key, const char *backend_key,
-                           uint32_t default_baud) {
+static bool config_channel(const char *section, chan_t *c, const char *base_key, const char *baud_key,
+                           const char *backend_key, uint32_t default_baud) {
     static char v[40];
     uint32_t n;
-    if (!config_get(SECTION, base_key, v, sizeof(v)) || !v[0]) return false;
+    if (!config_get(section, base_key, v, sizeof(v)) || !v[0]) return false;
     if (!config_num(v, 0x1C, &n) || (n != 0x10 && n != 0x14 && n != 0x18 && n != 0x1C)) {
-        config_problem("DPI.INI [" SECTION "] %s=%s: 10h, 14h, 18h or 1Ch", base_key, v);
+        config_problem("DPI.INI [%s] %s=%s: 10h, 14h, 18h or 1Ch", section, base_key, v);
+        return false;
+    }
+    if (chan[(n >> 2) & 3]) {
+        config_problem("DPI.INI [%s] %s=%s: another DSM line is there", section, base_key, v);
         return false;
     }
     c->base = (uint8_t)n;
     c->baud = default_baud;
-    if (config_get(SECTION, baud_key, v, sizeof(v))) {
+    if (config_get(section, baud_key, v, sizeof(v))) {
         if (config_num(v, 230400, &n) && n >= 50) c->baud = n;
-        else config_problem("DPI.INI [" SECTION "] %s=%s: 50-230400, %lu kept", baud_key, v, (unsigned long)c->baud);
+        else config_problem("DPI.INI [%s] %s=%s: 50-230400, %lu kept", section, baud_key, v, (unsigned long)c->baud);
     }
-    if (!config_get(SECTION, backend_key, c->backend, sizeof(c->backend))) c->backend[0] = 0;
+    if (!config_get(section, backend_key, c->backend, sizeof(c->backend))) c->backend[0] = 0;
     c->word_bits = 8;
     c->no_parity = true;
     c->tbre = true;
     c->on = true;
+    chan[(c->base >> 2) & 3] = c;
     return true;
 }
 
-bool dsm1_init(void) {
+bool dsm1_init(const char *section, int n) {
     static char v[40];
-    if (!config_get(SECTION, "type", v, sizeof(v))) return false;
+    if (!config_get(section, "type", v, sizeof(v)) || n_card >= CARD_MAX) return false;
     bool dsm1v = !strcasecmp(v, "DSM-1V");
     if (!dsm1v && strcasecmp(v, "DSM-1")) {
-        config_problem("DPI.INI [" SECTION "] type=%s: DSM-1 or DSM-1V, card off", v);
+        config_problem("DPI.INI [%s] type=%s: DSM-1 or DSM-1V, card off", section, v);
         return false;
     }
-    cassette_card = !dsm1v;
-    if (cassette_card && config_get(SECTION, "tape", v, sizeof(v)) && v[0]) {
-        static char w[8];
-        bool wp = config_get(SECTION, "tape_wp", w, sizeof(w)) && w[0] == '1';
-        tape_load(v, wp);
+    dsm_t *d = pool_take("DSM-1", sizeof(dsm_t));
+    if (!d) {
+        config_problem("DSM-1: no RAM in the pool ('mem'), card off");
+        return false;
+    }
+    d->dsm1v = dsm1v;
+    if (n) snprintf(d->name, sizeof(d->name), "%s #%d", dsm1v ? "DSM-1V" : "DSM-1", n + 1);
+    else snprintf(d->name, sizeof(d->name), "%s", dsm1v ? "DSM-1V" : "DSM-1");
+    for (int i = 0; i < 2; i++) {
+        d->ch[i].card = d;
+        d->ch[i].ab = i;
     }
     uint32_t def = dsm1v ? 115200 : 600;
-    if (!config_channel(&ch[0], "base", "baud", "backend", def)) {
-        config_problem("DPI.INI [" SECTION "]: no channel base, card off");
+    if (!config_channel(section, &d->ch[0], "base", "baud", "backend", def)) {
+        config_problem("DPI.INI [%s]: no free channel base, card off", section);
         return false;
     }
-    if (dsm1v && config_channel(&ch[1], "base_b", "baud_b", "backend_b", def) && ch[1].base == ch[0].base) {
-        config_problem("DPI.INI [" SECTION "]: channels A and B on the same base, B off");
-        ch[1].on = false;
+    if (dsm1v) config_channel(section, &d->ch[1], "base_b", "baud_b", "backend_b", def);
+    if (!dsm1v) {
+        if (!tape_card) {
+            tape_card = d;
+            if (config_get(section, "tape", v, sizeof(v)) && v[0]) {
+                static char w[8];
+                bool wp = config_get(section, "tape_wp", w, sizeof(w)) && w[0] == '1';
+                tape_load(v, wp);
+            }
+        } else {
+            config_log("%s: the cassette stays with the first DSM-1", d->name);
+        }
     }
-    on = true;
-    static char tag[24];
-    snprintf(tag, sizeof(tag), "%s %02Xh %02Xh", dsm1v ? "DSM-1V" : "DSM-1", ch[0].base, ch[1].on ? ch[1].base : 0);
-    warm_keep(tag, 2 * sizeof(kept_t), keep_save, keep_restore);
+    snprintf(d->tag, sizeof(d->tag), "%s %02Xh %02Xh", dsm1v ? "DSM-1V" : "DSM-1", d->ch[0].base,
+             d->ch[1].on ? d->ch[1].base : 0);
+    warm_keep(d->tag, 2 * sizeof(kept_t), n_card ? keep_save_1 : keep_save_0, n_card ? keep_restore_1 : keep_restore_0);
+    card[n_card++] = d;
     for (int i = 0; i < 2; i++) {
-        if (!ch[i].on) continue;
+        chan_t *c = &d->ch[i];
+        if (!c->on) continue;
         static char label[24], s[80];
-        snprintf(label, sizeof(label), "%s line %c, %02Xh", dsm1v ? "DSM-1V" : "DSM-1", 'A' + i, ch[i].base);
-        serline_open(&ch[i].line, SECTION, i ? "backend_b" : "backend", ch[i].backend, label);
+        snprintf(label, sizeof(label), "%s line %c, %02Xh", dsm1v ? "DSM-1V" : "DSM-1", 'A' + i, c->base);
+        serline_open(&c->line, section, i ? "backend_b" : "backend", c->backend, label);
         static char cs[16];
-        if (!config_get(SECTION, i ? "charset_b" : "charset", cs, sizeof(cs))) cs[0] = 0;
-        serline_charset(&ch[i].line, SECTION, i ? "charset_b" : "charset", cs);
-        devio_map(ch[i].base, (uint8_t)(ch[i].base + 3), dsm_read, dsm_write, DEVIO_WRITE_WAIT);
-        serline_side(&ch[i].line, s, sizeof(s));
-        config_log("%s channel %c on %02Xh-%02Xh, %lu Bd, PC side: %s", dsm1v ? "DSM-1V" : "DSM-1", 'A' + i,
-                   ch[i].base, ch[i].base + 3, (unsigned long)ch[i].baud, s);
+        if (!config_get(section, i ? "charset_b" : "charset", cs, sizeof(cs))) cs[0] = 0;
+        serline_charset(&c->line, section, i ? "charset_b" : "charset", cs);
+        devio_map(c->base, (uint8_t)(c->base + 3), dsm_read, dsm_write, DEVIO_WRITE_WAIT);
+        serline_side(&c->line, s, sizeof(s));
+        config_log("%s channel %c on %02Xh-%02Xh, %lu Bd, PC side: %s", d->name, 'A' + i, c->base, c->base + 3,
+                   (unsigned long)c->baud, s);
     }
     return true;
 }
 
 bool dsm1_has_tape(void) {
-    return on && cassette_card;
+    return tape_card != NULL;
+}
+
+uint8_t dsm1_tape_port(void) {
+    return tape_card ? tape_card->ch[0].base : 0;
 }
 
 void dsm1_print(void) {
-    if (!on) return;
-    const char *name = cassette_card ? "DSM-1" : "DSM-1V";
-    if (ch[1].on) sh_head(name, "%02Xh-%02Xh, %02Xh-%02Xh", ch[0].base, ch[0].base + 3, ch[1].base, ch[1].base + 3);
-    else sh_head(name, "%02Xh-%02Xh", ch[0].base, ch[0].base + 3);
-    for (int i = 0; i < 2; i++) {
-        chan_t *c = &ch[i];
-        if (!c->on) continue;
-        char label[12];
-        static char s[96];
-        snprintf(label, sizeof(label), "line %c", 'A' + i);
-        serline_side(&c->line, s, sizeof(s));
-        sh_line(label, "%lu Bd %d%c%d to %s, %lu B sent, %lu B received", (unsigned long)c->baud, c->word_bits,
-                c->no_parity ? 'N' : (c->even ? 'E' : 'O'), c->two_stop ? 2 : 1, s, (unsigned long)c->sent,
-                (unsigned long)c->received);
-        if (sh_detail()) {
-            snprintf(label, sizeof(label), "8250 %c", 'A' + i);
-            sh_line(label, "modem %02X, DR %d TBRE %d, DCD %s", c->modem_ctrl, c->dr, c->tbre,
-                    dcd[i] ? "active" : "inactive");
+    for (int k = 0; k < n_card; k++) {
+        dsm_t *d = card[k];
+        if (d->ch[1].on) {
+            sh_head(d->name, "%02Xh-%02Xh, %02Xh-%02Xh", d->ch[0].base, d->ch[0].base + 3, d->ch[1].base,
+                    d->ch[1].base + 3);
+        } else {
+            sh_head(d->name, "%02Xh-%02Xh", d->ch[0].base, d->ch[0].base + 3);
+        }
+        for (int i = 0; i < 2; i++) {
+            chan_t *c = &d->ch[i];
+            if (!c->on) continue;
+            char label[12];
+            static char s[96];
+            snprintf(label, sizeof(label), "line %c", 'A' + i);
+            serline_side(&c->line, s, sizeof(s));
+            sh_line(label, "%lu Bd %d%c%d to %s, %lu B sent, %lu B received", (unsigned long)c->baud, c->word_bits,
+                    c->no_parity ? 'N' : (c->even ? 'E' : 'O'), c->two_stop ? 2 : 1, s, (unsigned long)c->sent,
+                    (unsigned long)c->received);
+            if (sh_detail()) {
+                snprintf(label, sizeof(label), "8250 %c", 'A' + i);
+                sh_line(label, "modem %02X, DR %d TBRE %d, DCD %s", c->modem_ctrl, c->dr, c->tbre,
+                        c->dcd ? "active" : "inactive");
+            }
         }
     }
 }
@@ -358,12 +409,12 @@ void dsm1_print(void) {
 void dsm1_tape_command(char *args) {
     char *rest = NULL;
     char *cmd = args ? strtok_r(args, " ", &rest) : NULL;
-    if (!on || !cassette_card) {
+    if (!tape_card) {
         printf("no DSM-1 with a cassette ([card.dsm] type=DSM-1)\n");
         return;
     }
     if (!cmd) {
-        sh_head("DSM-1", "%02Xh-%02Xh, cassette", ch[0].base, ch[0].base + 3);
+        sh_head(tape_card->name, "%02Xh-%02Xh, cassette", tape_card->ch[0].base, tape_card->ch[0].base + 3);
     } else if (!strcmp(cmd, "load") && rest && *rest) {
         bool wp = false;
         size_t n = strlen(rest);
@@ -387,9 +438,15 @@ void dsm1_tape_command(char *args) {
     tape_print();
 }
 
-void dsm1_lines(uint8_t port[2], uint32_t baud[2]) {
-    for (int i = 0; i < 2; i++) {
-        port[i] = on && ch[i].on ? ch[i].base : 0;
-        baud[i] = ch[i].baud;
+int dsm1_lines(uint8_t port[4], uint32_t baud[4], uint8_t which[4]) {
+    int n = 0;
+    for (int k = 0; k < n_card; k++) {
+        for (int i = 0; i < 2; i++) {
+            if (!card[k]->ch[i].on || n >= 4) continue;
+            port[n] = card[k]->ch[i].base;
+            baud[n] = card[k]->ch[i].baud;
+            which[n++] = (uint8_t)k;
+        }
     }
+    return n;
 }

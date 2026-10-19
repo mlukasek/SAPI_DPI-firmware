@@ -192,8 +192,14 @@ Paměťové karty (DPI-1, `sapimem_probe`): mapu přepne jen na tu chvíli přes
   - Na webu na stránce Cards: **Add a card** (výběr karty, typu a báze, kolik RAM vezme cache), u každé karty
     **Remove**. Vypnuté karty jsou sbalené v „Disabled, settings kept in DPI.INI“ s Enable a Remove.
   - API `GET /api/v1/catalog`, změny přes `POST /api/v1/cmd`. Vše platí po `dpi restart`.
-  - Od každého typu zatím nejvýš jedna karta (pevná jména sekcí). Více kusů (sériové karty, RAM disky, DPP-1,
-    IDE-1) je v `docs/plan.md`.
+  - **Dva kusy** (2026-10-19, `CARD_MAX` v `common/cards.h`): DPP-1, IDE-1, DSM-1/DSM-1V, ZRD-1V/ZRMD-1 a RMD-1.
+    Druhý kus má sekci `[card.dpp.2]` atd. a v konzoli i na webu jméno `DPP-1 #2`. `card add` bez báze najde
+    volnou (výchozí, pak po krocích karty, mimo běžící karty, `[bench]` a karty v `DPI.INI`, i vypnuté), obrazy
+    druhého kusu mají číslo (`/RAMDISK/RD2.BIN`, `/IDE/SAPI_HDD2.IMG`, RMD podle báze `RMD68.BIN`). `card remove
+    dpp #2`, `card off dsm #2`. Ostatní karty (RPD-1, DSP-1, hodiny) zůstávají po jednom.
+  - PMD32-SD je jedna jednotka: připojí se k první DPP-1 (`pmd_channel=2`), druhá DPP-1 má `pmd_channel=0`.
+    Kazeta patří první DSM-1. Web (`ramdisk` HEX, `rdhex`) a záloha bus masterem pracují s RAM diskem na portu
+    `zrd_port` (jinak s prvním).
 
 - **Problémy při startu** (2026-10-17): chybná hodnota, kolize I/O portů s jinou kartou nebo s `[bench]`, TCP port
   použitý dvakrát (linky DSM-1 a DSP-1, `[console] telnet`, `[web] port`), USB COM port chtěný dvěma linkami,

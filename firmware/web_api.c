@@ -52,7 +52,7 @@
 #include "vsys.h"
 #include "pmd32.h"
 #include "rpd1.h"
-#include "ide_disk.h"
+#include "ide1.h"
 #include "ramdisk.h"
 #include "rdhex.h"
 #include "tape.h"
@@ -171,11 +171,12 @@ static void status(jb_t *j) {
         jb_kv(j, "section", cards_off_section(i));
         jb_fmt(j, ",\"port\":%u}", cards_off_port(i));
     }
-    uint8_t lp[2];                                                   // the lines for the panels of the rack
-    uint32_t lb[2];
-    dsm1_lines(lp, lb);
-    jb_fmt(j, "],\"dsm\":{\"tape\":%s,\"lines\":[[%u,%lu],[%u,%lu]]},", dsm1_has_tape() ? "true" : "false", lp[0],
-           (unsigned long)lb[0], lp[1], (unsigned long)lb[1]);
+    uint8_t lp[4], lc[4];                                            // the lines for the panels of the rack
+    uint32_t lb[4];
+    int nl = dsm1_lines(lp, lb, lc);                                 // [port, baud, card] (two DSM cards, 2026-10-19)
+    jb_fmt(j, "],\"dsm\":{\"tape\":%u,\"lines\":[", dsm1_tape_port());
+    for (int i = 0; i < nl; i++) jb_fmt(j, "%s[%u,%lu,%u]", i ? "," : "", lp[i], (unsigned long)lb[i], lc[i]);
+    jb_raw(j, "]},");
     dsp1_lines(lp, lb);
     jb_fmt(j, "\"dsp\":[[%u,%lu],[%u,%lu]],\"cards\":[", lp[0], (unsigned long)lb[0], lp[1], (unsigned long)lb[1]);
     const char *name[24];
@@ -241,7 +242,8 @@ static bool secret_file(FIL *f) {
 // the file names (without the folder) of the images the emulated cards have open
 static int open_images(const char **out, int max) {
     const char *p[] = {pmd32_image(0), pmd32_image(1), pmd32_image(2), pmd32_image(3), rpd1_image(0), rpd1_image(1),
-                       ide_disk_image(), ramdisk_image(), rmd1_image(), tape_image()};
+                       ide1_image(0), ide1_image(1), ramdisk_image(0), ramdisk_image(1),
+                       ramdisk_image(2), ramdisk_image(3), tape_image()};
     int n = 0;
     for (size_t i = 0; i < sizeof(p) / sizeof(p[0]) && n < max; i++) {
         if (!p[i] || !p[i][0]) continue;

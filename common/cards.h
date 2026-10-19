@@ -15,6 +15,7 @@
 #include "i8255.h"
 #include "dpi_lock.h"
 
+#define CARD_MAX 2                      // pieces of one card at most (DPP-1, IDE-1, DSM-1, RAM disks), 2026-10-19
 void cards_init(void);                  // after config_load and devio_init, before devio_start
 // The cards turned off with enable=0: i < cards_off(); name from type=, port from base= (or the default).
 int cards_off(void);

@@ -465,7 +465,7 @@ static void web_done(void) {
 
 // RD.BIN -> RD.HEX (the name the browser saves)
 static void name_for(bool as_hex) {
-    const char *img = ramdisk_image();
+    const char *img = ramdisk_main_image();
     const char *b = img ? strrchr(img, '/') : NULL;
     snprintf(web_name, sizeof(web_name), "%s", b ? b + 1 : "RAMDISK.BIN");
     char *dot = strrchr(web_name, '.');

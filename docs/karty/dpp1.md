@@ -1,5 +1,9 @@
 # DPP-1 s emulátorem disket PMD32-SD
 
+**Dva kusy** (2026-10-19): `[card.dpp.2]`, jiná báze (např. 30h), `pmd_channel=0` (PMD32-SD je jen jedna).
+Ověřeno z MBASICu: `OUT &H33,&H80`, `OUT &H30,&HA5`, `INP(&H30)` = 165 na DPP-1 #2 a PMD32-SD na první dál
+funguje (`docs/konfigurace.md`).
+
 DPI emuluje kartu **DPP-1** (2× 8255) na portech 28h–2Fh a na jejím kanálu 2
 (2Ch–2Fh) emulátor disket **PMD32-SD**. ECMON (varianta pro DPP-1, je v PicoROM) a BIOS CP/M J. Bíby tak mají disky
 **D:** a **E:** z obrazů na microSD bez změny softwaru i propojek (JP1/JP2 zůstávají v BM).

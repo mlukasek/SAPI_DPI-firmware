@@ -213,13 +213,16 @@ static FRESULT rewrite(const char *path, const char *section, const char *key, c
                 put_kv(&w, key, value);
                 done = true;
             }
-            for (; held; held--) put_s(&w, "\r\n");
-            in_sec = section_line(t, section);
+            bool next = section_line(t, section);
+            if (key || !next) {         // removing: blank lines before the section wait for what follows it
+                for (; held; held--) put_s(&w, "\r\n");
+            }
+            in_sec = next;
             seen |= in_sec;
             if (key || !in_sec) put(&w, line, len);
         } else if (in_sec && !key) {
             // the section goes, line by line
-        } else if (in_sec && (*t == '\r' || *t == '\n' || *t == '\0')) {
+        } else if ((in_sec || !key) && (*t == '\r' || *t == '\n' || *t == '\0')) {
             held++;
         } else if (in_sec && !done && key_line(t, key)) {
             for (; held; held--) put_s(&w, "\r\n");
