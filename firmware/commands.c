@@ -70,10 +70,11 @@ void __not_in_flash_func(commands_cycle)(uint32_t pins) {
     uint8_t port = dpi_cycle_port(pins);
     if (dpi_cycle_is_read(pins)) {
         port_r[port]++;
-        bm_uart_cycle(port);            // a received character taken from a UART in the rack (bm.h)
+        bm_uart_cycle(port, true, 0);   // a received character taken from a UART in the rack (bm.h)
         if (log_reads && port == log_port && log_n < LOG_SIZE) log_buf[log_n++] = dpi_cycle_data(pins);
     } else {
         port_w[port]++;
+        bm_uart_cycle(port, false, dpi_cycle_data(pins));  // RTS on for a UART in the rack (bm.h)
         printer_cycle(port, dpi_cycle_data(pins));
         if (!log_reads && port == log_port && log_n < LOG_SIZE) {
             log_buf[log_n++] = dpi_cycle_data(pins);

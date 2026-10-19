@@ -15,9 +15,12 @@ Rámec `devio` má D0–D7 a RDY v PIO a jádro 1 odpovídá Z80 na portech emul
 3. Cykly DPI: adresa 61h–63h, pak data přes 60h po stránkách 256 B. **Jedna relace má nejvýš 512 B** (asi 0,6 ms),
    mezi relacemi Z80 běží 300 µs (`zrd.c`, od 2026-10-18): UART DSM-1V drží jeden znak (1,04 ms při 9600 Bd)
    a relace 4 KB (4,6 ms) ztrácely znaky z terminálu. Úloha `ramdisk` dál čte a zapisuje SD po 4 KB.
-   **Od 2026-10-19 relace počká na tichou linku** (`bm_uart_quiet`, `common/bm_wait.c`): sniffer si všímá, kdy Z80
-   čte data UART karet DSM z `[bench]` (báze+2, kanál B +6). Dokud je poslední přečtený znak mladší než 3 ms (vložený
-   řádek, dávka znaků), relace čeká, nejvýš 50 ms. Psaní rukou nic nezdrží.
+   **Od 2026-10-19 relace počká na tichou linku** (`common/bm_wait.c`): sniffer si všímá, kdy Z80 čte data UART karet
+   DSM z `[bench]` (báze+2, kanál B +6) a kdy zapne RTS (bit 0 do báze+0, kanál B +4; DOCPM10 a DOPC10 ho zapínají,
+   když čekají na bajt). Linka je tichá, když Z80 aspoň 3 ms nepřečetl znak (vložený řádek) a aspoň 1 s nezapnul
+   RTS (běží přenos). Úloha `ramdisk` na rušné lince neblokuje: vrátí se do hlavní smyčky a zkusí to znovu, dokud
+   přenos neskončí (`ZRD_UART_BUSY`). Příkazy konzole a `bench check` čekají nejvýš 2 s, pak jdou i tak. Psaní
+   rukou nic nezdrží.
 4. Registry 61h–63h se vrátí na hodnoty, které tam nechal Z80 (sleduje je jádro 1 v každém cyklu). Bity MAP1/MAP2
    v 63h zůstanou.
 5. `bm_bus_giving_back` (devio): vlastní cykly se zahodí ze snifferu (jádro 1 je nesmí brát za cykly Z80), D0–D7

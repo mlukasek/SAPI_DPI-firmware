@@ -41,23 +41,38 @@ const char *bm_begin_retry(uint32_t max_ms) {
 
 #define UART_QUIET_US 3000u             // no character read for this long: not inside a burst (9600 Bd: 1.04 ms each)
 
-static volatile uint32_t watched[8];    // a bit per port: data ports of the UARTs (cards.c from [bench])
-static volatile uint32_t last_read_us;  // when the Z80 last read one of them
+static volatile uint32_t data_ports[8];     // a bit per port: data of the UARTs (cards.c from [bench])
+static volatile uint32_t modem_ports[8];    // ... and their modem control (b0 = RTS)
+static volatile uint32_t last_read_us;      // when the Z80 last read a character
+static volatile uint32_t last_rts_us;       // ... or switched RTS on (a program with flow control, DOCPM10)
+#define RTS_QUIET_US 1000000u               // RTS: a transfer runs, keep away until it has been off for 1 s
 static volatile bool any;
 
-void bm_uart_port(uint8_t port) {
-    watched[port >> 5] |= 1u << (port & 31u);
+void bm_uart_port(uint8_t data, uint8_t modem) {
+    data_ports[data >> 5] |= 1u << (data & 31u);
+    modem_ports[modem >> 5] |= 1u << (modem & 31u);
     any = true;
 }
 
-void __not_in_flash_func(bm_uart_cycle)(uint8_t port) {
-    if (watched[port >> 5] & (1u << (port & 31u))) last_read_us = time_us_32();
+void __not_in_flash_func(bm_uart_cycle)(uint8_t port, bool read, uint8_t value) {
+    uint32_t bit = 1u << (port & 31u);
+    if (read) {
+        if (data_ports[port >> 5] & bit) last_read_us = time_us_32();
+    } else if ((modem_ports[port >> 5] & bit) && (value & 1u)) {
+        last_rts_us = time_us_32();
+    }
+}
+
+bool bm_uart_is_quiet(void) {
+    uint32_t t = time_us_32();
+    return !any || (t - last_read_us >= UART_QUIET_US && t - last_rts_us >= RTS_QUIET_US);
 }
 
 void bm_uart_quiet(uint32_t max_us) {
     uint32_t t0 = time_us_32();
-    if (!any || t0 - last_read_us >= UART_QUIET_US) return;
-    while (time_us_32() - last_read_us < UART_QUIET_US && time_us_32() - t0 < max_us) {
+    if (!any || (t0 - last_read_us >= UART_QUIET_US && t0 - last_rts_us >= RTS_QUIET_US)) return;
+    while ((time_us_32() - last_read_us < UART_QUIET_US || time_us_32() - last_rts_us < RTS_QUIET_US)
+           && time_us_32() - t0 < max_us) {
         tight_loop_contents();
     }
     uint32_t w = time_us_32() - t0;

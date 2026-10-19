@@ -49,17 +49,21 @@ bool bm_port_emulated(uint8_t port);
 // waits in WAIT for core 0, a Repository command, a RAM disk block, a track of RPD-1), bm_hold_refused() serves core
 // 0's side (main.c) and it tries again, for up to max_ms. Each try waits first for a quiet serial line
 // (bm_uart_quiet, at most UART_WAIT_US). A RAM disk job retries from the main loop itself (zrdhw.c).
-#define UART_WAIT_US 50000u
+#define UART_WAIT_US 2000000u
 const char *bm_begin_retry(uint32_t max_ms);
 bool bm_no_hlda(const char *err);       // the error of bm_begin is "no /HLDA ..." (both boards)
 void bm_hold_refused(void);             // weak, empty
 
-// Serial cards in the rack (DSM-1V in [bench]): their UART keeps one received character (1.04 ms at 9600 Bd). Two
-// in one session are one too many (2026-10-19: "DR D:" for a pasted "DIR D:" during 'ramdisk save'). The sniffer
-// notes each Z80 read of their data ports (bm_uart_cycle, core 1); bm_uart_quiet waits until the Z80 has read none
-// for 3 ms (not inside a burst), at most max_us. Typing by hand (chars ~100 ms apart) does not hold anything up.
-void bm_uart_port(uint8_t port);        // a data port to watch (cards.c from [bench], at the start)
-void bm_uart_cycle(uint8_t port);       // core 1: the Z80 read this port
+// Serial cards in the rack (DSM-1V in [bench]): their UART keeps one received character (1.04 ms at 9600 Bd, 87 us at
+// 115200). Two in one session are one too many (2026-10-19: "DR D:" for a pasted "DIR D:" during 'ramdisk save';
+// XMODEM DOCPM10 at 115200 under 'ramdisk save' sent 3-32 of 128 packets again). The sniffer notes each Z80 read
+// of their data ports and each write of RTS on to their modem control (bm_uart_cycle, core 1). Quiet: no character
+// read for 3 ms (not inside a pasted line) and RTS not switched on for 1 s (DOCPM10 and DOPC10 raise it while they
+// look for a byte: a transfer runs). bm_uart_quiet waits for that, at most max_us; a RAM disk job does not wait but
+// tries again later (zrd.c, zrdhw.c). Typing by hand does not hold anything up.
+void bm_uart_port(uint8_t data, uint8_t modem);     // a channel to watch (cards.c from [bench], at the start)
+void bm_uart_cycle(uint8_t port, bool read, uint8_t value);     // core 1: each I/O cycle of the Z80
+bool bm_uart_is_quiet(void);
 void bm_uart_quiet(uint32_t max_us);
 
 typedef struct {

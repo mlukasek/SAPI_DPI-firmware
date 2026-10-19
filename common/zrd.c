@@ -24,6 +24,8 @@ static uint8_t base = 0x60;            // 60h data, 61h A0-A7, 62h A8-A15, 63h A
 static volatile zrd_shadow_t shadow;
 static dpi_lock_t lock;                 // the tracker runs on core 1 in the main firmware, readers on core 0
 
+const char ZRD_UART_BUSY[] = "the serial line receives (a transfer runs)";
+
 void zrd_set_base(uint8_t b) {
     base = b & 0xFC;
 }
@@ -147,7 +149,7 @@ static const char *__not_in_flash_func(zrd_session)(uint32_t addr, uint8_t *buf,
 static const char *parts(uint32_t addr, uint8_t *buf, uint32_t len, uint32_t idle_ms, bool write) {
     for (;;) {
         uint32_t n = len < PART ? len : PART;
-        bm_uart_quiet(UART_WAIT_US);    // not inside a burst of received characters (bm.h)
+        if (!bm_uart_is_quiet()) return ZRD_UART_BUSY;     // a pasted line or a transfer on DSM-1V (bm.h)
         const char *err = zrd_session(addr, buf, n, idle_ms, write);   // the Z80 may take the RAM disk meanwhile
         if (err) return err;
         addr += n;

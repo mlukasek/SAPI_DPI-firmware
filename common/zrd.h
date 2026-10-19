@@ -40,6 +40,9 @@ zrd_shadow_t zrd_shadow(void);
 // Afterwards 61h-63h are restored to what the Z80 left there (MAP1/MAP2 in 63h are always preserved).
 // Returns NULL or an error text.
 const char *zrd_read(uint32_t addr, uint8_t *buf, uint32_t len, uint32_t idle_ms);
+// ... or this (the same pointer), before a session while a serial card of the rack receives (bm_uart_is_quiet): try
+// again later, the part read so far is to be read again
+extern const char ZRD_UART_BUSY[];
 
 // Write len bytes from buf to RAM disk address addr, the same way (one session, same checks and restore).
 // ZRD-1V rev 1.1 (the author's card) has no write lock. Rev 2.1 accepts writes only in a 20 ms window after

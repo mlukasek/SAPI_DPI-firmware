@@ -1602,3 +1602,33 @@ trefit (15 kontrol, PIP čte A: krátce); stejnou kontrolu má `bus map`, ta v s
     60 řádků během ukládání celé ZRMD-1: 60/60. Pojistka čekala 47×, nejdéle 16,6 ms.
   - Výchozí stav bez pojistky (týž den): `typetest.py` 100/100, ztráta je tedy vzácná a pojistka ji má vyloučit.
 - Halda DPI-1 4928 B (−40 B).
+
+## 2026-10-19 odpoledne: DSM-1V na 115200 Bd (Martin přepnul kanál A, COM17 = MOXA)
+
+- **Konzole CP/M bez DPI:** vložený řádek (celý najednou) CP/M při 115200 nestíhá ani bez zásahu DPI:
+  `DIR B:DPI.COM` → `DR:.M`, 100 ze 100. RTS/CTS na PC nepomůže, CCP RTS neovládá. Psaní rukou stíhá (Martin), nástroje
+  proto mají `--pace` (znak, čekat na echo).
+- **RTS po DOCPM10:** program při skončení nechá RTS vypnuté (`OUT MCR,0`), na PC je pak CTS neaktivní a terminál
+  s hardwarovým řízením toku nemůže psát (možná to, co Martina občas zlobí). `xmodem_send.py --rtscts` proto zapne
+  řízení toku jen na pakety.
+- **XMODEM PC → SAPI (`DOCPM10 C:XT.BIN`, náhodná data, zpět přes `B:DPI PUT` a web):**
+
+  | Zátěž DPI | RTS/CTS na PC | Paketů znovu (ze 128 / 64) | Data |
+  |---|---|---|---|
+  | žádná, 8 KB | ne / ano | 0 / 0 | shodná |
+  | žádná, 16 KB; jen `status`; jen web PUT 64 KB; jen `bus peek`; jen čtení DPI.INI; `ramdisk save` 4 KB | ano | 0 | shodná |
+  | `ramdisk save` 64 KB + `bench check` dokola, pojistka jen na čtení znaků (3 ms) | ne / ano | 10 / 3–4 | shodná |
+  | jen `ramdisk save` 64 KB | ano | 8, 14 (všechny po NAK) | shodná |
+  | pojistka i na RTS, ticho 3 ms / 20 ms | ano | 14 / 32 | shodná |
+  | **pojistka: RTS 1 s ticha**, save + bench | ano | 1, 0, 0 | shodná |
+  | totéž, úloha `ramdisk` neblokuje (zkusí později) | ano / ne | **0, 0 / 0** | shodná |
+
+  Ztráty dělaly husté relace (64 KB ZRMD po 512 B, plný `bench check`), krátké relace ne. RTS přepíná DOCPM10 jen
+  na pár µs při každém dotazu na bajt; adaptér na PC po CTS nejspíš pošle víc znaků najednou a relace, která začne
+  těsně předtím, je ztratí. Řešení: dokud Z80 v poslední sekundě zapnul RTS, DPI relace nespouští (úloha RAM disku
+  počká, až přenos skončí; přenos 16 KB pak 33 s jako bez zátěže, s blokující verzí 47–50 s).
+- **ZRMD-1, bajt 000000h:** při kontrole CRC (`38928284` → `89F0613C`) se ukázalo, že bajt 0 ZRMD-1 (první bajt
+  zavaděče varianty 0, FDC8) je `00` místo `D5`. V 737. s běhu DPI byl ještě správně (`TT.BIN` celé ZRMD-1), v 3473. s
+  už ne; mezi tím DPI do ZRMD nic nezapisovalo, ale Martin SAPI vypnul a zapnul (přepnutí DSM-1V). Typický zápis
+  `00` na adresu 0 při výpadku napájení SRAM. Záloha celé ZRMD-1 před změnou: `/ZRMD/TT.BIN` (11:19). Varianta 3
+  (HDD), kterou SAPI bootuje, to nepoužívá.

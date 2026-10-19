@@ -111,6 +111,10 @@ static void finish(const char *err) {
 
 // a bus master session: 1 done, 0 later (the Z80 uses the RAM disk), -1 failed (finish called)
 static int session(const char *err) {
+    if (err == ZRD_UART_BUSY) {         // as long as it takes: a transfer on DSM-1V goes first (bm.h)
+        job.next = time_us_32() + RETRY_US;
+        return 0;
+    }
     if (busy_error(err)) {
         uint32_t now = time_us_32();
         if (!job.busy_since) job.busy_since = now | 1u;

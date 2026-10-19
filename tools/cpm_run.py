@@ -38,18 +38,38 @@ def to_koi(text):
     return bytes(out)
 
 
+def type_text(s, data, pace):
+    # pace: each character waits for its echo (at most 50 ms); returns what came meanwhile
+    if not pace:
+        s.write(data)
+        return b''
+    got = b''
+    for i in range(len(data)):
+        s.write(data[i:i + 1])
+        end = time.time() + 0.05
+        while time.time() < end and not s.in_waiting:
+            time.sleep(0.001)
+        got += s.read(s.in_waiting)
+    return got
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('commands', nargs='+')
     ap.add_argument('--port', default='COM17')
     ap.add_argument('--timeout', type=float, default=30)
+    ap.add_argument('--baud', type=int, default=9600, help='the DSM-1V line (2026-10-19 tested also 115200)')
+    ap.add_argument('--rtscts', action='store_true', help='RTS/CTS flow control on the PC side')
+    ap.add_argument('--pace', action='store_true',
+                    help='type one character at a time and wait for its echo (CP/M does not keep up with a whole '
+                         'line at 115200 Bd: "DR:.M" for "DIR B:DPI.COM")')
     a = ap.parse_args()
-    with serial.Serial(a.port, 9600, timeout=0.2) as s:
+    with serial.Serial(a.port, a.baud, timeout=0.2, rtscts=a.rtscts) as s:
         time.sleep(0.2)
         s.reset_input_buffer()
         for c in a.commands:
-            s.write(to_koi(c) + b'\r')
-            buf = b''
+            buf = type_text(s, to_koi(c), a.pace)
+            s.write(b'\r')
             end = time.time() + a.timeout
             while time.time() < end and not buf.rstrip().endswith(b'A>'):
                 buf += s.read(512)

@@ -73,6 +73,8 @@ def send(s, data, crc):
     if mode is None:
         raise SystemExit('no XMODEM receiver (no NAK within 20 s)')
     packets = [data[i:i + 128].ljust(128, b'\x1a') for i in range(0, len(data), 128)] or [b'\x1a' * 128]
+    again = 0                           # packets sent once more (NAK or no answer)
+    nak = 0                             # ... after a NAK: the receiver got a bad packet
     for n, p in enumerate(packets, 1):
         block = bytes([SOH, n & 0xFF, 0xFF - (n & 0xFF)]) + p
         block += bytes([sum(p) & 0xFF]) if mode == 'sum' else crc16(p).to_bytes(2, 'big')
@@ -84,6 +86,8 @@ def send(s, data, crc):
                 break
             if r == CAN:
                 raise SystemExit('receiver cancelled at packet %d' % n)
+            again += 1
+            nak += r == NAK
         else:
             raise SystemExit('packet %d not accepted after 10 tries' % n)
         print('\rpacket %d/%d (%s)' % (n, len(packets), mode), end='', flush=True)
@@ -92,7 +96,23 @@ def send(s, data, crc):
         s.write(bytes([EOT]))
         if reply(s) == ACK:
             break
-    print()
+    print('\n%d packets, %d sent again (%d after a NAK, %d without an answer)' % (len(packets), again, nak,
+                                                                             again - nak))
+
+
+def type_text(s, data, pace):
+    # pace: each character waits for its echo (at most 50 ms); returns what came meanwhile
+    if not pace:
+        s.write(data)
+        return b''
+    got = b''
+    for i in range(len(data)):
+        s.write(data[i:i + 1])
+        end = time.time() + 0.05
+        while time.time() < end and not s.in_waiting:
+            time.sleep(0.001)
+        got += s.read(s.in_waiting)
+    return got
 
 
 def main():
@@ -102,24 +122,35 @@ def main():
     ap.add_argument('--port', default='COM17')
     ap.add_argument('--run', action='store_true', help='run the program after the transfer')
     ap.add_argument('--crc', action='store_true', help='accept a C (CRC-16) start from the receiver')
+    ap.add_argument('--baud', type=int, default=9600, help='the DSM-1V line (2026-10-19 tested also 115200)')
+    ap.add_argument('--rtscts', action='store_true',
+                    help='RTS/CTS flow control for the packets only: DOCPM10 raises RTS just while it looks for a '
+                         'byte and leaves it off when it ends, so at the CCP CTS is inactive and nothing could be typed')
+    ap.add_argument('--pace', action='store_true',
+                    help='type one character at a time and wait for its echo (CP/M does not keep up with a whole '
+                         'line at 115200 Bd: "DR:.M" for "DIR B:DPI.COM")')
     a = ap.parse_args()
     data = open(a.local, 'rb').read()
-    with serial.Serial(a.port, 9600, timeout=3) as s:
+    with serial.Serial(a.port, a.baud, timeout=3, write_timeout=10) as s:
         time.sleep(0.2)
         s.reset_input_buffer()
         s.write(b'\r')
         if b'>' not in read_until(s, b'>', 5):
             raise SystemExit('no CP/M prompt on %s (python tools/load.py --reset serial)' % a.port)
-        s.write(('DOCPM10 %s\r' % a.cpmname.upper()).encode())
+        type_text(s, ('DOCPM10 %s' % a.cpmname.upper()).encode(), a.pace)
+        s.write(b'\r')
         time.sleep(0.5)
+        s.rtscts = a.rtscts
         send(s, data, a.crc)
+        s.rtscts = False
         out = read_until(s, b'>', 10)
         s.write(b'\r')                                  # a late EOT may sit on the command line: clear it
         out += read_until(s, b'>', 5)
         print(out.decode('latin-1').strip())
         print('%s -> %s, %d bytes' % (a.local, a.cpmname.upper(), len(data)))
         if a.run:
-            s.write(('%s\r' % a.cpmname.upper().split('.')[0]).encode())
+            type_text(s, a.cpmname.upper().split('.')[0].encode(), a.pace)
+            s.write(b'\r')
             sys.stdout.write(read_until(s, b'A>', 20).decode('latin-1'))
             print()
 

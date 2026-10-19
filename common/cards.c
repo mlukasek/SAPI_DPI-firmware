@@ -174,9 +174,9 @@ static void bench_list(const char *key, bool read) {
             continue;
         }
         devio_bench((uint8_t)a, (uint8_t)b, read, name);
-        if (read && !strncasecmp(name, "DSM-1", 5)) {  // the data ports of its 6402 UARTs (+2, channel B +6)
-            if (b >= a + 2) bm_uart_port((uint8_t)(a + 2));
-            if (b >= a + 6) bm_uart_port((uint8_t)(a + 6));
+        if (read && !strncasecmp(name, "DSM-1", 5)) {  // its 6402 UARTs: data +2, modem control +0 (channel B +4)
+            if (b >= a + 2) bm_uart_port((uint8_t)(a + 2), (uint8_t)a);
+            if (b >= a + 6) bm_uart_port((uint8_t)(a + 6), (uint8_t)(a + 4));
         }
     }
 }

@@ -128,6 +128,8 @@ def main():
     ap.add_argument('--boot', choices='0123', help="with '--reset serial': ECMON system 0-3 (1 = RPD-1, 3 = HDD)")
     ap.add_argument('--port', default='COM14')
     ap.add_argument('--com', default='COM17', help='DSM-1V channel A')
+    ap.add_argument('--baud', type=int, default=9600, help='the DSM-1V line (2026-10-19 tested also 115200)')
+    ap.add_argument('--rtscts', action='store_true', help='RTS/CTS flow control on the PC side')
     a = ap.parse_args()
 
     loaded_at = None
@@ -159,7 +161,7 @@ def main():
         print('SAPI reset, console: %s' % {'01': 'AND-1V (OK)', '11': 'COM17 (NOT what we wanted)',
                                             'menu': 'ECMON MENU, no CP/M (choose 3, see tools/rom.py)'}.get(top, top or '?'))
     else:
-        with serial.Serial(a.com, 9600, timeout=0.5) as c:     # open = DTR on = DCD active on DSM-1V
+        with serial.Serial(a.com, a.baud, timeout=0.5, rtscts=a.rtscts) as c:    # open = DTR on = DCD active
             time.sleep(0.2)
             reset(s, has_rtl)
             boot = b''
