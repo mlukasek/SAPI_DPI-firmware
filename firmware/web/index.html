@@ -611,6 +611,7 @@ function pageOverview(root) {
   const tiles = h('div', { class: 'grid' }), rack = h('div', { class: 'rack' });
   root.append(h('h2', {}, 'At a glance'), tiles, h('h2', {}, 'The rack'), rack,
     h('div', { class: 'legend' }, h('span', {}, h('i', { style: 'background:var(--accent2)' }), 'emulated by the DPI'),
+      h('span', {}, h('i', { style: 'background:#8a9097' }), 'emulated, disabled'),
       h('span', {}, h('i', { style: 'background:#3d434a' }), 'physical card (Rack)'),
       h('span', {}, h('b', { class: 'ck ok' }, '✓'), h('b', { class: 'ck bad' }, '✗'), h('b', { class: 'ck unk' }, '?'),
         'in the rack: answers, does not answer, cannot be checked'),
@@ -738,11 +739,16 @@ function rackPanels(bench, checks = {}) {
   }
   const repo = S.cards.find(c => c.name === 'Repository');
   right.push(panel('dpi', board(), repo ? repo.port : 0xB0, repo ? hex2(repo.port) + 'h' : '', board() + ' · this card'));
-  // only the cards that run: one that is off is kept settings, not a card in the rack (2026-10-19; page Cards)
-  const emu = S.cards.filter(c => c !== repo).sort((a, b) => a.port - b.port);
+  // the cards that run, and greyed the ones that are off (enable=0, still in the rack); a removed card is gone
+  const shown = { 'card.zrd': 'RAM disk', 'card.rtc': 'RTC 72421' };          // as the cards that run are named
+  const emu = S.cards.filter(c => c !== repo).map(c => ({ ...c, on: true }))
+    .concat((S.off || []).map(c => ({ name: shown[c.section] || c.name, type: c.name, port: c.port, on: false })))
+    .sort((a, b) => a.port - b.port);
   for (const c of emu) {
-    right.push(panel('emu', c.name, c.port, hex2(c.port) + 'h', c.name + ' · emulated by the DPI · ' + hex2(c.port) + 'h',
+    if (c.on) right.push(panel('emu', c.name, c.port, hex2(c.port) + 'h', c.name + ' · emulated by the DPI · ' + hex2(c.port) + 'h',
       () => { location.hash = 'cards/' + encodeURIComponent(c.name); }));
+    else right.push(panel('off', c.name, c.port, hex2(c.port) + 'h', c.type + ' · disabled (DPI.INI enable=0) · click to enable it',
+      () => cardSwitch(c.type, true)));
   }
   return h('div', { class: 'rack-in' }, right.reverse());
 }

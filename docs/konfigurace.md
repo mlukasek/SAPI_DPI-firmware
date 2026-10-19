@@ -177,8 +177,9 @@ Paměťové karty (DPI-1, `sapimem_probe`): mapu přepne jen na tu chvíli přes
   `[card.rtc]`, `[card.rpd]`, `[card.rtc1]`, `[card.dsp]`). Karta se při startu nespustí a nezabere porty, všechny
   její klíče zůstanou; `enable=1` nebo smazání řádku ji vrátí. Platí po restartu DPI. Konzole `card off <karta>`,
   `card on <karta>` (jméno, typ, sekce nebo zkratka: `dsp`, `zrd`, `rtc` …), `cards` ukáže vypnuté karty jedním
-  řádkem; na webu tlačítko Disable / Enable na stránce Cards (nabídne i restart DPI). Vypnutí má smysl pro kartu,
-  jejíž nastavení se má zachovat; v rámu na webu vypnuté karty od 2026-10-19 nejsou (byl by nepřehledný).
+  řádkem; na webu tlačítko Disable / Enable na stránce Cards a klik na zašedlou kartu v rámu (nabídne i restart
+  DPI). Vypnutí má smysl pro kartu, jejíž nastavení se má zachovat. Vypnutá karta v rámu zůstane zašedlá, zmizí
+  z něj až po odebrání z `DPI.INI` (Martin 2026-10-19).
 
 - **Přidání a odebrání karty** (2026-10-19, Martin: „aby nikde nezavazely“):
   - `card list`: karty, které DPI umí emulovat, a jestli jsou v `DPI.INI` (zapnuté, vypnuté, `-`).
@@ -191,8 +192,8 @@ Paměťové karty (DPI-1, `sapimem_probe`): mapu přepne jen na tu chvíli přes
   - Na webu na stránce Cards: **Add a card** (výběr karty, typu a báze, kolik RAM vezme cache), u každé karty
     **Remove**. Vypnuté karty jsou sbalené v „Disabled, settings kept in DPI.INI“ s Enable a Remove.
   - API `GET /api/v1/catalog`, změny přes `POST /api/v1/cmd`. Vše platí po `dpi restart`.
-  - Od každého typu zatím nejvýš jedna karta (pevná jména sekcí). Více kusů (sériové karty, RAM disky) je
-    v `docs/plan.md`.
+  - Od každého typu zatím nejvýš jedna karta (pevná jména sekcí). Více kusů (sériové karty, RAM disky, DPP-1,
+    IDE-1) je v `docs/plan.md`.
 
 - **Problémy při startu** (2026-10-17): chybná hodnota, kolize I/O portů s jinou kartou nebo s `[bench]`, TCP port
   použitý dvakrát (linky DSM-1 a DSP-1, `[console] telnet`, `[web] port`), USB COM port chtěný dvěma linkami,

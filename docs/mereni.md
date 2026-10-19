@@ -1653,7 +1653,8 @@ trefit (15 kontrol, PIP čte A: krátce); stejnou kontrolu má `bus map`, ta v s
 - **RMD-1 přes cache v poolu:** `RMDT A` OK, `RMDT S` 16 součtů řad (1 MB přes 164 KB cache) shodných s obrazem
   `/RMD/RMD40.BIN` staženým po vypnutí karty.
 - **Web:** stránka Cards s Add a card (dialog, RPD-1: „takes 8 KB, the cache keeps about 156 KB“), Remove, sbalené
-  vypnuté karty; rack na Overview jen s běžícími kartami.
+  vypnuté karty. Rack na Overview nejdřív jen s běžícími kartami; Martin chce vypnuté vidět zašedlé (zmizí až
+  odebrané), vráceno.
 - **Otevřené:** po prvním nahrání nového firmwaru (picotool, `dpi keep`) CP/M visel v `DIR D:` (Z80 četl 2Ch a 2Eh
   27 000×/s, PMD32-SD „commands 0“). Po resetu SAPI v pořádku; `dpi restart` a další nahrání firmwaru s CP/M na
   promptu to už nezopakovaly. Nevím, jestli souvisí s novým firmwarem; hlídá noční test.
