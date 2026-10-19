@@ -340,6 +340,26 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
      - CGA-1V (16 KB a více, MAP) by bylo totéž ve větším, zatím ne.
    - Zjistit: přesné mapování AND-1V (řádky × sloupce, kurzor, atributy) ze SAPIemu `docs/desky/AND-1V.md`.
 
+7. **Paměť SAPI v konzoli a na webu, později debugger** (Martin, 2026-10-19 v noci; zatím jen zapsané, jen DPI-1).
+   - **Dnes už je:** `bus peek`/`bus poke` (hex), `bus load` (soubor .HEX nebo binární ze SD do paměti), `bus run`
+     a `bus go` (start přes NMI), `bus map` (CGA-1V při MAP1 = MAP2 = H), `sapimem.py dump/load` na PC. Chybí
+     pohodlné rozhraní a web.
+   - **Výpis paměti** v konzoli (hex + ASCII/KOI-8, stránkování, `bus dump <od> <délka>`) a na webu (prohlížeč
+     a editor hex, obnova na požádání, oblasti RAM-1V, AND-1V, CGA-1V podle MAP).
+   - **Nahrání do paměti z webu:** soubor binární (od adresy) nebo Intel HEX (adresy ze souboru), bez kopírování na
+     SD; případně spustit (NMI, jako `bus run`).
+   - **Stažení obsahu:** celých 64 KB RAM (s dírami podle MAP), obrazovka AND-1V, videopaměť CGA-1V (MAP) jako
+     soubor `.bin`/`.hex`; obraz CGA-1V i jako PNG (převod barev jako v SAPIemu)?
+   - **Debugger (později):**
+     - zastavit Z80: WAIT (RDY) na příštím /M1 (DPI-1 vidí /M1 na GP16), nebo /HOLD; pustit dál;
+     - krokovat po instrukcích: WAIT na každém /M1 (PIO, adresa fetch z cyklu);
+     - registry: obsluha NMI v RAM uloží registry do paměti (jako `bus go`), DPI je přečte a vrátí (RETN);
+     - body přerušení: porovnání adresy fetch v PIO nebo na jádře 1 (`devio`), zastavit WAIT; podmínky (port,
+       zápis do adresy);
+     - zpětný disassembler Z80 v DPI nebo na webu (JavaScript), stopa posledních instrukcí z kruhu cyklů;
+     - **k probrání:** zdroje PIO (blok je plný, viz bod 6), kolize s emulací paměti (okno, RAM-1V), WAIT a DRAM
+       (`[bus] dram`), co dělat s přerušeními a časovači karet při zastaveném Z80.
+
 ## Ověření fáze 1 jako celku
 
 - `iotest.py` hlásí PASS pro všech 18 vstupů.
