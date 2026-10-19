@@ -194,6 +194,18 @@ static void latch_bit(uint8_t bit, bool on) {
     dpi1_latch_write((uint8_t)(on ? (latch | bit) : (latch & ~bit)));
 }
 
+static volatile bool wait_held;
+
+void dpi_bus_hold_wait(bool on) {
+    if (!board_ok() || !idle) return;
+    gpio_put(DPI_PIN_WAIT, on);         // a SIO output since dpi_bus_init_board: 1 = RDY low (74LS05)
+    wait_held = on;
+}
+
+bool dpi_bus_wait_held(void) {
+    return wait_held;
+}
+
 void dpi_bus_rtl(bool low) {
     if (!board_ok()) return;
     latch_bit(DPI1_L_RTL, low);

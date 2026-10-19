@@ -92,12 +92,38 @@ void bm_hold_refused(void) {
     cards_serve_waits();
 }
 
+// a cold start that takes too long: SAPI goes on anyway (dpi_bus.h)
+static int64_t cold_timeout(alarm_id_t id, void *user) {
+    (void)id, (void)user;
+    if (dpi_bus_wait_held()) dpi_bus_hold_wait(false);
+    return 0;
+}
+
+// The cards run now: one reset of SAPI, so that ECMON starts with them (it may have run a few ms before the WAIT;
+// /RTL gives one short /RES about 20 ms after its edge, the 20 uF of the JPR-1V).
+static void cold_reset(uint32_t t0) {
+    uint32_t held_ms = (time_us_32() - t0) / 1000u;
+    if (!dpi_bus_sapi_running()) {
+        config_log("cold start: SAPI does not run, no reset (WAIT held %lu ms)", (unsigned long)held_ms);
+        return;
+    }
+    sapi_reset_pulse();
+    config_log("cold start: SAPI held in WAIT %lu ms%s until the cards ran, then reset", (unsigned long)held_ms,
+               held_ms >= DPI_COLD_WAIT_MS ? " (released at the limit)" : "");
+}
+
 int main(void) {
     stackmon_paint();               // first: the free stack gets a pattern ('dpi' in expert mode shows the depth)
     pool_init();                    // the RAM above the heap: pages for the cards and the RAM disk cache (pool.h)
     dpi_bus_init_passive();         // bus pins first: inputs, no pulls
     bool bus = board_check();       // the board the firmware is for? If not, nothing below touches the bus (board.h)
     if (bus) dpi_bus_init_board();  // DPI-1: gates closed, the latch U9 cleared at once (it survives a Pico reset)
+    bool cold = bus && board_cold_start();
+    if (cold) {                     // SAPI was switched on with us: the Z80 waits until the cards run (dpi_bus.h)
+        dpi_bus_hold_wait(true);
+        add_alarm_in_ms(DPI_COLD_WAIT_MS, cold_timeout, NULL, true);
+    }
+    uint32_t cold_t0 = time_us_32();
     dpi_clock_init(DPI_SYS_KHZ_DEFAULT);   // 250 MHz: core 1 answers within one wait state (before the SD card)
     if (bus) dpi_bus_monitor_start();   // without it SAPI never counts as running: no bus master, no /RTL
     stdio_init_all();
@@ -129,7 +155,8 @@ int main(void) {
         cards_init();               // emulated cards configured in DPI.INI (DPP-1, IDE-1, PMD32-SD)
         printer_init();             // the printer LST: on the JPR port, DPI.INI [printer]
         warm_restore();             // after a restart of the DPI: the cards as SAPI left them (warm.h)
-        devio_start();              // core 1
+        devio_start();              // core 1; a WAIT held since the start goes to the PIO here, released
+        if (cold) cold_reset(cold_t0);
     }
     commands_init(sd);              // the console: its commands, DPI.INI [console] color
     telnet_init();                  // the console over telnet, DPI.INI [console] telnet

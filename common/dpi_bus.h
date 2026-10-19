@@ -60,6 +60,14 @@ bool dpi_bus_sapi_running(void);
 // main.c.
 void dpi_bus_rtl(bool low);
 
+// SAPI switched on with the DPI (board_cold_start, 2026-10-19): the Z80 waits (RDY low) from the first ms of the
+// DPI until the cards run. GP18 stays a SIO pin meanwhile; devio_start hands it to the PIO, released (devio.c,
+// sniffer_dpi1.c). main.c then resets SAPI once: the Z80 may have run a few ms before the WAIT. At most
+// DPI_COLD_WAIT_MS, then WAIT goes anyway (a start that hangs must not stop SAPI for good).
+#define DPI_COLD_WAIT_MS 5000u
+void dpi_bus_hold_wait(bool on);
+bool dpi_bus_wait_held(void);
+
 // The user LED of the card: the DPI-1 has D3 (latch U9, needs +5 V of the bus). Returns false on a board without
 // one (DPI-1L) or before the board check.
 bool dpi_bus_led(bool on);

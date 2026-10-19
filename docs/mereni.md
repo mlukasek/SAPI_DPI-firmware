@@ -1681,3 +1681,23 @@ trefit (15 kontrol, PIP čte A: krátce); stejnou kontrolu má `bus map`, ta v s
   `card.zrd.2`, `rmd#2`, `IDE-1 #2` vrátí `DPI.INI` do původní podoby (prázdné řádky před odebranou sekcí se
   nově nechají na to, co následuje). Martinův `DPI.INI` vrácen.
 - Na SD zůstaly testovací obrazy `/RAMDISK/RD2.BIN`, `/RMD/RMD68.BIN`, `/IDE/SAPI_HDD2.IMG`.
+
+## 2026-10-19 odpoledne: studený start (DPI zapnutá spolu se SAPI)
+
+Problém (jako u Unicardu): po zapnutí SAPI běží ECMON dřív, než DPI naběhne (SD, konfigurace, karty asi 1,2 s).
+BIOS nastaví 8255 PMD32-SD do prázdna a `DIR D:` pak visí (Z80 čte 2Ch a 2Eh, 8255 v CW 9Bh). /RTL reset nedrží
+(jen krátký /RES asi 20 ms po hraně), takže nestačí ani čekat na /RES.
+
+Řešení (Martin souhlasil): při zapnutí DPI drží RDY (WAIT) od začátku `main()`, dokud karty neběží, pak jednou
+resetuje SAPI. Zapnutí se pozná podle značky v POWMAN scratch 0 (bity CHIP_RESET hlásí POR i po nahrání firmwaru
+picotoolem; první verze to tak brala a SAPI zastavila a resetovala při každém nahrání).
+
+- **`dpi restart cold` pod Saleae** (`/RES` 0, RDY 1, /M1 13, 2 MS/s): RDY v L 1,242 s od začátku startu DPI,
+  během něj jediná sestupná hrana /M1 (fetch, ve kterém WAIT Z80 zastavil); po uvolnění první /M1 do 1 µs; /RES
+  6 ms po uvolnění, 6 µs dlouhý. ECMON potom sám nabootoval CP/M, `DIR D:` v pořádku. Log: „cold start: SAPI held
+  in WAIT 1242 ms until the cards ran, then reset“.
+- **Nahrání firmwaru** (`dpi keep`, picotool) dvakrát: první ještě studený (značka chyběla), druhý teplý, bez WAIT
+  a bez resetu SAPI.
+- **Zbývá (večer, Martin):** skutečné zapnutí SAPI s DPI bez kabelu USB (`python tools/power_on_capture.py`): kolik
+  instrukcí Z80 stihne před WAIT. S kabelem USB zůstává Pico napájené a studený start nenastane; tehdy je otázka,
+  jestli DPI stihne zachytit nastavení 8255 od ECMON (dnes ráno CW 9Bh po vypnutí a zapnutí SAPI).

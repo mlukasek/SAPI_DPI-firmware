@@ -186,7 +186,7 @@ void devio_init(void) {
     for (uint pin = 0; pin < 8; pin++) {
         pio_gpio_init(pio, pin);
     }
-    pio_gpio_init(pio, 18);
+    if (!dpi_bus_wait_held()) pio_gpio_init(pio, 18);  // SAPI starts: the SIO holds RDY until devio_start (dpi_bus.h)
 
     pio_sm_config cr = devio_read_program_get_default_config(off_r);
     devio_sm_init(pio, sm_r, &cr, off_r + devio_read_wrap_target, (uint32_t)table, DPI_PIN_IOR);
@@ -476,6 +476,10 @@ void devio_start(void) {
     sniffer_flush();
     // the bottom 2 KB of scratch X, not the top as the SDK would: core 0 then has 6 KB (stackmon.h)
     multicore_launch_core1_with_stack(devio_core1_loop, STACKMON_CORE1_BOTTOM, STACKMON_CORE1_SIZE);
+    if (gpio_get_function(18) == GPIO_FUNC_SIO) {   // held by the SIO until now (cold start): to the PIO, released
+        pio_gpio_init(pio, 18);
+        dpi_bus_hold_wait(false);
+    }
 }
 
 bool devio_watchdog(void) {

@@ -98,6 +98,19 @@ void dpi_bus_init_board(void) {
     // nothing: every pin stays a passive input until devio, bm or /RTL needs it
 }
 
+static volatile bool wait_held;
+
+void dpi_bus_hold_wait(bool on) {
+    if (!board_ok()) return;
+    gpio_put(DPI_PIN_RDY, 0);
+    gpio_set_dir(DPI_PIN_RDY, on ? GPIO_OUT : GPIO_IN);     // open-drain: output 0 = RDY low
+    wait_held = on;
+}
+
+bool dpi_bus_wait_held(void) {
+    return wait_held;
+}
+
 void dpi_bus_rtl(bool low) {
     if (!board_ok()) return;                    // not our board: hands off the bus
     gpio_set_dir(DPI_PIN_RTL, low ? GPIO_OUT : GPIO_IN);    // open-drain: output 0 = pulled low

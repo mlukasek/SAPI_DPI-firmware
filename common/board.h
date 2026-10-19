@@ -40,3 +40,9 @@ bool board_looks_like_dpi1(uint32_t *pins);
 bool board_check(void);
 bool board_ok(void);
 uint32_t board_check_pins(void);    // what the pins read at the check (for 'dpi' and the log)
+
+// A cold start (2026-10-19): the DPI was switched on (power on or brown-out of the Pico, not the watchdog), so SAPI
+// starts just now too and must wait for the cards (dpi_bus_hold_wait, main.c); or 'dpi restart cold', to try it.
+// A restart of the DPI alone ('dpi restart', picotool) is warm: SAPI runs on (warm.h). Decided at the first call.
+bool board_cold_start(void);
+void board_request_cold(void);      // the next restart by the watchdog counts as cold

@@ -782,6 +782,10 @@ static void c_dpi_restart(int argc, char **argv, char *raw) {
         printf("the SD card is on the PC: 'sd sapi' first\n");
         return;
     }
+    if (argc && sh_is(argv[0], "cold")) {   // as at power on: SAPI waits for the cards, then a reset (dpi_bus.h)
+        board_request_cold();
+        printf("cold: SAPI waits in WAIT until the cards run, then it is reset\n");
+    }
     printf("restarting the DPI in 1 s: the files go to the SD card first; SAPI keeps running, the emulated cards\n"
            "are away for about 2 s and try to come back as SAPI left them (reset SAPI to be sure); both COM ports\n"
            "come back (the terminal may need to connect again)\n");
@@ -1702,7 +1706,8 @@ static const sh_cmd_t cmds[] = {
     {"sapi reset", NULL, "reset SAPI (/RTL for 100 ms)", U, c_sapi_reset, NULL},
     {"rtl", NULL, "= sapi reset", U | A, c_sapi_reset, NULL},
     {"dpi", NULL, "the DPI: firmware, up time, CPU", U, c_dpi, NULL},
-    {"dpi restart", NULL, "restart the DPI (SAPI keeps running)", U, c_dpi_restart, NULL},
+    {"dpi restart", "[cold]", "restart the DPI (SAPI keeps running; cold: as at power on, SAPI reset)", U,
+     c_dpi_restart, NULL},
     {"mem", NULL, "the RAM: heap, what the cards took, the RAM disk cache", U, c_mem, NULL},
 
     {"repo", "<cmd> [hex | \"text\" ...]", "a command as from the Z80: status, output", E, c_repo,

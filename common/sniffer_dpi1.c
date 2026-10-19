@@ -285,6 +285,7 @@ void sniffer_init(void) {
         gpio_set_slew_rate(pin, GPIO_SLEW_RATE_FAST);       // every ns counts inside a cycle
     }
     for (uint pin = 0; pin <= DPI_PIN_WAIT; pin++) {
+        if (pin == DPI_PIN_WAIT && dpi_bus_wait_held()) continue;  // SAPI starts: the SIO holds WAIT (dpi_bus.h)
         if ((GATES | WAIT_MASK | PB_MASK) & (1u << pin)) pio_gpio_init(pio, pin);
     }
     gpio_set_drive_strength(DPI_PIN_WAIT, GPIO_DRIVE_STRENGTH_8MA);   // into the 74LS05 with 1k to GND
@@ -309,6 +310,10 @@ void sniffer_start(void) {
     pio_sm_set_pindirs_with_mask(pio, sm, more, more);
     gpio_set_slew_rate(DPI_PIN_OE_ST, GPIO_SLEW_RATE_FAST);
     for (uint pin = DPI_PIN_CLK_AL; pin <= DPI_PIN_OE_ST; pin++) pio_gpio_init(pio, pin);
+    if (gpio_get_function(DPI_PIN_WAIT) != (pio == pio0 ? GPIO_FUNC_PIO0 : pio == pio1 ? GPIO_FUNC_PIO1 : GPIO_FUNC_PIO2)) {
+        pio_gpio_init(pio, DPI_PIN_WAIT);       // held by the SIO until now (cold start): the PIO has it at 0, released
+        dpi_bus_hold_wait(false);
+    }
     started = true;
     pio_sm_set_enabled(pio, sm, true);
 }
