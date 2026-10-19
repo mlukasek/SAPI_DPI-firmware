@@ -386,8 +386,9 @@ cmake -S . -B build -G Ninja && cmake --build build
 - **Studený start (2026-10-19, `board_cold_start`, `dpi_bus_hold_wait`, `cold_reset` v `firmware/main.c`):** DPI
   zapnutá spolu se SAPI drží RDY (WAIT) od začátku `main()` přes SIO, `devio_start` předá GP18 PIO (uvolněno), pak
   jeden `sapi_reset_pulse()`. Zapnutí pozná podle značky v POWMAN scratch 0 (přežije každý reset kromě výpadku
-  napájení; bity CHIP_RESET hlásí POR i po picotoolu). `dpi restart cold` to vyzkouší. S kabelem USB zůstává Pico
-  napájené a studený start nenastane.
+  napájení; bity CHIP_RESET hlásí POR i po picotoolu). `dpi restart cold` to vyzkouší. Skutečné zapnutí bez USB
+  (2026-10-19 večer): RDY v L za 70 ms od náběhu napájení, power-on reset SAPI trvá 289 ms, Z80 tedy nevykoná nic.
+  S kabelem USB zůstává Pico napájené a studený start nenastane.
 - **/RTL CPU v resetu nedrží** (Martin 2026-10-17, `mereni.md` 2026-10-14): sestupná hrana vybije 20 µF na JPR-1V
   a asi po 20 ms přijde jediný krátký pulz /RES; pak /RTL uvolnit (z) a nechat kondenzátor nabít (τ ≈ 200 ms,
   další reset až za ~1 s). „Reset low, něco udělat, reset z“ tedy nic nedrží: Z80 běží dál už 20 ms po hraně.

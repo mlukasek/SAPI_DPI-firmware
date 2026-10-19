@@ -1698,9 +1698,19 @@ picotoolem; první verze to tak brala a SAPI zastavila a resetovala při každé
   in WAIT 1242 ms until the cards ran, then reset“.
 - **Nahrání firmwaru** (`dpi keep`, picotool) dvakrát: první ještě studený (značka chyběla), druhý teplý, bez WAIT
   a bez resetu SAPI.
-- **Zbývá (večer, Martin):** skutečné zapnutí SAPI s DPI bez kabelu USB (`python tools/power_on_capture.py`): kolik
-  instrukcí Z80 stihne před WAIT. S kabelem USB zůstává Pico napájené a studený start nenastane; tehdy je otázka,
-  jestli DPI stihne zachytit nastavení 8255 od ECMON (dnes ráno CW 9Bh po vypnutí a zapnutí SAPI).
+- **Skutečné zapnutí (večer, Martin, DPI bez kabelu USB, napájená jen ze SAPI;** `python tools/power_on_capture.py`,
+  časy od náběhu napájení = vzestupná hrana RDY):
+  - 0–1,07 ms /RES plave a kmitá, Z80 přitom stihne 123 /M1 (náhodný kód před power-on resetem, jako 15. 10.,
+    na DPI nezávisí);
+  - **power-on reset 1,1–289,1 ms** (MCP100);
+  - **DPI stáhne RDY (WAIT) už za 70,2 ms**, tedy 219 ms před koncem power-on resetu. Z80 po resetu udělá jediný
+    fetch (289,1 ms) a stojí;
+  - WAIT 1303 ms (do 1372,9 ms), první /M1 po uvolnění za 2,5 µs, **/RES od DPI 6,0 ms po uvolnění**;
+  - log: „cold start: SAPI held in WAIT 1302 ms until the cards ran, then reset“.
+  - Z80 tedy mezi power-on resetem a resetem od DPI nevykoná nic. Vyhodnocení ve skriptu opraveno (dřív bralo
+    za WAIT i dobu, kdy bylo SAPI vypnuté).
+- **Zbývá:** S kabelem USB zůstává Pico napájené a studený start nenastane; tehdy je otázka, jestli DPI stihne
+  zachytit nastavení 8255 od ECMON (dnes ráno CW 9Bh po vypnutí a zapnutí SAPI).
 
 ## 2026-10-19 večer: FDC-1 a MFC-1A s DMA (DPI-1)
 

@@ -40,17 +40,29 @@ def lows(ch):
     return out
 
 
-m1 = [tt for tt, v in c.edges[13] if v == 0]
-res_lows = lows(0)
-rdy_long = [(a, b) for a, b in lows(1) if b is None or b - a > 0.01]
-print('/RES low:', ['%.4f s for %s' % (a, '?' if b is None else '%.1f us' % ((b - a) * 1e6)) for a, b in res_lows][:6])
-print('first /M1: %s' % ('%.4f s' % m1[0] if m1 else 'none'))
+# SAPI is off at the start: every line reads 0. Power comes when RDY (1k pull-up on JPR-1V) rises.
+if c.init[1] == 0 and c.edges[1]:
+    t_on = c.edges[1][0][0]
+else:
+    t_on = 0.0
+    print('SAPI was on already at the start of the capture')
+ms = lambda t: (t - t_on) * 1000  # noqa: E731
+m1 = [tt for tt, v in c.edges[13] if v == 0 and tt >= t_on]
+res_lows = [(a, b) for a, b in lows(0) if a >= t_on]   # the low while SAPI was off left out
+# the power-on reset (MCP100): the first long /RES low, the chatter before it is /RES floating
+por = next(((a, b) for a, b in res_lows if b is None or b - a > 0.05), None)
+rdy_long = [(a, b) for a, b in lows(1) if a > t_on and (b is None or b - a > 0.01)]
+print('power on at %.4f s of the capture' % t_on)
+if por:
+    chatter = [x for x in m1 if x < por[0]]
+    print('/RES floats %.2f ms (/M1 in it: %d), then the power-on reset %.1f-%s ms' % (
+        ms(por[0]), len(chatter), ms(por[0]), '?' if por[1] is None else '%.1f' % ms(por[1])))
 for a, b in rdy_long:
-    before = [x for x in m1 if x < a]
-    after = [x for x in m1 if b and x > b]
-    print('RDY low (WAIT) %.4f-%s s, %s; /M1 before it: %d%s' % (
-        a, '?' if b is None else '%.4f' % b, '?' if b is None else '%.0f ms' % ((b - a) * 1000), len(before),
-        '' if not after else ', the first after it +%.1f us' % ((after[0] - b) * 1e6)))
+    run = [x for x in m1 if (not por or por[1] is None or x > por[1]) and x < a]
+    inside = [x for x in m1 if a <= x and (b is None or x < b)]
+    print('RDY low (WAIT) %.1f-%s ms, %s; /M1 after the power-on reset before it: %d, inside it: %d' % (
+        ms(a), '?' if b is None else '%.1f' % ms(b), '?' if b is None else '%.0f ms' % ((b - a) * 1000),
+        len(run), len(inside)))
     late = [x for x, _ in res_lows if b and x > b]
     if late:
         print('  the reset of the DPI: /RES %.1f ms after the WAIT' % ((late[0] - b) * 1000))
