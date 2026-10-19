@@ -1680,7 +1680,8 @@ trefit (15 kontrol, PIP čte A: krátce); stejnou kontrolu má `bus map`, ta v s
 - **Rack na webu** ukazuje druhé kusy se svými porty, vypnuté zašedle. `card remove dpp #2`, `DSM-1V #2`,
   `card.zrd.2`, `rmd#2`, `IDE-1 #2` vrátí `DPI.INI` do původní podoby (prázdné řádky před odebranou sekcí se
   nově nechají na to, co následuje). Martinův `DPI.INI` vrácen.
-- Na SD zůstaly testovací obrazy `/RAMDISK/RD2.BIN`, `/RMD/RMD68.BIN`, `/IDE/SAPI_HDD2.IMG`.
+- Na SD zůstaly testovací obrazy `/RAMDISK/RD2.BIN`, `/RMD/RMD68.BIN`, `/IDE/SAPI_HDD2.IMG` (smazané 2026-10-19
+  v noci, Martin).
 
 ## 2026-10-19 odpoledne: studený start (DPI zapnutá spolu se SAPI)
 
@@ -1761,3 +1762,22 @@ Podrobně v `docs/karty/fdc1.md`. C: = emulovaná RMD-1 (nový obraz `/RMD/RMDJB
 - **MON281211 + MFC-1A** (`rom.py jb-mfc`, A: `Z6PROGR.IMG`, B: `Z5ZDROJ.IMG`): boot, DIR A:, B:, C:, PIPU [V] z C: na
   A: a zpět, ERA, STAT: 0 chyb, sběrnice nejvýš 401 µs.
 - Zpět ECMON (`rom.py ecmon`), původní `DPI.INI`, volba 3, `DIR D:` v pořádku, konzole AND-1V.
+
+## 2026-10-19 v noci: ZRMD-1 venku (superkapacitor), Prince of Persia z emulovaného RAM disku
+
+- **Před vytažením ZRMD-1:** hodiny 72421 (bus master, `bus in 70`–`7C`) 22:47:02 proti NTP 22:47:03,9 (rozdíl do
+  1 s, čtení 13 registrů trvá asi sekundu). Celá karta 4 MB dvakrát `ramdisk save`: `/ZRMD/NOC1019.BIN` (vzor pro
+  ráno) a `/RAMDISK/RD60N.BIN` (obraz emulace), obě CRC32 `7B7C5578`, 10,1 s.
+- Martin ZRMD-1 vytáhl (test superkapacitoru: data i hodiny přes noc bez napájení). `DPI.INI`: `[card.zrd]
+  type=ZRMD-1 image=/RAMDISK/RD60N.BIN enable=1`, `[card.rtc] enable=1`, ZRMD-1 pryč z `[bench]`. Zapnutí: menu
+  ECMONu, volba 3, `DIR A:` a `DIR D:` v pořádku.
+- **MPH-1V** do volného slotu. Po něm SAPI stálo (Z80 ve WAIT: `no /HLDA`, `bench check` vše ✗, Z80 bez cyklů).
+  Nejspíš zasunutí za chodu; po vypnutí a zapnutí `bench check` vše ✓ (MPH-1V STATUS 53h: E0).
+- **Prince of Persia** (`SAPI-Prince-of-Persia/build/ramdisk.bin` ze 14:28 = `ramdisk.hex` bajt po bajtu, CRC32
+  `B6A6D02F`) jako obraz emulované **ZRD-1V** (`/RAMDISK/POP1019.BIN`), Martin hrál (TURBO 4 MHz, CGA-1V, MPH-1V):
+  - 2 720 135 čtení a 403 957 zápisů Z80, cache plná (44 bloků), 4884 bloků načteno, z toho 4250 dopředu (87 %);
+  - Z80 čekal 676×, celkem 1,99 s, nejdéle 8,3 ms; 83 bloků zapsáno zpět; halda nejvýš 1480 B;
+  - **SD karta 4× odmítla zápis bloku** (545–664 s, „Block Write not accepted. Response token: 0xeb, status bits:
+    101“ = chyba CRC dat na SPI 24 MHz). Pokaždé obnova karty (27 µs), soubory opravené, zápis zopakovaný, nic
+    neztraceno. Při CP/M ani testech RAM disku dosud nebylo. Podezření: rušení při zátěži hrou (4 MHz, CGA-1V,
+    MPH-1V). Noční test to porovná: POP v úvodní smyčce při 24 a 12 MHz.
