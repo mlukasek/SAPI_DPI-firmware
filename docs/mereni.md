@@ -1750,3 +1750,14 @@ Podrobně v `docs/karty/fdc1.md`. ECMON z ZRMD-1, COM17 115200, obrazy 8" SS SD 
   00 00 00.
 - `power_on_capture.py` teď najde zapnutí i v záznamu, který začal se zapnutým SAPI (poslední L na RDY delší než 1 s).
 - Pozor: kratší vypnutí než asi 1,5 s DPI nepozná (/IOR a /IOW drží pull-upy 1,2–1,7 s), pak se nic nemaže.
+
+## 2026-10-19 večer: monitory J. Bíby z PicoROM, boot z diskety FDC-1 a MFC-1A
+
+Podrobně v `docs/karty/fdc1.md`. C: = emulovaná RMD-1 (nový obraz `/RMD/RMDJB.BIN`, ZRMD-1 autora nedotčená).
+- **MON130711 + FDC-1** (`rom.py jb-fdc`, A: `F1RMD.IMG`): boot do `A>`, DIR A:, B:, D:, STAT C: (1020K), PIPU [V] na
+  C: a na A:, ERA. Prvních 145 pokusů o DMA po resetu odmítl bus master („SAPI off or in reset“: „běží“ až 200 ms po
+  /RES), monitor je zopakoval. Opraveno: `take_bus` na „SAPI běží“ počká nejvýš 300 ms; pak 0 chyb. Doba držení
+  sběrnice se teď měří až od `bm_begin` (dřív v ní bylo i čekání).
+- **MON281211 + MFC-1A** (`rom.py jb-mfc`, A: `Z6PROGR.IMG`, B: `Z5ZDROJ.IMG`): boot, DIR A:, B:, C:, PIPU [V] z C: na
+  A: a zpět, ERA, STAT: 0 chyb, sběrnice nejvýš 401 µs.
+- Zpět ECMON (`rom.py ecmon`), původní `DPI.INI`, volba 3, `DIR D:` v pořádku, konzole AND-1V.

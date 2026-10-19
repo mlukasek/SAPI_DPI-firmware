@@ -3,6 +3,8 @@
     python tools/rom.py ecmon              # ECMON back (E:/SAPI_GIT/PicoROM/ECMON_2k_Martin.bin), PMD32-SD on DPP-1 2Ch
     python tools/rom.py ecmon-ide          # ECMON for IDE-1: PMD32-SD on 5Ch ([card.ide] pmd=1, DPP-1 off)
     python tools/rom.py jb-rpd             # monitor of J. Biba MON271111: CP/M from an 8" disk on RPD-1, RMD-1 as C:
+    python tools/rom.py jb-fdc             # MON130711: CP/M from an 8" disk on FDC-1 (/FDC/F1RMD.IMG in A:)
+    python tools/rom.py jb-mfc             # MON281211: CP/M from an 8" disk on MFC-1A (/FDC/Z6PROGR.IMG in A:)
     python tools/rom.py porttest           # z80/porttest.bin (also: repotest, iotest, inttest, setopt3)
     python tools/rom.py path/to/image.bin
 
@@ -30,6 +32,8 @@ NAME = 'SAPI_P28-01'
 ECMON = 'E:/SAPI_GIT/PicoROM/ECMON_2k_Martin.bin'
 ECMON_IDE_ZIP = 'E:/SAPI_GIT/SAPI-karty/JPR-1ZI/ROM_PROM/JPR-1ZI_ECMON_2k_IDE-1_Martin.zip'
 JB_RPD = 'E:/SAPI_GIT/SAPIemu/roms/jpr-1zi/JPR-1ZI_MON271111_JB_RPD.bin'   # read only (SAPIemu docs/software/CPM_SAPIMAN.md)
+JB_FDC = 'E:/SAPI_GIT/SAPIemu/roms/jpr-1zi/JPR-1ZI_MON130711_JB_FDC.bin'   # docs/karty/fdc1.md
+JB_MFC = 'E:/SAPI_GIT/SAPIemu/roms/jpr-1zi/JPR-1ZI_MON281211_JB_MFC.bin'
 Z80 = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'z80')
 
 
@@ -41,6 +45,10 @@ def main():
         image = ECMON
     elif arg == 'jb-rpd':
         image = JB_RPD
+    elif arg == 'jb-fdc':
+        image = JB_FDC
+    elif arg == 'jb-mfc':
+        image = JB_MFC
     elif arg == 'ecmon-ide':                # out of the zip of the JPR-1ZI repository
         with zipfile.ZipFile(ECMON_IDE_ZIP) as z:
             name = [n for n in z.namelist() if n.lower().endswith('.bin')][0]

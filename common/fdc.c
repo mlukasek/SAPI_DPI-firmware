@@ -11,6 +11,7 @@
 #include "config.h"
 #include "ini.h"
 #include "bm.h"
+#include "dpi_bus.h"
 #include "pool.h"
 #include "sdhealth.h"
 #include "shell.h"
@@ -19,6 +20,7 @@
 #define DRIVES 4
 #define LAST_TRACK 83                   // the head of a real drive stops about here
 #define UART_CHARS_MAX_US 5000u         // a session waits at most this for a gap in the characters (bm.h)
+#define RUNNING_MAX_US 300000u          // just after a reset: SAPI counts as running 200 ms after /RES (dpi_bus.h)
 
 // the plain image formats, by size (SAPIemu src/chips/floppy.cpp): C = track, H = head, R = 1..spt
 typedef struct {
@@ -366,6 +368,9 @@ static FRESULT sector_io(drive_t *d, int track, int head, int r, bool write) {
 // bus. The RTS rule of bm_begin_retry is not for this: the Z80 waits for the disk now, it serves no transfer.
 static const char *take_bus(void) {
     uint32_t t0 = time_us_32();
+    // a monitor that boots from the disk (MON130711 J. Biba) reads it at once after the reset, before SAPI counts as
+    // running: wait for it rather than overrun 145 times (2026-10-19)
+    while (!dpi_bus_sapi_running() && time_us_32() - t0 < RUNNING_MAX_US) tight_loop_contents();
     for (;;) {
         while (!bm_uart_chars_quiet() && time_us_32() - t0 < UART_CHARS_MAX_US) tight_loop_contents();
         const char *err = bm_begin();
@@ -385,12 +390,12 @@ static int dma_move(int k, bool to_mem, bool *tc) {
     if (!en) return -1;
     int left = (cnt & 0x3FFF) + 1, cyc = cnt >> 14;
     int n = k < left ? k : left;
-    uint32_t t0 = time_us_32();
     const char *err = take_bus();
     if (err) {
         snprintf(f->last_error, sizeof(f->last_error), "DMA: %s", err);
         return -2;
     }
+    uint32_t t0 = time_us_32();         // the bus is ours from here (the waits of take_bus left out)
     for (int i = 0; i < n; i++) {
         uint16_t m = (uint16_t)(a + i);
         if (to_mem) {

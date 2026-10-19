@@ -81,9 +81,23 @@ FDC-1` nebo `card add MFC-1A`. Druhá z nich se přidá i k vypnuté první, s u
 | FDC-1: FORM6 (AGRODAT Znojmo), formát A (8" SS SD 26 × 128) na jednotku D, obraz předtím 55h | „O.K.“, celý obraz E5h |
 | MFC-1A, varianta 2 (MFC8, ECBIM8 s opravou RET na 583Dh ZRMD-1): `DIR C:`, `DIR B:`, `ERA`, `PIP ...[V]` | vše v pořádku, registr 0Fh = 40h |
 | Bus master | sběrnice držená nejvýš 330 µs na sektor 128 B (asi 2,3 µs na bajt) |
+| FDC-1, **monitor J. Bíby MON130711 v PicoROM** (`python tools/rom.py jb-fdc`), boot z `F1RMD.IMG` (SAPIMAN `f1_rmd1m_130711`, C: = RMD-1 40h) | „BIOS-1K V130711JB“, `A>`; `DIR` A:, B: (Z6), D: (Peřina); `B:STAT C:` 1020K; `PIPU C:=B:STAT.COM[V]`, `C:=B:M80.COM[V]`, `A:XX.COM=B:L80.COM[V]`, `ERA`: bez chyby (1108 sektorů čteno, 91 zapsáno) |
+| MFC-1A, **MON281211** (`rom.py jb-mfc`), boot z `Z6PROGR.IMG` (SAPIMAN Z6, programy s IRMD40), B: Z5 (zdroje) | „BIOS-1K V281211JB“, `A>`; `DIR` A:, B:, C:; `PIPU A:XX.COM=C:M80.COM[V]`, `C:Y.COM=A:XX.COM[V]`, `ERA`, `STAT`: bez chyby, sběrnice nejvýš 401 µs |
 
 Obrazy na SD v `/FDC`: `CPM48AF.IMG` (systém Peřiny s FORM6), `TEST8.IMG` (pokusná), `Z4PROG.IMG`, `F1ZRMD4.IMG`,
-`M1ZRMD.IMG`, `Z6PROG.IMG` (SAPIMAN), `FMT8.IMG` (naformátovaná FORM6).
+`M1ZRMD.IMG`, `Z6PROG.IMG` (SAPIMAN), `FMT8.IMG` (naformátovaná FORM6), od večera i `F1RMD.IMG`, `Z6PROGR.IMG`,
+`Z5ZDROJ.IMG` (monitory J. Bíby) a RAM disk `/RMD/RMDJB.BIN`.
+
+**Monitory J. Bíby** (2026-10-19 večer) bootují CP/M přímo z diskety A:, bez ZRMD-1. Použily se diskety s RAM
+diskem **RMD-1** jako C: (emulovaná, 40h, nový obraz `/RMD/RMDJB.BIN`): varianty se ZRMD-1 (`F1ZRMD4`, `M1ZRMD`)
+mají na ZRMD-1 souborový systém od 0, jiný než ECMON, a zápis na C: by přepsal autorův disk A: na fyzické ZRMD-1.
+Postup: v `DPI.INI` `[card.rmd] enable=1 image=/RMD/RMDJB.BIN`, u `[card.fdc]` (nebo `[card.mfc]`) `drive_a`
+bootovací disketa, `dpi restart`, `python tools/rom.py jb-fdc` (nebo `jb-mfc`). Konzole je AND-1V s klávesnicí,
+nebo COM17 (`load.py --reset serial`, DSM-1V 115200 Bd). Zpět: `rom.py ecmon`, `load.py --reset serial --boot 3`,
+`load.py --reset and`, původní `DPI.INI`.
+
+Monitor čte disketu hned po resetu, dřív než DPI počítá SAPI za běžící (200 ms po /RES). Bus master to odmítal a 8272
+hlásil overrun (145× za boot, monitor to zkoušel znovu). Teď relace DMA na „SAPI běží“ počká, nejvýš 300 ms.
 
 **Oprava ZRMD-1 pro MFC8 (Martin souhlasil):** blok varianty 2 (4000h–5FFFh) byl shodný s obrazem z roku 2019 a
 `INIT_MFC` v něm nemá RET (propadne do READ_MFC, zapíše FFh do 0Fh a 8272 zůstane v resetu). Bajt 583Dh `0E` → `C9`
@@ -92,6 +106,5 @@ Obrazy na SD v `/FDC`: `CPM48AF.IMG` (systém Peřiny s FORM6), `TEST8.IMG` (pok
 
 ## Dál
 
-- Monitory J. Bíby (MON130711 FDC, MON281211 MFC) přes PicoROM: boot přímo z diskety (`F1ZRMD4.IMG`, `M1ZRMD.IMG`).
 - ECBIF3/F5 (EC1045, HD 3,5" a 5,25"), `.imd` (FM 14 × 256, 8 × 512), SAPI-1.5 (`.sp2`, MFC-1A).
 - Disketa na webu (stránka Disks), rychlejší smyčka DMA.
