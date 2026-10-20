@@ -46,6 +46,7 @@ Překlad pasmo 0.5.3 (`E:\SAPI_GIT\Tools\pasmo-0.5.3\pasmo.exe tests\z80\memst.a
 | `iordt.asm` | emulovaná RAM-1V: data našeho IN a zápisy `INIR` hned po něm, bez CP/M | `load iordt.bin --addr 9000`, `go 9000`, `dump --addr 9000 --len 10` |
 | `ioout.asm` | emulovaná RAM-1V: port a data OUT, data IN (latche 8255 IDE-1), 262 144 cyklů | `load ioout.bin --addr 9000`, `go 9000` |
 | `zrdload.asm` | cache RAM disku: „snímky“ jako PoP, FR bloků čtení proudu přes 1 MB a HOT celých bloků zápisu, emulovaná ZRD-1V na 64h | `pasmo --equ FR=48 --equ HOT=2 …`, `sapimem.py --web … run zrdload.com`, klávesa ukončí; `ramdisk evict lru\|clean N` ([mereni.md](../../docs/mereni.md) 2026-10-20) |
+| `memz80.asm` | test paměti bench testu na Z80 v plné rychlosti (4 průchody, March C- dvakrát), rozsah a výsledky v bloku na +2 | `tools/gen_memz80.py` → `firmware/memz80.h`, spouští ho `bench test` ([benchtest.md](../../docs/funkce/benchtest.md)) |
 | `memst.asm` | emulovaná RAM-1V: LDIR, PUSH/POP, rekurze CALL (čtení hned po zápisu), INIR, dokola | `load memst.bin --addr 8000`, `go 8000`, `dump --addr 8000 --len 20` |
 
 Testy bez CP/M (`iordt`, `ioout`, `memst`) přepíšou paměť CP/M a nastaví 8255 IDE-1 jinak: potom `sapi reset`

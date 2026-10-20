@@ -25,6 +25,7 @@
 #include "sapimem.h"
 #include "memwin.h"
 #include "zrdhw.h"
+#include "memz80.h"
 
 #define MAX_CARDS 8                     // a test of up to 8 cards of [bench] (~1 KB of static RAM)
 #define CHUNK 256                       // bytes per bus master session (the slow strobe: ~0.5 ms)
@@ -286,6 +287,70 @@ static void mem_reset_counts(void) {
     st.bits = 0;
 }
 
+// ---- memory at the full speed of the Z80 (2026-10-20, docs/plan.md point 9) ----
+//
+// tests/z80/memz80.asm (firmware/memz80.h, tools/gen_memz80.py) runs the same elements as mem_passes on the Z80:
+// the bus master reads with a strobe of 600 ns, the Z80 at 4 MHz in about 375 ns, and through RDY of the graphics
+// cards. The program sits at 8000h or 0100h, outside the range it tests; its block at +2: lo, hi, then the results.
+
+#define MZ_RUN_MS 180000u               // a run at most (RAM-1V half: ~20 s)
+#define MZ_ERRS 6                       // the results in the block of the program
+#define MZ_DONE 11
+
+static uint16_t mz_org;
+static uint32_t mz_ms;
+
+static const char *mz_start(uint16_t org, uint16_t lo, uint16_t hi) {
+    static uint8_t prog[sizeof(memz80_8000)];
+    memcpy(prog, org == 0x8000 ? memz80_8000 : memz80_0100, sizeof(prog));
+    prog[2] = (uint8_t)lo;
+    prog[3] = (uint8_t)(lo >> 8);
+    prog[4] = (uint8_t)hi;
+    prog[5] = (uint8_t)(hi >> 8);
+    mz_org = org;
+    mz_ms = to_ms_since_boot(get_absolute_time());
+    st.touched = true;
+    const char *e = sapimem_write(org, prog, sizeof(prog));
+    return e ? e : sapimem_go(org);
+}
+
+// -1: still running; else done (0) or not (1: c has the result)
+static int mz_poll(tcard_t *c, const char *what) {
+    static uint32_t last;
+    uint32_t now = to_ms_since_boot(get_absolute_time());
+    if (now - last < 200u) return -1;
+    last = now;
+    uint8_t r[8];
+    const char *e = sapimem_read((uint16_t)(mz_org + MZ_ERRS), r, sizeof(r));
+    if (e) {
+        set(c, R_FAIL, "%s on the Z80: the bus master could not read the result (%s)", what, e);
+        return 1;
+    }
+    if (r[MZ_DONE - MZ_ERRS] != 1) {
+        if (now - mz_ms < MZ_RUN_MS) return -1;
+        set(c, R_FAIL, "%s on the Z80: not through in %u s", what, MZ_RUN_MS / 1000u);
+        return 1;
+    }
+    uint32_t errs = r[0] | (uint32_t)r[1] << 8, first = r[2] | (uint32_t)r[3] << 8;
+    int el = r[6];
+    if (errs) {
+        char where[40];
+        if (el < PASSES) snprintf(where, sizeof(where), "pass %d", el + 1);
+        else snprintf(where, sizeof(where), "March C- element %d (%s)", (el - PASSES) % MARCH + 1,
+                      el - PASSES < MARCH ? "pattern" : "00h/FFh");
+        set(c, R_FAIL, "%s on the Z80: %lu%s bytes wrong, the first at %04lXh in %s, bits %02Xh", what,
+            (unsigned long)errs, errs == 0xFFFF ? "+" : "", (unsigned long)first, where, r[4]);
+        return 1;
+    }
+    return 0;
+}
+
+// the Z80 back into DI; HALT at 0040h (a test on the Z80 may have overwritten it)
+static void halt_again(void) {
+    static const uint8_t halt[] = {0xF3, 0x76};
+    if (!sapimem_write(HALT_AT, halt, 2)) sapimem_go(HALT_AT);
+}
+
 // ---- RAM-1V: 0000h-F7FFh with MAP1 = MAP2 = L ----
 
 static bool test_ram(tcard_t *c) {
@@ -300,11 +365,40 @@ static bool test_ram(tcard_t *c) {
         mem_begin(0x0000, 0xF7FF, false);
         st.step = 1;
         return false;
-    default:
+    case 1: {
         if (!mem_passes()) return false;
         mem_result(c, "0000h-F7FFh");
-        if (!bus_err && !st.errs) set(c, R_OK, "0000h-F7FFh (62 KB): 4 passes and March C- on the address pattern and on 00h/FFh");
+        if (bus_err || st.errs) return true;
+        const char *e = mz_start(0x8000, 0x0000, 0x7FFF);  // the program at 8000h tests the lower half
+        if (e) {
+            set(c, R_FAIL, "the test on the Z80: %s", e);
+            return true;
+        }
+        st.step = 2;
+        return false;
+    }
+    case 2: {
+        int r = mz_poll(c, "0000h-7FFFh");
+        if (r < 0) return false;
+        if (r) {
+            halt_again();
+            return true;
+        }
+        const char *e = mz_start(0x0100, 0x8000, 0xF7FF);  // the program at 0100h the upper one
+        if (e) {
+            set(c, R_FAIL, "the test on the Z80: %s", e);
+            return true;
+        }
+        st.step = 3;
+        return false;
+    }
+    default: {
+        int r = mz_poll(c, "8000h-F7FFh");
+        if (r < 0) return false;
+        halt_again();
+        if (!r) set(c, R_OK, "0000h-F7FFh (62 KB): 4 passes and March C- x2, by bus master and on the Z80 at full speed");
         return true;
+    }
     }
 }
 
@@ -318,12 +412,25 @@ static bool test_and(tcard_t *c) {
         mem_begin(0xF800, 0xFFFF, true);
         st.step = 1;
         return false;
-    case 1:
+    case 1: {
         if (!mem_passes()) return false;
         if (bus_err || st.errs) {
             mem_result(c, "F800h-FFFFh");
             return true;
         }
+        const char *e = mz_start(0x0100, 0xF800, 0xFFFF);  // the Z80 through the RDY of the card
+        if (e) {
+            set(c, R_FAIL, "the test on the Z80: %s", e);
+            return true;
+        }
+        st.step = 3;
+        return false;
+    }
+    case 3: {
+        int r = mz_poll(c, "F800h-FFFFh");
+        if (r < 0) return false;
+        halt_again();
+        if (r) return true;
         {
             // 64 x 20 visible (SAPIemu docs/desky/AND-1V.md). The edges numbered so the whole picture is seen to be on
             // the monitor (Martin 2026-10-20): column numbers 0-9 over and over in rows 0 and 19, row numbers in
@@ -352,10 +459,11 @@ static bool test_and(tcard_t *c) {
             "down both sides, all 256 characters inside and a checkerboard below. Is it all there and right?");
         st.step = 2;
         return false;
+    }
     default: {
         int a = answered();
         if (a < 0) return false;
-        if (a) set(c, R_OK, "F800h-FFFFh (2 KB), 4 passes and March C- x2; the picture with the numbered edges is right (user)");
+        if (a) set(c, R_OK, "F800h-FFFFh: bus master and Z80 tests; the picture with the numbered edges is right (user)");
         else set(c, R_FAIL, "F800h-FFFFh (2 KB) passed, but the picture is wrong (user)");
         return true;
     }
@@ -470,6 +578,36 @@ static bool test_cga(tcard_t *c) {
             mem_result(c, st.errs > st.v1 ? "page B" : "page A");
             return true;
         }
+        cga_reg(CGA_CONFIG, 0x00);                          // the Z80 on page A, then B (MAP stays C0h)
+        const char *e = mz_start(0x0100, 0xC000, 0xFFBF);
+        if (e) {
+            set(c, R_FAIL, "the test on the Z80: %s", e);
+            return true;
+        }
+        st.step = 10;
+        return false;
+    }
+    case 10: {
+        int r = mz_poll(c, "page A");
+        if (r < 0) return false;
+        if (r) {
+            halt_again();
+            return true;
+        }
+        cga_reg(CGA_CONFIG, 0x02);
+        const char *e = mz_start(0x0100, 0xC000, 0xFFBF);
+        if (e) {
+            set(c, R_FAIL, "the test on the Z80: %s", e);
+            return true;
+        }
+        st.step = 11;
+        return false;
+    }
+    case 11: {
+        int r = mz_poll(c, "page B");
+        if (r < 0) return false;
+        halt_again();
+        if (r) return true;
         // the test card on page A (tc_dot, tc_attr)
         cga_reg(CGA_CONFIG, 0x00);
         cga_reg(CGA_COLMASK, 0x1F);
@@ -503,7 +641,7 @@ static bool test_cga(tcard_t *c) {
     default: {
         int a = answered();
         if (a < 0) return false;
-        if (a) set(c, R_OK, "C000h-FFBFh of pages A and B, 4 passes and March C- x2 each; the test card is right (user)");
+        if (a) set(c, R_OK, "C000h-FFBFh, pages A and B: bus master and Z80 tests; the test card is right (user)");
         else set(c, R_FAIL, "the memory passed, but the test card is wrong (user)");
         return true;
     }

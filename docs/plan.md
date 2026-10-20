@@ -397,7 +397,9 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
 9. **`bench test`: důkladnější test paměti karet** (Martin, 2026-10-20: „aby bylo ověřené, že to fakt funguje“;
    dnešní 4 průchody zůstanou, tyto přibudou za ně, zpomalení nevadí).
    - **March C- hotovo 2026-10-20** (`docs/funkce/benchtest.md`): na vzoru podle adresy i na 00h/FFh, RAM-1V,
-     AND-1V, obě stránky CGA-1V; ověřeno modelem s vloženými vadami a na kartách. **Zbývá:** test na Z80.
+     AND-1V, obě stránky CGA-1V; ověřeno modelem s vloženými vadami a na kartách.
+   - **Test na Z80 hotovo 2026-10-20** (`tests/z80/memz80.asm`, `docs/funkce/benchtest.md`): stejné prvky v plné
+     rychlosti, RAM-1V po polovinách, AND-1V a CGA-1V přes RDY; ověřeno i negativní zkouškou. Bod 9 je hotový.
    - **Dnes:** vzor podle adresy a jeho inverze, vždy zapsat celou oblast a pak přečíst (`mem_passes` ve
      `firmware/benchtest.c`). Chytí bit trvale v 0/1, vadnou adresní linku (adresy lišící se v jednom bitu mají jiný
      vzor) a většinu zkratů datových linek. Nechytí vazby mezi buňkami a časové okraje.
