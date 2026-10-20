@@ -37,6 +37,9 @@ Z80 IN 60h ─► jádro 1: map[blok] → slot → bajt (hned, bez čekání)
   i více proudů najednou (Bad Apple čte video a hudbu z různých míst, CP/M adresář a soubor).
 - **Zápis:** do cache hned, na SD se blok zapíše se zpožděním 0,5 s, při vyhození, při `ramdisk flush` nebo před
   zapůjčením SD karty PC. Po vrácení karty se cache zahodí (PC mohl obraz změnit).
+  Blok jde na SD **z kopie** (4 KB z poolu): jádro 1 do bloku dál zapisuje a ovladač SD počítá CRC během DMA ze
+  stejného bufferu, takže zápis Z80 v tu chvíli dal chybu CRC a karta blok odmítla (2026-10-20, Prince of Persia).
+  Když zápis vyhazovaného bloku selže, blok zůstane v cache.
 - **Obraz:** surový, offset = A21..A0. Když chybí, vytvoří se 4 MB vyplněné E5h.
 - Na čtení bloku ze SD (`f_read` 4 KB) připadají asi 2–4,5 ms.
 

@@ -493,11 +493,20 @@ void rpd1_reset(void) {
 
 // ---- core 0: images, tracks ----
 
+// The track goes to the card from a copy: core 1 may write into data[] meanwhile, and a byte changed between the
+// CRC the SD driver takes and its DMA made the card refuse the block (seen with the RAM disk 2026-10-20, ramdisk.c).
+static uint8_t *bounce;
+
 static void write_back(drive_t *d) {
     uint32_t g = d->gen;
+    const uint8_t *src = d->data;
+    if (bounce) {
+        memcpy(bounce, src, TRACK_BYTES);
+        src = bounce;
+    }
     UINT n = 0;
     FRESULT fr = f_lseek(&d->fil, (FSIZE_t)d->loaded * TRACK_BYTES);
-    if (fr == FR_OK) fr = f_write(&d->fil, d->data, TRACK_BYTES, &n);
+    if (fr == FR_OK) fr = f_write(&d->fil, src, TRACK_BYTES, &n);
     if (fr == FR_OK) fr = f_sync(&d->fil);
     if (fr != FR_OK) sd_health_error("RPD-1 write", fr);
     if (fr == FR_OK && n == TRACK_BYTES) {
@@ -598,6 +607,7 @@ bool rpd1_init(void) {
         config_problem("RPD-1: no %u B in the RAM pool ('mem'), card off", (unsigned)(sizeof(drive_t) * DRIVES));
         return false;
     }
+    bounce = pool_take("RPD-1", TRACK_BYTES);  // NULL: tracks straight from data[]
     if (config_get(SECTION, "folder", v, sizeof(v)) && v[0]) snprintf(folder, sizeof(folder), "%s", v);
     if (config_get(SECTION, "step_ms", v, sizeof(v)) && config_num(v, 50, &n) && n) step_t = (uint64_t)n * 2000u;
     if (config_get(SECTION, "settle_ms", v, sizeof(v)) && config_num(v, 500, &n)) settle_t = (uint64_t)n * 2000u;

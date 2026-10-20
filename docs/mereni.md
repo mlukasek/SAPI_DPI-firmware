@@ -1780,7 +1780,8 @@ Podrobně v `docs/karty/fdc1.md`. C: = emulovaná RMD-1 (nový obraz `/RMD/RMDJB
   - **SD karta 4× odmítla zápis bloku** (545–664 s, „Block Write not accepted. Response token: 0xeb, status bits:
     101“ = chyba CRC dat na SPI 24 MHz). Pokaždé obnova karty (27 µs), soubory opravené, zápis zopakovaný, nic
     neztraceno. Při CP/M ani testech RAM disku dosud nebylo. Podezření: rušení při zátěži hrou (4 MHz, CGA-1V,
-    MPH-1V). Noční test to porovná: POP v úvodní smyčce při 24 a 12 MHz.
+    MPH-1V). Noční test to porovná: POP v úvodní smyčce při 24 a 12 MHz. **Nebylo to rušení:** zápis Z80 do bloku
+    během jeho odesílání na SD (2026-10-20 ráno níže).
 
 ## 2026-10-20 po půlnoci: noční test se po 35 min zasekl (livelock zámku), oprava, MCP na DPI
 
@@ -1819,3 +1820,30 @@ Podrobně v `docs/karty/fdc1.md`. C: = emulovaná RMD-1 (nový obraz `/RMD/RMDJB
   (`a job waited up to … us`), `cards` v režimu expert ukáže čekající úlohu, `xfer`, bajt a zbývající sektory,
   a když je BSY bez úlohy (nic by ho neshodilo), zapíše to jednou do LOG.TXT. Noční skript při zaseknutí napřed
   uloží `cards` (expert).
+
+## 2026-10-20 ráno: fáze B a C (Prince of Persia 03:01–07:31) a příčina chyb CRC při zápisu na SD
+
+- **Prince of Persia** z emulované ZRD-1V (`/RAMDISK/POP1019.BIN`, kopie obrazu), hra sama v úvodní smyčce, SAPI
+  4 MHz, CGA-1V. Každých 5 minut stav přes web.
+
+| Fáze | SPI | Čtení Z80 | Zápisy Z80 | Chyby SD | Obnovy | Nepovedené čtení / zápis bloku | Z80 čekal |
+|---|---|---|---|---|---|---|---|
+| B 03:01–05:16 | 24 MHz | 95,3 mil. | 15,6 mil. | 136 | 356 | 15 / 121 | 30 255×, 93 s |
+| C 05:16–07:31 | 12 MHz | 94,7 mil. | 15,6 mil. | 141 | 290 | 34 / 107 | 28 600×, 163 s |
+
+- Všechny chyby „RAM disk write“, ovladač: „Block Write not accepted. Response token: 0xeb, status bits: 101“
+  (karta odmítla datový blok kvůli CRC). **Na 12 MHz stejně jako na 24 MHz**, rychlost SPI ani rušení to tedy nejsou.
+  Nejdelší čekání Z80 na 12 MHz 1,1 s (obnovy karty), halda nejvýš 5284 B.
+- **Příčina (kód):** `ramdisk.c write_back` posílal blok na SD přímo ze stránky cache, která zůstává v mapě, a jádro 1
+  do ní dál zapisuje zápisy Z80. Ovladač (`lib/no-OS-FatFS/src/sd_driver/SPI/sd_card_spi.c`, kolem ř. 990) spouští
+  DMA bloku a **během něj počítá CRC16 z téhož bufferu**. Zápis Z80 do bloku v tom okně (stovky µs) dá jiné CRC, než
+  jaká data odešla. Hra zapisuje stále do týchž bloků, CP/M a testy RAM disku skoro ne, proto se to ukázalo až u ní.
+  Opakovaný zápis pak prošel, data se neztratila. Ztratit se ale mohla při vyhození bloku z cache (`load`): když
+  zápis selhal, blok se zahodil.
+- **Oprava (přeloženo, neověřeno na HW):**
+  - `ramdisk.c`: změněný blok se zapisuje z kopie (`bounce`, 4 KB z poolu, jen když je zapisovatelný RAM disk; cache
+    o 1 blok menší). Číslo generace se čte před kopií, zápis Z80 během kopírování se zapíše znovu později.
+  - `ramdisk.c load`: když zápis vyhazovaného bloku selže, blok zůstane v cache a nový se načte později.
+  - `rpd1.c`: stopa (3328 B) se zapisuje z kopie z poolu (jen se zapnutou RPD-1), stejné riziko.
+  - IDE-1 už zapisovalo z kopie (`tmp` pod zámkem). FDC-1/MFC-1A, PMD32 a Repository mají buffery jádra 0.
+- **SPI zůstává na 24 MHz** (25 MHz nastaveno). Ověřit ráno: PoP nebo noční fáze B znovu, chyby SD mají být 0.

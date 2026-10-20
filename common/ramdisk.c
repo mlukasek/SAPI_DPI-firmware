@@ -261,14 +261,25 @@ static disk_t *disk_of(int id) {
     return disk[ID_DISK(id)];
 }
 
+// A changed block goes to the card from a copy (2026-10-20). The SD driver takes the CRC of a block before its DMA
+// sends it; a Z80 write into the page in between made the card refuse the block ("Block Write not accepted", token
+// EBh = CRC error): 277 errors in 4.5 hours of Prince of Persia, at SPI 24 and 12 MHz alike. NULL: no page for it
+// (the pool was short), straight from the cache as before.
+static uint8_t *bounce;
+
 static bool write_back(int s) {
     uint32_t gen = slot_gen[s];
     int id = slot_blk[s];
     if (gen == slot_saved[s] || id < 0 || disk_of(id)->readonly) return true;
     disk_t *d = disk_of(id);
+    const uint8_t *src = pool_page(s);
+    if (bounce) {                       // after gen was read: a write during the copy is written again later
+        memcpy(bounce, src, BLK);
+        src = bounce;
+    }
     UINT bw;
     FRESULT fr = f_lseek(&d->fil, (FSIZE_t)ID_BLK(id) << BLK_SHIFT);
-    if (fr == FR_OK) fr = f_write(&d->fil, pool_page(s), BLK, &bw);
+    if (fr == FR_OK) fr = f_write(&d->fil, src, BLK, &bw);
     if (fr != FR_OK || bw != BLK) {
         write_errors++;
         last_error = fr;
@@ -306,10 +317,16 @@ static bool load(int id, bool ahead) {
     int s = victim();
     if (s < 0) return false;            // no page for the cache (pool.h keeps at least POOL_LEND_MIN)
     if (slot_blk[s] >= 0) {
+        int old = slot_blk[s];
         dpi_lock(&lock);                // out of sight of core 1 first, then the old content goes to the card
-        disk_of(slot_blk[s])->map[ID_BLK(slot_blk[s])] = -1;
+        disk_of(old)->map[ID_BLK(old)] = -1;
         dpi_unlock(&lock);
-        write_back(s);
+        if (!write_back(s)) {           // the SD card failed: the old block stays (it was lost before 2026-10-20)
+            dpi_lock(&lock);
+            disk_of(old)->map[ID_BLK(old)] = (int16_t)s;
+            dpi_unlock(&lock);
+            return false;
+        }
         slot_blk[s] = -1;
     }
     uint32_t t = time_us_32();
@@ -545,6 +562,7 @@ static disk_t *new_disk(const char *who, uint32_t max_blk, const char *path, boo
     if (!d->map) return NULL;           // the record stays taken: the pool does not give back (a rare case)
     for (uint32_t b = 0; b < max_blk; b++) d->map[b] = -1;
     cache_init();
+    if (!ro && !bounce) bounce = pool_take("RAM disk write-back", BLK);
     d->readonly = ro;
     snprintf(d->path, sizeof(d->path), "0:/%s", path[0] == '/' ? path + 1 : path);
     FILINFO fi;

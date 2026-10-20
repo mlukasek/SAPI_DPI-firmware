@@ -40,6 +40,7 @@ end         halda: pevně POOL_HEAP = 32 KB (zarovnáno na 4 KB)
 | `pool_take_at` při startu, jen když běží | okno paměti DPI-1 (`memwin.c`), nebo celá RAM-1V | 16 KB, nebo 64 KB na násobku 64 KB |
 | `pool_take` při startu, jen zapnutá karta | RPD-1: dvě mechaniky se stopou | 8 KB |
 | | stav každého kusu DPP-1, IDE-1 (s diskem), DSM-1, RAM disku (záznam, mapa bloků 2 KB, obraz) | 80 B až 3 KB |
+| | zápis bloku RAM disku na SD z kopie (zapisovatelný RAM disk), stopy RPD-1 z kopie (2026-10-20) | 4 KB, 3,3 KB |
 | | linky TCP (`tcpser`: DSM-1, DSP-1, tiskárna, telnet), do 2026-10-19 z haldy | 2,1 KB na linku |
 | `pool_lend` na dobu práce | `ramdisk save/load/verify` a `zrddump/zrdput` (fyzická ZRMD-1 bus masterem) | 20 KB |
 | | `sd stress` | 9 KB |
