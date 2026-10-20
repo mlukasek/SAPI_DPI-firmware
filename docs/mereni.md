@@ -2011,3 +2011,21 @@ dalo nesmyslné znaky; výchozí hodnota nástrojů teď 115200).
   70 ms). Po power-on resetu Z80 stihl 1 fetch (/M1), pak stál ve WAIT.
 - Reset od DPI: /RES 20,6 ms po uvolnění WAITu (/RTL). Log DPI-1L: „cold start: SAPI held in WAIT 1254 ms until
   the cards ran, then reset“ = měření. RDY přímo z Pico (open-drain) se chová jako na DPI-1 přes hradlo.
+
+## 2026-10-20 22:00: Prince of Persia na DPI-1L (firmware 0.4.0, plán bod 8)
+
+ZRMD-1 venku, MPH-1V v rámu (`[bench]`), DPI-1L emuluje ZRD-1V na 60h s obrazem `/RAMDISK/POP1020.BIN`
+(`SAPI-Prince-of-Persia/build/ramdisk.bin`, CRC32 B6A6D02F) a hodiny na 70h; ECMON 3, `POP`, Martin hrál, pak úvodní
+smyčka. Cache 47 bloků (188 KB), prodleva zápisu 4 s, výchozí „nezměněné napřed“ (nejstarší čtvrtina). Po 17 min:
+
+| | DPI-1L 0.4.0 (17 min) | DPI-1 20. 10. ráno, před opravami (fáze B, 2 h 15 min) |
+|---|---|---|
+| čtení / zápisy Z80 | 20,5 mil. / 2,95 mil. | 95,3 mil. / 15,6 mil. |
+| bloky na SD | 432, všechny po prodlevě, 0 vyhozením změněného | (DPI-1 20. 10. 10 min: 253, 154 vyhozením) |
+| vyhozeno | 21 642 nezměněných (1085× místo staršího změněného), 0 změněných | LRU |
+| chyby SD | 0 | 136 |
+| Z80 čekal | 2270×, 6,3 s (0,6 %), nejdéle 5,5 ms | 30 255×, 93 s, nejdéle až 1,1 s |
+
+- **Bod 8 ověřený na skutečné hře:** změněný blok se nevyhodil ani jednou, na SD jdou jen herní buffery jednou
+  za 4 s (asi 6,5 MB za hodinu hraní, `sd`: 1858 KB za 17 min). Zápis z kopie: 0 chyb SD. Halda nejvýš 2432 B.
+- `DPI.INI` DPI-1L potom vrácený (ZRMD-1 v `[bench]`, emulace ZRD-1V a RTC vypnutá); platí po dalším startu.

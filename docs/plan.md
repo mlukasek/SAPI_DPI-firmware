@@ -402,7 +402,8 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
      je fyzická ZRMD-1). S 32 horkými bloky ze 42 horší (2× víc čekání), se zátěží jako PoP (2 bloky přepsané za
      snímek, Martin) při snímku větším než cache o 67 % méně zápisů na SD a o 55 % méně čekání, jinak stejné.
      **Hotovo: výchozí „nezměněné napřed“ (nejstarší čtvrtina)**, `ramdisk evict lru|clean N` (expert). **Zbývá:**
-     ověřit na skutečném PoP (ZRMD-1 venku, emulovaná ZRD-1V na 60h).
+     ~~ověřit na skutečném PoP~~ **ověřeno 2026-10-20 večer na DPI-1L** (17 min PoP: 0 vyhozených změněných bloků,
+     na SD jen bloky po prodlevě, 0 chyb SD, Z80 čekal 0,6 % času, nejdéle 5,5 ms; `docs/mereni.md`).
 
 9. **`bench test`: důkladnější test paměti karet** (Martin, 2026-10-20: „aby bylo ověřené, že to fakt funguje“;
    dnešní 4 průchody zůstanou, tyto přibudou za ně, zpomalení nevadí).
