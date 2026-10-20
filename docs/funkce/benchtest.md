@@ -25,12 +25,12 @@ adresu a dělá refresh, na paměť a porty nesahá. Pro test klávesnice dostan
 | Karta | Test |
 |---|---|
 | RAM-1V | 0000h–F7FFh (MAP1 = MAP2 = L), 4 průchody: vzor podle adresy (A0–A15 a datové bity), pak jeho inverze. Když je RAM-1V emulovaná DPI (`[card.ram1v]`), vynechá se |
-| AND-1V | F800h–FFFFh pomalým strobem, 4 průchody; pak celá znaková sada v horních 4 řádcích a šachovnice pod ní, **otázka** |
-| CGA-1V | C000h–FFBFh (MAP1 = MAP2 = H) stránek A i B (CONFIG D1), 4 průchody, registry FFC0h–FFFFh vynechané; pak 8 barevných pruhů (EGA, COLMASK 1Fh, paleta Bt476), **otázka** |
+| AND-1V | F800h–FFFFh pomalým strobem, 4 průchody; pak obrazec: po obvodu čísla sloupců (řádky 0 a 19) a řádků (sloupce 0 a 63), v rozích +, vedle nich volný řádek a sloupec; uvnitř všech 256 znaků (řádky 2–6) a šachovnice (8–17), **otázka** |
+| CGA-1V | C000h–FFBFh (MAP1 = MAP2 = H) stránek A i B (CONFIG D1), 4 průchody, registry FFC0h–FFFFh vynechané; pak monoskop (EGA 320×200, COLMASK 1Fh, paleta Bt476): bílý rámeček se značkami po 10 a 50 bodech, mřížka 20×20 na tmavě šedé, velký kruh a čtyři malé v rozích (body jsou čtvercové, kruhy musí být kulaté), 8 barevných pruhů, 8 stupňů šedi, pruhy po 1, 2, 4 a 8 bodech, **otázka** |
 | ZRMD-1 | záloha 4 MB (`ramdisk save`), ochrana zápisu S1–S4 (bajt na začátku MB zapsaný obráceně, přečtený, vrácený), 4 MB vzoru zapsat a přečíst (chráněné MB vynechané), nahrání zálohy zpět (`ramdisk load`, čte zpět po 4 KB); hodiny 72421 jen čtení: platné číslice BCD a běží sekundy |
-| MPH-1V | STATUS 53h (D2, D1 = 0), čítač 0 82C54 (G0 v IEN, režim 2, měří kmitočet ~55 930 Hz), YM3812 detekce časovačem 1 (status 00h → C0h po 200 µs), **tón** ~520 Hz na kanálu 0 s otázkou, **tlačítko** joysticku K4 (DPI ho samo uvidí, 20 s) |
-| DSM-1V | každý kanál: reset UART (+3 a čtení paměti, které MR uvolní), CRL 0Dh (8N1), status 7Fh, odeslání 2 znaků 55h (TBRE zmizí a vrátí se, změří délku znaku a odhadne rychlost); volitelně **smyčka** s propojkou TX–RX (A5h zpět bez chyb) |
-| JPR-1V | její porty bus master nevidí: program Z80 čeká na STROBE (01h b0), přečte klávesu (02h, CPL) a uloží ji; **„stiskni klávesu“** (DPI to uvidí samo, 20 s) |
+| MPH-1V | STATUS 53h (D2, D1 = 0), čítač 0 82C54 (G0 v IEN, režim 2, měří kmitočet ~55 930 Hz), YM3812 detekce časovačem 1 (status 00h → C0h po 200 µs), **melodie** C E G C, G C dokola na kanálu 0 s otázkou, **tlačítko** joysticku K4 (DPI ho samo uvidí, 60 s) |
+| DSM-1V | každý kanál: reset UART (+3 a čtení paměti, které MR uvolní), CRL 0Dh (8N1), status 7Fh, odeslání 3 znaků 55h (délka znaku od konce prvního po konec druhého, odhad rychlosti); volitelně **smyčka** s propojkou TX–RX, nebo PC na kanálu vrací, co přijme (A5h zpět do 100 ms bez chyb) |
+| JPR-1V | její porty bus master nevidí: program Z80 čeká na STROBE (01h b0), přečte klávesu (02h, CPL) a uloží ji; **„stiskni klávesu“** (DPI to uvidí samo, 60 s) |
 
 Ostatní karty z `[bench]`: „no test for this card“. Výsledky jdou do konzole, do `bench` (web, MCP) a do `LOG.TXT`.
 
@@ -39,3 +39,19 @@ Ostatní karty z `[bench]`: „no test for this card“. Výsledky jdou do konzo
 - **2026-10-20 v noci:** přeloženo pro obě desky, stránka prošla kontrolou syntaxe. Na kartách zatím **neověřeno**:
   noční test měl sestavu, ZRMD-1 byla mimo rám a MPH-1V ztlumená. Vyzkoušet ráno s Martinem, karta po kartě
   (`bench test RAM-1V` …), ZRMD-1 až po kontrole zálohy superkapacitoru.
+- **2026-10-20 dopoledne s Martinem, karta po kartě, všechno ok** (ZRMD-1 byla mimo rám, netestovaná):
+
+| Karta | Výsledek |
+|---|---|
+| RAM-1V | 0000h–F7FFh, 4 průchody bez chyby, 5 s |
+| AND-1V | paměť ok, obrazec s čísly po obvodu celý vidět (Martin) |
+| CGA-1V | obě stránky ok, monoskop sedí, kruhy kulaté (Martin) |
+| MPH-1V | 82C54 55 921 Hz, YM3812 časovač 1 a IRQ ok, melodie zní (Martin); K4 netestované (joystick nebyl po ruce) |
+| JPR-1V | klávesa 32h („2“) |
+| DSM-1V | A: 87 µs na znak (115 200 Bd), smyčka přes PC (COM17 vracel A5h) ok; B: 1041 µs (9600 Bd), smyčka přeskočená |
+
+- Úpravy podle Martina během testu: rámeček a čísla po obvodu u AND-1V, monoskop místo pruhů u CGA-1V, melodie místo
+  stálého tónu u MPH-1V (při uvolnění klávesy se ztrácely horní bity F-number, tón v doznívání spadl o oktávu:
+  „plechové odtrhy“). Dále: otázky s akcí čekají 60 s místo 20 (přes chat nestačilo), délka znaku DSM-1V se měří od
+  konce prvního znaku (dřív 63 µs místo 87 při 115 200 Bd), smyčka čeká na znak až 100 ms (PC přes USB převodník).
+- Další testy paměti (March C-, test na Z80 v plné rychlosti): `docs/plan.md` bod 9.

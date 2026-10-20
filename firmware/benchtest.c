@@ -32,7 +32,8 @@
 #define HALT_AT 0x0040                  // DI; HALT
 #define KEY_AT 0x8000                   // the keyboard program of the JPR-1V test, its result at 8100h
 #define BACKUP "/ZRMD/BTEST.BIN"        // ZRMD-1 before the test
-#define ASK_TIMEOUT_MS 20000u           // a question that waits for an action (a key, the fire button)
+#define ASK_TIMEOUT_MS 60000u           // a question that waits for an action (a key, the fire button); 20 s were
+                                        // too short when the question goes through a chat (2026-10-20)
 
 typedef enum { R_NONE, R_OK, R_FAIL, R_SKIP } result_t;
 typedef enum { K_RAM, K_AND, K_CGA, K_ZRMD, K_MPH, K_DSM, K_JPR, K_OTHER } kind_t;
@@ -60,7 +61,7 @@ static struct {
     uint8_t bits;
     bool slow;
     uint32_t t0, v1, v2;
-    char q[200];                        // the question, "" = none
+    char q[384];                        // the question, "" = none
     int answer;                         // -1 none yet, 0 no, 1 yes
     bool (*detect)(void);               // a question that sees the answer itself (polled)
     bool touched;                       // something was written: reset at the end
@@ -269,10 +270,21 @@ static bool test_and(tcard_t *c) {
             return true;
         }
         {
+            // 64 x 20 visible (SAPIemu docs/desky/AND-1V.md). The edges numbered so the whole picture is seen to be on
+            // the monitor (Martin 2026-10-20): column numbers 0-9 over and over in rows 0 and 19, row numbers in
+            // columns 0 and 63, + in the corners, a free row and column next to them; inside the 256 characters in
+            // rows 2-6, columns 2-61, a checkerboard in rows 8-17.
             uint8_t row[64];
-            for (int r = 0; r < 20 && !bus_err; r++) {     // the character set in rows 0-3, a checkerboard below
+            for (int r = 0; r < 20 && !bus_err; r++) {
                 for (int k = 0; k < 64; k++) {
-                    row[k] = r < 4 ? (uint8_t)(r * 64 + k) : r == 4 ? 0x20 : ((r + k) & 1) ? 0xBF : 0x20;
+                    bool edge_r = r == 0 || r == 19, edge_k = k == 0 || k == 63, inside = k >= 2 && k <= 61;
+                    int i = (r - 2) * 60 + k - 2;
+                    if (edge_r && edge_k) row[k] = '+';
+                    else if (edge_r) row[k] = (uint8_t)('0' + k % 10);
+                    else if (edge_k) row[k] = (uint8_t)('0' + r % 10);
+                    else if (inside && r >= 2 && r <= 6 && i < 256) row[k] = (uint8_t)i;
+                    else if (inside && r >= 8 && r <= 17) row[k] = ((r + k) & 1) ? 0xBF : 0x20;
+                    else row[k] = 0x20;
                 }
                 bus_err = sapimem_write((uint16_t)(0xF800 + r * 64), row, 64);
             }
@@ -281,13 +293,14 @@ static bool test_and(tcard_t *c) {
             set(c, R_FAIL, "bus master: %s", bus_err);
             return true;
         }
-        ask(NULL, "AND-1V: the whole character set in the top 4 rows and a checkerboard below. Does it look right?");
+        ask(NULL, "AND-1V: + in all four corners, column numbers 0-9 along the top and bottom edge, row numbers 0-9 "
+            "down both sides, all 256 characters inside and a checkerboard below. Is it all there and right?");
         st.step = 2;
         return false;
     default: {
         int a = answered();
         if (a < 0) return false;
-        if (a) set(c, R_OK, "F800h-FFFFh (2 KB), 4 passes; the picture is right (user)");
+        if (a) set(c, R_OK, "F800h-FFFFh (2 KB), 4 passes; the picture with the numbered edges is right (user)");
         else set(c, R_FAIL, "F800h-FFFFh (2 KB) passed, but the picture is wrong (user)");
         return true;
     }
@@ -308,6 +321,72 @@ static void cga_reg(uint16_t a, uint8_t v) {
         bm_mem_slow(false);
         bus_end();
     }
+}
+
+// The test card (Martin 2026-10-20: like the TV test card of old: all the colours, graphics, the edges, the aspect).
+// EGA 320 x 200, a byte = 4 dots: D7..D4 the dots (D7 the left one), D3..D0 the attribute of the four; the colour is
+// palette[attribute * 2 + dot] with COLMASK 1Fh (SAPIemu docs/desky/CGA-1V.md). A dot is 2 x 2 VGA pixels, so square:
+// the circles must be round.
+#define TC_BAND_X0 32                                       // the bands in the middle: 8 steps of 32 dots
+#define TC_BARS_Y0 56                                       // colour bars
+#define TC_GREY_Y0 96                                       // grey steps
+#define TC_FINE_Y0 116                                      // stripes of 1, 2, 4 and 8 dots
+#define TC_BAND_Y1 136
+
+static void tc_palette(void) {
+    static const uint8_t bar[8][3] = {{0, 0, 0}, {0, 0, 63}, {0, 63, 0}, {0, 63, 63}, {63, 0, 0}, {63, 0, 63},
+                                      {63, 63, 0}, {63, 63, 63}};
+    if (!bus()) return;
+    bm_mem_slow(true);
+    bm_mem_write(CGA_PAL_ADDR, 0x00);
+    for (int a = 0; a < 16; a++) {
+        uint8_t off[3], on[3];
+        if (a == 0) {                                       // the background: dark grey, the lines white
+            memset(off, 12, 3);
+            memset(on, 63, 3);
+        } else if (a <= 8) {                                // the bars (1 = black also under the stripes)
+            memcpy(off, bar[a - 1], 3);
+            memset(on, a == 8 ? 0 : 63, 3);
+        } else {                                            // greys 9..63, black is attribute 1
+            memset(off, (a - 8) * 9, 3);
+            memset(on, (a - 8) * 9 < 32 ? 63 : 0, 3);
+        }
+        for (int k = 0; k < 3; k++) bm_mem_write(CGA_PAL_DATA, off[k]);
+        for (int k = 0; k < 3; k++) bm_mem_write(CGA_PAL_DATA, on[k]);
+    }
+    bm_mem_slow(false);
+    bus_end();
+}
+
+static bool tc_in_band(int x, int y) {
+    return x >= TC_BAND_X0 && x < TC_BAND_X0 + 256 && y >= TC_BARS_Y0 && y < TC_BAND_Y1;
+}
+
+static int tc_attr(int x, int y) {                          // the same for the 4 dots of a byte
+    if (!tc_in_band(x, y)) return 0;
+    int step = (x - TC_BAND_X0) / 32;
+    if (y < TC_GREY_Y0) return 1 + step;
+    if (y < TC_FINE_Y0) return step ? 8 + step : 1;
+    return 1;
+}
+
+static bool tc_ring(int x, int y, int cx, int cy, int r) {
+    int d2 = (x - cx) * (x - cx) + (y - cy) * (y - cy);
+    return d2 >= (r - 1) * (r - 1) && d2 <= (r + 1) * (r + 1);
+}
+
+static bool tc_dot(int x, int y) {
+    if (x < 2 || x >= 318 || y < 2 || y >= 198) return true;           // the frame, 2 dots
+    if ((x % 10 == 0 && (y < 6 || y >= 194)) || (y % 10 == 0 && (x < 6 || x >= 314))) return true;  // ticks
+    if ((x % 50 == 0 && (y < 10 || y >= 190)) || (y % 50 == 0 && (x < 10 || x >= 310))) return true;
+    if (tc_in_band(x, y) && y >= TC_FINE_Y0) return (x - TC_BAND_X0) >> ((x - TC_BAND_X0) / 64) & 1;
+    if (tc_ring(x, y, 160, 100, 92)) return true;                      // the big circle
+    if (tc_ring(x, y, 30, 30, 14) || tc_ring(x, y, 290, 30, 14) || tc_ring(x, y, 30, 170, 14) ||
+        tc_ring(x, y, 290, 170, 14)) {
+        return true;                                                    // the corners
+    }
+    if (tc_in_band(x, y)) return false;                                // no grid over the bars
+    return x % 20 == 0 || y % 20 == 0;                                  // squares of 20 dots, the centre cross
 }
 
 static bool test_cga(tcard_t *c) {
@@ -336,23 +415,19 @@ static bool test_cga(tcard_t *c) {
             mem_result(c, st.errs > st.v1 ? "page B" : "page A");
             return true;
         }
-        // eight colour bars on page A: EGA, COLMASK 1Fh, index = attribute * 2 + pixel bit; bytes F0h | bar
-        static const uint8_t rgb[8][3] = {{0, 0, 0}, {0, 0, 63}, {0, 63, 0}, {0, 63, 63}, {63, 0, 0}, {63, 0, 63},
-                                          {63, 63, 0}, {63, 63, 63}};
+        // the test card on page A (tc_dot, tc_attr)
         cga_reg(CGA_CONFIG, 0x00);
         cga_reg(CGA_COLMASK, 0x1F);
-        if (bus()) {
-            bm_mem_slow(true);
-            bm_mem_write(CGA_PAL_ADDR, 0x00);
-            for (int i = 0; i < 16; i++) {
-                for (int k = 0; k < 3; k++) bm_mem_write(CGA_PAL_DATA, (i & 1) ? rgb[i >> 1][k] : 0);
-            }
-            bm_mem_slow(false);
-            bus_end();
-        }
+        tc_palette();
         uint8_t row[80];
-        for (int k = 0; k < 80; k++) row[k] = (uint8_t)(0xF0 | (k / 10));
         for (int y = 0; y < 200 && !bus_err; y++) {
+            for (int k = 0; k < 80; k++) {
+                uint8_t b = (uint8_t)tc_attr(k * 4, y);
+                for (int i = 0; i < 4; i++) {
+                    if (tc_dot(k * 4 + i, y)) b |= (uint8_t)(0x80 >> i);
+                }
+                row[k] = b;
+            }
             if (!bus()) break;
             bm_mem_slow(true);
             for (int k = 0; k < 80; k++) bm_mem_write((uint16_t)(0xC000 + y * 80 + k), row[k]);
@@ -363,15 +438,18 @@ static bool test_cga(tcard_t *c) {
             set(c, R_FAIL, "bus master: %s", bus_err);
             return true;
         }
-        ask(NULL, "CGA-1V: eight vertical colour bars, black, blue, green, cyan, red, magenta, yellow, white. Right?");
+        ask(NULL, "CGA-1V: a test card: a white frame with ticks on all four edges, white squares on dark grey, a big "
+            "round circle (not an oval) and four small ones in the corners; in the middle eight colour bars (black, "
+            "blue, green, cyan, red, magenta, yellow, white), eight grey steps and stripes of 1, 2, 4 and 8 dots. "
+            "Is it all there and right?");
         st.step = 3;
         return false;
     }
     default: {
         int a = answered();
         if (a < 0) return false;
-        if (a) set(c, R_OK, "C000h-FFBFh of pages A and B, 4 passes each; the colour bars are right (user)");
-        else set(c, R_FAIL, "the memory passed, but the colour bars are wrong (user)");
+        if (a) set(c, R_OK, "C000h-FFBFh of pages A and B, 4 passes each; the test card is right (user)");
+        else set(c, R_FAIL, "the memory passed, but the test card is wrong (user)");
         return true;
     }
     }
@@ -591,6 +669,32 @@ static uint32_t counter0(void) {                            // in a session: lat
     return lo | (uint32_t)bm_in(mp) << 8;
 }
 
+// A short tune instead of a steady tone (Martin 2026-10-20: nicer), C5 E5 G5 C6, G5 C6, again after a pause until
+// the answer. Channel 0, block 5: F-number = f * 2^15 / 49716 (0 = a rest).
+static const struct { uint16_t fnum, ms; } tune[] = {{345, 150}, {434, 150}, {517, 150}, {690, 300}, {0, 100},
+                                                     {517, 150}, {690, 600}, {0, 2500}};
+static int tune_i;
+static uint32_t tune_ms;
+static uint8_t tune_b0;                                     // block and F-number bits 8-9 of the sounding note
+
+static void tune_poll(void) {                               // the next note when its time is up
+    uint32_t now = to_ms_since_boot(get_absolute_time());
+    if (tune_i >= 0 && now - tune_ms < tune[tune_i].ms) return;
+    tune_i = (tune_i + 1) % (int)(sizeof(tune) / sizeof(tune[0]));
+    tune_ms = now;
+    if (!bus()) return;
+    uint16_t f = tune[tune_i].fnum;
+    // Key off with the pitch of the note: B0h with only the block (as until 2026-10-20) dropped F-number bits 8-9,
+    // the note fell by an octave or more while it died away, "a tinny tear" at the end of both phrases (Martin).
+    ym(0xB0, tune_b0);
+    if (f) {
+        tune_b0 = (uint8_t)(0x14 | f >> 8);                 // block 5
+        ym(0xA0, (uint8_t)f);
+        ym(0xB0, (uint8_t)(0x20 | tune_b0));                // key on
+    }
+    bus_end();
+}
+
 static bool test_mph(tcard_t *c) {
     switch (st.step) {
     case 0: {
@@ -646,22 +750,28 @@ static bool test_mph(tcard_t *c) {
         }
         snprintf(c->text, sizeof(c->text), "82C54 counter 0 %lu Hz, YM3812 timer 1 ok%s", (unsigned long)hz,
                  irq ? ", IRQ in STATUS" : ", no IRQ in STATUS D0");
-        // a tone on channel 0 (about 520 Hz) until the answer
+        // the voice of channel 0 (sustained, MULT 1), then the tune until the answer (tune_poll)
         if (bus()) {
-            static const uint8_t t[][2] = {{0x20, 0x01}, {0x40, 0x10}, {0x60, 0xF0}, {0x80, 0x77}, {0xA0, 0x98},
-                                           {0x23, 0x01}, {0x43, 0x00}, {0x63, 0xF0}, {0x83, 0x77}, {0xB0, 0x31}};
+            // modulator a little softer (TL 18h), both release rate 5: a short natural fade after key off
+            static const uint8_t t[][2] = {{0x20, 0x21}, {0x40, 0x18}, {0x60, 0xF0}, {0x80, 0x05},
+                                           {0x23, 0x21}, {0x43, 0x00}, {0x63, 0xF0}, {0x83, 0x05}};
             for (size_t i = 0; i < sizeof(t) / sizeof(t[0]); i++) ym(t[i][0], t[i][1]);
             bus_end();
         }
-        ask(NULL, "MPH-1V: does a steady tone sound now (turn the volume up)?");
+        tune_i = -1;
+        tune_b0 = 0x14;
+        ask(NULL, "MPH-1V: does a short tune (C E G C, G C) sound over and over (turn the volume up)?");
         st.step = 2;
         return false;
     }
     case 2: {
         int a = answered();
-        if (a < 0) return false;
+        if (a < 0) {
+            tune_poll();
+            return false;
+        }
         if (bus()) {
-            ym(0xB0, 0x11);                                 // key off
+            ym(0xB0, tune_b0);                              // key off, the pitch kept
             bus_end();
         }
         st.v2 = (uint32_t)a;
@@ -675,7 +785,7 @@ static bool test_mph(tcard_t *c) {
         bool fire = a == 1 && fire_pressed();
         char t[100];
         snprintf(t, sizeof(t), "%s", c->text);
-        set(c, st.v2 ? R_OK : R_FAIL, "%s; tone %s; fire button %s", t, st.v2 ? "heard (user)" : "NOT heard (user)",
+        set(c, st.v2 ? R_OK : R_FAIL, "%s; tune %s; fire button %s", t, st.v2 ? "heard (user)" : "NOT heard (user)",
             fire ? "seen" : "not tested");
         return true;
     }
@@ -722,7 +832,13 @@ static bool test_dsm(tcard_t *c) {
         t0 = time_us_32();
         uint8_t s1 = bm_in((uint8_t)(b + 1));
         while (!(bm_in((uint8_t)(b + 1)) & 0x40) && time_us_32() - t0 < 3000u) {}
-        uint32_t us = time_us_32() - t0;
+        // A third one, timed from the end of the first to the end of the second: a whole character. Timed from
+        // the write of the second, the part of the first already sent was missing (at 115200 Bd 63 us instead of
+        // 87, ~158730 Bd; 2026-10-20).
+        uint32_t t1 = time_us_32();
+        bm_out((uint8_t)(b + 2), 0x55);
+        while (!(bm_in((uint8_t)(b + 1)) & 0x40) && time_us_32() - t1 < 3000u) {}
+        uint32_t us = time_us_32() - t1;
         bus_end();
         st.touched = true;
         size_t l = strlen(c->text);
@@ -737,7 +853,8 @@ static bool test_dsm(tcard_t *c) {
         uint32_t baud = us ? 10000000u / us : 0;            // one character of 10 bits
         snprintf(c->text + l, sizeof(c->text) - l, "%s%c: sends (a character %lu us, ~%lu Bd)", l ? "; " : "", name,
                  (unsigned long)us, (unsigned long)baud);
-        ask(NULL, "DSM-1V channel %c: put a jumper TX-RX on its connector and answer yes ('bench no' skips)", name);
+        ask(NULL, "DSM-1V channel %c: put a jumper TX-RX on its connector (or let the PC on it send back what it gets) "
+            "and answer yes ('bench no' skips)", name);
         st.step = ch * 10 + 1;
         return false;
     }
@@ -747,8 +864,17 @@ static bool test_dsm(tcard_t *c) {
         (void)bm_in((uint8_t)(b + 2));
         bm_out((uint8_t)(b + 2), 0xA5);
         bus_end();
-        sleep_ms(5);
+        // up to 100 ms for it to come back: a jumper gives it at once, a PC that sends back what it gets (a channel
+        // wired to the PC, USB serial adapter) in a few ms
         uint8_t s = 0, d = 0, e = 0;
+        uint32_t t0 = to_ms_since_boot(get_absolute_time());
+        do {
+            sleep_ms(2);
+            if (bus()) {
+                s = bm_in((uint8_t)(b + 1));
+                bus_end();
+            }
+        } while (!(s & 0x80) && to_ms_since_boot(get_absolute_time()) - t0 < 100u);
         if (bus()) {
             s = bm_in((uint8_t)(b + 1));
             e = bm_in(b);

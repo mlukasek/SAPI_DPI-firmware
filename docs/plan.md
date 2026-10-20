@@ -376,6 +376,23 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
    - **Pozor:** příliš silná přednost vyhodí čerstvě čtené bloky (víc chybějících bloků, Z80 čeká). Měřit na PoP
      (zápisy na SD podle důvodu, `misses`, čekání Z80) a na sekvenčním čtení (boot CP/M, Bad Apple) proti dnešku.
 
+9. **`bench test`: důkladnější test paměti karet** (Martin, 2026-10-20: „aby bylo ověřené, že to fakt funguje“;
+   dnešní 4 průchody zůstanou, tyto přibudou za ně, zpomalení nevadí; zatím jen zapsané).
+   - **Dnes:** vzor podle adresy a jeho inverze, vždy zapsat celou oblast a pak přečíst (`mem_passes` ve
+     `firmware/benchtest.c`). Chytí bit trvale v 0/1, vadnou adresní linku (adresy lišící se v jednom bitu mají jiný
+     vzor) a většinu zkratů datových linek. Nechytí vazby mezi buňkami a časové okraje.
+   - **March C- bus masterem:** ⇑w0; ⇑r0w1; ⇑r1w0; ⇓r0w1; ⇓r1w0; ⇓r0, kde 0/1 je vzor podle adresy a jeho inverze
+     (a ještě jednou s plnými 00h/FFh). Chytí vazby mezi buňkami (zápis do jedné změní jinou) a chyby dekodéru v obou
+     směrech. 10 přístupů na bajt: RAM-1V asi 12 s místo 5 s, AND-1V a CGA-1V pomalým strobem úměrně. Relace bus
+     mastera po 256 B jako dnes, čtení a zápis téže adresy v jedné relaci.
+   - **Test na Z80 v plné rychlosti:** bus master má strobe 600 ns, Z80 na 4 MHz čte asi za 375 ns, paměť na hraně
+     rychlosti tedy u DPI projde a Z80 na ní chybovat může. Malý program (vzor podle adresy, inverze, případně March)
+     nahraný bus masterem, spuštěný přes NMI (`sapimem_go`), výsledek (počet chyb, první adresa, bity) uloží do paměti
+     a skončí `HALT`; DPI ho přečte. Program musí běžet mimo testovanou oblast: RAM-1V po polovinách (kód v horní při
+     testu dolní a naopak), AND-1V a CGA-1V z RAM-1V. U CGA-1V a AND-1V jde Z80 přes RDY (okno karty), to je právě
+     to, co se má ověřit.
+   - Výsledky do `bench` jako dnes, každý test zvlášť (bus master, March, Z80).
+
 ## Ověření fáze 1 jako celku
 
 - `iotest.py` hlásí PASS pro všech 18 vstupů.
