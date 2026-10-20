@@ -1990,3 +1990,14 @@ dalo nesmyslné znaky; výchozí hodnota nástrojů teď 115200).
   `dpi1l`. Předchozí soubor `/DPI/DPI.BAK`.
 - SAPIemu (`src/cards/dpi1l.cpp`): emulovaná DPI-1L odpovídá jako 0.4.0 (REV „DPI-1L v0.4.0“ + 0Dh, REVD
   `00 04 44 01`), `test_dpi1l` upravený, celá debug sada 58/58; lokální commit 99af996, push na pokyn Martina.
+
+## 2026-10-20 21:30: dva kusy karet a `card add/remove` na DPI-1L
+
+- `card add DPP-1|ZRD-1V|RMD-1|IDE-1` přes `POST /api/v1/cmd` (jako tlačítko na webu), bez báze: DPP-1 #2 30h,
+  ZRD-1V #2 64h, RMD-1 #2 50h, IDE-1 #2 68h (PMD32 8255 6Ch). Po `dpi restart` vytvořené `SAPI_HDD2.IMG` 128 MB
+  (1,1 s), `RD2.BIN` 4 MB (1,8 s), `RMD50.BIN` 1 MB (0,45 s); `mem`: cache 47 stránek (188 KB), halda beze změny.
+- Ze Z80 (MBASIC, COM17 115200): DPP-1 #2 165, 90; ZRD-1V #2 123, 45; RMD-1 #2 77, 88; IDE-1 #2 stav disku 50h.
+  První kusy: `DIR D:` (PMD32-SD na DPP-1), `RMDT A` (RMD-1 40h) v pořádku.
+- Web: stránka Karty s druhými kusy (Vypnout, Odebrat), rám na přehledu se štítky „#2“.
+- `card remove card.dpp.2|card.zrd.2|card.rmd.2|card.ide.2`: `DPI.INI` **bajt po bajtu jako před zkouškou**,
+  `dpi restart`, CP/M dál běží; testovací obrazy smazané.
