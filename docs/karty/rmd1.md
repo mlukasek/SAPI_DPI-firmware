@@ -88,3 +88,31 @@ CON: AND1Z + C259.11 (SM7202)
 - `B:PIPU C:=A:*.MAC` a `B:PIPU C:=B:*.COM`: 41 souborů na C:, `STAT C:` 670 KB volných.
 - `C:XDIR C:` a `C:STAT C:*.COM` běží z RAM disku (1,4 milionu zápisů a 2,3 milionu čtení Z80 bez chyby).
 - Na bootovací disketě nejsou `STAT` ani `PIP`, jsou na Z6 (B:) jako `STAT` a `PIPU`.
+
+## Systémy ZPS-4: R. Peřina a ELIS (připraveno 2026-10-20, na JPR-1V zatím neověřeno)
+
+V SAPIemu oba běží s RMD-1 256 KB na 40h (`docs/software/CPM_ZPS-4.md`, sestavy `machines/zps/`). ROM jsou pro
+původní JPR-1Z; monitory J. Bíby pro JPR-1ZI na JPR-1V s PicoROM chodí, tyhle zatím nikdo nezkusil.
+
+| Systém | ROM do PicoROM | Bootovací disketa (A:) | RMD-1 | Na disketě |
+|---|---|---|---|---|
+| Peřina CP/M 2.2/P 62K | `rom.py perina-rpd` (MOR62Z) | RPD-1 `/PMD32/PERINA62.8SD` | E:, `RTEST` | `RTEST`, `SYSGEN`, `RSYS62A`, bez `PIP` a `STAT` |
+| Peřina pro FDC-1 | `rom.py perina-fdc` (MOR62ZF) | FDC-1 `/FDC/PERIN62F.IMG` | E:, `RTEST` | totéž a `FORM6` |
+| ELIS v7.01 61K | `rom.py elis` (ELIS_V7.01) | RPD-1 `/PMD32/ELIS61K.8SD` | C:, `INIRMD5` (volba 2) | `INIRMD5`, `PIP`, `STAT`, `MBASIC` |
+
+- Obrazy jsou ze SAPIemu `media/rpd-1`, `media/fdc-1` (256 256 B, pro RPD-1 přejmenované na `.8SD`).
+- **DPI.INI** pro každý test je připravený na SD v `/DPI/ZPS/`: `DPI_PERINA.INI`, `DPI_ELIS.INI`,
+  `DPI_PERINA_FDC.INI` (od Martinova se liší jen RPD-1 nebo FDC-1 s bootovací disketou a RMD-1 256 KB s novým
+  obrazem `/RMD/RMDZPS.BIN`; Martinův `/RMD/RMD40.BIN` se soubory z testu J. Bíby zůstane). `DPI_ORIG.INI` je
+  Martinův DPI.INI z 20. 10. odpoledne (MFC-1A zapnutá, FDC-1 vypnutá).
+- V PicoROM byl 20. 10. **ECMON** (`ECMON_2k_Martin.bin`, ověřeno `picorom download`), zpět `rom.py ecmon`.
+
+Postup (konzole těch systémů je jen AND-1V a klávesnice: odpovědi na otázky dá Martin, obrazovku čte Claude přes MCP
+`screen`):
+
+1. Zvolenou variantu jako `/DPI/DPI.INI` (`sdput.py … --web`), `dpi restart`.
+2. `python tools/rom.py perina-rpd` (nebo `perina-fdc`, `elis`): PicoROM dostane monitor a SAPI se resetuje.
+3. Peřina: `RTEST` (inicializace E:), `SAVE 4 E:TEST.COM`, `DIR E:`. ELIS: `INIRMD5`, volba 2, `PIP C:=A:*.*`,
+   `STAT C:`, `DIR C:`, případně program z C:.
+4. Na konci `rom.py ecmon`, `/DPI/ZPS/DPI_ORIG.INI` zpět jako `/DPI/DPI.INI`, `dpi restart`, CP/M ze ZRMD-1.
+
