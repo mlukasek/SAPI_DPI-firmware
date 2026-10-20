@@ -80,7 +80,7 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
   jsou jen v dočasné složce sezení.
 - **Od 2026-10-20 večer je v rámu DPI-1L** (regrese s firmwarem po 0.3.0 prošla, `docs/mereni.md`; potom číslo
   verze **0.4.0**, na DPI-1L nahrané 21:06, DPI-1 ho dostane po návratu do rámu), DPI-1 venku,
-  MCP `dpi1` proto neodpovídá; DPI-1L COM14, `dpi.local` 192.168.1.184. COM17 (DSM-1V A) je na **115200 Bd**,
+  MCP `dpi1` proto neodpovídá; DPI-1L COM14, **`dpi1l.local`** (`[web] name=dpi1l` od 2026-10-20) 192.168.1.184. COM17 (DSM-1V A) je na **115200 Bd**,
   `load.py`, `cpm_run.py`, `xmodem_send.py` to mají výchozí. Na DPI-1L chybí bus master do paměti, takže ECMON po
   zapnutí může vzít rozpadlou volbu (volba 3 a reset).
 - **Pracoviště dřív** (`docs/pracoviste.md`): **od 2026-10-18 noci zase DPI-1L v rámu** (COM14, sériové

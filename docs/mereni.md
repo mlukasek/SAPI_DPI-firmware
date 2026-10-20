@@ -1980,3 +1980,13 @@ dalo nesmyslné znaky; výchozí hodnota nástrojů teď 115200).
   verzí). Kód stejný jako při regresi DPI-1L výše, jen číslo.
 - DPI-1L: `load.py firmware` s `dpi keep`, `dpi` „DPI-1L firmware v0.4.0“, Repository `repo 05` „DPI-1L v0.4.0“
   + 0Dh (14 B), `repo 06` `00 04 44 01`. DPI-1 je venku (není na USB), 0.4.0 dostane po návratu do rámu.
+
+## 2026-10-20 21:16: vydání 0.4.0, jméno DPI-1L, SAPIemu
+
+- Tag `v0.4.0` (anotovaný, na commitu 7fed8bc) a vydání na GitHubu „DPI firmware 0.4.0“ s `dpi-0.4.0-DPI-1L.uf2`
+  (1 598 464 B), `dpi-0.4.0-DPI-1.uf2` (1 751 040 B) a `SHA256SUMS.txt`; v binárkách text REV `DPI-1L v0.4.0`
+  a `DPI-1 v0.4.0`. Přeloženo z čistého stromu (ninja: nic k překladu).
+- DPI-1L: `DPI.INI` dostal `[web] name=dpi1l` (Martin), `dpi restart`: `dpi1l.local` → 192.168.1.184, status host
+  `dpi1l`. Předchozí soubor `/DPI/DPI.BAK`.
+- SAPIemu (`src/cards/dpi1l.cpp`): emulovaná DPI-1L odpovídá jako 0.4.0 (REV „DPI-1L v0.4.0“ + 0Dh, REVD
+  `00 04 44 01`), `test_dpi1l` upravený, celá debug sada 58/58; lokální commit 99af996, push na pokyn Martina.

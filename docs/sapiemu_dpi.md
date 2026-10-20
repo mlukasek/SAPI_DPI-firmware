@@ -98,7 +98,7 @@ Fáze `PH_DONE`, `PH_PARAMRQ`, `PH_DOUTRQ`, `PH_PROGRESS` (`repo.c:26`).
 
 REV a REVD mají odpovídat skutečné kartě: od 2026-10-20 verze 0.4.0 (2026-10-18 0.3.0, do té doby 0.2, záznamy v §6
 jsou z ní). Protokol Repository API a NET se mezi 0.2 a 0.4.0 nezměnil, jen text a číslo verze. SAPIemu
-(`src/cards/dpi1l.cpp`, `VERSION_MINOR`) odpovídá k 2026-10-20 pořád jako 0.2.
+(`src/cards/dpi1l.cpp`) odpovídá od 2026-10-20 taky jako 0.4.0 (do té doby 0.2).
 
 **Detekce v BomberNetu** (`netdev_card.c:16-29`):
 1. REVD musí dát stav `02 06 04`.
