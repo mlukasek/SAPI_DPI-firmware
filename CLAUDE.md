@@ -403,6 +403,11 @@ cmake -S . -B build -G Ninja && cmake --build build
   stránka Memory (výpis s KOI-8, zápis, stažení, nahrání a start), karta Screen (AND-1V fontem karty z
   `tools/gen_and1v_font.py`, CGA-1V s paletou volbou: Bt476 nejde číst, /RD nezapojen; CONFIG a COLMASK ze SRAM
   pod registry). Do PIO se kvůli odposlechu registrů nesahá (Martin: `devio1` zůstává, jak je).
+- **Lehký debugger, etapa 1 (2026-10-20, `firmware/debug.c`, `docs/funkce/debug.md`, jen DPI-1):** NMI do obsluhy
+  v půjčené RAM 0066h–00D1h (`tests/z80/dbgstub.asm` → `firmware/dbgstub.h` přes `tools/gen_dbgstub.py`; obsah
+  se odloží, výpis paměti ho během zastavení ukazuje z kopie), registry, `debug set`, pokračování RETN. Web Debug
+  s disassemblerem `z80dis()` (Zilog / Intel 8080, test `node tests/web/z80dis_test.js`), `/api/v1/debug`, MCP
+  `debug`. Při zastavení odmítnou `bus nmi/go/run` a `bench test`. Etapa 2 (RST 30h, krok) podle `docs/plan.md` bod 7.
 - **MCP server (2026-10-20, `firmware/mcp.c`, `docs/funkce/mcp.md`):** `POST /mcp` na webu, JSON-RPC 2.0 jen
   s odpověďmi JSON (bez SSE a relace), nástroje obalují `shell_capture` a pomocné funkce `web_api.c`
   (`web_api_read/files/delete/is_view`), text se na místě převede na řetězec JSON v bufferu webu (16 KB), halda

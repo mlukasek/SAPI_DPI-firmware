@@ -26,6 +26,7 @@
 #include "memwin.h"
 #include "zrdhw.h"
 #include "memz80.h"
+#include "debug.h"
 
 #define MAX_CARDS 8                     // a test of up to 8 cards of [bench] (~1 KB of static RAM)
 #define CHUNK 256                       // bytes per bus master session (the slow strobe: ~0.5 ms)
@@ -1160,6 +1161,7 @@ const char *benchtest_start(const char *which) {
 #else
     if (benchtest_running()) return "a bench test runs: 'bench stop' first";
     if (!dpi_bus_sapi_running()) return "SAPI is off";
+    if (debug_stopped()) return "the program is stopped by the debugger: 'debug go' first";
     if (zrdhw_running()) return "a RAM disk job runs ('ramdisk')";
     if (dpi_config.dram) return "[bus] dram=1: the Z80 refreshes the DRAM, it must not stop";
     bench_card_t b[16];

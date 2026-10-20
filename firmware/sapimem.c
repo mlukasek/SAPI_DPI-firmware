@@ -13,6 +13,7 @@
 #include "memwin.h"
 #include "board.h"
 #include "sapimem.h"
+#include "debug.h"
 
 #if defined(DPI_BOARD_DPI1)          // memory cycles: U7/U8 of the DPI-1
 
@@ -159,6 +160,7 @@ const char *sapimem_load(const char *path, uint16_t addr, uint16_t *lo, uint32_t
 }
 
 const char *sapimem_go(uint16_t addr) {
+    if (debug_stopped()) return "the program is stopped by the debugger: 'debug go' first";
     uint8_t old[3], jp[3] = {0xC3, (uint8_t)addr, (uint8_t)(addr >> 8)}, now[3];
     const char *err = sapimem_read(0x66, old, 3);
     if (!err) err = sapimem_write(0x66, jp, 3);

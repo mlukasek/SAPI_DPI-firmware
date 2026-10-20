@@ -121,6 +121,10 @@ DPI-1 vidí i paměťové cykly a umí sběrnici převzít (/HOLD), proto má na
   AND-1V, CGA-1V), zápis bajtu kliknutím, stažení 64 KB jako BIN nebo HEX, nahrání souboru a spuštění, **obraz
   AND-1V a CGA-1V** z videopaměti jako PNG
   ([docs/funkce/sapimem.md](docs/funkce/sapimem.md)).
+- **Lehký debugger:** program SAPI se zastaví přes NMI (obsluha na chvíli v RAM 0066h–00D1h, obsah se vrátí),
+  registry včetně alternativních se dají změnit, pak pokračuje. Na webu stránka Debug s disassemblerem
+  (mnemoniky Zilog nebo Intel 8080), v konzoli `debug`, v MCP nástroj `debug`
+  ([docs/funkce/debug.md](docs/funkce/debug.md)). Body přerušení a krokování přijdou později.
 - **Přerušení /INT0** (`bus int0`, IM 1, s vektorem i **IM 2**: DPI-1 dá vektor na sběrnici v cyklu INTA) a **NMI**
   přes /INT1 (`bus nmi`).
 - **Okno paměti:** 16 KB paměti DPI na C000h–FFFFh po `OUT 63h,40h`, čtení i kód **bez čekacích taktů** (PIO + DMA,
@@ -365,6 +369,7 @@ Po `expert`:
 | `bus pins\|stats\|counters\|loop\|log\|in\|out` | piny sběrnice, porty za 1 s, čítače rámce, časy hlavní smyčky, zápisy na port BFh (`bus log port 03` jiný port), jeden cyklus bus masteru |
 | `bus dump\|peek\|poke\|load\|go\|run\|nmi\|int0\|map\|say` | DPI-1: paměť SAPI jako bus master, spuštění programu přes NMI, přerušení /INT0, zpráva na AND-1V |
 | `bus win\|ram1v\|trace\|cycles` | DPI-1: okno paměti, emulace RAM-1V, odposlech cyklů od adresy, počty cyklů |
+| `debug [stop\|go\|set <reg> <hex>]` | DPI-1: lehký debugger, program SAPI zastavený přes NMI, registry, pokračování ([docs/funkce/debug.md](docs/funkce/debug.md)) |
 | `sd spi\|reinit\|test\|probe\|stress` | SD karta: takt SPI, zotavení, zkoušky |
 | `usb`, `usb reconnect` | navíc čítače druhého COM portu (SOF, uspání, DTR, bajty), nové vyjmenování |
 | `wifi drop <s>`, `net relay …`, `net get <host>` | zkouška ztráty Wi-Fi, jiná relay, HTTP GET přes TCP Repository |
@@ -396,6 +401,7 @@ nápověda neukazuje.
 | `web_embed.py` | stránku webu zabalí do firmwaru (gzip, C pole; spouští CMake) |
 | `gen_and1v_font.py` | generátor znaků AND-1V (ROM 32 KB ze SAPIemu) do stránky webu pro obraz obrazovky |
 | `gen_memz80.py` | test paměti pro Z80 (`tests/z80/memz80.asm`) přeloží pro 8000h a 0100h do `firmware/memz80.h` |
+| `gen_dbgstub.py` | obsluha NMI lehkého debuggeru (`tests/z80/dbgstub.asm`, 0066h) do `firmware/dbgstub.h` |
 | `web_eval.mjs` | spustí JavaScript stránky webu v headless Chromu (Node): funkce stránky jde vyzkoušet bez klikání |
 | `memmap.py` | mapa paměti z překladu: RAM a flash po funkcích a modulech, halda, největší buffery |
 | `mdns_claim.py` | z PC se vydává za `<jméno>.local` (test, jak DPI řeší obsazené jméno) |
@@ -447,6 +453,7 @@ pod tagem **`kroky-01-21`** (`git checkout kroky-01-21`), měření z nich v [do
 | po 0.3.0 | 2026-10-20 | **MCP server** `POST /mcp`: Claude Code ovládá DPI přímo přes Wi-Fi, 18 nástrojů (stav, karty, log, soubory, obrazovka AND-1V, paměť SAPI, reset, restart, konzole), heslo `[web] password` ([docs/funkce/mcp.md](docs/funkce/mcp.md)) |
 | po 0.3.0 | 2026-10-20 | **`bench test` ověřený s Martinem na všech kartách v rámu**: RAM-1V, AND-1V, CGA-1V, ZRMD-1 (data po testu beze změny, porovnáno se zálohou), MPH-1V, DSM-1V se smyčkou, klávesnice JPR-1V; AND-1V obrazec s čísly po obvodu, CGA-1V monoskop, MPH-1V melodie. **RAM disk:** blok jde na SD z kopie (při Prince of Persia karta odmítala bloky kvůli CRC: ovladač počítal CRC z bufferu, do kterého Z80 dál psal; teď 0 chyb za hodinu), změněný blok na SD nejpozději `write_delay_ms` (4 s) po první změně, počítadlo zápisů na kartu (`sd`, `/DPI/SDWEAR.TXT`). Superkapacitor ZRMD-1 udržel data i hodiny 9,7 h bez napájení ([docs/mereni.md](docs/mereni.md)). |
 | po 0.3.0 | 2026-10-20 | **Paměť SAPI na webu** (stránka Memory, DPI-1): výpis hex a text s KOI-8, zápis bajtu kliknutím, stažení BIN/HEX, nahrání `.bin`/`.com`/HEX a spuštění, `bus dump`; **obraz AND-1V a CGA-1V** z videopaměti a uložení PNG (font karty ve stránce; u CGA-1V paleta volbou, COLMASK a CONFIG ze SRAM pod registry). **Bench test:** po 4 průchodech **March C-** a totéž **na Z80 v plné rychlosti** (`tests/z80/memz80.asm`; RAM-1V, AND-1V, CGA-1V). **Cache RAM disku** vyhazuje napřed nezměněné bloky (při zátěži jako PoP o 67 % méně zápisů na SD). Diskety MFC-1A na webu ověřené z CP/M. MCP server připojený v Claude Code (`dpi1`). |
+| po 0.3.0 | 2026-10-20 | **Lehký debugger, etapa 1** (DPI-1): `debug stop`, `go`, `set` (NMI, obsluha v půjčené RAM 0066h–00D1h, registry včetně alternativních, I, R, IFF2), stránka Debug s disassemblerem Z80 (Zilog / Intel 8080), `/api/v1/debug`, MCP `debug` ([docs/funkce/debug.md](docs/funkce/debug.md)) |
 
 Nápady do budoucna (odposlech obrazovky AND-1V, debugger, důkladnější test paměti karet, výkon her z fyzického
 a emulovaného RAM disku) jsou v [docs/plan.md](docs/plan.md), sekce „Nápady do budoucna“.

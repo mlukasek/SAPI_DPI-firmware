@@ -264,6 +264,10 @@ input.f:focus { outline: 2px solid color-mix(in srgb, var(--accent) 50%, transpa
 .hexv .hb span:hover { background: var(--panel2); color: var(--accent); }
 .hexv .hb span.chg { color: var(--accent); font-weight: 700; }
 canvas.screen { max-width: 100%; image-rendering: pixelated; background: #000; border-radius: 6px; }
+/* the debugger: registers as buttons, the line of PC */
+.reg { font: 13px var(--mono); background: var(--panel2); border: 1px solid var(--line); border-radius: 7px; padding: 4px 9px; color: var(--text); cursor: pointer; }
+.reg b { color: var(--muted); font-weight: 600; }
+.hexv .hr.pc { background: color-mix(in srgb, var(--accent) 18%, transparent); border-radius: 4px; }
 
 /* ---- console ---- */
 .term { background: #0a0e13; color: #d6dde6; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; box-shadow: var(--shadow); }
@@ -385,6 +389,7 @@ const ICON = {
   trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6',
   up: 'M12 19V6M7 11l5-5 5 5',
   mem: 'M7 4h10v16H7zM4 8h3M4 12h3M4 16h3M17 8h3M17 12h3M17 16h3',
+  bug: 'M9 9h6v8a3 3 0 0 1-6 0zM10 6h4a1 1 0 0 1 1 1v2H9V7a1 1 0 0 1 1-1zM5 13h4M15 13h4M6 9l3 2M18 9l-3 2M6 19l3-2M18 19l-3-2',
 };
 // the character generator of the AND-1V (rev 2.3, type 1): 256 x 24 rows of 10 dots, tools/gen_and1v_font.py
 const AND1V_FONT = 'eAB4AHgAeAB4AHgAeAB4AHgAfAA/AD8AHwAHAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHAB8APwA/AHwAeAB4AHgAeAB4AHgAeAB4AHgAAAAAAAAAAAAAAAAAAAAAAAAAAACAA+AD8APwA/gAeAB4AHgAeAB4AHgAeAB4AHgAeAB4AHgAeAB4AHgAeAB4AHgA+ADwA/AD4AOAAwAAAAAAAAAAAAAAAAAAAAAAAAAAeAB4AHgAeAB4AHgAeAB4AHgAeAB/AH8AfwB/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB/AH8AfwB/AHgAeAB4AHgAeAB4AHgAeAB4AHgAAAAAAAAAAAAAAAAAAAAAAAAAAAD4A/gD+AP4A3gAeAB4AHgAeAB4AHgAeAB4AHgAeAB4AHgAeAB4AHgAeAB4AHgAeAD4A/gD+AP4AwAAAAAAAAAAAAAAAAAAAAAAAAAAeAB4AHgAeAB4AHgAeAB4AHgAeAD/A/8D/wP/AwAAAAAAAAAAAAAAAAAAAAAAAAAAeAB4AHgAeAB4AHgAeAB4AHgAeAB/AH8AfwB/AHgAeAB4AHgAeAB4AHgAeAB4AHgAAAAAAAAAAAAAAAAAAAAAAAAAAAD/A/8D/wP/A3gAeAB4AHgAeAB4AHgAeAB4AHgAeAB4AHgAeAB4AHgAeAB4AHgAeAD4A/gD+AP4A3gAeAB4AHgAeAB4AHgAeAB4AHgAeAB4AHgAeAB4AHgAeAB4AHgAeAB4AHgAeAB4AHgAeAB4AHgAeAB4AHgAeAB4AHgAAAAAAAAAAAAAAAAAAAAAAAAAAAD/A/8D/wP/AwAAAAAAAAAAAAAAAAAAAAAAAAAAeAB4AHgAeAB4AHgAeAB4AHgAeAD/A/8D/wP/A3gAeAB4AHgAeAB4AHgAeAB4AHgA/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8DAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAAeAB4AHgAeAB4AHgAMAAwADAAAAAAADAAMAAAAAAAAAAAAAAAAAAAAAAAAADMAMwAzADMAEgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAzADMAMwA/gHMAMwAzADMAMwA/gHMAMwAzAAAAAAAAAAAAAAAAAAAAAAAMAAwAPwAtgG2AbABsAHwAHAAOAA8ADYANgC2AbYB/AAwADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMABQgHGAQwAGAAwAGAAwACOAQoBDgAAAAAAAAAAAAAAAAAAAAAAAAAAAHgAzADMAMwAzADYAHAAYADwALIBngGMAZwB9gAAAAAAAAAAAAAAAAAAAAAAAAAwADAAMAAwAGAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMABgAMAAwAGAAYABgAGAAYABgAGAAMAAwABgADAAAAAAAAAAAAAAAAAAAAAAAAADAAGAAMAAwABgAGAAYABgAGAAYABgAMAAwAGAAwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAzAB4ADAA/gEwAHgAzAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMAAwADAA/gEwADAAMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwADAAMAAwAGAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGAAYAAAAAAAAAAAAAAAAAAAAAAAAAAAAAYABgAMAAwAGAAYADAAMABgAGAAwADAAIABgAEAAAAAAAAAAAAAAAAAAAAAAAAAAHgAzACGAY4BjgGWAZYBpgGmAcYBxgGGAcwAeAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAMABwAPAAMAAwADAAMAAwADAAMAAwADAA/AAAAAAAAAAAAAAAAAAAAAAAAAAAAPwAhgEGAAYABgAMABgAMABgAMAAgAGAAYYB/gEAAAAAAAAAAAAAAAAAAAAAAAAAAPwAhgEGAAYABgAGADwABgAGAAYABgAGAIYB/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAQADAAcADwAbADMAIwBjAH+AQwADAAMAAwAHgAAAAAAAAAAAAAAAAAAAAAAAAAAAP4BgAGAAYABgAGAAfwBBgAGAAYABgAGAIYB/AAAAAAAAAAAAAAAAAAAAAAAAAAAAHgAwACAAYABgAGAAfwBhgGGAYYBhgGGAYYB/AAAAAAAAAAAAAAAAAAAAAAAAAAAAP4BhgEGAAYABgAOAAwAGAAYADAAMAAwADAAMAAAAAAAAAAAAAAAAAAAAAAAAAAAAPwAhgGGAYYBhgGGAfwAhgGGAYYBhgGGAYYB/AAAAAAAAAAAAAAAAAAAAAAAAAAAAPwAhgGGAYYBhgGGAf4ABgAGAAYABgAGAAwA+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMAAwAAAAAAAAADAAMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMAAwAAAAAAAwADAAMAAwAGAAAAAAAAAAAAAAAAAAAAAAAAAABgAMABgAMABgAMAAgAHAAGAAMAAYAAwABgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD8AAAAAAAAAPwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgAHAAGAAMAAYAAwABgAMABgAMABgAMAAgAEAAAAAAAAAAAAAAAAAAAAAAAAAAPwAhgGGAQYABgAMABgAMAAwADAAAAAAADAAMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAeADMAIYBhgGeAb4BtgG+AZwBgAGAAcYAfAAAAAAAAAAAAAAAAAAAAAAAAAAAADAAMAB4AHgAzADMAIYBhgGGAf4BhgGGAYYBhgEAAAAAAAAAAAAAAAAAAAAAAAAAAPwBxgDGAMYAxgDGAPwAxgDGAMYAxgDGAMYA/AEAAAAAAAAAAAAAAAAAAAAAAAAAAHwAxgCCAYABgAGAAYABgAGAAYABgAGCAcYAfAAAAAAAAAAAAAAAAAAAAAAAAAAAAPgBzADGAMYAxgDGAMYAxgDGAMYAxgDGAMwA+AEAAAAAAAAAAAAAAAAAAAAAAAAAAP4BxgDCAMAAyADIAPgAyADIAMAAwADCAMYA/gEAAAAAAAAAAAAAAAAAAAAAAAAAAP4BxgDCAMAAyADIAPgAyADIAMAAwADAAMAA4AEAAAAAAAAAAAAAAAAAAAAAAAAAAHwAxgCCAYABgAGAAYABngGGAYYBhgGGAcYAegAAAAAAAAAAAAAAAAAAAAAAAAAAAIYBhgGGAYYBhgGGAf4BhgGGAYYBhgGGAYYBhgEAAAAAAAAAAAAAAAAAAAAAAAAAAHgAMAAwADAAMAAwADAAMAAwADAAMAAwADAAeAAAAAAAAAAAAAAAAAAAAAAAAAAAAB4ADAAMAAwADAAMAAwADAAMAIwBjAGMAYwB+AAAAAAAAAAAAAAAAAAAAAAAAAAAAMYBxgDGAMYAzADYAPAA8ADYAMwAxgDGAMYAxgEAAAAAAAAAAAAAAAAAAAAAAAAAAOABwADAAMAAwADAAMAAwADAAMAAwADCAMYA/gEAAAAAAAAAAAAAAAAAAAAAAAAAAAIBhgHOAf4B/gG2AYYBhgGGAYYBhgGGAYYBhgEAAAAAAAAAAAAAAAAAAAAAAAAAAIYBhgHGAcYB5gHmAbYBtgGeAZ4BjgGOAYYBhgEAAAAAAAAAAAAAAAAAAAAAAAAAAPwAhgGGAYYBhgGGAYYBhgGGAYYBhgGGAYYB/AAAAAAAAAAAAAAAAAAAAAAAAAAAAPwBxgDGAMYAxgDGAMYA/ADAAMAAwADAAMAA4AEAAAAAAAAAAAAAAAAAAAAAAAAAAPwAhgGGAYYBhgGGAYYBhgGGAYYBhgG2AZ4B/AAYAAwABgAAAAAAAAAAAAAAAAAAAPwBxgDGAMYAxgDGAMYA/ADwANgAzADGAMYAxgEAAAAAAAAAAAAAAAAAAAAAAAAAAPwAhgGGAYABwABgADAAGAAMAAYABgCGAYYB/AAAAAAAAAAAAAAAAAAAAAAAAAAAAP4BtgEyATAAMAAwADAAMAAwADAAMAAwADAAeAAAAAAAAAAAAAAAAAAAAAAAAAAAAIYBhgGGAYYBhgGGAYYBhgGGAYYBhgGGAYYB/AAAAAAAAAAAAAAAAAAAAAAAAAAAAIYBhgGGAYYBhgGGAYYBhgHMAMwAeAB4ADAAMAAAAAAAAAAAAAAAAAAAAAAAAAAAAIYBhgGGAYYBhgGGAYYBtgG2AbYBtgH+Ac4BhAAAAAAAAAAAAAAAAAAAAAAAAAAAAIYBhgGGAYYBzAB4ADAAMAB4AMwAhgGGAYYBhgEAAAAAAAAAAAAAAAAAAAAAAAAAAIYBhgGGAYYBhgHMAHgAMAAwADAAMAAwADAAeAAAAAAAAAAAAAAAAAAAAAAAAAAAAP4BhgEMAQwAGAAYADAAMABgAGAAwADCAIYB/gEAAAAAAAAAAAAAAAAAAAAAAAB8AGAAYABgAGAAYABgAGAAYABgAGAAYABgAGAAfAAAAAAAAAAAAAAAAAAAAAAAAAAAAIABgAHAAMAAYABgADAAMAAYABgADAAMAAYABgAAAAAAAAAAAAAAAAAAAAAAAAD4ABgAGAAYABgAGAAYABgAGAAYABgAGAAYABgA+AAAAAAAAAAAAAAAAAAAAAAAAAAAACAAcADYAIwBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP4BAAAAAAAAAAAAAAAAAAAwADAAMAAwABgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA+AAMAAwA/ACMAYwBjAGMAYwB9gAAAAAAAAAAAAAAAAAAAAAAAAAAAMABwADAAMAA8ADYAMwAxgDGAMYAxgDGAMYA/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/ACGAYYBgAGAAYABgAGGAYYB/AAAAAAAAAAAAAAAAAAAAAAAAAAAABwADAAMAAwAPABsAMwAjAGMAYwBjAGMAYwB9gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/ACGAYYBhgH+AYABgAGAAYYB/AAAAAAAAAAAAAAAAAAAAAAAAAAAADgAbABkAGAAYABgAPAAYABgAGAAYABgAGAA8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA9gCMAYwBjAGMAYwBjAGMAYwB/AAMAAwAjAH4AAAAAAAAAAAAAAAAAMABwADAAMAA3ADmAMYAxgDGAMYAxgDGAMYAxgEAAAAAAAAAAAAAAAAAAAAAAAAAADAAMAAAAAAAcAAwADAAMAAwADAAMAAwADAAeAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwADAAAAAAAHAAMAAwADAAMAAwADAAMAAwADAAMAMwAzAB4AAAAAAAAAAAAAAAAAMABwADAAMAAxgDGAMwA2ADwAPAA2ADMAMYAxgEAAAAAAAAAAAAAAAAAAAAAAAAAAHAAMAAwADAAMAAwADAAMAAwADAAMAAwADAAeAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAbAH+AbYBtgG2AbYBtgG2AbYBtgEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAvAHGAMYAxgDGAMYAxgDGAMYAxgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/ACGAYYBhgGGAYYBhgGGAYYB/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAvAHGAMYAxgDGAMYAxgDGAMYA/ADAAMAAwADgAQAAAAAAAAAAAAAAAAAAAAAAAAAA9gCMAYwBjAGMAYwBjAGMAYwB/AAMAAwADAAeAAAAAAAAAAAAAAAAAAAAAAAAAAAAvAHmAOYAwADAAMAAwADAAMAA4AEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/ACGAYABwAB4AAwABgAGAIYB/AAAAAAAAAAAAAAAAAAAAAAAAAAAACAAYABgAGAA+AFgAGAAYABgAGAAYABgAGwAOAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAjAGMAYwBjAGMAYwBjAGMAYwB9gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAhgGGAYYBhgGGAYYBhgHMAHgAMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAhgGGAYYBhgGGAYYBtgG2Af4BzAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAhgGGAcwAeAAwADAAeADMAIYBhgEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAhgGGAYYBhgGGAYYBhgGGAYYB/gAGAAYADAD4AQAAAAAAAAAAAAAAAAAAAAAAAAAA/gGGAQwAGAAwAGAAwACAAYYB/gEAAAAAAAAAAAAAAAAAAAAAAAAOABgAGAAwADAAMAAwAGAAMAAwADAAMAAYABgADgAAAAAAAAAAAAAAAAAAAAAAAAAwADAAMAAwADAAMAAwAAAAMAAwADAAMAAwADAAMAAAAAAAAAAAAAAAAAAAAAAAAADAAWAAYAAwADAAMAAwABgAMAAwADAAMABgAGAAwAEAAAAAAAAAAAAAAAAAAAAAAAAAAOAAtgG2ARwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVQGqAlUBqgJVAaoCVQGqAlUBqgJVAaoCVQGqAlUBqgJVAaoCVQGqAlUBqgJVAaoCAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA4APgA+AD4APgA+AD4APgAwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHwAfAB8AHwAfAB8AHwAfAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/wP/A/8D/wP/A/8D/wP/AwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAOAD4APgA+AD4APgA+AD4AMAAAAAAAAAAAAAAAAAAAAA4APgA+AD4APgA+AD4APgA+AD4APgA+AD4APgA+AD4AMAAAAAAAAAAAAAAAAAAAAAHwAfAB8AHwAfAB8AHwAfAOAD4APgA+AD4APgA+AD4AMAAAAAAAAAAAAAAAAAAAAA/wP/A/8D/wP/A/8D/wP/A+AD4APgA+AD4APgA+AD4AMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB8AHwAfAB8AHwAfAB8AHwAAAAAAAAAAAAAAAAAAAAAA4APgA+AD4APgA+AD4APgAx8AHwAfAB8AHwAfAB8AHwAAAAAAAAAAAAAAAAAAAAAAHwAfAB8AHwAfAB8AHwAfAB8AHwAfAB8AHwAfAB8AHwAAAAAAAAAAAAAAAAAAAAAA/wP/A/8D/wP/A/8D/wP/Ax8AHwAfAB8AHwAfAB8AHwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP8D/wP/A/8D/wP/A/8D/wMAAAAAAAAAAAAAAAAAAAAA4APgA+AD4APgA+AD4APgA/8D/wP/A/8D/wP/A/8D/wMAAAAAAAAAAAAAAAAAAAAAHwAfAB8AHwAfAB8AHwAfAP8D/wP/A/8D/wP/A/8D/wMAAAAAAAAAAAAAAAAAAAAA/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADgA+AD4APgA+AD4APgA+AD4APgA+AD4APgA+AD4APgAwAAAAAAAAAAAAAAAAAAAADgA+AD4APgA+AD4APgA+ADHwAfAB8AHwAfAB8AHwAfAAAAAAAAAAAAAAAAAAAAAADgA+AD4APgA+AD4APgA+AD/wP/A/8D/wP/A/8D/wP/AwAAAAAAAAAAAAAAAAAAAADgA+AD4APgA+AD4APgA+ADAAAAAAAAAAAAAAAAAAAAAOAD4APgA+AD4APgA+AD4APgA+AD4APgA+AD4APgA+AD4APgA+AD4APgA+AD4APgA+AD4APgA+AD4APgA+AD4APgA+AD4APgA+AD4APgA+ADHwAfAB8AHwAfAB8AHwAfAOAD4APgA+AD4APgA+AD4APgA+AD4APgA+AD4APgA+AD/wP/A/8D/wP/A/8D/wP/A+AD4APgA+AD4APgA+AD4APgA+AD4APgA+AD4APgA+ADAAAAAAAAAAAAAAAAAAAAAB8AHwAfAB8AHwAfAB8AHwDgA+AD4APgA+AD4APgA+AD4APgA+AD4APgA+AD4APgAx8AHwAfAB8AHwAfAB8AHwDgA+AD4APgA+AD4APgA+ADHwAfAB8AHwAfAB8AHwAfAB8AHwAfAB8AHwAfAB8AHwDgA+AD4APgA+AD4APgA+AD/wP/A/8D/wP/A/8D/wP/Ax8AHwAfAB8AHwAfAB8AHwDgA+AD4APgA+AD4APgA+ADAAAAAAAAAAAAAAAAAAAAAP8D/wP/A/8D/wP/A/8D/wPgA+AD4APgA+AD4APgA+AD4APgA+AD4APgA+AD4APgA/8D/wP/A/8D/wP/A/8D/wPgA+AD4APgA+AD4APgA+ADHwAfAB8AHwAfAB8AHwAfAP8D/wP/A/8D/wP/A/8D/wPgA+AD4APgA+AD4APgA+AD/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wPgA+AD4APgA+AD4APgA+ADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAfAB8AHwAfAB8AHwAfAB8A4APgA+AD4APgA+AD4APgAwAAAAAAAAAAAAAAAAAAAAAfAB8AHwAfAB8AHwAfAB8AHwAfAB8AHwAfAB8AHwAfAAAAAAAAAAAAAAAAAAAAAAAfAB8AHwAfAB8AHwAfAB8A/wP/A/8D/wP/A/8D/wP/AwAAAAAAAAAAAAAAAAAAAAAfAB8AHwAfAB8AHwAfAB8AAAAAAAAAAAAAAAAAAAAAAOAD4APgA+AD4APgA+AD4AMfAB8AHwAfAB8AHwAfAB8A4APgA+AD4APgA+AD4APgA+AD4APgA+AD4APgA+AD4AMfAB8AHwAfAB8AHwAfAB8AHwAfAB8AHwAfAB8AHwAfAOAD4APgA+AD4APgA+AD4AMfAB8AHwAfAB8AHwAfAB8A/wP/A/8D/wP/A/8D/wP/A+AD4APgA+AD4APgA+AD4AMfAB8AHwAfAB8AHwAfAB8AAAAAAAAAAAAAAAAAAAAAAB8AHwAfAB8AHwAfAB8AHwAfAB8AHwAfAB8AHwAfAB8A4APgA+AD4APgA+AD4APgAx8AHwAfAB8AHwAfAB8AHwAfAB8AHwAfAB8AHwAfAB8AHwAfAB8AHwAfAB8AHwAfAB8AHwAfAB8AHwAfAB8AHwAfAB8AHwAfAB8AHwAfAB8A/wP/A/8D/wP/A/8D/wP/Ax8AHwAfAB8AHwAfAB8AHwAfAB8AHwAfAB8AHwAfAB8AAAAAAAAAAAAAAAAAAAAAAP8D/wP/A/8D/wP/A/8D/wMfAB8AHwAfAB8AHwAfAB8A4APgA+AD4APgA+AD4APgA/8D/wP/A/8D/wP/A/8D/wMfAB8AHwAfAB8AHwAfAB8AHwAfAB8AHwAfAB8AHwAfAP8D/wP/A/8D/wP/A/8D/wMfAB8AHwAfAB8AHwAfAB8A/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wMfAB8AHwAfAB8AHwAfAB8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/A/8D/wP/A/8D/wP/A/8D4APgA+AD4APgA+AD4APgAwAAAAAAAAAAAAAAAAAAAAD/A/8D/wP/A/8D/wP/A/8DHwAfAB8AHwAfAB8AHwAfAAAAAAAAAAAAAAAAAAAAAAD/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/AwAAAAAAAAAAAAAAAAAAAAD/A/8D/wP/A/8D/wP/A/8DAAAAAAAAAAAAAAAAAAAAAOAD4APgA+AD4APgA+AD4AP/A/8D/wP/A/8D/wP/A/8D4APgA+AD4APgA+AD4APgA+AD4APgA+AD4APgA+AD4AP/A/8D/wP/A/8D/wP/A/8DHwAfAB8AHwAfAB8AHwAfAOAD4APgA+AD4APgA+AD4AP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A+AD4APgA+AD4APgA+AD4AP/A/8D/wP/A/8D/wP/A/8DAAAAAAAAAAAAAAAAAAAAAB8AHwAfAB8AHwAfAB8AHwD/A/8D/wP/A/8D/wP/A/8D4APgA+AD4APgA+AD4APgAx8AHwAfAB8AHwAfAB8AHwD/A/8D/wP/A/8D/wP/A/8DHwAfAB8AHwAfAB8AHwAfAB8AHwAfAB8AHwAfAB8AHwD/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/Ax8AHwAfAB8AHwAfAB8AHwD/A/8D/wP/A/8D/wP/A/8DAAAAAAAAAAAAAAAAAAAAAP8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D4APgA+AD4APgA+AD4APgA/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8DHwAfAB8AHwAfAB8AHwAfAP8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8DAAAAAAAAAAAMABgAMAAAAAAA+AAMAAwA/ACMAYwBjAGMAYwB9gAAAAAAAAAAAAAA/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8DAAAAAAAAAABsADgAEAAAAAAA/ACGAYYBgAGAAYABgAGGAYYB/AAAAAAAAAAAAAAAAAAAALAB4ABAABwADAAMAAwAPABsAMwAjAGMAYwBjAGMAYwB9gAAAAAAAAAAAAAAAAAAAAAAAABsADgAEAAAAAAA/ACGAYYBhgH+AYABgAGAAYYB/AAAAAAAAAAAAAAAAAAAAAAAAAAMABgAMAAAAAAAvAHmAOYAwADAAMAAwADAAMAA4AEAAAAAAAAAAAAA/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8DAAAAAAAAAAAAAMwAzAAAAAAAjAGMAYwBjAGMAYwBjAGMAYwB9gAAAAAAAAAAAAAAAAAAAAAAAAAMABgAMAAAAAAAcAAwADAAMAAwADAAMAAwADAAeAAAAAAAAAAAAAAAAAAAAAAAAABwANgAcAAAAAAAjAGMAYwBjAGMAYwBjAGMAYwB9gAAAAAAAAAAAAAAAAAAAAYADAAYAMABwADAAMAAwADAAMAAwADAAMAAwADAAMAA4AEAAAAAAAAAAAAAAAAAADYAHAAIAOAAYABgAGAAYABgAGAAYABgAGAAYABgAGAA8AAAAAAAAAAAAAAAAAAAAAAAAAAAAMwAzAAAAAAA/ACGAYYBhgGGAYYBhgGGAYYB/AAAAAAAAAAAAAAAAAAAAAAAAABsADgAEAAAAAAAvAHGAMYAxgDGAMYAxgDGAMYAxgAAAAAAAAAAAAAAAAAAAAAAAAAMABgAMAAAAAAA/ACGAYYBhgGGAYYBhgGGAYYB/AAAAAAAAAAAAAAAAAAAAAAAAAAwAHgAzAAAAAAA/ACGAYYBhgGGAYYBhgGGAYYB/AAAAAAAAAAAAAAAAAAAAAAAAAAAAMwAzAAAAAAA+AAMAAwA/ACMAYwBjAGMAYwB9gAAAAAAAAAAAAAAAAAAAAAAAABsADgAEAAAAAAAvAHmAOYAwADAAMAAwADAAMAA4AEAAAAAAAAAAAAAAAAAAAAAAABsADgAEAAAAAAA/ACGAYABwAB4AAwABgAGAIYB/AAAAAAAAAAAAAAAAAAAADYAHAAIACAAYABgAGAA+AFgAGAAYABgAGAAYABgAGwAOAAAAAAAAAAAAAAAAAAAAAAAAAAMABgAMAAAAAAAjAGMAYwBjAGMAYwBjAGMAYwB9gAAAAAAAAAAAAAA/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8DAAAAAAAAAAAMABgAMAAAAAAA/ACGAYYBhgH+AYABgAGAAYYB/AAAAAAAAAAAAAAAAAAAAAAAAADAAGAAMAAAAAAA+AAMAAwA/ACMAYwBjAGMAYwB9gAAAAAAAAAAAAAAAAAAAAAAAAAMABgAMAAAAAAAhgGGAYYBhgGGAYYBhgGGAYYB/gAGAAYADAD4AQAAAAAAAAAAAABsADgAEAAAAAAA/gGGAQwAGAAwAGAAwACAAYYB/gEAAAAAAAAAAAAA/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8DAABsADgAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8DAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/AAEAAQABAAEAAQAAAAAAAAAAAAAAAAA/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8DAAAMABgAMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMABgAMAAAADAAMAB4AHgAzADMAIYBhgGGAf4BhgGGAYYBhgEAAAAAAAAAAAAA/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8DAABsADgAEAAAAHwAxgCCAYABgAGAAYABgAGAAYABgAGCAcYAfAAAAAAAAAAAAAAAAABsADgAEAAAAPgBzADGAMYAxgDGAMYAxgDGAMYAxgDGAMwA+AEAAAAAAAAAAAAAAABsADgAEAAAAP4BxgDCAMAAyADIAPgAyADIAMAAwADCAMYA/gEAAAAAAAAAAAAAAAAMABgAMAAAAPwBxgDGAMYAxgDGAMYA/ADwANgAzADGAMYAxgEAAAAAAAAAAAAA/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8DAADMAMwAAAAAAIYBhgGGAYYBhgGGAYYBhgGGAYYBhgGGAYYB/AAAAAAAAAAAAAAAAAAMABgAMAAAAHgAMAAwADAAMAAwADAAMAAwADAAMAAwADAAeAAAAAAAAAAAAAAAAAB4AMwAeAAAAIYBhgGGAYYBhgGGAYYBhgGGAYYBhgGGAYYB/AAAAAAAAAAAAAAAAAAMABgAMAAAAOABwADAAMAAwADAAMAAwADAAMAAwADCAMYA/gEAAAAAAAAAAAAAAABsADgAEAAAAOABwADAAMAAwADAAMAAwADAAMAAwADCAMYA/gEAAAAAAAAAAAAAAADMAMwAAAAAAPwAhgGGAYYBhgGGAYYBhgGGAYYBhgGGAYYB/AAAAAAAAAAAAAAAAADYAHAAIAAAAIYBhgHGAcYB5gHmAbYBtgGeAZ4BjgGOAYYBhgEAAAAAAAAAAAAAAAAMABgAMAAAAPwAhgGGAYYBhgGGAYYBhgGGAYYBhgGGAYYB/AAAAAAAAAAAAAAAAAAwAHgAzAAAAPwAhgGGAYYBhgGGAYYBhgGGAYYBhgGGAYYB/AAAAAAAAAAAAAAAAADMAMwAAAAAADAAMAB4AHgAzADMAIYBhgGGAf4BhgGGAYYBhgEAAAAAAAAAAAAAAABsADgAEAAAAPwBxgDGAMYAxgDGAMYA/ADwANgAzADGAMYAxgEAAAAAAAAAAAAAAABsADgAEAAAAPwAhgGGAYABwABgADAAGAAMAAYABgCGAYYB/AAAAAAAAAAAAAAAAABsADgAEAAAAP4BtgEyATAAMAAwADAAMAAwADAAMAAwADAAeAAAAAAAAAAAAAAAAAAMABgAMAAAAIYBhgGGAYYBhgGGAYYBhgGGAYYBhgGGAYYB/AAAAAAAAAAAAAAA/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8DAAAMABgAMAAAAP4BxgDCAMAAyADIAPgAyADIAMAAwADCAMYA/gEAAAAAAAAAAAAAAADAAGAAMAAAADAAMAB4AHgAzADMAIYBhgGGAf4BhgGGAYYBhgEAAAAAAAAAAAAAAAAMABgAMAAAAIYBhgGGAYYBhgHMAHgAMAAwADAAMAAwADAAeAAAAAAAAAAAAAAAAABsADgAEAAAAP4BhgEMAQwAGAAYADAAMABgAGAAwADCAIYB/gEAAAAAAAAAAAAA/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D/wP/A/8D';
@@ -591,6 +596,7 @@ const PAGES = [
   { id: 'cards', title: 'Cards', icon: 'cards', render: pageCards },
   { id: 'media', title: 'Disks & tape', icon: 'media', render: pageMedia },
   { id: 'memory', title: 'Memory', icon: 'mem', render: pageMemory },
+  { id: 'debug', title: 'Debug', icon: 'bug', render: pageDebug },
   { id: 'files', title: 'Files', icon: 'files', render: pageFiles },
   { id: 'ports', title: 'Ports', icon: 'ports', render: pagePorts },
   { id: 'rack', title: 'Rack', icon: 'bench', render: pageRack },
@@ -1292,6 +1298,223 @@ function pageMemory(root) {
       'CONFIG and can be changed. The picture is the page the CPU has now.')));
   shot(true);
   every(() => auto.checked || !last ? read() : null);     // the first time, then only when asked
+}
+
+// ---- Z80 disassembler (the light debugger, 2026-10-20): Zilog mnemonics, or Intel 8080 ones for the 8080 subset
+// (the Z80 extras stay Zilog). After "Decoding Z80 opcodes" (x y z p q of the opcode byte). z80dis(get, addr, intel)
+// gives { len, text, bytes }; get(a) is the byte at a (0-FFFFh).
+function z80dis(get, addr, intel) {
+  const h4 = v => { const s = (v & 0xFFFF).toString(16).toUpperCase().padStart(4, '0'); return (/^[A-F]/.test(s) ? '0' : '') + s + 'H'; };
+  const h2 = v => { const s = (v & 0xFF).toString(16).toUpperCase().padStart(2, '0'); return (/^[A-F]/.test(s) ? '0' : '') + s + 'H'; };
+  let pc = addr;
+  const next = () => get(pc++ & 0xFFFF);
+  const n8 = () => h2(next());
+  const n16 = () => { const lo = next(); return h4(lo | next() << 8); };
+  const rel = () => { const d = next(); return h4(pc + (d < 128 ? d : d - 256)); };
+  const R = ['B', 'C', 'D', 'E', 'H', 'L', '(HL)', 'A'], RI = ['B', 'C', 'D', 'E', 'H', 'L', 'M', 'A'];
+  const RP = ['BC', 'DE', 'HL', 'SP'], RP2 = ['BC', 'DE', 'HL', 'AF'], RPI = ['B', 'D', 'H', 'SP'], RP2I = ['B', 'D', 'H', 'PSW'];
+  const CC = ['NZ', 'Z', 'NC', 'C', 'PO', 'PE', 'P', 'M'];
+  const ALU = ['ADD A,', 'ADC A,', 'SUB ', 'SBC A,', 'AND ', 'XOR ', 'OR ', 'CP '];
+  const ALUI = ['ADD', 'ADC', 'SUB', 'SBB', 'ANA', 'XRA', 'ORA', 'CMP'], ALUN = ['ADI', 'ACI', 'SUI', 'SBI', 'ANI', 'XRI', 'ORI', 'CPI'];
+  const ROT = ['RLC', 'RRC', 'RL', 'RR', 'SLA', 'SRA', 'SLL', 'SRL'];
+  const fin = text => {
+    const bytes = [];
+    for (let a = addr; a !== (pc & 0xFFFF) && bytes.length < 4; a = (a + 1) & 0xFFFF) bytes.push(get(a));
+    return { len: bytes.length, text, bytes };
+  };
+  let op = next(), ix = null;                                  // DD / FD: IX / IY instead of HL
+  while (op === 0xDD || op === 0xFD) { ix = op === 0xDD ? 'IX' : 'IY'; op = next(); }
+  if (ix && op === 0xED) ix = null;                            // a lone prefix before ED: ignored by the CPU
+  const x = op >> 6, y = (op >> 3) & 7, z = op & 7, p = y >> 1, q = y & 1;
+  // the registers with the index prefix: (HL) -> (IX+d) (the displacement read once), H/L -> IXH/IXL unless (HL) is in it
+  let dsp = null;
+  const disp = () => { if (dsp === null) { const d = next(); dsp = d < 128 ? '+' + h2(d) : '-' + h2(256 - d); } return '(' + ix + dsp + ')'; };
+  const r = (i, mem) => !ix ? R[i] : i === 6 ? disp() : (i === 4 || i === 5) && !mem ? ix + (i === 4 ? 'H' : 'L') : R[i];
+  const hl = () => ix || 'HL';
+  const rp = i => i === 2 ? hl() : RP[i], rp2 = i => i === 2 ? hl() : RP2[i];
+  const I = intel && !ix;                                      // the Intel names for the 8080 opcodes
+  if (op === 0xCB) {
+    if (ix) {                                                  // DD CB d op: the operation on (IX+d)
+      const m = disp(), o = next(), ox = o >> 6, oy = (o >> 3) & 7, oz = o & 7;
+      const t = ox === 0 ? ROT[oy] + ' ' + m : (['', 'BIT ', 'RES ', 'SET '][ox]) + oy + ',' + m;
+      return fin(t + (oz !== 6 && ox !== 1 ? ',' + R[oz] : ''));
+    }
+    const o = next(), ox = o >> 6, oy = (o >> 3) & 7, oz = o & 7;
+    return fin(ox === 0 ? ROT[oy] + ' ' + R[oz] : (['', 'BIT ', 'RES ', 'SET '][ox]) + oy + ',' + R[oz]);
+  }
+  if (op === 0xED) {
+    const o = next(), ox = o >> 6, oy = (o >> 3) & 7, oz = o & 7, op_ = oy >> 1, oq = oy & 1;
+    if (ox === 1) {
+      switch (oz) {
+        case 0: return fin(oy === 6 ? 'IN (C)' : 'IN ' + R[oy] + ',(C)');
+        case 1: return fin(oy === 6 ? 'OUT (C),0' : 'OUT (C),' + R[oy]);
+        case 2: return fin((oq ? 'ADC' : 'SBC') + ' HL,' + RP[op_]);
+        case 3: return fin(oq ? 'LD ' + RP[op_] + ',(' + n16() + ')' : 'LD (' + n16() + '),' + RP[op_]);
+        case 4: return fin('NEG');
+        case 5: return fin(oy === 1 ? 'RETI' : 'RETN');
+        case 6: return fin('IM ' + ['0', '0', '1', '2', '0', '0', '1', '2'][oy]);
+        default: return fin(['LD I,A', 'LD R,A', 'LD A,I', 'LD A,R', 'RRD', 'RLD', 'NOP', 'NOP'][oy]);
+      }
+    }
+    if (ox === 2 && oz <= 3 && oy >= 4) {
+      return fin([['LDI', 'CPI', 'INI', 'OUTI'], ['LDD', 'CPD', 'IND', 'OUTD'], ['LDIR', 'CPIR', 'INIR', 'OTIR'],
+        ['LDDR', 'CPDR', 'INDR', 'OTDR']][oy - 4][oz]);
+    }
+    return fin('DB 0EDH,' + h2(o));
+  }
+  switch (x) {
+    case 0:
+      switch (z) {
+        case 0: return fin(['NOP', "EX AF,AF'", 'DJNZ ' + (y === 2 ? rel() : ''), 'JR ' + (y === 3 ? rel() : '')][y] ||
+          'JR ' + CC[y - 4] + ',' + rel());
+        case 1: if (q) return fin(I ? 'DAD ' + RPI[p] : 'ADD ' + hl() + ',' + rp(p));
+          return fin(I ? 'LXI ' + RPI[p] + ',' + n16() : 'LD ' + rp(p) + ',' + n16());
+        case 2: {
+          if (I) return fin([['STAX B', 'STAX D', 'SHLD ', 'STA '], ['LDAX B', 'LDAX D', 'LHLD ', 'LDA ']][q][p] + (p >= 2 ? n16() : ''));
+          if (p < 2) return fin(q ? 'LD A,(' + RP[p] + ')' : 'LD (' + RP[p] + '),A');
+          const a = n16();
+          return fin(p === 2 ? (q ? 'LD ' + hl() + ',(' + a + ')' : 'LD (' + a + '),' + hl()) : (q ? 'LD A,(' + a + ')' : 'LD (' + a + '),A'));
+        }
+        case 3: return fin(I ? (q ? 'DCX ' : 'INX ') + RPI[p] : (q ? 'DEC ' : 'INC ') + rp(p));
+        case 4: return fin(I ? 'INR ' + RI[y] : 'INC ' + r(y));
+        case 5: return fin(I ? 'DCR ' + RI[y] : 'DEC ' + r(y));
+        case 6: { const t = I ? 'MVI ' + RI[y] + ',' : 'LD ' + r(y) + ','; return fin(t + n8()); }
+        default: return fin((I ? ['RLC', 'RRC', 'RAL', 'RAR', 'DAA', 'CMA', 'STC', 'CMC'] : ['RLCA', 'RRCA', 'RLA', 'RRA', 'DAA', 'CPL', 'SCF', 'CCF'])[y]);
+      }
+    case 1:
+      if (y === 6 && z === 6) return fin(I ? 'HLT' : 'HALT');
+      if (I) return fin('MOV ' + RI[y] + ',' + RI[z]);
+      return fin('LD ' + r(y, z === 6) + ',' + r(z, y === 6));
+    case 2: return fin(I ? ALUI[y] + ' ' + RI[z] : ALU[y] + r(z));
+    default:
+      switch (z) {
+        case 0: return fin(I ? 'R' + CC[y] : 'RET ' + CC[y]);
+        case 1: if (!q) return fin((I ? 'POP ' + RP2I[p] : 'POP ' + rp2(p)));
+          return fin(I ? ['RET', 'EXX', 'PCHL', 'SPHL'][p] : ['RET', 'EXX', 'JP (' + hl() + ')', 'LD SP,' + hl()][p]);
+        case 2: return fin((I ? 'J' + CC[y] + ' ' : 'JP ' + CC[y] + ',') + n16());
+        case 3:
+          switch (y) {
+            case 0: return fin((I ? 'JMP ' : 'JP ') + n16());
+            case 2: return fin(I ? 'OUT ' + n8() : 'OUT (' + n8() + '),A');
+            case 3: return fin(I ? 'IN ' + n8() : 'IN A,(' + n8() + ')');
+            case 4: return fin(I ? 'XTHL' : 'EX (SP),' + hl());
+            case 5: return fin(I ? 'XCHG' : 'EX DE,HL');
+            case 6: return fin('DI');
+            default: return fin('EI');
+          }
+        case 4: return fin((I ? 'C' + CC[y] + ' ' : 'CALL ' + CC[y] + ',') + n16());
+        case 5: if (!q) return fin('PUSH ' + (I ? RP2I[p] : rp2(p)));
+          return fin('CALL ' + n16());
+        case 6: return fin(I ? ALUN[y] + ' ' + n8() : ALU[y] + n8());
+        default: return fin(I ? 'RST ' + y : 'RST ' + h2(y * 8));
+      }
+  }
+}
+
+// ---- the light debugger (DPI-1, 2026-10-20, plan point 7 stage 1; firmware/debug.h): stop by NMI, registers,
+// change one, go on; the code around PC disassembled (z80dis, Zilog or Intel 8080 mnemonics)
+function pageDebug(root) {
+  if (board() === 'DPI-1L') {
+    root.append(h('p', { class: 'empty' }, 'Only the DPI-1 can stop the program of SAPI (NMI and bus master).'));
+    return;
+  }
+  const hex4 = v => (v & 0xFFFF).toString(16).toUpperCase().padStart(4, '0');
+  const hex2 = v => (v & 0xFF).toString(16).toUpperCase().padStart(2, '0');
+  const mnem = h('select', { class: 'f' }, h('option', { value: 'z' }, 'Zilog'), h('option', { value: 'i' }, 'Intel 8080'));
+  mnem.value = store.get('mnem', 'z');
+  const from = h('input', { class: 'f', style: 'width:6em', title: 'hex; empty: PC' });
+  const state = h('span', { class: 'chip' }, '…'), regsBox = h('div', { class: 'regs' }), code = h('div', { class: 'hexv' });
+  const stackBox = h('div', { class: 'hexv' }), note = h('p', { class: 'sub' });
+  let dbg = { stopped: false };
+
+  async function memory(a, n) {
+    const j = await getJSON('/api/v1/mem?addr=' + hex4(a) + '&len=' + n);
+    const b = new Uint8Array(n);
+    for (let i = 0; i < n; i++) b[i] = parseInt(j.hex.substr(2 * i, 2), 16);
+    return b;
+  }
+
+  async function disasm() {
+    const start = from.value.trim() ? parseInt(from.value, 16) & 0xFFFF : dbg.stopped ? parseInt(dbg.pc, 16) : null;
+    code.innerHTML = '';
+    if (start === null) { code.append(h('p', { class: 'empty' }, 'Stop the program, or give an address.')); return; }
+    const n = Math.min(128, 0x10000 - start), b = await memory(start, n), pc = dbg.stopped ? parseInt(dbg.pc, 16) : -1;
+    const get = a => (a - start >= 0 && a - start < n) ? b[a - start] : 0;
+    for (let a = start, k = 0; k < 24 && a - start < n - 4; k++) {
+      const d = z80dis(get, a, mnem.value === 'i');
+      code.append(h('div', { class: 'hr' + (a === pc ? ' pc' : '') }, h('span', { class: 'ha' }, (a === pc ? '► ' : '  ') + hex4(a)),
+        h('span', { class: 'hc', style: 'min-width:9em' }, d.bytes.map(hex2).join(' ')), h('span', {}, d.text)));
+      a += d.len;
+    }
+  }
+
+  // a register by a click: its new value (hex) goes to the handler, it takes it on 'go'
+  async function setReg(name, now) {
+    const v = await ask('Register ' + name, 'A new value (hex). It takes effect when the program goes on.', now, 'Set');
+    if (v === null || !v) return;
+    await cmd('debug set ' + name + ' ' + v, { quiet: true, expert: true });
+    await refresh(true);
+  }
+
+  function regs() {
+    regsBox.innerHTML = '';
+    if (!dbg.stopped) { regsBox.append(h('p', { class: 'empty' }, 'The program runs.')); return; }
+    const r = dbg.regs, fl = f => [...'SZ5H3PNC'].map((c, i) => (f >> (7 - i)) & 1 ? c : '-').join('');
+    const cell = (name, v) => h('button', { class: 'reg', onclick: () => setReg(name, v) }, h('b', {}, name), ' ', v);
+    regsBox.append(
+      h('div', { class: 'row' }, ['AF', 'BC', 'DE', 'HL', 'IX', 'IY'].map(k => cell(k, r[k])), cell('SP', dbg.sp), cell('PC', dbg.pc)),
+      h('div', { class: 'row', style: 'margin-top:6px' }, ["AF'", "BC'", "DE'", "HL'"].map(k => cell(k, r[k])), cell('I', dbg.i),
+        h('span', { class: 'reg' }, h('b', {}, 'R'), ' ', dbg.r)),
+      h('p', { class: 'sub' }, 'flags ' + fl(parseInt(r.AF, 16) & 255) + ' (S Z 5 H 3 P/V N C), alternate ' +
+        fl(parseInt(r["AF'"], 16) & 255) + '; interrupts ' + (dbg.iff2 ? 'on' : 'off') + ' when stopped' +
+        (dbg.warn ? '. ' + dbg.warn : '')));
+  }
+
+  async function stack() {
+    stackBox.innerHTML = '';
+    if (!dbg.stopped) return;
+    const sp = parseInt(dbg.sp, 16), b = await memory(sp, 16);
+    const w = [];
+    for (let i = 0; i < 16; i += 2) w.push(hex4(b[i] | b[i + 1] << 8));
+    stackBox.append(h('div', { class: 'hr' }, h('span', { class: 'ha' }, hex4(sp)), h('span', {}, w.join(' '))));
+  }
+
+  // full: also the code and the stack (they read the memory of SAPI: the Z80 stops for a moment)
+  async function refresh(full) {
+    const was = dbg.stopped;
+    try { dbg = await getJSON('/api/v1/debug'); } catch (e) { note.textContent = e.message; return; }
+    state.textContent = dbg.stopped ? 'stopped at ' + dbg.pc + 'h' : 'running';
+    state.className = 'chip ' + (dbg.stopped ? 'phys' : 'emu');
+    regs();
+    if (full || was !== dbg.stopped) { await disasm(); await stack(); }
+  }
+
+  async function act(line) {
+    const t = await cmd(line, { quiet: true, expert: true });     // 'debug' is an expert command
+    const first = t.trim().split('\n')[0];
+    if (!/^\s*(stopped|debug)\s/.test(first)) toast(first, 'bad');
+    await refresh(true);
+  }
+
+  mnem.onchange = () => { store.set('mnem', mnem.value); disasm(); };
+  from.onkeydown = e => { if (e.key === 'Enter') disasm(); };
+  root.append(
+    h('section', { class: 'card' },
+      h('header', {}, h('h3', {}, 'Debugger'), state),
+      h('div', { class: 'row', style: 'align-items:center' },
+        h('button', { class: 'btn sm primary', onclick: () => act('debug stop') }, 'Stop'),
+        h('button', { class: 'btn sm', onclick: () => act('debug go') }, 'Go on'),
+        h('button', { class: 'btn sm', onclick: () => refresh(true) }, 'Read again')),
+      h('div', { style: 'margin-top:12px' }, regsBox), note,
+      h('p', { class: 'note' }, 'Stop: an NMI takes the program into a handler the DPI puts at 0066h-00D1h (what was there ' +
+        'is kept and comes back on Go on; the Memory page shows the program\'s bytes there). Registers change by a click. ' +
+        'Breakpoints and steps come later (plan point 7, stage 2).')),
+    h('section', { class: 'card', style: 'margin-top:16px' },
+      h('header', {}, h('h3', {}, 'Code'), h('span', { class: 'row', style: 'align-items:center' }, 'from', from, 'h', mnem)),
+      code),
+    h('section', { class: 'card', style: 'margin-top:16px' }, h('header', {}, h('h3', {}, 'Stack')), stackBox));
+  refresh(true);
+  every(() => refresh(false));
 }
 
 // ---- ports

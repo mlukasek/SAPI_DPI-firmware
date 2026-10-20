@@ -13,13 +13,22 @@
 
 #include "sapimem.h"
 #include "benchtest.h"
+#include "debug.h"
 
 #define PIECE 512u                      // a step of a download or an upload
 #define MAPPED 1024u                    // sapimem_mapped takes at most 1 KB
 #define VIEW_MAX 4096u                  // the hex viewer
 #define REC 32u                         // bytes in a data record of a HEX download
 
+static const char *read_raw(int map, uint16_t addr, uint8_t *d, uint32_t n);
+
 const char *memweb_read(int map, uint16_t addr, uint8_t *d, uint32_t n) {
+    const char *e = read_raw(map, addr, d, n);
+    if (!e) debug_overlay(addr, d, n);              // page 0 of the program, not the debugger's handler
+    return e;
+}
+
+static const char *read_raw(int map, uint16_t addr, uint8_t *d, uint32_t n) {
     if ((uint32_t)addr + n > 0x10000u) return "beyond FFFFh";
     if (map < 0) return sapimem_read(addr, d, n);
     for (uint32_t done = 0; done < n;) {
@@ -37,7 +46,27 @@ const char *memweb_read(int map, uint16_t addr, uint8_t *d, uint32_t n) {
     return NULL;
 }
 
+static const char *mem_write_raw(int map, uint16_t addr, const uint8_t *d, uint32_t n);
+
+// while the debugger has page 0 (debug.h), its borrowed bytes take the write and the rest goes to SAPI
 static const char *mem_write(int map, uint16_t addr, const uint8_t *d, uint32_t n) {
+    if (!debug_borrowed(addr, n)) return mem_write_raw(map, addr, d, n);
+    debug_write_through(addr, d, n);
+    for (uint32_t i = 0; i < n;) {                      // the runs outside the borrowed bytes
+        uint32_t j = i;
+        while (j < n && debug_borrowed((uint16_t)(addr + j), 1)) j++;
+        uint32_t k = j;
+        while (k < n && !debug_borrowed((uint16_t)(addr + k), 1)) k++;
+        if (k > j) {
+            const char *e = mem_write_raw(map, (uint16_t)(addr + j), d + j, k - j);
+            if (e) return e;
+        }
+        i = k;
+    }
+    return NULL;
+}
+
+static const char *mem_write_raw(int map, uint16_t addr, const uint8_t *d, uint32_t n) {
     if ((uint32_t)addr + n > 0x10000u) return "beyond FFFFh";
     if (map < 0) return sapimem_write(addr, d, n);
     static uint8_t back[MAPPED];

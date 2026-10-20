@@ -327,6 +327,13 @@ static const tool_t tools[] = {
      "{\"type\":\"object\",\"properties\":{\"file\":{\"type\":\"string\"},\"args\":{\"type\":\"string\"}},"
      "\"required\":[\"file\"]}",
      DESTRUCTIVE},
+    {"debug", "The light debugger: stop (the program of SAPI stops by NMI, its registers are shown), regs (show them), "
+              "set (a register: AF BC DE HL IX IY AF' BC' DE' HL' A F B C D E H L I PC SP, value hex), go (it goes on). "
+              "While stopped, peek and the web show the memory of the program; page 0 at 0066h-00D1h is borrowed.",
+     "{\"type\":\"object\",\"properties\":{\"action\":{\"type\":\"string\",\"enum\":[\"stop\",\"regs\","
+     "\"set\",\"go\"]},\"reg\":{\"type\":\"string\"},\"value\":{\"type\":\"string\",\"description\":\"hex\"}},"
+     "\"required\":[\"action\"]}",
+     DESTRUCTIVE},
 #endif
     {"port_in", "One read of an I/O port of SAPI by bus master (a read may change a card: a UART loses its byte).",
      "{\"type\":\"object\",\"properties\":{\"port\":{\"type\":\"string\",\"description\":\"hex\"}},"
@@ -504,6 +511,17 @@ static bool tool_call(const char *name, jv_t args, char *out, size_t size, size_
         if (!arg_str(args, "file", b, sizeof(b))) goto bad_args;
         arg_str(args, "args", a, sizeof(a));
         snprintf(line, sizeof(line), "bus run %s %s", b, a);
+    } else if (!strcmp(name, "debug")) {
+        if (!arg_str(args, "action", a, sizeof(a))) goto bad_args;
+        if (!strcmp(a, "regs")) {
+            snprintf(line, sizeof(line), "debug");
+        } else if (!strcmp(a, "set")) {
+            char v[16];
+            if (!arg_str(args, "reg", b, sizeof(b)) || !arg_hex(args, "value", v, sizeof(v))) goto bad_args;
+            snprintf(line, sizeof(line), "debug set %s %s", b, v);
+        } else {
+            snprintf(line, sizeof(line), "debug %s", a);
+        }
     }
 #endif
     else if (!strcmp(name, "port_in")) {

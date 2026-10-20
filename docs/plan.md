@@ -357,7 +357,9 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
    - **Hotovo 2026-10-20** (`docs/funkce/sapimem.md`, `firmware/memweb.c`): `bus dump` (hex a text s KOI-8, do 4 KB, `map`),
      stránka **Memory** (RAM, AND-1V, CGA-1V; výpis, zápis bajtu kliknutím, stažení BIN/HEX, nahrání `.bin`/`.com`/HEX
      a spuštění `bus run -` nebo `bus go`), API `/api/v1/mem`. Obraz AND-1V a CGA-1V z videopaměti a PNG (karta Screen).
-     KOI-8 ve výpisu hotové. **Zbývá:** přesná paleta CGA-1V (bod 6, spíš vůbec), debugger.
+     KOI-8 ve výpisu hotové. **Debugger etapa 1 hotová 2026-10-20** (`docs/funkce/debug.md`): `debug stop|go|set`,
+     stránka Debug (registry, změna kliknutím, kód Zilog / Intel 8080, zásobník), API `/api/v1/debug`, MCP `debug`.
+     **Zbývá:** etapa 2 debuggeru (body přerušení RST 30h, krokování), přesná paleta CGA-1V (bod 6, spíš vůbec).
    - **Dnes už je:** `bus peek`/`bus poke` (hex), `bus load` (soubor .HEX nebo binární ze SD do paměti), `bus run`
      a `bus go` (start přes NMI), `bus map` (CGA-1V při MAP1 = MAP2 = H), `sapimem.py dump/load` na PC. Chybí
      pohodlné rozhraní a web.
@@ -367,7 +369,13 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
      SD; případně spustit (NMI, jako `bus run`).
    - **Stažení obsahu:** celých 64 KB RAM (s dírami podle MAP), obrazovka AND-1V, videopaměť CGA-1V (MAP) jako
      soubor `.bin`/`.hex`; obraz CGA-1V i jako PNG (převod barev jako v SAPIemu)?
-   - **Debugger (později):**
+   - **Lehký debugger bez zásahu do PIO (rozhodnuto s Martinem 2026-10-20):** zastavení přes NMI do obsluhy v půjčené
+     RAM (stránka 0: 0066h–00D1h, obsah se odloží a po pokračování vrátí; vstup musí být na 0066h), registry včetně
+     alternativních, I, R a IFF2, změna registrů, pokračování RETN. Body přerušení přes **RST 30h** (vektor 0030h na
+     dobu ladění přesměrovaný), krok přes dočasné body na všech možných pokračováních (délka a skoky z disassembleru).
+     Disassembler v prohlížeči, **mnemoniky přepínatelné Zilog / Intel 8080**. Web (Debug), konzole, MCP. **Etapa 1:**
+     zastavení, registry, pokračování, disassembler; **etapa 2:** body přerušení a krokování. Jen RAM, jen DPI-1.
+   - **Debugger (později, s PIO; Martin nechce sahat do `devio1`, tedy spíš ne):**
      - zastavit Z80: WAIT (RDY) na příštím /M1 (DPI-1 vidí /M1 na GP16), nebo /HOLD; pustit dál;
      - krokovat po instrukcích: WAIT na každém /M1 (PIO, adresa fetch z cyklu);
      - registry: obsluha NMI v RAM uloží registry do paměti (jako `bus go`), DPI je přečte a vrátí (RETN);

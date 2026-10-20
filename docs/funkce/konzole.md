@@ -81,6 +81,7 @@ color=0
 | `repo` (expert) | `<cmd> [hex \| "text" …]`, `dir`, `list`, `get`, `put`, `big`, `in`, `out`, `fixture` | Repository API jako ze Z80 |
 | `usb` | expert `reconnect` | oba COM porty (k čemu je druhý), SD karta jako USB disk |
 | `bus` (expert) | `pins`, `stats`, `counters`, `loop`, `log [clear\|port <hex>]`, `in <port>`, `out <port> <hodnota>` | piny, porty za 1 s, čítače, hlavní smyčka, zápisy na port BFh (nebo jiný), jeden cyklus bus masteru |
+| `debug` (expert, DPI-1) | `stop`, `go`, `set <reg> <hex>` | lehký debugger: zastavení přes NMI, registry, změna, pokračování ([debug.md](debug.md)) |
 
 ## Stará jména
 

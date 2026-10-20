@@ -19,6 +19,7 @@
 //   PUT  /api/v1/ramdisk         HEX (or format=bin) into it, only the bytes the file has (common/rdhex.c)
 //   GET  /api/v1/mem?addr=&len=  the memory of SAPI: JSON for the hex viewer, format=bin|hex a download (DPI-1)
 //   PUT  /api/v1/mem?addr=       into the memory of SAPI, raw from addr or Intel HEX (firmware/memweb.h)
+//   GET  /api/v1/debug           the light debugger: stopped?, registers (firmware/debug.h; actions by 'debug' cmd)
 //   POST /api/v1/cmd             a command line (body), the output as text (expert=1: as after 'expert',
 //                                color=1: with the ANSI colours of the console)
 //
@@ -61,6 +62,7 @@
 #include "ramdisk.h"
 #include "rdhex.h"
 #include "memweb.h"
+#include "debug.h"
 #include "tape.h"
 #include "mcp.h"
 
@@ -764,6 +766,8 @@ static void handler(const web_req_t *q, web_resp_t *r, char *buf, size_t size) {
             jb_raw(&j, "}");
             json(r, st, buf, j.n);
         }
+    } else if (get && !strcmp(q->path, "/api/v1/debug")) {
+        json(r, 200, buf, debug_json(buf, size));
     } else if (del && !strcmp(q->path, "/api/v1/file")) {
         web_query(q->query, "path", arg, sizeof(arg));
         const char *msg;
