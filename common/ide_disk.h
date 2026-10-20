@@ -30,7 +30,10 @@ typedef struct {
     int buf_pos, xfer, remaining;
     volatile int job;
     uint32_t job_lba;
+    uint32_t job_us;                    // when the job was given (time_us_32)
     uint32_t loads, stores, failures, load_us_max, store_us_max;
+    uint32_t wait_us_max;               // core 0: the longest time a job waited for the main loop
+    bool busy_alone;                    // core 0: BSY without a job seen (logged once)
 } ide_disk_t;
 
 void ide_disk_init(ide_disk_t *d, dpi_lock_t *lock);

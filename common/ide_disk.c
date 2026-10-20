@@ -77,6 +77,7 @@ static void __not_in_flash_func(abort_cmd)(ide_disk_t *d, uint8_t err) {
 // a sector for core 0: BSY until it is done
 static void __not_in_flash_func(start_job)(ide_disk_t *d, int kind, uint32_t lba) {
     d->job_lba = lba;
+    d->job_us = time_us_32();
     d->status = ST_BSY | ST_DRDY | ST_DSC;
     d->job = kind;
 }
@@ -292,11 +293,29 @@ bool ide_disk_open(ide_disk_t *d, const char *p, bool ro, uint32_t create_mb) {
     return true;
 }
 
+// BSY with no job: nothing clears it and the BIOS waits forever. The night test of 2026-10-20 had the Z80 twice in
+// I_WT_NO_BUSY of ECBIHD after writes to C: (cause unknown); this tells that state from a job core 0 did not get to.
+static void check_busy_alone(ide_disk_t *d) {
+    if (!(d->status & ST_BSY) || d->busy_alone) return;
+    dpi_lock(d->lock);
+    bool alone = (d->status & ST_BSY) && d->job == JOB_NONE;
+    uint8_t st = d->status;
+    int xfer = d->xfer, pos = d->buf_pos, rem = d->remaining;
+    dpi_unlock(d->lock);
+    if (!alone) return;
+    d->busy_alone = true;
+    config_log("IDE: BSY without a sector job (status %02X, xfer %d, byte %d, %d sectors left)", st, xfer, pos, rem);
+}
+
 void ide_disk_poll(ide_disk_t *d) {
     int j = d->job;
-    if (j == JOB_NONE) return;
+    if (j == JOB_NONE) {
+        check_busy_alone(d);
+        return;
+    }
     static uint8_t tmp[512];
     uint32_t lba = d->job_lba, t = time_us_32();
+    if (t - d->job_us > d->wait_us_max) d->wait_us_max = t - d->job_us;
     bool ok = false;
     UINT n;
     if (j == JOB_LOAD) {
@@ -369,6 +388,11 @@ void ide_disk_print(ide_disk_t *d) {
     if (sh_detail()) {
         sh_line("IDE", "status %02X, %lu loads (max %lu us), %lu stores (max %lu us)", d->status, (unsigned long)d->loads,
                 (unsigned long)d->load_us_max, (unsigned long)d->stores, (unsigned long)d->store_us_max);
+        int job = d->job;
+        sh_line("job", "%s%s, xfer %d, byte %d, %d sectors left; a job waited up to %lu us%s",
+                job == JOB_LOAD ? "load" : job == JOB_STORE ? "store" : "none",
+                job != JOB_NONE ? " (pending)" : "", d->xfer, d->buf_pos, d->remaining,
+                (unsigned long)d->wait_us_max, d->busy_alone ? "; BSY without a job seen" : "");
     }
 }
 

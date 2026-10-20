@@ -1802,3 +1802,20 @@ Podrobně v `docs/karty/fdc1.md`. C: = emulovaná RMD-1 (nový obraz `/RMD/RMDJB
 - **Noční test znovu od 00:04** bez COM8: konzole DPI přes web (`POST /api/v1/cmd`, skript `webcon.py`), reset SAPI
   `rtl` přes web a volba ECMONu přes COM17. Místo uložení 64 KB fyzické ZRMD-1 (emulovaný disk se ukládá jen celý)
   `ramdisk flush`; NMI z `/DPITEST/NMI50.BIN` (`bus load`, `bus go`).
+
+## 2026-10-20 v noci: fáze A nočního testu (00:04–03:00) a dvě zaseknutí na IDE-1
+
+- **Výsledek:** 220 kol: kopie s porovnáním 219/0, `DIR D:` 219/0, XMODEM 54 dobře / 1 špatně, `bus poke` 130/0,
+  `ramdisk flush` 131/0, NMI 131/0, `bench check` 131/0. DPI bez restartu, watchdog, přetečení a ztracené cykly 0,
+  chyby SD 0, halda nejvýš 5284 B. Livelock zámku už nepřišel.
+- **Dvě zaseknutí CP/M** (01:16 kolo 94 `PIP C:NS.COM=A:MBASIC.COM[V]`; 02:3x kolo 188 XMODEM do C:, stál na paketu 76
+  ze 128). Obě při zápisu na C: (emulovaná IDE-1, ECBIHD). Z80 jen četl status (`OUT 5Ah 0F/4F/00`, `IN 58h`,
+  29 000× za s). Podle listingu `SAPI-karty/ZRMD-1/SRC/build/ECBIHDC.PRN` (adresy sedí) je to `I_WT_NO_BUSY`
+  na E7B1h, tedy čekání na konec BSY bez časového limitu. V druhém případě o 2 s později (záznam `bus trace`) už BIOS
+  pokračoval ve `WR_HDD` se statusem 58h (DRQ zbylé z předchozího přenosu), BSY tedy nakonec skončilo samo nebo
+  po příkazech diagnostiky. Stav IDE (`cards` v režimu expert) se nezapsal a restartem DPI ve fázi B se ztratil.
+  Noc 18./19. 10. se zasekávala jinde (čekání na konzoli DSM-1V, F33Fh), tohle je nové.
+- **Diagnostika (jen přeloženo):** `ide_disk.c` měří, jak dlouho úloha sektoru čekala na hlavní smyčku
+  (`a job waited up to … us`), `cards` v režimu expert ukáže čekající úlohu, `xfer`, bajt a zbývající sektory,
+  a když je BSY bez úlohy (nic by ho neshodilo), zapíše to jednou do LOG.TXT. Noční skript při zaseknutí napřed
+  uloží `cards` (expert).
