@@ -12,6 +12,8 @@ Stav 2026-10-14. Karty v rámu se mění, před měřením ověřit.
   **místo MPH-1V**. MPH-1V zůstává v `[bench]` DPI-1 (Martin), `bench check` ji hlásí missing. Původní `DPI.INI`
   (emulovaná ZRD-1V a RTC vypnuté). DSM-1V kanál B (14h) má 9600 Bd. `bench test` ověřený na všech kartách
   (`funkce/benchtest.md`).
+- **2026-10-20 odpoledne:** v `DPI.INI` **MFC-1A zapnutá, FDC-1 vypnutá** (Martin; stejné porty 04h–0Fh, obě sekce
+  zůstaly). MCP DPI-1 v Claude Code jako `dpi1`.
 - **Od 2026-10-18 pozdě v noci je v rámu zase DPI-1L** (COM14, 192.168.1.184, `DPI.INI` s PMD32-SD na DPP-1 jako
   DPI-1), DPI-1 venku. Zbytek odstavce platí pro DPI-1.
 - **MPH-1V v rámu není** (2026-10-18, `bench check`: 50h–57h vrací prázdnou sběrnici). Z `[bench]` DPI-1L odebraná,

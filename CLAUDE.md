@@ -75,8 +75,8 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
   (RAM-1V, AND-1V, CGA-1V: `sapimem_probe`, `bus map … probe`; prázdná paměť podrží nabití i s pomalým strobe).
   Hodiny 72421 fyzické ZRMD-1 nastavené 18. 10. 19:36:55 (stály ve
   STOP/TEST): superkapacitor ověřen 20. 10. ráno, 9,7 h bez napájení, data (0 rozdílů) i hodiny přesně (mereni.md).
-- **Rám 2026-10-20 dopoledne:** DPI-1, ZRMD-1 zpět místo MPH-1V (MPH-1V zůstává v `[bench]`, Martin; `bench check`
-  ji hlásí missing), Martinovo `DPI.INI`. DSM-1V kanál B (14h) 9600 Bd. Pomocné skripty (`webcon.py`, `popcheck.py`)
+- **Rám 2026-10-20 odpoledne:** DPI-1, ZRMD-1 zpět místo MPH-1V (MPH-1V zůstává v `[bench]`, Martin; `bench check`
+  ji hlásí missing), Martinovo `DPI.INI`, v něm teď **MFC-1A zapnutá a FDC-1 vypnutá** (Martin). DSM-1V kanál B (14h) 9600 Bd. Pomocné skripty (`webcon.py`, `popcheck.py`)
   jsou jen v dočasné složce sezení.
 - **Pracoviště teď** (`docs/pracoviste.md`): **od 2026-10-18 noci zase DPI-1L v rámu** (COM14, sériové
   `A2B45BF3FCC5DE2A`, `http://dpi.local/` 192.168.1.184, `load.py` platí beze změny; `DPI.INI` s PMD32-SD na DPP-1),
@@ -390,12 +390,19 @@ cmake -S . -B build -G Ninja && cmake --build build
   z `[bench]`, Z80 v `DI; HALT` (NMI) mezi relacemi, otázky `bench yes/no` (konzole, web Rack, MCP), ZRMD-1 přes
   úlohy `zrdhw` (záloha `/ZRMD/BTEST.BIN`), na konci reset SAPI. **Ověřeno 2026-10-20 s Martinem na všech kartách**
   (obrazec AND-1V s čísly po obvodu, monoskop CGA-1V, melodie MPH-1V podle něj); zbývá tlačítko K4 joysticku.
+  Paměti: 4 průchody, **March C-** dvakrát a totéž **na Z80** (`tests/z80/memz80.asm` → `firmware/memz80.h`,
+  `tools/gen_memz80.py`; program na 8000h/0100h mimo testovaný rozsah, výsledek v bloku na +2).
   Otázky s akcí čekají 60 s (přes chat 20 s nestačilo). DSM-1V kanál A smyčku přes PC: COM17 vrací, co přijme.
 - **RAM disk a SD (2026-10-20):** blok jde na SD **jen z kopie** (`bounce` z poolu). Ovladač SD počítá CRC16 během
   DMA z téhož bufferu; zápis Z80 do stránky cache mezitím = karta blok odmítne („Block Write not accepted“, token
   EBh), 60/h při Prince of Persia. Platí pro každý buffer, do kterého píše jádro 1. Změněný blok na SD
   `write_delay_ms` (4 s) po **první** změně, `f_sync` jednou za prodlevu; `sd` ukáže zapsané sektory
-  (`/DPI/SDWEAR.TXT`, `-Wl,--wrap=disk_write`). U PoP je většina zápisů vyhození z cache (plán bod 8).
+  (`/DPI/SDWEAR.TXT`, `-Wl,--wrap=disk_write`). Cache vyhazuje napřed nezměněný blok z nejstarší čtvrtiny
+  (`ramdisk evict clean N|lru`; měřeno `tests/z80/zrdload.asm` na emulované ZRD-1V 64h, plán bod 8).
+- **Paměť SAPI na webu (2026-10-20, `firmware/memweb.c`, `docs/funkce/sapimem.md`, jen DPI-1):** `/api/v1/mem`,
+  stránka Memory (výpis s KOI-8, zápis, stažení, nahrání a start), karta Screen (AND-1V fontem karty z
+  `tools/gen_and1v_font.py`, CGA-1V s paletou volbou: Bt476 nejde číst, /RD nezapojen; CONFIG a COLMASK ze SRAM
+  pod registry). Do PIO se kvůli odposlechu registrů nesahá (Martin: `devio1` zůstává, jak je).
 - **MCP server (2026-10-20, `firmware/mcp.c`, `docs/funkce/mcp.md`):** `POST /mcp` na webu, JSON-RPC 2.0 jen
   s odpověďmi JSON (bez SSE a relace), nástroje obalují `shell_capture` a pomocné funkce `web_api.c`
   (`web_api_read/files/delete/is_view`), text se na místě převede na řetězec JSON v bufferu webu (16 KB), halda
@@ -405,7 +412,8 @@ cmake -S . -B build -G Ninja && cmake --build build
   `mcp__dpi1__*` (show, screen, peek, console …), skripty `webcon.py`/`dpi_console.py` pak nejsou potřeba.
 - **FDC-1 a MFC-1A (2026-10-19, `common/fdc.c`, `docs/karty/fdc1.md`, jen DPI-1):** 8272 + 8257 na 04h–0Fh, jádro 1
   porty, jádro 0 sektor ze SD a DMA bus masterem najednou. Pokusné obrazy v `/FDC` na SD, ECMON volba 0 (FDC8) a 2
-  (MFC8; ZRMD-1 opravená: RET na 583Dh). FDC-1 je v `DPI.INI` zapnutá, MFC-1A vypnutá (stejné porty).
+  (MFC8; ZRMD-1 opravená: RET na 583Dh). Od 2026-10-20 odpoledne je v `DPI.INI` MFC-1A zapnutá a FDC-1 vypnutá
+  (stejné porty). Na webu obě ověřené z CP/M: v ECBIF8/ECBIM8 je B: = jednotka A, C: = jednotka B.
 - **Studený start (2026-10-19, `board_cold_start`, `dpi_bus_hold_wait`, `cold_reset` v `firmware/main.c`):** DPI
   zapnutá spolu se SAPI drží RDY (WAIT) od začátku `main()` přes SIO, `devio_start` předá GP18 PIO (uvolněno), pak
   jeden `sapi_reset_pulse()`. Zapnutí pozná podle značky v POWMAN scratch 0 (přežije každý reset kromě výpadku
