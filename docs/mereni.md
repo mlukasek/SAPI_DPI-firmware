@@ -1844,10 +1844,15 @@ Podrobně v `docs/karty/fdc1.md`. C: = emulovaná RMD-1 (nový obraz `/RMD/RMDJB
   jaká data odešla. Hra zapisuje stále do týchž bloků, CP/M a testy RAM disku skoro ne, proto se to ukázalo až u ní.
   Opakovaný zápis pak prošel, data se neztratila. Ztratit se ale mohla při vyhození bloku z cache (`load`): když
   zápis selhal, blok se zahodil.
-- **Oprava (přeloženo, neověřeno na HW):**
+- **Oprava (`a0b243c`):**
   - `ramdisk.c`: změněný blok se zapisuje z kopie (`bounce`, 4 KB z poolu, jen když je zapisovatelný RAM disk; cache
     o 1 blok menší). Číslo generace se čte před kopií, zápis Z80 během kopírování se zapíše znovu později.
   - `ramdisk.c load`: když zápis vyhazovaného bloku selže, blok zůstane v cache a nový se načte později.
   - `rpd1.c`: stopa (3328 B) se zapisuje z kopie z poolu (jen se zapnutou RPD-1), stejné riziko.
   - IDE-1 už zapisovalo z kopie (`tmp` pod zámkem). FDC-1/MFC-1A, PMD32 a Repository mají buffery jádra 0.
-- **SPI zůstává na 24 MHz** (25 MHz nastaveno). Ověřit ráno: PoP nebo noční fáze B znovu, chyby SD mají být 0.
+- **SPI zůstává na 24 MHz** (25 MHz nastaveno).
+- **Ověřeno 2026-10-20 8:50–9:50:** ZRMD-1 venku, MPH-1V zpět v rámu, PoP z emulované ZRD-1V (nová kopie obrazu
+  `/RAMDISK/POP1020.BIN`), SPI 24 MHz, 60 min. Z80 41,9 mil. čtení a 6,8 mil. zápisů, 1570 bloků zapsaných na SD,
+  **chyby SD 0, obnovy 0, nepovedené čtení / zápis 0 / 0** (fáze B dala při stejném provozu asi 60 chyb za hodinu,
+  první už v 5. minutě). Nejdelší čekání Z80 na blok 16 ms (fáze C 1,1 s), nejdelší průchod hlavní smyčkou 101 ms.
+  Halda nejvýš 3864 B z 36 632 B, cache 42 stránek (o 1 méně kvůli kopii).
