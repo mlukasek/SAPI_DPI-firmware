@@ -1943,3 +1943,33 @@ Podrobně v `docs/karty/fdc1.md`. C: = emulovaná RMD-1 (nový obraz `/RMD/RMDJB
 - RPD-1: 2 a 3 přeskočené bajty (Z80 četl pozdě) při zavádění monitorem; kopie ELIS z A: na C: přesto shodná
   (974 záznamů). FDC-1: 176 sektorů přes DMA, sběrnice nejvýš 343 µs.
 - Na konci zpět ECMON (`rom.py ecmon`), Martinův `DPI.INI` (`/DPI/ZPS/DPI_ORIG.INI`), CP/M ze ZRMD-1.
+
+## 2026-10-20 večer: regrese DPI-1L s firmwarem po 0.3.0
+
+DPI-1L zpět v rámu místo DPI-1 (Martin), firmware z 20. 10. (web česky, debugger jen DPI-1) přes `load.py`
+s `dpi keep`. Na DPI-1L poprvé naostro: PMD32-SD v přerušení časovače, RAM podle karet, zápis RAM disku z kopie,
+cache „nezměněné napřed“, studený start, MCP. Konzole CP/M na COM17 (**115200 Bd**: výchozích 9600 v `load.py`
+dalo nesmyslné znaky; výchozí hodnota nástrojů teď 115200).
+
+| Zkouška | Výsledek |
+|---|---|
+| `mem` po nahrání | halda nejvýš 2432 B z 35 200 B, cache 48 stránek (192 KB), karty jen svoje (RPD-1 11,5 KB, TCP linky 8,4 KB) |
+| bus master ZRMD-1: `ramdisk save` 4 MB, `verify` | 9261 ms (18. 10. 9,1 s), držení nejvýš 500 µs; 0 rozdílů |
+| 40 KB náhodných dat: SD → A: (ZRMD-1) → B:, C: (IDE-1) → E: (PMD32-SD, prázdný zkušební obraz) → SD | kopie z B:, C:, E: shodné |
+| souběh: `ramdisk save` (4 MB) a `bench check` během tří `PIP E:…[V]` | 3 kopie shodné, žádné „R/W err!“, záloha 12,4 s, Z80 čekal na hlavní smyčku nejvýš 61 ms |
+| RPD-1 (ECMON 1): `PIP B:` 40 KB a `DPI PUT` zpět | shodné; 332 sektorů zapsáno, 0 přeskočených bajtů, 0 pozdních zápisů |
+| RMD-1 1 MB (zkušební obraz `/RMD/RMDREG.BIN`): `RMDT A`, `W`, `S` | přenosy OK; 0 vadných bajtů; součty 16× 8000h = výpočet z obrazu na PC |
+| DSP-1 X2: `DOPCP` a `DOCPMP` (XMODEM, TCP 2325), 20 KB textu | shodné, 25,7 s a 32,7 s (17. 10. 27 s a 33 s) |
+| tiskárna: `PIP LST:=T20.TXT`, TCP 9100 | 20 032 B shodných, úloha v `/PRINT` stejně dlouhá |
+| 10× reset (ECMON 3 a 1 střídavě) | 10/10 `A>`, `DIR D:` čte |
+| 2× nahrání firmwaru za běhu CP/M (`dpi keep`) | CP/M běží dál (RPD-1 B:, PMD32-SD D:, IDE-1 B:, E:) |
+| web, `/api/v1/mem`, `/api/v1/debug`, MCP | nová stránka (gzip 55 843 B), mem 501 a debug „jen DPI-1“, MCP „DPI-1L for SAPI-1“, 12 nástrojů |
+| studený start (DPI-1L bez USB, SAPI vypnuto a zapnuto) | log: „SAPI held in WAIT 1234 ms until the cards ran, then reset; ECMON menu: no bus master into the memory (DPI-1L)“ |
+
+- Po zapnutí ECMON napoprvé zavedl nefunkční BIOS (rozpadlá volba z 003Bh, podpis F792h přežil): na DPI-1L
+  očekávané, mazání podpisu umí jen DPI-1 (`[bus] ecmon_menu`). Volba 3 a reset: CP/M z IDE BIOSu běží.
+- Zápis na Martinův E: (`1618_1.8SD`) se nevešel (27K volno, CP/M „DISK WRITE ERROR“); rozpracovaný `T40.$$$`
+  smazán, obsah logicky beze změny. Test pak na prázdném `REGTEST.8SD` (`disk mount pmd B`, potom zpět).
+- `PIP C:` na RPD-1 B (obraz chráněný proti zápisu) skončil „Bdos Err On C: Bad Sector“, obraz netknutý (datum).
+- Záloha ZRMD-1 před testy `/ZRMD/REG1020.BIN` (CRC32 7B7C5578) na SD DPI-1L zůstala, testovací soubory smazané,
+  `DPI.INI` DPI-1L vrácený.

@@ -128,7 +128,7 @@ def main():
     ap.add_argument('--boot', choices='0123', help="with '--reset serial': ECMON system 0-3 (1 = RPD-1, 3 = HDD)")
     ap.add_argument('--port', default='COM14')
     ap.add_argument('--com', default='COM17', help='DSM-1V channel A')
-    ap.add_argument('--baud', type=int, default=9600, help='the DSM-1V line (2026-10-19 tested also 115200)')
+    ap.add_argument('--baud', type=int, default=115200, help='the DSM-1V line: channel A (COM17) runs at 115200 Bd since 2026-10-19; 9600 for the emulated DSM-1')
     ap.add_argument('--rtscts', action='store_true', help='RTS/CTS flow control on the PC side')
     a = ap.parse_args()
 

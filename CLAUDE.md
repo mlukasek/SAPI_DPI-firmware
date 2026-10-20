@@ -78,7 +78,11 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
 - **Rám 2026-10-20 odpoledne:** DPI-1, ZRMD-1 zpět místo MPH-1V (MPH-1V zůstává v `[bench]`, Martin; `bench check`
   ji hlásí missing), Martinovo `DPI.INI`, v něm teď **MFC-1A zapnutá a FDC-1 vypnutá** (Martin). DSM-1V kanál B (14h) 9600 Bd. Pomocné skripty (`webcon.py`, `popcheck.py`)
   jsou jen v dočasné složce sezení.
-- **Pracoviště teď** (`docs/pracoviste.md`): **od 2026-10-18 noci zase DPI-1L v rámu** (COM14, sériové
+- **Od 2026-10-20 večer je v rámu DPI-1L** (regrese s firmwarem po 0.3.0 prošla, `docs/mereni.md`), DPI-1 venku,
+  MCP `dpi1` proto neodpovídá; DPI-1L COM14, `dpi.local` 192.168.1.184. COM17 (DSM-1V A) je na **115200 Bd**,
+  `load.py`, `cpm_run.py`, `xmodem_send.py` to mají výchozí. Na DPI-1L chybí bus master do paměti, takže ECMON po
+  zapnutí může vzít rozpadlou volbu (volba 3 a reset).
+- **Pracoviště dřív** (`docs/pracoviste.md`): **od 2026-10-18 noci zase DPI-1L v rámu** (COM14, sériové
   `A2B45BF3FCC5DE2A`, `http://dpi.local/` 192.168.1.184, `load.py` platí beze změny; `DPI.INI` s PMD32-SD na DPP-1),
   DPI-1 venku. **MPH-1V v rámu není** (`bench check`), z `[bench]` DPI-1L odebraná; na SD DPI-1 ji Martin v `[bench]`
   **nechal schválně**, ať je vidět test, který neprojde (✗). **Od 2026-10-18 v noci je v rámu zase DPI-1.** Pro DPI-1

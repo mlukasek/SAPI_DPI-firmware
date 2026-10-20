@@ -14,6 +14,8 @@ Stav 2026-10-14. Karty v rámu se mění, před měřením ověřit.
   (`funkce/benchtest.md`).
 - **2026-10-20 odpoledne:** v `DPI.INI` **MFC-1A zapnutá, FDC-1 vypnutá** (Martin; stejné porty 04h–0Fh, obě sekce
   zůstaly). MCP DPI-1 v Claude Code jako `dpi1`.
+- **Od 2026-10-20 večer je v rámu DPI-1L** (regrese s firmwarem po 0.3.0, `mereni.md`), DPI-1 venku. MCP `dpi1`
+  (dpi1.local) tedy neodpovídá; DPI-1L: COM14, `http://dpi.local/` (192.168.1.184), konzole CP/M na COM17.
 - **Od 2026-10-18 pozdě v noci je v rámu zase DPI-1L** (COM14, 192.168.1.184, `DPI.INI` s PMD32-SD na DPP-1 jako
   DPI-1), DPI-1 venku. Zbytek odstavce platí pro DPI-1.
 - **MPH-1V v rámu není** (2026-10-18, `bench check`: 50h–57h vrací prázdnou sběrnici). Z `[bench]` DPI-1L odebraná,
@@ -48,7 +50,7 @@ Stav 2026-10-14. Karty v rámu se mění, před měřením ověřit.
     jinou variantu (MFC bez karty stojí, „4“ skočí do adresáře z 8000h). Pomůže `load.py --reset serial --boot 3`.
   - Tera Term otevřený na COM18 (nebo COM14) drží port: nástroje pak hlásí „Access is denied“.
   - Na příkazovém řádku CP/M česká písmena nedojdou (BDOS `AND 7FH`), ani z klávesnice AND-1V.
-- **Konzole SAPI** je AND-1V s klávesnicí. Když je na COM17 (DSM-1V, 9600 Bd) otevřený terminál a SAPI se resetuje,
+- **Konzole SAPI** je AND-1V s klávesnicí. Když je na COM17 (DSM-1V, 115200 Bd) otevřený terminál a SAPI se resetuje,
   ECMON spustí konzoli CP/M na COM17 místo AND-1V (ECMON se řídí signálem DCD z DSM-1V). Stačí, že port drží
   otevřený **jakýkoli program nebo skript** (DTR). Totéž udělá na asi 4 s ovladač **serenum** (horní filtr portu MOXA),
   když se Pico znovu připojí k USB. Nahrávat a resetovat proto přes `tools/load.py` (`mereni.md`, 2026-10-15).
@@ -76,7 +78,7 @@ Stav 2026-10-14. Karty v rámu se mění, před měřením ověřit.
 | Pico na DPI-1 | 2E8A:0009 | COM8 | od 2026-10-18, sériové číslo `DA5F6BF6147BD3F7` (RP2350 A2), druhý port COM19; nahrávat `picotool load -x build-dpi1/dpi.elf --ser DA5F6BF6147BD3F7 -f` |
 | Debug Probe | 2E8A:000C | COM15 | firmware 2.3.1, UART Probe na DPI-1L nevyužijeme (GP0/GP1 = D0/D1) |
 | PicoROM `SAPI_P28-01` | 2E8A:000A | – | |
-| MOXA na DSM-1V kanál A (10h) | – | COM17 | 9600 Bd (do 2026-10-14 COM13); od 2026-10-15 večer DSM-1V venku, COM17 nikam nevede |
+| MOXA na DSM-1V kanál A (10h) | – | COM17 | **115200 Bd od 2026-10-19** (dřív 9600; nástroje to mají výchozí; do 2026-10-14 COM13); od 2026-10-15 večer DSM-1V venku, COM17 nikam nevede |
 | emulovaná DSM-1 na 10h (DPI, druhý USB port) | – | COM18 | 9600 Bd, DCD = port otevřený; `load.py --com COM18`, `cpm_run.py --port COM18` |
 
 ## PicoROM

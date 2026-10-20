@@ -122,7 +122,7 @@ def main():
     ap.add_argument('--port', default='COM17')
     ap.add_argument('--run', action='store_true', help='run the program after the transfer')
     ap.add_argument('--crc', action='store_true', help='accept a C (CRC-16) start from the receiver')
-    ap.add_argument('--baud', type=int, default=9600, help='the DSM-1V line (2026-10-19 tested also 115200)')
+    ap.add_argument('--baud', type=int, default=115200, help='the DSM-1V line: channel A (COM17) runs at 115200 Bd since 2026-10-19; 9600 for the emulated DSM-1')
     ap.add_argument('--rtscts', action='store_true',
                     help='RTS/CTS flow control for the packets only: DOCPM10 raises RTS just while it looks for a '
                          'byte and leaves it off when it ends, so at the CCP CTS is inactive and nothing could be typed')
