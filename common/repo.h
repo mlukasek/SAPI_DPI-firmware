@@ -15,7 +15,7 @@
 
 // also in firmware/CMakeLists.txt (DPI_VERSION); REVD carries only MAJOR and MINOR (4 bytes, the format of Unicard)
 #define DPI_VERSION_MAJOR 0
-#define DPI_VERSION_MINOR 3
+#define DPI_VERSION_MINOR 4
 #define DPI_VERSION_PATCH 0
 #define DPI_STR_(x) #x
 #define DPI_STR(x) DPI_STR_(x)

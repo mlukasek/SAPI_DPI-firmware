@@ -1973,3 +1973,10 @@ dalo nesmyslné znaky; výchozí hodnota nástrojů teď 115200).
 - `PIP C:` na RPD-1 B (obraz chráněný proti zápisu) skončil „Bdos Err On C: Bad Sector“, obraz netknutý (datum).
 - Záloha ZRMD-1 před testy `/ZRMD/REG1020.BIN` (CRC32 7B7C5578) na SD DPI-1L zůstala, testovací soubory smazané,
   `DPI.INI` DPI-1L vrácený.
+
+## 2026-10-20 21:06: verze 0.4.0
+
+- Číslo verze 0.3.0 → **0.4.0** (`firmware/CMakeLists.txt`, `common/repo.h`; změn od 0.3.0 hodně, README tabulka
+  verzí). Kód stejný jako při regresi DPI-1L výše, jen číslo.
+- DPI-1L: `load.py firmware` s `dpi keep`, `dpi` „DPI-1L firmware v0.4.0“, Repository `repo 05` „DPI-1L v0.4.0“
+  + 0Dh (14 B), `repo 06` `00 04 44 01`. DPI-1 je venku (není na USB), 0.4.0 dostane po návratu do rámu.

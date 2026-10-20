@@ -286,7 +286,7 @@ static void command(uint8_t c) {
         fail(REPO_ERR_NOT_IMPLEMENTED);
         break;
     case CMD_REV: {
-        static const char text[] = DPI_BOARD_NAME " v" DPI_VERSION_TEXT;    // "DPI-1 v0.3.0" + 0Dh
+        static const char text[] = DPI_BOARD_NAME " v" DPI_VERSION_TEXT;    // "DPI-1 v0.4.0" + 0Dh
         uint8_t n = sizeof(text) - 1;
         memcpy(st.buf, text, n);
         st.buf[n++] = 0x0D;

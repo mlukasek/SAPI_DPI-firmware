@@ -11,7 +11,7 @@ později sloužit i pro telnet a web.
 Po otevření portu DPI vypíše krátký přehled a výzvu:
 
 ```
-DPI-1L firmware v0.3.0   SAPI running   SD card OK
+DPI-1L firmware v0.4.0   SAPI running   SD card OK
 Wi-Fi 192.168.1.184, …
 
 cards DSM-1 10h, RPD-1 20h, DPP-1 28h, DSP-1 48h, IDE-1 58h, RAM disk 60h,

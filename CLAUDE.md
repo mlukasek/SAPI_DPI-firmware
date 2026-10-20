@@ -78,7 +78,8 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
 - **Rám 2026-10-20 odpoledne:** DPI-1, ZRMD-1 zpět místo MPH-1V (MPH-1V zůstává v `[bench]`, Martin; `bench check`
   ji hlásí missing), Martinovo `DPI.INI`, v něm teď **MFC-1A zapnutá a FDC-1 vypnutá** (Martin). DSM-1V kanál B (14h) 9600 Bd. Pomocné skripty (`webcon.py`, `popcheck.py`)
   jsou jen v dočasné složce sezení.
-- **Od 2026-10-20 večer je v rámu DPI-1L** (regrese s firmwarem po 0.3.0 prošla, `docs/mereni.md`), DPI-1 venku,
+- **Od 2026-10-20 večer je v rámu DPI-1L** (regrese s firmwarem po 0.3.0 prošla, `docs/mereni.md`; potom číslo
+  verze **0.4.0**, na DPI-1L nahrané 21:06, DPI-1 ho dostane po návratu do rámu), DPI-1 venku,
   MCP `dpi1` proto neodpovídá; DPI-1L COM14, `dpi.local` 192.168.1.184. COM17 (DSM-1V A) je na **115200 Bd**,
   `load.py`, `cpm_run.py`, `xmodem_send.py` to mají výchozí. Na DPI-1L chybí bus master do paměti, takže ECMON po
   zapnutí může vzít rozpadlou volbu (volba 3 a reset).
@@ -310,7 +311,7 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
 ## Kde co je
 
 - `firmware/`: jediný firmware, CMake projekt `dpi` (Pico SDK 2.3.1, `PICO_BOARD pico2_w`), výstup
-  `firmware/build/dpi.elf`. Verze (0.3.0 od 2026-10-18) v `firmware/CMakeLists.txt` (`DPI_VERSION`) a `common/repo.h`
+  `firmware/build/dpi.elf`. Verze (0.4.0 od 2026-10-20, 0.3.0 od 2026-10-18) v `firmware/CMakeLists.txt` (`DPI_VERSION`) a `common/repo.h`
   (`DPI_VERSION_MAJOR/MINOR/PATCH`, text `DPI_VERSION_TEXT` pro REV, konzoli a web; REVD nese jen major a minor).
   Historie verzí v README (Verze).
   `.vscode/` pro rozšíření Pico. Moduly v `common/` (knihovny CMake v `common/CMakeLists.txt`):
