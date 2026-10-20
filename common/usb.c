@@ -17,6 +17,7 @@
 #include "board.h"
 #include "config.h"
 #include "shell.h"
+#include "sdhealth.h"
 
 // ---- descriptors ----
 
@@ -340,6 +341,7 @@ int32_t tud_msc_write10_cb(uint8_t lun, uint32_t lba, uint32_t offset, uint8_t *
         return -1;
     }
     sectors_written += n;
+    sd_health_written(n);
     last_write_ms = to_ms_since_boot(get_absolute_time());
     return (int32_t)(n * 512);
 }

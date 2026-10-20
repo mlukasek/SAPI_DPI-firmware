@@ -1856,3 +1856,28 @@ Podrobně v `docs/karty/fdc1.md`. C: = emulovaná RMD-1 (nový obraz `/RMD/RMDJB
   **chyby SD 0, obnovy 0, nepovedené čtení / zápis 0 / 0** (fáze B dala při stejném provozu asi 60 chyb za hodinu,
   první už v 5. minutě). Nejdelší čekání Z80 na blok 16 ms (fáze C 1,1 s), nejdelší průchod hlavní smyčkou 101 ms.
   Halda nejvýš 3864 B z 36 632 B, cache 42 stránek (o 1 méně kvůli kopii).
+
+## 2026-10-20 dopoledne: zápis RAM disku na SD 4 s od první změny, počítadlo zápisů na kartu
+
+- Martin: RAM disk zapisuje pořád do týchž bloků, neopotřebuje SD kartu? Ztráta do 5 s při vypnutí je v pořádku.
+- **Změna:**
+  - Blok jde na SD `write_delay_ms` (výchozí 4000, `DPI.INI`) po **první** změně. Dřív 0,5 s po **posledním** zápisu,
+    takže blok, do kterého Z80 psal pořád, šel na SD až při vyhození.
+  - `f_sync` (položka adresáře) nejvýš jednou za `write_delay_ms`, dřív po každém bloku.
+  - Počítadla: `ramdisk` řádek `written` (zápisy podle důvodu), `sd` řádek `written` (sektory od startu a celkem
+    pro kartu, `/DPI/SDWEAR.TXT`; `docs/funkce/sd.md`).
+- **PoP stejně jako ráno** (čerstvý obraz `/RAMDISK/POP1020B.BIN`, ZRD-1V 60h, SPI 24 MHz), 14 min (10:15–10:29,
+  zkráceno, Martin chtěl pokračovat):
+
+| | ráno, 0,5 s od posledního zápisu (14 min) | 4 s od první změny (14 min) |
+|---|---|---|
+| Zápisy Z80 | 1,62 mil. | 1,60 mil. |
+| Bloky na SD | 366 | 392: 138 po prodlevě, 254 vyhozením |
+| `f_sync` | po každém bloku po prodlevě | 125 |
+| Chyby SD | 0 | 0 |
+| Na SD celkem (`sd`) | – | 1655 KB, asi 7 MB/h |
+
+- **Výsledek:** ztráta při vypnutí je teď omezená (nejvýš ~4 s), množství zápisů se ale nezměnilo. U PoP je většina
+  zápisů vyhození změněného bloku: pracovní záběr hry je větší než cache (42 bloků). Další krok v `docs/plan.md`
+  bod 8 (při vyhazování přednost nezměněným blokům).
+- Odhad opotřebení (`docs/funkce/sd.md`): 7 MB/h je i s velkým zesílením zápisu levné karty na roky nepřetržité hry.

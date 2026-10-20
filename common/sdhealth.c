@@ -1,6 +1,7 @@
 // SD card health, see sdhealth.h
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "pico/stdlib.h"
@@ -39,6 +40,74 @@ static uint32_t now_ms(void) {
     return to_ms_since_boot(get_absolute_time());
 }
 
+// What the card got written (2026-10-20, Martin: the RAM disk writes the same blocks over and over, does it wear
+// the card out?): FatFs (disk_write, wrapped by the linker) and the PC through USB, in sectors of 512 B. The sum
+// over the life of the card is kept on the card itself (/DPI/SDWEAR.TXT), so it goes with the card; written every
+// WEAR_SAVE_MS when it grew and before the card goes away (restart, lent to the PC). A power cut loses at most that.
+#define WEAR_PATH "0:/DPI/SDWEAR.TXT"
+#define WEAR_SAVE_MS (10 * 60 * 1000)
+static uint64_t wear_base;                      // sectors in the file at the start
+static volatile uint32_t wear_now;              // sectors written since the start
+static uint32_t wear_saved, wear_save_ms;       // wear_now at the last save, and when it was tried
+static char wear_since[12];                     // the date the counting began
+static bool wear_loaded;
+
+DRESULT __real_disk_write(BYTE pdrv, const BYTE *buff, LBA_t sector, UINT count);
+DRESULT __wrap_disk_write(BYTE pdrv, const BYTE *buff, LBA_t sector, UINT count) {
+    DRESULT r = __real_disk_write(pdrv, buff, sector, count);
+    if (r == RES_OK) wear_now += count;
+    return r;
+}
+
+void sd_health_written(uint32_t sectors) {
+    wear_now += sectors;
+}
+
+static void wear_load(void) {
+    FIL f;
+    char line[48];
+    if (f_open(&f, WEAR_PATH, FA_READ) == FR_OK) {
+        while (f_gets(line, sizeof(line), &f)) {
+            if (!strncmp(line, "sectors ", 8)) wear_base = strtoull(line + 8, NULL, 10);
+            else if (!strncmp(line, "since ", 6)) sscanf(line + 6, "%11s", wear_since);
+        }
+        f_close(&f);
+    }
+    if (!wear_since[0]) {                       // no file yet: the counting begins today
+        DWORD t = get_fattime();
+        snprintf(wear_since, sizeof(wear_since), "%04lu-%02lu-%02lu", (unsigned long)((t >> 25) + 1980),
+                 (unsigned long)(t >> 21 & 15), (unsigned long)(t >> 16 & 31));
+    }
+    wear_loaded = true;
+    wear_saved = wear_now;
+    wear_save_ms = now_ms();
+}
+
+void sd_health_wear_save(void) {
+    uint32_t n = wear_now;
+    if (!wear_loaded || n == wear_saved) return;
+    wear_save_ms = now_ms();
+    FIL f;
+    if (f_open(&f, WEAR_PATH, FA_OPEN_ALWAYS | FA_WRITE) != FR_OK) return;  // FR_NOT_ENABLED: the PC has the card
+    char b[160];
+    int k = snprintf(b, sizeof(b), "sectors %llu\r\nsince %s\r\n; sectors of 512 B the DPI wrote to this card "
+                     "(FatFs and USB), docs/funkce/sd.md\r\n", (unsigned long long)(wear_base + n), wear_since);
+    UINT bw;
+    bool ok = f_write(&f, b, (UINT)k, &bw) == FR_OK && bw == (UINT)k && f_truncate(&f) == FR_OK;
+    if (f_close(&f) == FR_OK && ok) wear_saved = wear_now;  // with its own sectors: they alone do not save again
+}
+
+static void fmt_size(char *b, size_t n, uint64_t sectors) {
+    uint64_t kb = sectors / 2;
+    if (kb >= 10u * 1024 * 1024) {
+        snprintf(b, n, "%lu.%lu GB", (unsigned long)(kb >> 20), (unsigned long)((kb & 0xFFFFF) * 10 >> 20));
+    } else if (kb >= 10u * 1024) {
+        snprintf(b, n, "%lu.%lu MB", (unsigned long)(kb >> 10), (unsigned long)((kb & 0x3FF) * 10 >> 10));
+    } else {
+        snprintf(b, n, "%lu KB", (unsigned long)kb);
+    }
+}
+
 // The driver's error messages (EMSG_PRINTF) land here instead of nowhere (no USE_PRINTF in no-OS-FatFS)
 void put_out_error_message(const char *s) {
     uint8_t i = (uint8_t)((msg_head + msg_n) % MSGS);
@@ -53,6 +122,7 @@ void put_out_error_message(const char *s) {
 
 void sd_health_init(void) {
     armed = true;
+    wear_load();
 }
 
 void sd_health_error(const char *where, FRESULT fr) {
@@ -145,6 +215,7 @@ bool sd_health_recover_now(void) {
 
 void sd_health_service(void) {
     sd_health_recover_now();
+    if (!trouble && now_ms() - wear_save_ms >= WEAR_SAVE_MS) sd_health_wear_save();
 }
 
 static spi_t *card_spi(void) {
@@ -183,6 +254,12 @@ void sd_health_print(void) {
         print_err("last", &last);
     } else {
         sh_line("errors", "none");
+    }
+    if (wear_loaded) {
+        char a[16], b[16];
+        fmt_size(a, sizeof(a), wear_now);
+        fmt_size(b, sizeof(b), wear_base + wear_now);
+        sh_line("written", "%s since the start, %s to this card since %s", a, b, wear_since);
     }
     if (last_restart_ms) {
         sh_line("restart", "%lu.%03lu s after the start, took %lu us", (unsigned long)(last_restart_ms / 1000),

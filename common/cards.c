@@ -31,6 +31,7 @@
 #include "repo_fs.h"
 #include "bm.h"
 #include "pool.h"
+#include "sdhealth.h"
 #if defined(DPI_BOARD_DPI1)
 #include "fdc.h"
 #endif
@@ -842,6 +843,7 @@ void dpi_sd_leaving(void) {
 #if defined(DPI_BOARD_DPI1)
     fdc_sd_leaving();
 #endif
+    sd_health_wear_save();              // after the others: their last writes count too
 }
 
 void dpi_sd_back(void) {

@@ -25,12 +25,26 @@ chyb FatFs 1 a pomohlo jen úplné vypnutí ([mereni.md](../mereni.md), 2026-10-
 
 | Příkaz | Co dělá |
 |---|---|
-| `sd` | SPI, stav, chyby (první, poslední), hlášky ovladače, zotavení |
+| `sd` | SPI, stav, chyby (první, poslední), hlášky ovladače, zotavení, kolik se na kartu zapsalo |
 | `sd reinit` | zotavení teď |
 | `sd test` | do sledovaných souborů vloží chybu disku (zkouška cesty zotavení) |
 | `sd probe` | syrové odpovědi karty na CMD0, CMD12 a datový blok se špatným CRC |
 | `sd stress <s>` | `/SDSTRESS.BIN` 4 MB, pak náhodné zápisy a čtení po 4 KB s kontrolou obsahu (hlavní smyčka mezitím stojí, SAPI má být v klidu) |
 | `sd spi <MHz>` | takt SPI |
+
+## Kolik karta dostala (od 2026-10-20)
+
+Martin: RAM disk zapisuje pořád do týchž bloků, neopotřebuje kartu? DPI počítá všechny zapsané sektory: FatFs
+(linker obalí `disk_write`, `-Wl,--wrap`) i zápisy PC přes USB. `sd` ukáže řádek `written`: od startu DPI a celkem
+pro tuto kartu od data, kdy se začalo počítat. Součet je na kartě samé v `/DPI/SDWEAR.TXT` (`sectors`, `since`),
+takže jde s kartou. Ukládá se po 10 minutách, když přibylo, a před restartem DPI a zapůjčením karty PC. Při
+vypnutí se ztratí nejvýš posledních 10 minut. Co karta dostala před 2026-10-20, v součtu není.
+
+Odhad: řadič karty (FTL) rozkládá zápisy jednoho logického sektoru po celé paměti a volného místa má dost.
+Opotřebení tedy záleží na celkovém množství zápisů, ne na tom, že jdou na jedno místo. Prince of Persia s prodlevou
+0,5 s dal asi 6,4 MB dat za hodinu a k tomu 1570 přepisů jednoho sektoru adresáře ([mereni.md](../mereni.md)).
+I s velkým zesílením zápisu u levné karty (20–100×) to vychází na roky nepřetržité hry. Pro DPI, které hodně
+zapisuje (noční testy), se hodí karta „High Endurance“ (do autokamer).
 
 Na PC: `tools/sd_soak.py SOUBOR [--rounds N]` posílá soubor XMODEMem na disk A: (emulovaný RAM disk) dokola
 a po každém kole kontroluje `sd`.

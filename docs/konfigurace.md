@@ -111,6 +111,7 @@ tape=/TAPE/TOOL80.DTP   ; kazeta (jen DSM-1), tape_wp=1
 type=ZRD-1V
 base=60h
 image=/RAMDISK/RD.BIN   ; 4 MB, vytvoří se (E5h), když chybí
+;write_delay_ms=4000    ; změněný blok na SD nejpozději po tolika ms (nejvíc ztracené při vypnutí)
 
 [card.rpd]              ; RPD-1, řadič 8" disket (karty/rpd1.md)
 type=RPD-1

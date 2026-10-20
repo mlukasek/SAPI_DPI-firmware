@@ -30,6 +30,7 @@ type=RMD-1              ; nebo RMD-1Z
 base=40h                ; porty base+0 až base+5 (násobek 8)
 size=1024               ; KB: 256 (4164) nebo 1024 (41256)
 image=/RMD/RMD40.BIN    ; když chybí, vytvoří se plný E5h (prázdný disk CP/M)
+;write_delay_ms=4000    ; změněný blok na SD nejpozději po tolika ms (karty/ramdisk.md)
 ```
 
 - Obsah je v obrazu na SD kartě a **přežije vypnutí**. Skutečná deska po zapnutí obsahuje náhodná data a musí se

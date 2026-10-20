@@ -364,6 +364,18 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
      - **k probrání:** zdroje PIO (blok je plný, viz bod 6), kolize s emulací paměti (okno, RAM-1V), WAIT a DRAM
        (`[bus] dram`), co dělat s přerušeními a časovači karet při zastaveném Z80.
 
+8. **RAM disk: při vyhazování z cache dávat přednost nezměněným blokům** (Martin, 2026-10-20; zatím jen zapsané).
+   - **Proč:** u Prince of Persia je pracovní záběr hry větší než cache (42 bloků s okny a kartami té sestavy). Po
+     změně prodlevy zápisu (4 s od první změny) šlo za 10 min na SD 253 bloků, z toho 154 vyhozením změněného bloku
+     a 99 po prodlevě (`docs/mereni.md`, `ramdisk` řádek `written`). Nezměněný blok se vyhodí bez zápisu, změněný
+     se musí napřed zapsat (a Z80 na nový blok čeká déle).
+   - **Jak:** `victim()` v `common/ramdisk.c` vybírá teď nejdéle nepoužitý blok (LRU). Nově mezi nejstaršími (např.
+     nejstarší čtvrtina cache, nebo stáří nad nějakou mez) vzít nejstarší nezměněný; změněný jen tehdy, když
+     nezměněný mezi nimi není. Změněné bloky se pak na SD dostanou po prodlevě (`write_delay_ms`) a vyhodí se až
+     jako nezměněné.
+   - **Pozor:** příliš silná přednost vyhodí čerstvě čtené bloky (víc chybějících bloků, Z80 čeká). Měřit na PoP
+     (zápisy na SD podle důvodu, `misses`, čekání Z80) a na sekvenčním čtení (boot CP/M, Bad Apple) proti dnešku.
+
 ## Ověření fáze 1 jako celku
 
 - `iotest.py` hlásí PASS pro všech 18 vstupů.

@@ -6,7 +6,8 @@
 // in map[] under the lock; before a slot is reused it is taken out of map[] under the lock and written back if the
 // Z80 changed it. Core 1 tells core 0 which block it waits for (miss) and which blocks the Z80 enters (touch ring);
 // core 0 reads AHEAD blocks ahead of every touched block, so a stream (CP/M records, Bad Apple pages) finds its next
-// block in the cache. Changed blocks go to the SD card 0.5 s after the last write, when evicted, or on a flush.
+// block in the cache. A changed block goes to the SD card write_delay_ms after its first change (DPI.INI, 4 s), when
+// evicted, or on a flush.
 //
 // All the disks share the cache (RMD-1 since 2026-10-17; several pieces of each since 2026-10-19): a block is
 // ID(disk, block), each disk its own image, map[] and registers from the pool, so a disk that is off costs nothing.
@@ -42,7 +43,13 @@
 #define AHEAD 3                         // blocks read ahead of a stream
 #define TOUCH 16
 #define QUEUE 16
-#define WRITE_DELAY_MS 500
+// A changed block waits this long after its first change, then it goes to the card even when the Z80 keeps writing
+// it (2026-10-20, Martin: up to 5 s lost at a power cut is fine). Until then: 0.5 s after the last write, so a block
+// the Z80 wrote all the time stayed off the card until evicted, and one written in bursts went at every pause
+// (Prince of Persia: 1570 blocks an hour). DPI.INI write_delay_ms in the section of the disk.
+#define WRITE_DELAY_MS 4000
+#define WRITE_DELAY_MIN 100
+#define WRITE_DELAY_MAX 60000
 
 typedef struct {
     int idx;                            // in disk[]
@@ -53,6 +60,9 @@ typedef struct {
     uint32_t nblk;                      // blocks in the image (0 = off)
     volatile int16_t *map;              // block -> slot or -1 (written under the lock; core 1 also polls it)
     FIL fil;
+    uint32_t write_delay;               // ms after the first change of a block (WRITE_DELAY_MS)
+    bool unsynced;                      // blocks written, the directory entry not updated yet (f_sync)
+    uint32_t sync_ms;                   // the last f_sync
     char path[64], name[12], tag[24];
     uint8_t was_loaded[ZRD_NBLK / 8];   // blocks that have been in the cache: a miss on one was read ahead too early
                                         // or thrown out (the cache too small for the pattern)
@@ -71,8 +81,8 @@ static int n_zrd, n_rmd;
 static int16_t slot_blk[SLOTS];         // slot -> block ID or -1 (core 0; changed under the lock)
 static uint32_t slot_use[SLOTS];        // last use (core 1 tick)
 static volatile uint32_t slot_gen[SLOTS];       // incremented by every write (core 1)
-static uint32_t slot_saved[SLOTS];      // generation that is on the SD card (core 0)
-static volatile uint32_t slot_wtime[SLOTS];     // ms of the last write
+static volatile uint32_t slot_saved[SLOTS];     // generation that is on the SD card (core 0; core 1 compares)
+static volatile uint32_t slot_wtime[SLOTS];     // ms of the first write that is not on the SD card
 
 static dpi_lock_t lock;
 static volatile bool away;              // the SD card is lent to the PC
@@ -92,6 +102,8 @@ static int qn;
 // statistics
 static volatile uint32_t misses, stall_us_max, stall_us_total;
 static uint32_t loads, ahead_loads, writebacks, load_us_max;
+enum { WB_DELAY, WB_EVICT, WB_FLUSH, WB_TAKEN, WB_N };  // why a block went to the card
+static uint32_t wb_why[WB_N], syncs;
 static uint32_t load_errors, write_errors;
 static FRESULT last_error;
 static bool load_failed;                // the block the Z80 waits for could not be read
@@ -195,8 +207,8 @@ static void __not_in_flash_func(rd_write)(uint8_t port, uint8_t v) {
     if (s >= 0) {
         pool_page(s)[a & (BLK - 1)] = v;
         slot_use[s] = ++tick;
+        if (slot_gen[s] == slot_saved[s]) slot_wtime[s] = to_ms_since_boot(get_absolute_time());
         slot_gen[s]++;
-        slot_wtime[s] = to_ms_since_boot(get_absolute_time());
         note_block(ID(d->idx, a >> BLK_SHIFT));
     }
     advance(d);
@@ -246,8 +258,8 @@ static void __not_in_flash_func(rmd_write)(uint8_t port, uint8_t v) {
     if (s >= 0) {
         pool_page(s)[a & (BLK - 1)] = v;
         slot_use[s] = ++tick;
+        if (slot_gen[s] == slot_saved[s]) slot_wtime[s] = to_ms_since_boot(get_absolute_time());
         slot_gen[s]++;
-        slot_wtime[s] = to_ms_since_boot(get_absolute_time());
         note_block(ID(d->idx, a >> BLK_SHIFT));
     }
     d->raddr++;
@@ -267,7 +279,7 @@ static disk_t *disk_of(int id) {
 // (the pool was short), straight from the cache as before.
 static uint8_t *bounce;
 
-static bool write_back(int s) {
+static bool write_back(int s, int why) {
     uint32_t gen = slot_gen[s];
     int id = slot_blk[s];
     if (gen == slot_saved[s] || id < 0 || disk_of(id)->readonly) return true;
@@ -286,8 +298,10 @@ static bool write_back(int s) {
         sd_health_error("RAM disk write", fr);
         return false;
     }
-    slot_saved[s] = gen;                // a write meanwhile leaves it changed: written again later
-    writebacks++;
+    slot_saved[s] = gen;                // a write meanwhile leaves it changed: written again later (its slot_wtime is
+    writebacks++;                       // the old one, so soon: the delay never grows past write_delay)
+    wb_why[why]++;
+    d->unsynced = true;
     return true;
 }
 
@@ -321,7 +335,7 @@ static bool load(int id, bool ahead) {
         dpi_lock(&lock);                // out of sight of core 1 first, then the old content goes to the card
         disk_of(old)->map[ID_BLK(old)] = -1;
         dpi_unlock(&lock);
-        if (!write_back(s)) {           // the SD card failed: the old block stays (it was lost before 2026-10-20)
+        if (!write_back(s, WB_EVICT)) { // the SD card failed: the old block stays (it was lost before 2026-10-20)
             dpi_lock(&lock);
             disk_of(old)->map[ID_BLK(old)] = (int16_t)s;
             dpi_unlock(&lock);
@@ -398,21 +412,36 @@ void ramdisk_poll(void) {
         memmove(queue, queue + 1, (size_t)(--qn) * sizeof(queue[0]));
         if (disk_of(id)->map[ID_BLK(id)] < 0) load(id, true);
     }
+    if (miss >= 0) return;
     uint32_t now = to_ms_since_boot(get_absolute_time());
-    for (int s = 0; s < pool_pages && miss < 0; s++) {  // changed blocks, some time after the last write
-        if (slot_blk[s] >= 0 && slot_gen[s] != slot_saved[s] && now - slot_wtime[s] > WRITE_DELAY_MS) {
-            write_back(s);
-            f_sync(&disk_of(slot_blk[s])->fil);
-            break;
+    for (int s = 0; s < pool_pages; s++) {  // a changed block write_delay after its first change, one per pass
+        if (slot_blk[s] >= 0 && slot_gen[s] != slot_saved[s] &&
+            now - slot_wtime[s] >= disk_of(slot_blk[s])->write_delay) {
+            write_back(s, WB_DELAY);
+            return;
+        }
+    }
+    // The directory entry (time, size) once per write_delay, no longer after every block (2026-10-20): f_sync
+    // wrote the same directory sector each time, the most rewritten sector of the card. The blocks themselves
+    // are on the card already (whole sectors go past the buffer of the FIL).
+    for (int i = 0; i < n_disk; i++) {
+        disk_t *d = disk[i];
+        if (d->unsynced && d->open_ && now - d->sync_ms >= d->write_delay) {
+            f_sync(&d->fil);
+            d->unsynced = false;
+            d->sync_ms = now;
+            syncs++;
+            return;
         }
     }
 }
 
 void ramdisk_flush(void) {
     if (!n_disk) return;
-    for (int s = 0; s < pool_pages; s++) write_back(s);
+    for (int s = 0; s < pool_pages; s++) write_back(s, WB_FLUSH);
     for (int i = 0; i < n_disk; i++) {
         if (disk[i]->open_) f_sync(&disk[i]->fil);
+        disk[i]->unsynced = false;
     }
 }
 
@@ -515,7 +544,7 @@ bool ramdisk_page_taken(int s) {
     dpi_lock(&lock);                    // out of sight of core 1, then its content back to the card
     d->map[ID_BLK(id)] = -1;
     dpi_unlock(&lock);
-    if (!write_back(s)) {               // the SD card failed: the block stays in the cache
+    if (!write_back(s, WB_TAKEN)) {     // the SD card failed: the block stays in the cache
         dpi_lock(&lock);
         d->map[ID_BLK(id)] = (int16_t)s;
         dpi_unlock(&lock);
@@ -564,6 +593,9 @@ static disk_t *new_disk(const char *who, uint32_t max_blk, const char *path, boo
     cache_init();
     if (!ro && !bounce) bounce = pool_take("RAM disk write-back", BLK);
     d->readonly = ro;
+    d->write_delay = WRITE_DELAY_MS;
+    d->unsynced = false;
+    d->sync_ms = 0;
     snprintf(d->path, sizeof(d->path), "0:/%s", path[0] == '/' ? path + 1 : path);
     FILINFO fi;
     if (f_stat(d->path, &fi) != FR_OK) {
@@ -578,6 +610,16 @@ static disk_t *new_disk(const char *who, uint32_t max_blk, const char *path, boo
     d->nblk = (uint32_t)((f_size(&d->fil) + BLK - 1) >> BLK_SHIFT);
     if (d->nblk > max_blk) d->nblk = max_blk;
     return d;
+}
+
+// DPI.INI write_delay_ms: how long a changed block may wait for the card (the most lost at a power cut)
+static void read_write_delay(disk_t *d, const char *section) {
+    char v[16];
+    uint32_t ms;
+    if (!config_get(section, "write_delay_ms", v, sizeof(v)) || !v[0]) return;
+    if (config_num(v, WRITE_DELAY_MAX, &ms) && ms >= WRITE_DELAY_MIN) d->write_delay = ms;
+    else config_problem("DPI.INI [%s] write_delay_ms=%s: %u to %u ms, %u kept", section, v, WRITE_DELAY_MIN,
+                        WRITE_DELAY_MAX, WRITE_DELAY_MS);
 }
 
 bool ramdisk_init(const char *section, int n) {
@@ -615,6 +657,7 @@ bool ramdisk_init(const char *section, int n) {
     }
     d->zrmd = zrmd;
     d->base = base;
+    read_write_delay(d, section);
     d->write_enable = 0x0F;
     if (zrmd && config_get(section, "write_enable", v, sizeof(v)) && strlen(v) == 4) {
         d->write_enable = 0;
@@ -664,6 +707,9 @@ void ramdisk_print(void) {
             sh_line("address", "%06lX (registers %02Xh-%02Xh)", (unsigned long)d->addr, d->base + 1, d->base + 3);
             sh_line("loads", "%lu (%lu ahead, max %lu us), %lu written back", (unsigned long)loads,
                     (unsigned long)ahead_loads, (unsigned long)load_us_max, (unsigned long)writebacks);
+            sh_line("written", "%lu after %lu ms, %lu evicted, %lu flush, %lu for a card; f_sync %lu",
+                    (unsigned long)wb_why[WB_DELAY], (unsigned long)d->write_delay, (unsigned long)wb_why[WB_EVICT],
+                    (unsigned long)wb_why[WB_FLUSH], (unsigned long)wb_why[WB_TAKEN], (unsigned long)syncs);
             sh_line("misses", "%lu queued, %lu evicted, %lu never loaded; the longest wait %lu us",
                     (unsigned long)miss_queued, (unsigned long)miss_evicted, (unsigned long)miss_cold,
                     (unsigned long)stall_us_max);
@@ -751,8 +797,8 @@ int ramdisk_write(uint32_t a, const uint8_t *buf, uint32_t n) {
         int s = d->map[p >> BLK_SHIFT];
         if (s >= 0) {
             memcpy(pool_page(s) + o, buf + done, k);
+            if (slot_gen[s] == slot_saved[s]) slot_wtime[s] = now;
             slot_gen[s]++;
-            slot_wtime[s] = now;
         }
         dpi_unlock(&lock);
         if (s < 0) {
@@ -810,6 +856,7 @@ bool rmd1_init(const char *section, int n) {
     if (d->nblk < kb / 4) config_problem("RMD-1: %s is smaller than %lu KB, the rest reads FFh", d->path, (unsigned long)kb);
     d->rmd = true;
     d->base = base;
+    read_write_delay(d, section);
     d->rowmask = kb == 256 ? 0x03 : 0x0F;   // 256 KB: D2, D3 of the row go nowhere (the rows mirror)
     if (n) snprintf(d->name, sizeof(d->name), "RMD-1 #%d", n + 1);
     else snprintf(d->name, sizeof(d->name), "RMD-1");

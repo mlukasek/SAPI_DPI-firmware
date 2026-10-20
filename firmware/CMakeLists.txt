@@ -89,6 +89,8 @@ target_compile_definitions(dpi PRIVATE PICO_MALLOC_PANIC=0)
 # RAM overflowed") instead of a DPI whose heap runs out. FatFs asks for its buffers through common/pool.c.
 target_compile_definitions(dpi PRIVATE PICO_HEAP_SIZE=0x20000)
 target_link_options(dpi PRIVATE -Wl,--wrap=ff_memalloc)
+# Every sector FatFs writes is counted (common/sdhealth.c, /DPI/SDWEAR.TXT: what the card got over its life).
+target_link_options(dpi PRIVATE -Wl,--wrap=disk_write)
 
 target_link_libraries(dpi
     pico_stdlib

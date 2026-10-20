@@ -28,15 +28,22 @@ Z80 IN 60h ─► jádro 1: map[blok] → slot → bajt (hned, bez čekání)
                        blok chybí → „miss“, Z80 čeká ve WAIT, než ho jádro 0 načte
                        Z80 vstoupil do nového bloku → hlášení do fronty
               jádro 0: miss první, pak načte 3 bloky před každým hlášeným blokem,
-                       změněné bloky zapíše 0,5 s po posledním zápisu (nebo při vyhození)
+                       změněný blok zapíše 4 s po jeho první změně (nebo při vyhození)
 ```
 
 - **48 slotů po 4 KB = 192 KB RAM.** `map[1024]` najde slot bloku jedním krokem. Vyhazuje se blok, který Z80 použil
   nejdávněji (LRU podle čítače `tick`).
 - **Předčítání:** jádro 1 hlásí každý blok, do kterého Z80 vstoupí, a jádro 0 načte 3 bloky za ním. Tím pokryje
   i více proudů najednou (Bad Apple čte video a hudbu z různých míst, CP/M adresář a soubor).
-- **Zápis:** do cache hned, na SD se blok zapíše se zpožděním 0,5 s, při vyhození, při `ramdisk flush` nebo před
-  zapůjčením SD karty PC. Po vrácení karty se cache zahodí (PC mohl obraz změnit).
+- **Zápis:** do cache hned. Na SD jde blok `write_delay_ms` po své **první** změně (výchozí 4000 ms), i když do něj
+  Z80 dál zapisuje. Dál při vyhození, při `ramdisk flush`, před restartem DPI a před zapůjčením SD karty PC.
+  Po vypnutí SAPI se tak ztratí nejvýš poslední ~4 s zápisů (Martin 2026-10-20: do 5 s je to v pořádku).
+  Do 2026-10-20 platilo 0,5 s po **posledním** zápisu: blok, do kterého Z80 psal pořád, se na SD nedostal, dokud
+  ho cache nevyhodila, a blok zapisovaný v dávkách šel na SD po každé pauze (Prince of Persia: 1570 bloků za
+  hodinu). Položka adresáře (čas, velikost, `f_sync`) se zapisuje nejvýš jednou za `write_delay_ms`, dřív po
+  každém bloku: byl to nejčastěji přepisovaný sektor karty. Kolik karta dostala celkem, ukáže `sd`
+  ([funkce/sd.md](../funkce/sd.md)).
+  Po vrácení karty se cache zahodí (PC mohl obraz změnit). Po vrácení karty se cache zahodí (PC mohl obraz změnit).
   Blok jde na SD **z kopie** (4 KB z poolu): jádro 1 do bloku dál zapisuje a ovladač SD počítá CRC během DMA ze
   stejného bufferu, takže zápis Z80 v tu chvíli dal chybu CRC a karta blok odmítla (2026-10-20, Prince of Persia).
   Když zápis vyhazovaného bloku selže, blok zůstane v cache.
@@ -52,12 +59,14 @@ base=68h                ; na pracovišti 68h, fyzická ZRD-1V je na 60h
 image=/RAMDISK/RD68.BIN ; 4 MB
 readonly=0
 ;write_enable=1111      ; ZRMD-1: S1-S4
+;write_delay_ms=4000    ; změněný blok na SD nejpozději po tolika ms (100-60000), platí i pro RMD-1
 ```
 
 ## Konzole
 
 - `ramdisk [flush]`: adresa, obsazení cache, počty čtení, zápisů a chybějících bloků, jak dlouho Z80 čekal, kolik bloků
-  se načetlo dopředu. U chybějících bloků i důvod: jestli ještě čekaly ve frontě, byly vyhozené, nebo se nikdy
+  se načetlo dopředu. Řádek `written` (po `expert`): kolik bloků šlo na SD a proč (po prodlevě, vyhozením,
+  `flush`, pro kartu, která si stránku vzala) a kolikrát `f_sync`. U chybějících bloků i důvod: jestli ještě čekaly ve frontě, byly vyhozené, nebo se nikdy
   nenačetly.
 - `bus loop`: nejdelší doba jednotlivých částí hlavní smyčky od posledního `bus loop`. Co v ní běží dlouho, zdrží načtení
   bloku, na který Z80 čeká.

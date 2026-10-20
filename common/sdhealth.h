@@ -17,7 +17,9 @@
 void sd_health_init(void);                      // after the card is mounted: from now on errors count
 void sd_health_error(const char *where, FRESULT fr);
 void sd_health_track(FIL *f);                   // a FIL that stays open (RAM disk image, IDE disk, ...)
-void sd_health_service(void);                   // main loop: a recovery when needed
+void sd_health_service(void);                   // main loop: a recovery when needed, the written sectors saved
+void sd_health_written(uint32_t sectors);       // sectors written past FatFs (the PC through USB)
+void sd_health_wear_save(void);                 // the written sectors to /DPI/SDWEAR.TXT now (the card goes away)
 bool sd_health_recover_now(void);               // a module after a failure: recover now (unless just tried);
                                                 // true = recovered, try again at once
 bool sd_health_restart(void);                   // console: restart the card now; true = it answers again
