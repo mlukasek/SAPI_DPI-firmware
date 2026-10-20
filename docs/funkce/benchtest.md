@@ -50,6 +50,10 @@ Ostatní karty z `[bench]`: „no test for this card“. Výsledky jdou do konzo
 | JPR-1V | klávesa 32h („2“) |
 | DSM-1V | A: 87 µs na znak (115 200 Bd), smyčka přes PC (COM17 vracel A5h) ok; B (14h): 1041 µs (9600 Bd), smyčka s propojkou TX–RX na konektoru ok (po vypnutí a zapnutí SAPI, Martin dal propojku); bez propojky „loop FAILED“, test tedy smyčku opravdu ověřuje |
 
+- **ZRMD-1 (2026-10-20 11:25, vrácená do rámu místo MPH-1V, Martinovo `DPI.INI`):** předem vlastní záloha
+  `/ZRMD/PRED1020.BIN` (CRC32 7B7C5578, 0 rozdílů proti noční `/ZRMD/NOC1019.BIN`). `bench test ZRMD-1` ok za 45 s:
+  4 MB vzoru zapsané a přečtené, všechny MB zapisovatelné (S1–S4), záloha nahraná zpět, hodiny 72421 běží.
+  Potom `ramdisk verify /ZRMD/PRED1020.BIN`: 0 rozdílů, data autora beze změny.
 - Úpravy podle Martina během testu: rámeček a čísla po obvodu u AND-1V, monoskop místo pruhů u CGA-1V, melodie místo
   stálého tónu u MPH-1V (při uvolnění klávesy se ztrácely horní bity F-number, tón v doznívání spadl o oktávu:
   „plechové odtrhy“). Dále: otázky s akcí čekají 60 s místo 20 (přes chat nestačilo), délka znaku DSM-1V se měří od
