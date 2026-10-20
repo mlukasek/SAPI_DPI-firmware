@@ -72,6 +72,7 @@ main { padding: 22px 28px 40px; min-width: 0; }
            display: grid; place-items: center; cursor: pointer; color: var(--muted); }
 .iconbtn:hover { color: var(--text); border-color: var(--line2); }
 .iconbtn svg { width: 17px; height: 17px; }
+#lang { font: 700 11.5px var(--sans); letter-spacing: .03em; }
 .switch { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12.5px; cursor: pointer; user-select: none; }
 .switch input { appearance: none; width: 32px; height: 18px; border-radius: 99px; background: var(--line2); position: relative;
                 margin: 0; cursor: pointer; transition: background .15s; }
@@ -190,6 +191,7 @@ table.files tr:hover td { background: var(--panel2); }
 .pnl.off .badge { visibility: hidden; }              /* DISABLED stands in its place */
 .pnl.off::after { content: "DISABLED"; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) rotate(-90deg);
                   font: 700 13px var(--mono); color: #fff; background: #3d434a; padding: 3px 8px; border-radius: 4px; }
+:lang(cs) .pnl.off::after { content: "VYPNUTÁ"; }
 .pnl.emu { cursor: pointer; box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent2) 60%, transparent); }
 .pnl.emu .badge { background: var(--accent2); }
 .pnl.emu:hover { transform: translateY(-3px); }
@@ -312,6 +314,7 @@ canvas.screen { max-width: 100%; image-rendering: pixelated; background: #000; b
 /* a request that takes long: "loading" next to the title */
 #title.busy::after { content: "loading …"; margin-left: 12px; font: 500 12px var(--sans); color: var(--muted); vertical-align: middle;
                      animation: blink 1s ease-in-out infinite alternate; }
+:lang(cs) #title.busy::after { content: "načítám …"; }
 @keyframes blink { from { opacity: .35; } to { opacity: 1; } }
 .offline { position: fixed; inset: 0 0 auto 0; background: var(--bad); color: #fff; text-align: center; padding: 6px; font-weight: 600; z-index: 25; }
 
@@ -349,6 +352,7 @@ canvas.screen { max-width: 100%; image-rendering: pixelated; background: #000; b
       <span class="pill" id="p-sd"><i class="dot"></i>SD <b>…</b></span>
       <span class="pill" id="p-time"><b>…</b></span>
       <label class="switch" title="developer details and commands, as 'expert' in the console"><input type="checkbox" id="expert">expert</label>
+      <button class="iconbtn" id="lang" title="čeština / English"></button>
       <button class="iconbtn" id="theme" title="light / dark"></button>
     </div>
     <div id="problems"></div>
@@ -524,7 +528,7 @@ function kv(lines) {
 }
 function blockCard(b, opts = {}) {
   return h('section', { class: 'card', id: opts.id },
-    h('header', {}, h('h3', {}, b.name || opts.title || ''), b.info ? h('span', { class: 'chip ' + (opts.chip || ''), title: b.info }, b.info) : null),
+    h('header', {}, h('h3', { class: 'fw' }, b.name || opts.title || ''), b.info ? h('span', { class: 'fw chip ' + (opts.chip || ''), title: b.info }, b.info) : null),
     b.lines.length ? kv(b.lines) : h('p', { class: 'empty' }, 'nothing to show'), opts.after);
 }
 
@@ -553,8 +557,8 @@ function drawProblems() {
   if (!S.problems_n) return;
   const more = S.problems_n - S.problems.length;
   box.append(h('div', { class: 'prob' },
-    h('b', {}, S.problems_n === 1 ? '1 problem' : S.problems_n + ' problems'), ' when the DPI started: these parts are off.',
-    h('ul', {}, S.problems.map(t => h('li', {}, t)), more > 0 ? h('li', {}, more + ' more in the log') : null),
+    h('b', {}, plural(S.problems_n, 'problem', 'problems', 'problém', 'problémy', 'problémů')), ' when the DPI started: these parts are off.',
+    h('ul', {}, S.problems.map(t => h('li', { class: 'fw' }, t)), more > 0 ? h('li', {}, more + ' more in the log') : null),
     h('div', { class: 'row' }, h('a', { class: 'btn sm', href: '#config/ini' }, 'Edit DPI.INI'), h('a', { class: 'btn sm', href: '#config/log' }, 'Log'),
       h('span', { class: 'sub' }, 'After a change: Restart DPI.'))));
 }
@@ -615,7 +619,7 @@ function go() {
   const p = PAGES.find(x => x.id === id) || PAGES[0];
   document.querySelectorAll('#nav a').forEach(a => a.classList.toggle('on', a.dataset.id === p.id));
   $('#title').textContent = p.title;
-  document.title = board() + ' · ' + p.title;
+  document.title = board() + ' · ' + T(p.title);
   $('#page').innerHTML = '';
   current = { id: p.id };
   p.render($('#page'));
@@ -929,7 +933,7 @@ function pageMedia(root) {
   // what a drive takes: RPD-1 .8SD, FDC-1 and MFC-1A plain images (the size says the format, karty/fdc1.md)
   const filters = { rpd: /\.8SD$/i, fdc: /\.(IMG|8SD|SP1|SP2|DSK)$/i, mfc: /\.(IMG|8SD|SP1|SP2|DSK)$/i };
   async function mount(unit, letter, folder, filter, d) {      // d: the disk in the drive (Change), as it is
-    const r = await pickFile(unitName(unit) + ' drive ' + letter, folder, filter, true, d ? d.img.split('/').pop() : null, d ? d.wp : false);
+    const r = await pickFile(T('{} drive {}', unitName(unit), letter), folder, filter, true, d ? d.img.split('/').pop() : null, d ? d.wp : false);
     if (r) { await cmd('disk mount ' + unit + ' ' + letter + ' ' + r.name + (r.wp ? ' wp' : '')); draw(); }
   }
   const driveRow = (letter, d, actions) => h('div', { class: 'drive' }, h('div', { class: 'letter' }, letter),
@@ -950,7 +954,7 @@ function pageMedia(root) {
       const drives = b.lines.filter(l => /^drive [A-D]$/.test(l.l));
       const rest = b.lines.filter(l => !/^drive [A-D]$/.test(l.l) && l.l !== 'folder');
       disks.append(h('section', { class: 'card' },
-        h('header', {}, h('h3', {}, b.name), h('span', { class: 'chip emu' }, b.info + (unit !== 'rpd' ? ' · ' + folder : ''))),
+        h('header', {}, h('h3', { class: 'fw' }, b.name), h('span', { class: 'fw chip emu' }, b.info + (unit !== 'rpd' ? ' · ' + folder : ''))),
         drives.map(l => {
           const letter = l.l.slice(-1), d = parseDrive(l.v);
           const dir = unit === 'rpd' && d && dirOf(d.img) ? dirOf(d.img) : folder;
@@ -1442,7 +1446,7 @@ function pageDebug(root) {
     const start = from.value.trim() ? parseInt(from.value, 16) & 0xFFFF : dbg.stopped ? parseInt(dbg.pc, 16) : lastStart;
     lastStart = start;
     code.innerHTML = '';
-    if (start === null) { code.append(h('p', { class: 'empty' }, 'Stop the program, or give an address.')); return; }
+    if (start === null) { code.append(h('p', { class: 'empty' }, T('Stop the program, or give an address.'))); return; }
     const n = Math.min(128, 0x10000 - start), b = await memory(start, n), pc = dbg.stopped ? parseInt(dbg.pc, 16) : -1;
     const get = a => (a - start >= 0 && a - start < n) ? b[a - start] : 0;
     for (let a = start, k = 0; k < 24 && a - start < n - 4; k++) {
@@ -1561,21 +1565,22 @@ async function pagePorts(root) {
     grid.append(h('div', { class: 'h' }, row.toString(16).toUpperCase() + 'x'));
     for (let c = 0; c < 16; c++) {
       const p = row * 16 + c, r = cell[p];
-      let cls = 'c', who = 'free';
+      let cls = 'c', who = T('free');
       if (r) {
         if (r.r && r.bench && r.br) cls += ' x';
         else if (r.r) cls += ' e';
         else if (r.w) cls += ' w';
         else if (r.bench) cls += r.br ? ' p' : ' pw';
-        who = [r.r ? 'read: ' + r.r : '', r.w ? 'write: ' + r.w : '', r.bench ? 'rack: ' + r.bench + (r.br ? '' : ' (takes writes only)') : ''].filter(Boolean).join(' · ');
+        who = [r.r ? T('read:') + ' ' + r.r : '', r.w ? T('write:') + ' ' + r.w : '',
+               r.bench ? T('rack:') + ' ' + r.bench + (r.br ? '' : ' ' + T('(takes writes only)')) : ''].filter(Boolean).join(' · ');
       }
       grid.append(h('div', { class: cls, title: hex2(p) + 'h ' + who, onmouseenter: () => { tip.textContent = hex2(p) + 'h   ' + who; } }, hex2(p)));
     }
   }
   list.append(h('tr', {}, h('th', {}, 'ports'), h('th', {}, 'emulated'), h('th', {}, 'physical card')));
   for (const r of ranges) list.append(h('tr', {}, h('td', { class: 'm' }, r.a === r.b ? hex2(r.a) + 'h' : hex2(r.a) + '–' + hex2(r.b) + 'h'),
-    h('td', {}, r.r === r.w ? (r.r || '–') : (r.r || '–') + ' / ' + (r.w || '–') + ' (read / write)'),
-    h('td', {}, r.bench ? r.bench + (r.br ? '' : ' (writes only)') : '')));
+    h('td', {}, r.r === r.w ? (r.r || '–') : (r.r || '–') + ' / ' + (r.w || '–') + ' ' + T('(read / write)')),
+    h('td', {}, r.bench ? r.bench + (r.br ? '' : ' ' + T('(writes only)')) : '')));
 }
 
 // ---- the rack: physical cards (bench)
@@ -1625,7 +1630,7 @@ function pageRack(root) {
       q ? h('div', { style: 'display:flex;align-items:center;gap:12px;margin:12px 0;flex-wrap:wrap' },
             h('b', { style: 'color:var(--warn)' }, q.v.replace(/\s*\('bench yes' \/ 'bench no'\)\s*$/, '')),
             h('button', { class: 'btn primary', onclick: () => answer(true) }, 'Yes'), h('button', { class: 'btn', onclick: () => answer(false) }, 'No')) : null,
-      bt ? h('div', {}, h('p', { class: 'sub' }, bt.info), kv(bt.lines.filter(l => l.l !== 'question'))) : null,
+      bt ? h('div', {}, h('p', { class: 'sub fw' }, bt.info), kv(bt.lines.filter(l => l.l !== 'question'))) : null,
       h('div', { class: 'row', style: 'margin-top:12px' },
         running ? h('button', { class: 'btn danger', onclick: () => cmd('bench stop').then(draw) }, 'Stop the test')
                 : h('button', { class: 'btn danger', disabled: !cards.length, onclick: () => startTest('all') }, 'Test all cards'))));
@@ -1646,7 +1651,7 @@ function pageRack(root) {
 function pageNetwork(root) {
   const box = h('div', { class: 'grid wide' }), scan = h('pre', { class: 'out', style: 'display:none;margin-top:12px' });
   root.append(box, h('div', { class: 'row', style: 'margin-top:16px' },
-    h('button', { class: 'btn', onclick: async () => { scan.style.display = ''; scan.textContent = 'scanning (up to 10 s) …'; scan.textContent = await cmd('wifi scan', { quiet: true }); } }, 'Scan for networks'),
+    h('button', { class: 'btn', onclick: async () => { scan.style.display = ''; scan.textContent = T('scanning (up to 10 s) …'); scan.textContent = await cmd('wifi scan', { quiet: true }); } }, 'Scan for networks'),
     h('button', { class: 'btn', onclick: () => cmd('wifi connect') }, 'Connect again')), scan);
   every(async () => {
     const [w, n, l] = await Promise.all([view('wifi', expert).catch(() => []), view('net', expert).catch(() => []), view('lines').catch(() => [])]);
@@ -1745,8 +1750,8 @@ function pageFiles(root) {
       dir !== '/' ? h('tr', {}, h('td', { colspan: 4 }, h('a', { class: 'fn', href: at('/' + parts.slice(0, -1).join('/')) }, icon('up'), '..'))) : null,
       rows.length ? rows : h('tr', {}, h('td', { colspan: 4, class: 'empty' }, 'empty'))));
     const n = files.filter(f => !f.d), dirs = files.length - n.length;
-    foot.textContent = n.length + ' file' + (n.length === 1 ? '' : 's') + ', ' + size(n.reduce((a, f) => a + f.s, 0)) +
-      (dirs ? ', ' + dirs + ' folder' + (dirs === 1 ? '' : 's') : '');
+    foot.textContent = plural(n.length, 'file', 'files', 'soubor', 'soubory', 'souborů') + ', ' + size(n.reduce((a, f) => a + f.s, 0)) +
+      (dirs ? ', ' + plural(dirs, 'folder', 'folders', 'složka', 'složky', 'složek') : '');
   }).catch(e => { box.innerHTML = ''; box.append(h('p', { class: 'empty', style: 'padding:14px 16px;margin:0' }, dir + ': ' + e.message)); });
 }
 const size = b => b < 1024 ? b + ' B' : b < 2 ** 20 ? (b / 1024).toFixed(1) + ' KB' : b < 2 ** 30 ? (b / 2 ** 20).toFixed(1) + ' MB' : (b / 2 ** 30).toFixed(2) + ' GB';
@@ -1885,7 +1890,7 @@ function pageConfig(root) {
       async function save() {
         if (ta.value === text.replace(/\r\n/g, '\n')) { toast('DPI.INI: no change'); return; }
         const bad = iniCheck(ta.value);
-        if (bad.length && !await dialog('DPI.INI: ' + (bad.length === 1 ? 'a problem' : bad.length + ' problems'),
+        if (bad.length && !await dialog('DPI.INI: ' + (bad.length === 1 ? T('a problem') : plural(bad.length, 'problem', 'problems', 'problém', 'problémy', 'problémů')),
           h('div', {}, h('ul', { style: 'margin:0 0 8px;padding-left:20px' }, bad.map(t => h('li', {}, t))),
             h('p', { class: 'sub' }, 'With this the DPI would leave something off at the start.')),
           [{ label: 'Back to the text', value: false, cls: 'primary' }, { label: 'Save anyway', value: true, cls: 'danger' }])) return;
@@ -1983,7 +1988,7 @@ function ansi(t) {
 }
 
 function pageConsole(root) {
-  const scr = h('div', { class: 'scr' }), inp = h('input', { placeholder: 'a command, e.g. help', autocomplete: 'off', spellcheck: 'false' });
+  const scr = h('div', { class: 'scr' }), inp = h('input', { placeholder: T('a command, e.g. help'), autocomplete: 'off', spellcheck: 'false' });
   const prompt = h('span', {});
   let hist = [];
   try { hist = JSON.parse(store.get('hist', '[]')); } catch (e) {}
@@ -1992,7 +1997,7 @@ function pageConsole(root) {
   setPrompt();
   current.expert = setPrompt;
   const write = (cls, t) => { scr.append(h('div', { class: cls }, t)); scr.scrollTop = scr.scrollHeight; };
-  write('dim', 'The same commands as on the USB console and over telnet. "help" lists them, "help <command>" explains one.\n');
+  write('dim', T('The same commands as on the USB console and over telnet. "help" lists them, "help <command>" explains one.') + '\n');
   // One command at a time, in the order typed: each output comes under its own line.
   let queue = Promise.resolve();
   const clear = () => { scr.innerHTML = ''; };
@@ -2007,13 +2012,13 @@ function pageConsole(root) {
     write('cmd' + (expert ? ' x' : ''), (expert ? 'DPI# ' : 'DPI> ') + line);
     if (/^\s*(expert|enable)\s*$/.test(line)) { setExpert(true); return; }
     if (/^\s*(user|exit|disable)\s*$/.test(line)) { setExpert(false); return; }
-    if (/^\s*dpi\s+restart\s*$/.test(line)) { write('', 'restarting the DPI …'); cmd(line, { quiet: true }).catch(() => {}); return; }
+    if (/^\s*dpi\s+restart\s*$/.test(line)) { write('', T('restarting the DPI …')); cmd(line, { quiet: true }).catch(() => {}); return; }
     current.busy = true;
     try {
       const t = (await cmd(line, { quiet: true, color: true })).replace(/\n$/, '');
-      write('', t ? ansi(t) : '(nothing)');
+      write('', t ? ansi(t) : T('(nothing)'));
     }
-    catch (e) { write('cmd x', 'the DPI does not answer: ' + e.message); }
+    catch (e) { write('cmd x', T('the DPI does not answer: {}', e.message)); }
     current.busy = false;
   }
   inp.addEventListener('keydown', e => {
@@ -2026,6 +2031,291 @@ function pageConsole(root) {
     h('div', { class: 'chips' }, ['status', 'cards', 'disk', 'time', 'bench', 'help'].map(c => h('button', { class: 'btn sm', onclick: () => run(c) }, c))));
   inp.focus();
 }
+
+// ---------------------------------------------------------------- the language of the page (2026-10-20)
+// English in the code, Czech from this dictionary: a layer translates every text the page puts into the document (and
+// title, placeholder), so the pages stay as they are. {} in a key is any text, {t} any text translated itself; a
+// value may be a function of those parts (Czech plurals). What the firmware says (the blocks of a console command,
+// the console, the log, outputs in <pre>) stays English, as in the console: those elements are skipped (I18N_SKIP).
+// Automatic by the language of the browser (cs, sk: Czech), or the button CZ / EN at the top right (remembered).
+const CS = {
+  // the frame
+  'for the SAPI-1': 'pro SAPI-1',
+  'developer details and commands, as \'expert\' in the console': 'podrobnosti a příkazy pro vývojáře, jako „expert“ v konzoli',
+  'light / dark': 'světlý / tmavý',
+  'Password': 'Heslo', 'password': 'heslo',
+  'The DPI asks for the password of [web] in /DPI/SECRET.INI.': 'DPI chce heslo z [web] v /DPI/SECRET.INI.',
+  'Log in': 'Přihlásit',
+  'Cancel': 'Zrušit', 'click to close': 'kliknutím zavřít',
+  'no files here': 'žádné soubory',
+  'write protected': 'chráněno proti zápisu',
+  'Insert': 'Vložit', 'Choose': 'Vybrat',
+  'nothing to show': 'nic k zobrazení',
+  'when the DPI started: these parts are off.': 'při startu DPI: tyto části jsou vypnuté.',
+  '{} more in the log': 'další v logu: {}',
+  'Edit DPI.INI': 'Upravit DPI.INI',
+  'After a change: Restart DPI.': 'Po změně: Restart DPI.',
+  'the DPI is back': 'DPI zase odpovídá',
+  'The DPI does not answer … trying again': 'DPI neodpovídá … zkouším znovu',
+  'wrong board': 'jiná deska', 'running': 'běží', 'off': 'vypnuto', 'on': 'zapnuto', 'on the PC': 'v PC',
+  'not answering': 'neodpovídá', '{} errors': 'chyby: {}', '{} free': 'volno {}', 'none': 'žádná',
+  'starting': 'startuje', 'connecting': 'připojuje se', 'not connected': 'nepřipojeno', 'error': 'chyba',
+  'password set': 'heslo nastavené', 'no password': 'bez hesla',
+  'Overview': 'Přehled', 'Cards': 'Karty', 'Disks & tape': 'Disky a kazeta', 'Memory': 'Paměť', 'Debug': 'Ladění',
+  'Files': 'Soubory', 'Ports': 'Porty', 'Rack': 'Rám', 'Network': 'Síť', 'SD card & USB': 'SD karta a USB',
+  'Configuration': 'Konfigurace', 'Console': 'Konzole',
+  '{}: done': '{}: hotovo',
+  // overview and the rack
+  'At a glance': 'Na první pohled', 'The rack': 'Rám',
+  'emulated by the DPI': 'emuluje DPI', 'emulated, disabled': 'emulovaná, vypnutá', 'physical card (Rack)': 'fyzická karta (Rám)',
+  'in the rack: answers, does not answer, cannot be checked': 'v rámu: odpovídá, neodpovídá, nejde ověřit',
+  'click an emulated card for its details; the numbers are the I/O ports': 'klik na emulovanou kartu ukáže podrobnosti; čísla jsou I/O porty',
+  'Running': 'Běží', 'Off': 'Vypnuto', 'the Z80 is on the bus': 'Z80 je na sběrnici',
+  'switched off, or held in reset': 'vypnuté, nebo držené v resetu',
+  'up {} · {} MHz · VSYS {} V (lowest {})': 'běží {} · {} MHz · VSYS {} V (nejméně {})',
+  'up {} · {} MHz': 'běží {} · {} MHz',
+  'Time': 'Čas', '{} · from {t}': '{} · zdroj {t}', 'not set': 'nenastaveno', 'console': 'konzole',
+  'Sync now': 'Seřídit teď', 'no network': 'bez sítě',
+  'PC connected': 'PC připojené', 'No PC': 'Bez PC',
+  'second COM port: {} (open)': 'druhý COM port: {} (otevřený)', 'second COM port: {}': 'druhý COM port: {}',
+  'second COM port not used': 'druhý COM port se nepoužívá',
+  'SAPI starts again (/RTL for 100 ms). What is not saved in SAPI is lost.': 'SAPI začne znovu (/RTL na 100 ms). Co v SAPI není uložené, se ztratí.',
+  'the power supply of SAPI': 'zdroj SAPI', 'SAPI is running': 'SAPI běží', 'SAPI is off or in reset': 'SAPI je vypnuté nebo v resetu',
+  '{} · physical · {}\nin the rack: {}': '{} · fyzická · {}\nv rámu: {}', '{} · physical · {}': '{} · fyzická · {}',
+  '{} · this card': '{} · tahle karta', '{} · emulated by the DPI · {}': '{} · emuluje DPI · {}',
+  '{} · disabled (DPI.INI enable=0) · click to enable it': '{} · vypnutá (DPI.INI enable=0) · klikem se zapne',
+  'SD card': 'SD karta', 'None': 'Žádná', 'no card, or it did not mount at the start': 'není karta, nebo se při startu nepřipojila',
+  'On the PC': 'V PC', 'lent as a USB disk': 'půjčená jako USB disk', 'Take it back': 'Vzít zpět', 'Lend to the PC': 'Půjčit do PC',
+  'Lend the SD card to the PC': 'Půjčit SD kartu do PC', 'Lend': 'Půjčit',
+  'The card becomes a USB disk of the PC (a USB cable to the PC is needed). The emulated disks of SAPI are away until it comes back: "Take the card back" on the page SD card & USB, or sd sapi in the console. Do not use "Eject" or "Safely remove" in Windows: Windows then switches off the whole USB of the DPI, the COM ports too, until the cable is plugged in again.':
+    'Karta se stane USB diskem PC (je potřeba USB kabel do PC). Emulované disky SAPI do jejího návratu nefungují: „Vzít kartu zpět pro SAPI“ na stránce SD karta a USB, nebo sd sapi v konzoli. Ve Windows nepoužívejte „Vysunout“ ani „Bezpečně odebrat“: Windows pak vypnou celé USB DPI i s COM porty, dokud se kabel znovu nezapojí.',
+  // cards
+  'Enable {}': 'Zapnout {}', 'Disable {}': 'Vypnout {}',
+  '{} comes back with all its settings in DPI.INI.': '{} se vrátí se všemi nastaveními v DPI.INI.',
+  '{} stops answering SAPI; its settings stay in DPI.INI (enable=0), and Enable brings it back.': '{} přestane SAPI odpovídat; nastavení zůstanou v DPI.INI (enable=0) a Zapnout ji vrátí.',
+  'It applies when the DPI starts again. The other cards try to keep their state over the restart; a reset of SAPI is the sure way.':
+    'Platí po novém startu DPI. Ostatní karty se snaží přes restart udržet svůj stav; jistý je reset SAPI.',
+  'Only write DPI.INI': 'Jen zapsat do DPI.INI', 'Enable and restart': 'Zapnout a restartovat', 'Disable and restart': 'Vypnout a restartovat',
+  'restarting the DPI …': 'restartuji DPI …',
+  'All the cards the DPI can emulate are in DPI.INI already (Enable brings back one that is off).': 'Všechny karty, které DPI umí emulovat, už v DPI.INI jsou (Zapnout vrátí vypnutou).',
+  'free': 'volný',
+  'Its ports are fixed. It takes {} KB of RAM: the RAM disk cache keeps about {} KB (now {} KB).': 'Porty má pevné. Zabere {} KB RAM: cache RAM disku zůstane asi {} KB (teď {} KB).',
+  'It takes {} KB of RAM: the RAM disk cache keeps about {} KB (now {} KB).': 'Zabere {} KB RAM: cache RAM disku zůstane asi {} KB (teď {} KB).',
+  'Its ports are fixed. It needs no RAM of its own.': 'Porty má pevné. Vlastní RAM nepotřebuje.',
+  'It needs no RAM of its own.': 'Vlastní RAM nepotřebuje.',
+  'Add a card': 'Přidat kartu',
+  'The card gets its section in DPI.INI with the usual settings (they can be changed on the page Configuration). It runs after the DPI starts again; the ports are checked against the running cards and the rack.':
+    'Karta dostane v DPI.INI svou sekci s obvyklým nastavením (dá se změnit na stránce Konfigurace). Poběží po novém startu DPI; porty se zkontrolují proti běžícím kartám a rámu.',
+  'Card': 'Karta', 'Type': 'Typ', 'Base port': 'Základní port', 'Add and restart': 'Přidat a restartovat',
+  'Remove {}': 'Odebrat {}',
+  '{} leaves DPI.INI with all its settings; the file before goes to /DPI/DPI.BAK. Its images on the SD card stay. Disable keeps the settings instead.':
+    '{} zmizí z DPI.INI se všemi nastaveními; předchozí soubor půjde do /DPI/DPI.BAK. Její obrazy na SD kartě zůstanou. Vypnout místo toho nastavení ponechá.',
+  'It applies when the DPI starts again.': 'Platí po novém startu DPI.', 'Remove and restart': 'Odebrat a restartovat',
+  'Restart the DPI': 'Restartovat DPI', 'Restart': 'Restartovat',
+  'The DPI writes its files to the SD card and starts again. SAPI keeps running; the emulated cards are away for a few seconds and try to come back as SAPI left them, so CP/M at its prompt usually goes on. An operation in progress is lost; Reset SAPI afterwards is the sure way.':
+    'DPI zapíše své soubory na SD kartu a začne znovu. SAPI běží dál; emulované karty na pár sekund zmizí a snaží se vrátit tak, jak je SAPI nechalo, takže CP/M na výzvě obvykle pokračuje. Rozdělaná operace se ztratí; jistý je potom Reset SAPI.',
+  'another emulated card into DPI.INI': 'další emulovaná karta do DPI.INI',
+  'Hide the registers': 'Skrýt registry', 'Show the registers and counters': 'Ukázat registry a čítače',
+  'the same as the switch "expert" at the top right': 'totéž jako přepínač „expert“ vpravo nahoře',
+  'Enable': 'Zapnout', 'Disable': 'Vypnout', 'Remove': 'Odebrat',
+  'Disabled, settings kept in DPI.INI ({})': 'Vypnuté, nastavení zůstává v DPI.INI ({})',
+  // disks and tape
+  'Floppy drives': 'Disketové mechaniky', 'Cassette': 'Kazeta', 'empty': 'prázdná', 'selected': 'vybraná',
+  'changes not on the SD card yet': 'změny ještě nejsou na SD kartě', '{} · changes not on the SD card yet': '{} · změny ještě nejsou na SD kartě',
+  'Change': 'Vyměnit', 'Eject': 'Vysunout', 'Take {} out of drive {}?': 'Vysunout {} z mechaniky {}?',
+  'Write changes now': 'Zapsat změny hned', 'no floppy controller emulated (DPI.INI)': 'žádný emulovaný řadič disket (DPI.INI)',
+  'no DSM-1 with a cassette (DPI.INI [card.dsm] type=DSM-1)': 'žádná DSM-1 s kazetou (DPI.INI [card.dsm] type=DSM-1)',
+  'Load a tape': 'Vložit kazetu', 'Load': 'Načíst', 'Rewind': 'Převinout', 'Unprotect': 'Odemknout', 'Protect': 'Chránit',
+  'A new empty tape': 'Nová prázdná kazeta', 'a file in /TAPE': 'soubor v /TAPE', 'Create': 'Vytvořit', 'New': 'Nová',
+  'Stop the job': 'Zastavit úlohu', 'Save the {} to the SD card': 'Uložit {} na SD kartu',
+  '.bin is raw, .hex is Intel HEX; empty: /ZRMD/ZRDnnn.BIN. The job runs in the background.': '.bin je surový obraz, .hex Intel HEX; prázdné: /ZRMD/ZRDnnn.BIN. Úloha běží na pozadí.',
+  'Save': 'Uložit', 'Load a file from the SD card into the {}': 'Nahrát soubor ze SD karty do {}',
+  'Compare the {} with a file': 'Porovnat {} se souborem', 'Verify': 'Porovnat', 'Download HEX': 'Stáhnout HEX',
+  'Upload': 'Nahrát', 'Download BIN': 'Stáhnout BIN', 'no RAM disk': 'žádný RAM disk',
+  'Upload into the real RAM disk': 'Nahrát do skutečného RAM disku', 'Upload into the emulated RAM disk': 'Nahrát do emulovaného RAM disku',
+  '{}: Intel HEX, only the bytes in the file are written, at their addresses.': '{}: Intel HEX, zapíšou se jen bajty ze souboru, na jejich adresy.',
+  '{}: a raw image, written from address 000000.': '{}: surový obraz, zapíše se od adresy 000000.',
+  'The file goes to /ZRMD on the SD card first, then the DPI loads it as bus master and reads every 4 KB back.': 'Soubor jde napřed do /ZRMD na SD kartě, pak ho DPI nahraje jako bus master a každé 4 KB přečte zpět.',
+  'The RAM disk changes at once. SAPI should not be using it meanwhile; reset SAPI afterwards if CP/M runs from it.': 'RAM disk se změní hned. SAPI by ho mezitím nemělo používat; když z něj běží CP/M, potom resetujte SAPI.',
+  'the DPI reads the card as bus master': 'DPI čte kartu jako bus master', '{}: the job did not run': '{}: úloha neproběhla',
+  // memory and screen
+  'Only the DPI-1 reaches the memory of SAPI (the DPI-1L has no memory cycles).': 'K paměti SAPI se dostane jen DPI-1 (DPI-1L nemá paměťové cykly).',
+  'RAM as the Z80 sees it now (0000h–FFFFh)': 'RAM, jak ji teď vidí Z80 (0000h–FFFFh)',
+  'AND-1V screen (F800h, 2 KB)': 'obrazovka AND-1V (F800h, 2 KB)',
+  'CGA-1V page (C000h, MAP1 = MAP2 = H, 16 KB)': 'stránka CGA-1V (C000h, MAP1 = MAP2 = H, 16 KB)',
+  '{}h, as the Z80 has it, read {} (changed bytes highlighted). Click a byte to change it.': '{}h, jak to má Z80, čteno {} (změněné bajty zvýrazněné). Bajt se mění kliknutím.',
+  '{}h, as the Z80 has it, read {}. Click a byte to change it.': '{}h, jak to má Z80, čteno {}. Bajt se mění kliknutím.',
+  '{}h, MAP {}, read {} (changed bytes highlighted). Click a byte to change it.': '{}h, MAP {}, čteno {} (změněné bajty zvýrazněné). Bajt se mění kliknutím.',
+  '{}h, MAP {}, read {}. Click a byte to change it.': '{}h, MAP {}, čteno {}. Bajt se mění kliknutím.',
+  'from': 'od', 'Read': 'Číst', 'every 5 s': 'každých 5 s',
+  'Write at {}h': 'Zápis na {}h', 'Hex bytes from {}h on, e.g. 3E 41 C9 (MAP {}).': 'Bajty hex od {}h, např. 3E 41 C9 (MAP {}).',
+  'Hex bytes from {}h on, e.g. 3E 41 C9.': 'Bajty hex od {}h, např. 3E 41 C9.', 'Write': 'Zapsat',
+  'not hex bytes: {}': 'nejsou to bajty hex: {}', '{} B at {}h written and read back': '{} B na {}h zapsáno a přečteno zpět',
+  'do not start': 'nespouštět', 'as a CP/M program (the CCP must wait at A>)': 'jako program CP/M (CCP musí čekat na A>)',
+  'by NMI at the address below (interrupts off)': 'přes NMI na adrese níže (přerušení vypnutá)',
+  'Load into the memory of SAPI': 'Nahrát do paměti SAPI',
+  '{}: Intel HEX, the bytes go to the addresses in the file.': '{}: Intel HEX, bajty jdou na adresy ze souboru.',
+  '{}: raw bytes from the address.': '{}: surové bajty od adresy.', 'From': 'Od',
+  'With MAP {} for each piece. Every piece is read back; the Z80 runs on between the pieces.': 'S MAP {} pro každý kus. Každý kus se přečte zpět; Z80 mezi kusy běží dál.',
+  'Every piece is read back; the Z80 runs on between the pieces.': 'Každý kus se přečte zpět; Z80 mezi kusy běží dál.',
+  'Then': 'Potom', 'Start at': 'Start na',
+  'Memory of SAPI': 'Paměť SAPI', 'Load a file …': 'Nahrát soubor …',
+  'Download takes the whole region chosen above. Every read and write stops the Z80 for a moment (pieces of 512 B, with MAP switched 1 KB); a range read while a program runs is not one moment of the memory. Console: bus dump, bus poke, bus load, bus go, bus run.':
+    'Stažení vezme celou oblast vybranou nahoře. Každé čtení a zápis na chvíli zastaví Z80 (po 512 B, s přepnutou MAP po 1 KB); úsek čtený za běhu programu není jeden okamžik paměti. Konzole: bus dump, bus poke, bus load, bus go, bus run.',
+  'CGA-1V (C000h, 320 × 200, the page the CPU has)': 'CGA-1V (C000h, 320 × 200, stránka, kterou má CPU)',
+  'amber': 'jantarový', 'white': 'bílý', 'green': 'zelený', 'red': 'červený', 'blue': 'modrý', 'cyan': 'azurový',
+  'yellow': 'žlutý', 'magenta': 'purpurový',
+  'test card colours': 'barvy monoskopu', '16 EGA colours by attribute': '16 barev EGA podle atributu',
+  'grey by colour number': 'šedá podle čísla barvy', 'ink': 'inkoust', 'mode': 'režim', 'palette': 'paleta',
+  'AND-1V, 640 × 480, font of rev 2.3 type 1, read {}.': 'AND-1V, 640 × 480, font rev. 2.3 typ 1, čteno {}.',
+  'CGA-1V, 320 × 200 shown 2 × 2, {}, COLMASK {} (bits 0–6), the page the CPU has now; the last CONFIG written on it {}h (shown page {}, CPU page {}, {}); the palette cannot be read, it is chosen here, read {}.':
+    'CGA-1V, 320 × 200 zobrazeno 2 × 2, {}, COLMASK {} (bity 0–6), stránka, kterou má teď CPU; poslední CONFIG na ní zapsaný {}h (zobrazená stránka {}, stránka CPU {}, {}); paletu nejde číst, vybírá se tady, čteno {}.',
+  'Screen': 'Obrazovka', 'from the video RAM': 'z videopaměti', 'Save PNG': 'Uložit PNG',
+  'The CGA-1V has its RAMDAC write only (/RD not wired): the palette is chosen here. CONFIG and COLMASK come from the SRAM under the registers, which keeps the last byte written there; the mode follows that CONFIG and can be changed. The picture is the page the CPU has now.':
+    'RAMDAC CGA-1V jde jen zapisovat (/RD nezapojený): paleta se vybírá tady. CONFIG a COLMASK jsou ze SRAM pod registry, která drží poslední zapsaný bajt; režim se řídí tímto CONFIG a dá se změnit. Obraz je stránka, kterou má teď CPU.',
+  // debug
+  'Only the DPI-1 can stop the program of SAPI (NMI and bus master).': 'Program SAPI umí zastavit jen DPI-1 (NMI a bus master).',
+  'hex; empty: PC': 'hex; prázdné: PC', 'Stop the program, or give an address.': 'Zastavte program, nebo zadejte adresu.',
+  'Clear the breakpoint': 'Zrušit bod přerušení', 'Set a breakpoint': 'Nastavit bod přerušení',
+  'No breakpoints: a click on a line of the code sets one.': 'Žádné body přerušení: klik na řádek kódu jeden nastaví.',
+  'Breakpoints': 'Body přerušení', 'Clear it': 'Zrušit', 'Clear all': 'Zrušit všechny',
+  'Register {}': 'Registr {}', 'A new value (hex). It takes effect when the program goes on.': 'Nová hodnota (hex). Platí, až program pokračuje.',
+  'Set': 'Nastavit', 'The program runs.': 'Program běží.',
+  'flags {} (S Z 5 H 3 P/V N C), alternate {}; interrupts {t} when stopped{}': 'příznaky {} (S Z 5 H 3 P/V N C), alternativní {}; přerušení při zastavení {t}{}',
+  'stopped at {}h ({t})': 'zastaveno na {}h ({t})', 'breakpoint': 'bod přerušení', 'step': 'krok', 'stop': 'zastavení',
+  'RST 30h, not a breakpoint': 'RST 30h, ne bod přerušení', 'running, the step not ended yet': 'běží, krok ještě neskončil',
+  'Stop': 'Zastavit', 'Go on': 'Pokračovat', 'Step': 'Krok', 'Over': 'Přes', 'Read again': 'Načíst znovu',
+  'One instruction (into a CALL)': 'Jedna instrukce (dovnitř CALL)', 'One instruction, a CALL or RST as one': 'Jedna instrukce, CALL nebo RST jako jedna',
+  'Stop: an NMI takes the program into a handler the DPI puts at 0066h-00D1h (what was there is kept and comes back on Go on; the Memory page shows the program\'s bytes there). Registers change by a click. A breakpoint is RST 30h in place of the instruction (RAM only; 0030h-0037h is the debugger\'s while any is set); Step and Over put one where the instruction goes.':
+    'Zastavit: NMI převede program do obsluhy, kterou DPI dá na 0066h-00D1h (co tam bylo, se odloží a při Pokračovat vrátí; stránka Paměť tam ukazuje bajty programu). Registry se mění kliknutím. Bod přerušení je RST 30h místo instrukce (jen v RAM; 0030h-0037h patří debuggeru, dokud je nějaký nastavený); Krok a Přes ho dají tam, kam instrukce půjde.',
+  'Code': 'Kód', 'Stack': 'Zásobník',
+  // ports
+  'point at a port': 'najeďte na port', 'emulated': 'emulovaná', 'emulated, writes only': 'emulovaná, jen zápis',
+  'physical card': 'fyzická karta', 'physical, writes only': 'fyzická, jen zápis', 'both answer reads': 'čtení obsluhují obě',
+  'Ranges': 'Rozsahy', 'ports': 'porty', 'read:': 'čtení:', 'write:': 'zápis:', 'rack:': 'rám:', '(takes writes only)': '(bere jen zápisy)',
+  '(read / write)': '(čtení / zápis)', '(writes only)': '(jen zápis)', '{}h free': '{}h volný',
+  // rack
+  'name, e.g. MPH-1V': 'jméno, např. MPH-1V', 'ports, e.g. 50-57 (empty: none)': 'porty, např. 50-57 (prázdné: žádné)',
+  'The physical cards in the rack. The DPI does not let an emulated card answer on their ports: two cards would drive the bus. The list is DPI.INI [bench]; changes apply after a restart of the DPI.':
+    'Fyzické karty v rámu. DPI na jejich portech nenechá odpovídat emulovanou kartu: sběrnici by budily dvě karty. Seznam je DPI.INI [bench]; změny platí po restartu DPI.',
+  'Add or change a card': 'Přidat nebo změnit kartu', 'writes only': 'jen zápis',
+  'Hex ports, several ranges with a comma: 60-63,68. A card without I/O ports (CGA-1V): leave the ports empty. Saving a card that is there gives it the new ports.':
+    'Porty hex, víc rozsahů čárkou: 60-63,68. Karta bez I/O portů (CGA-1V): porty nechte prázdné. Uložení karty, která už tu je, jí dá nové porty.',
+  'card': 'karta', 'in the rack': 'v rámu', 'a real test of this card: SAPI stops and is reset after': 'skutečný test této karty: SAPI se zastaví a potom resetuje',
+  'Take {} off the list of the rack?': 'Odebrat {} ze seznamu rámu?',
+  'none: the DPI checks the emulated cards only against each other': 'žádné: DPI kontroluje emulované karty jen mezi sebou',
+  'Bench test': 'Test karet',
+  'A real test of the cards (DPI-1): the DPI stops the Z80, writes and reads the memory cards, ZRMD-1 is saved to the SD card first and loaded back, MPH-1V plays a tone, DSM-1V sends, the keyboard is asked for a key. The memory of SAPI is lost and SAPI is reset at the end.':
+    'Skutečný test karet (DPI-1): DPI zastaví Z80, zapisuje a čte paměťové karty, ZRMD-1 se napřed uloží na SD kartu a potom nahraje zpět, MPH-1V zahraje tón, DSM-1V vysílá, klávesnice chce stisk klávesy. Paměť SAPI se ztratí a na konci se SAPI resetuje.',
+  'Yes': 'Ano', 'No': 'Ne', 'Stop the test': 'Zastavit test', 'Test all cards': 'Otestovat všechny karty', 'Check now': 'Zkontrolovat teď',
+  'Checked {t}. The DPI reads only registers that do not change the card (the status of a UART, the clock of the ZRMD-1 …) as bus master; a card answers when its value does not depend on what was on the empty bus before. Memory cards (RAM-1V, AND-1V, CGA-1V): on the DPI-1 only.':
+    'Zkontrolováno: {t}. DPI čte jako bus master jen registry, které kartu nezmění (stav UART, hodiny ZRMD-1 …); karta odpovídá, když její hodnota nezávisí na tom, co bylo předtím na prázdné sběrnici. Paměťové karty (RAM-1V, AND-1V, CGA-1V): jen na DPI-1.',
+  'not yet': 'zatím ne', 'Changed since the DPI started.': 'Změněno od startu DPI.', 'Restart the DPI to apply': 'Restartovat DPI, ať to platí',
+  // network, SD
+  'scanning (up to 10 s) …': 'hledám sítě (až 10 s) …', 'Scan for networks': 'Hledat sítě', 'Connect again': 'Připojit znovu',
+  'Take the card back for SAPI': 'Vzít kartu zpět pro SAPI', 'Lend the card to the PC': 'Půjčit kartu do PC',
+  // files and transfers
+  'reading …': 'čtu …', '{}: a folder has this name': '{}: tak se jmenuje složka',
+  '{}: in use by an emulated drive, eject it first': '{}: používá ho emulovaná mechanika, napřed ho vysuňte',
+  'Replace {}?': 'Nahradit {}?', '{} ({}) is here already. Replace it with the new one ({})?': '{} ({}) už tu je. Nahradit ho novým ({})?',
+  'Skip': 'Přeskočit', 'Replace': 'Nahradit', 'Rename': 'Přejmenovat', 'the folder {}': 'složka {}',
+  'Delete {}?': 'Smazat {}?', 'The folder {} goes away; it has to be empty.': 'Složka {} zmizí; musí být prázdná.',
+  '{} ({}) goes away from the SD card; this can not be undone.': '{} ({}) zmizí ze SD karty; nejde to vrátit.',
+  'Delete': 'Smazat', 'New folder': 'Nová složka', 'in /{}': 'v /{}',
+  'Upload: the button, or drop files on the list. A file that is here already is replaced only when you say so; until an upload has all come, the old file stays as it was. Files in use are open in an emulated drive (a diskette, the IDE disk, the RAM disk, the tape): eject one to download or replace it.':
+    'Nahrání: tlačítkem, nebo přetažením souborů na seznam. Soubor, který tu už je, se nahradí jen na potvrzení; dokud nedorazí celý, zůstává starý, jak byl. Používané soubory jsou otevřené v emulované mechanice (disketa, disk IDE, RAM disk, kazeta): pro stažení nebo nahrazení je vysuňte.',
+  'open in an emulated drive: eject it (Disks & tape) to download or change it': 'otevřený v emulované mechanice: pro stažení nebo změnu ho vysuňte (Disky a kazeta)',
+  'in use': 'používá se', 'Download {}': 'Stáhnout {}', 'Download': 'Stáhnout', 'Rename {}': 'Přejmenovat {}', 'Delete {}': 'Smazat {}',
+  'name': 'jméno', 'size': 'velikost', 'changed': 'změněno',
+  'starting …': 'začínám …', '{} of {} · {}/s': '{} z {} · {}/s',
+  '{}: CRC32 differs: the file {}, the DPI took {}. Upload it again.': '{}: CRC32 nesouhlasí: soubor {}, DPI přijala {}. Nahrajte ho znovu.',
+  '{}: {} at {}–{} in {} s · CRC32 {} ok': '{}: {} na {}–{} za {} s · CRC32 {} v pořádku', '{}: {} at {}–{} in {} s': '{}: {} na {}–{} za {} s',
+  '{}: {} in {} s · CRC32 {} ok': '{}: {} za {} s · CRC32 {} v pořádku', '{}: {} in {} s · CRC32 not checked': '{}: {} za {} s · CRC32 neověřeno',
+  '{}: {} in {} s': '{}: {} za {} s', '{}: the connection broke': '{}: spojení se přerušilo', '{}: cancelled': '{}: zrušeno',
+  '{}: only {} of {} came': '{}: přišlo jen {} z {}',
+  '{}: CRC32 differs: came {}, the DPI sent {}. Not saved, download it again.': '{}: CRC32 nesouhlasí: přišlo {}, DPI poslala {}. Neuloženo, stáhněte znovu.',
+  // configuration
+  'In use': 'Používá se',
+  'The DPI reads DPI.INI at the start: a change applies after Restart DPI. Saving keeps the old file as DPI.BAK. The passwords are not in DPI.INI.':
+    'DPI čte DPI.INI při startu: změna platí po Restart DPI. Uložení ponechá starý soubor jako DPI.BAK. Hesla v DPI.INI nejsou.',
+  'DPI.INI: no change': 'DPI.INI: beze změny', 'a problem': 'problém',
+  'With this the DPI would leave something off at the start.': 'S tímhle by DPI při startu něco nechala vypnuté.',
+  'Back to the text': 'Zpět k textu', 'Save anyway': 'Přesto uložit',
+  'DPI.INI saved, the old one is DPI.BAK. Restart the DPI to use it.': 'DPI.INI uložen, starý je DPI.BAK. Aby platil, restartujte DPI.',
+  'Revert': 'Vrátit',
+  'TCP port {}: {} and {}': 'TCP port {}: {} a {}', '{}: utf-8 or none': '{}: utf-8 nebo none',
+  '{}: only for a telnet line ({})': '{}: jen pro linku telnet ({})',
+  '{}: usb, telnet:port, raw:port, none, or usb,telnet:port': '{}: usb, telnet:port, raw:port, none nebo usb,telnet:port',
+  'the USB COM port is one: {} (the second gets nothing)': 'USB COM port je jen jeden: {} (druhý nedostane nic)',
+  // console
+  'a command, e.g. help': 'příkaz, např. help',
+  'The same commands as on the USB console and over telnet. "help" lists them, "help <command>" explains one.':
+    'Stejné příkazy jako na konzoli USB a přes telnet. „help“ je vypíše, „help <příkaz>“ jeden vysvětlí.',
+  '(nothing)': '(nic)', 'the DPI does not answer: {}': 'DPI neodpovídá: {}',
+};
+
+// keys only for T() in the code: as patterns over every text they would catch too much
+const CS_T = { '{} drive {}': '{} mechanika {}' };
+
+const I18N_SKIP = '.kv, pre, .term, .hexv, textarea, .fw, script, style';
+let LANG = store.get('lang', '') || (/^(cs|sk)\b/i.test((navigator.languages || [navigator.language || ''])[0] || '') ? 'cs' : 'en');
+if (LANG !== 'cs') LANG = 'en';
+const I18N_PATS = LANG !== 'cs' ? [] : Object.keys(CS).filter(k => k.includes('{'))
+  .sort((a, b) => b.length - a.length)                       // the longest first: '{} · physical · {}\n…' before its start
+  .map(k => [new RegExp('^' + k.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\{t?\}/g, '([\\s\\S]*?)') + '$'),
+             k.match(/\{t?\}/g).map(x => x === '{t}'), CS[k]]);
+// the text of one key with its parts filled in (Czech or English); for texts made in the code from several pieces
+function T(key, ...parts) {
+  const v = LANG !== 'cs' ? key : CS_T[key] ?? CS[key] ?? key;
+  if (typeof v === 'function') return v(...parts);
+  let i = 0;
+  return v.replace(/\{t?\}/g, () => String(parts[i++] ?? ''));
+}
+// Czech plurals: 1 soubor, 2 soubory, 5 souborů
+const plural = (n, en1, enN, cs1, cs2, cs5) => n + ' ' + (LANG === 'cs' ? (n === 1 ? cs1 : n >= 2 && n <= 4 ? cs2 : cs5) : n === 1 ? en1 : enN);
+function tr(s) {
+  const m = /^(\s*)([\s\S]*?)(\s*)$/.exec(s), core = m[2];
+  if (!core || LANG !== 'cs') return s;
+  let t = CS[core];
+  if (t === undefined) {
+    for (const [re, kinds, out] of I18N_PATS) {
+      const r = re.exec(core);
+      if (!r) continue;
+      const parts = r.slice(1).map((p, i) => kinds[i] ? (typeof CS[p] === 'string' ? CS[p] : p) : p);
+      if (typeof out === 'function') t = out(...parts);
+      else { let i = 0; t = out.replace(/\{t?\}/g, () => parts[i++]); }
+      break;
+    }
+  }
+  return typeof t === 'string' ? m[1] + t + m[3] : s;
+}
+function trNode(n) {
+  if (n.nodeType === 3) {
+    if (n.parentElement && !n.parentElement.closest(I18N_SKIP)) { const t = tr(n.data); if (t !== n.data) n.data = t; }
+    return;
+  }
+  if (n.nodeType !== 1 || n.closest(I18N_SKIP)) return;
+  for (const a of ['title', 'placeholder']) {
+    const v = n.getAttribute(a);
+    if (v) { const t = tr(v); if (t !== v) n.setAttribute(a, t); }
+  }
+  for (const c of n.childNodes) trNode(c);
+}
+function i18nStart() {
+  document.documentElement.lang = LANG;
+  const b = $('#lang');
+  b.textContent = LANG === 'cs' ? 'CZ' : 'EN';
+  b.addEventListener('click', () => { store.set('lang', LANG === 'cs' ? 'en' : 'cs'); location.reload(); });
+  if (LANG !== 'cs') return;
+  trNode(document.body);
+  new MutationObserver(list => {
+    for (const m of list) {
+      if (m.type === 'childList') m.addedNodes.forEach(trNode);
+      else trNode(m.target);                               // characterData: the text node; attributes: the element
+    }
+  }).observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['title', 'placeholder'] });
+}
+i18nStart();
 
 // ---------------------------------------------------------------- start
 function setExpert(on) {

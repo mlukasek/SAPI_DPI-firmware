@@ -130,6 +130,9 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
   Noc: konzole webu barevně (`POST /api/v1/cmd?color=1`, převod ANSI na stránce), příkazy po jednom, `cls`/Ctrl+L;
   logo = karta DPI-1L (`SAPI_DPI-1L/docs/DPI-1L_ikona.svg`); Overview kreslí rám jako čelní panely (jako SAPIemu,
   `rackPanels` v `index.html`). Náhled stránky bez nahrání firmwaru: lokální server, který `/api` přeposílá do DPI.
+  **Web je česky i anglicky (2026-10-20):** nový text na stránce přidat do slovníku `CS` v `index.html` (přesně jak
+  se zobrazí; `{}` libovolná část), složené texty přes `T()`, množné číslo `plural()`; výpisy firmwaru (`.kv`,
+  `.fw`, `<pre>`, konzole) se nepřekládají. Popis `docs/funkce/web.md`, „Jazyk“.
   Restart DPI za běhu SAPI dřív smazal stav emulovaných karet (8255 IDE-1 → CP/M visel); od 2026-10-17 se ho
   `common/warm.c` snaží udržet (viz níže). **Je to snaha, ne záruka: v dokumentaci vždy uvádět, že jistý je reset
   SAPI** (Martin 17. 10.).

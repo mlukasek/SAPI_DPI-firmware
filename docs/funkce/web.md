@@ -10,8 +10,8 @@ Oba používají tutéž tabulku příkazů (`firmware/commands.c`), takže web,
 
 ## Jak web vypadá
 
-Jedna stránka bez knihoven a bez písem z internetu (`firmware/web/index.html`, asi 64 KB, gzip 19 KB), světlý
-i tmavý vzhled podle systému (přepínač vpravo nahoře). Logo (i favikona) je karta: DPI-1L (`SAPI_DPI-1L/docs/DPI-1L_ikona.svg`), na DPI-1 ji stránka po prvním `/api/v1/status` vymění za DPI-1 (`SAPI_DPI-1/docs/DPI-1_ikona.svg`: Pico v rohu, 11 obvodů). V rámu má DPI-1 svůj čelní panel: SD, RST (reset Pico), BTN, LED D3, 3V3 (D4). Nahoře stav SAPI, Wi-Fi, SD a čas, přepínač `expert`
+Jedna stránka bez knihoven a bez písem z internetu (`firmware/web/index.html`, asi 188 KB, gzip 56 KB), světlý
+i tmavý vzhled podle systému (přepínač vpravo nahoře), **česky nebo anglicky** (níže „Jazyk“). Logo (i favikona) je karta: DPI-1L (`SAPI_DPI-1L/docs/DPI-1L_ikona.svg`), na DPI-1 ji stránka po prvním `/api/v1/status` vymění za DPI-1 (`SAPI_DPI-1/docs/DPI-1_ikona.svg`: Pico v rohu, 11 obvodů). V rámu má DPI-1 svůj čelní panel: SD, RST (reset Pico), BTN, LED D3, 3V3 (D4). Nahoře stav SAPI, Wi-Fi, SD a čas, přepínač `expert`
 (přidá registry a čítače jako v konzoli). Vlevo stránky:
 
 | Stránka | Co na ní je |
@@ -33,6 +33,26 @@ i tmavý vzhled podle systému (přepínač vpravo nahoře). Logo (i favikona) j
 Inspirace (rešerše 2026-10-16): FujiNet (web na zařízení pro nastavení a vkládání obrazů disků), Ultimate 64 /
 Ultimate II+ (REST API `/v1/...` v JSON, heslo v hlavičce `X-Password`), ESPHome v3 (karty seskupené podle
 zařízení), Minnow Server (celá aplikace v čistém HTML/CSS/JS do 40 KB).
+
+## Jazyk (2026-10-20)
+
+- **Česky nebo anglicky:** automaticky podle jazyka prohlížeče (cs, sk: česky, jinak anglicky), ručně tlačítkem
+  **CZ / EN** vpravo nahoře vedle přepínače vzhledu; volba se pamatuje v prohlížeči (`localStorage` `dpi.lang`).
+- **Česky je jen GUI stránky** (Martin): nadpisy, tlačítka, popisky, nápovědy, dialogy a hlášky, které skládá
+  stránka. Co říká firmware, zůstává anglicky jako v konzoli: bloky výpisů (`.kv`, nadpis a štítek bloku s třídou
+  `fw`), konzole, log, výstupy v `<pre>`, odpovědi příkazů v hláškách.
+- **Jak je to uděláno:** kód stránky píše anglicky jako dřív. Slovník `CS` (anglický text → český) a vrstva
+  `tr()`/`trNode()` s `MutationObserver` přeloží každý text, který se do stránky dostane (i `title`
+  a `placeholder`). `{}` v klíči je libovolný text, `{t}` text, který se sám přeloží (např. důvod zastavení
+  debuggeru); delší klíče se zkouší dřív. Texty složené v kódu z kousků a texty uvnitř přeskakovaných prvků
+  (konzole, kód debuggeru) jdou přes `T(klíč, části…)`, české množné číslo přes `plural()`. Klíče jen pro `T()`
+  (jako vzor nad vším textem by chytaly moc) jsou v `CS_T`. Co ve slovníku chybí, zůstane anglicky.
+- **Nový text na stránce:** přidat ho do `CS` (přesně tak, jak se na stránce objeví, bez okrajových mezer).
+  Kontrola: `tools/web_proxy.py` (stránka z disku, `/api` do DPI, bez nahrání firmwaru), headless Chrome
+  s `--lang=cs-CZ` a `tools/web_i18n_check.mjs`: projde všechny stránky a vypíše texty bez českých znaků mimo
+  přeskakované prvky (2026-10-20 zbyla jen jména, příkazy a texty firmwaru). Česká návěští v CSS
+  (`VYPNUTÁ` na panelu vypnuté karty, `načítám …`) přes `:lang(cs)`.
+- Stránka tím narostla z 45 KB na 56 KB gzip.
 
 ## API
 

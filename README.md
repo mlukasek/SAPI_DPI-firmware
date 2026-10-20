@@ -149,8 +149,9 @@ Rozdíly desek a stav po krocích: [docs/dpi1.md](docs/dpi1.md), časování a m
 ### Web a telnet
 
 Stránka v prohlížeči na `http://dpi.local/` (mDNS; `http://dpi/`, když router zná jména svých klientů, nebo IP
-adresa). Jeden soubor bez knihoven a bez písem z internetu (97 KB, ve firmwaru 29 KB gzip), světlý i tmavý vzhled,
-funguje i na telefonu. Pohledy jsou výpisy příkazů konzole, které firmware posílá jako JSON, akce jsou příkazy
+adresa). Jeden soubor bez knihoven a bez písem z internetu (188 KB, ve firmwaru 56 KB gzip), světlý i tmavý vzhled,
+funguje i na telefonu. **Česky nebo anglicky:** podle jazyka prohlížeče, nebo tlačítkem CZ / EN vpravo nahoře
+(výpisy firmwaru zůstávají anglicky jako v konzoli). Pohledy jsou výpisy příkazů konzole, které firmware posílá jako JSON, akce jsou příkazy
 konzole: web, telnet i USB tak říkají vždy totéž. Popis, API a poučení z vývoje v
 [docs/funkce/web.md](docs/funkce/web.md).
 
@@ -399,6 +400,7 @@ nápověda neukazuje.
 | Skript | Co dělá |
 |---|---|
 | `load.py` | před nahráním pošle DPI `dpi keep` (změny na SD, stav karet), nahraje firmware (picotool) a resetuje SAPI s konzolí CP/M na AND-1V nebo na sériové lince, `--boot N` zvolí systém v ECMONu |
+| `web_proxy.py`, `web_i18n_check.mjs` | stránka z disku s `/api` přeposlaným do DPI (zkouška bez nahrání firmwaru); kontrola, co na české stránce zůstalo anglicky |
 | `web_embed.py` | stránku webu zabalí do firmwaru (gzip, C pole; spouští CMake) |
 | `gen_and1v_font.py` | generátor znaků AND-1V (ROM 32 KB ze SAPIemu) do stránky webu pro obraz obrazovky |
 | `gen_memz80.py` | test paměti pro Z80 (`tests/z80/memz80.asm`) přeloží pro 8000h a 0100h do `firmware/memz80.h` |
@@ -456,6 +458,7 @@ pod tagem **`kroky-01-21`** (`git checkout kroky-01-21`), měření z nich v [do
 | po 0.3.0 | 2026-10-20 | **Paměť SAPI na webu** (stránka Memory, DPI-1): výpis hex a text s KOI-8, zápis bajtu kliknutím, stažení BIN/HEX, nahrání `.bin`/`.com`/HEX a spuštění, `bus dump`; **obraz AND-1V a CGA-1V** z videopaměti a uložení PNG (font karty ve stránce; u CGA-1V paleta volbou, COLMASK a CONFIG ze SRAM pod registry). **Bench test:** po 4 průchodech **March C-** a totéž **na Z80 v plné rychlosti** (`tests/z80/memz80.asm`; RAM-1V, AND-1V, CGA-1V). **Cache RAM disku** vyhazuje napřed nezměněné bloky (při zátěži jako PoP o 67 % méně zápisů na SD). Diskety MFC-1A na webu ověřené z CP/M. MCP server připojený v Claude Code (`dpi1`). |
 | po 0.3.0 | 2026-10-20 | **Lehký debugger, etapa 1** (DPI-1): `debug stop`, `go`, `set` (NMI, obsluha v půjčené RAM 0066h–00D1h, registry včetně alternativních, I, R, IFF2), stránka Debug s disassemblerem Z80 (Zilog / Intel 8080), `/api/v1/debug`, MCP `debug` ([docs/funkce/debug.md](docs/funkce/debug.md)) |
 | po 0.3.0 | 2026-10-20 | **Lehký debugger, etapa 2** (DPI-1): body přerušení `debug break`/`clear` (RST 30h, na 0030h–0037h smyčka, DPI ji hlídá každých 10 ms), `debug step` a `over` (dočasný bod tam, kam instrukce půjde, `firmware/z80next.c`), pokračování z bodu, po resetu SAPI vrátí své bajty; na webu Step, Over a klik na řádek kódu ([docs/funkce/debug.md](docs/funkce/debug.md)) |
+| po 0.3.0 | 2026-10-20 | **Web česky i anglicky**: automaticky podle prohlížeče nebo tlačítkem CZ / EN; česky celé GUI, výpisy firmwaru anglicky jako v konzoli ([docs/funkce/web.md](docs/funkce/web.md), „Jazyk“) |
 
 Nápady do budoucna (odposlech obrazovky AND-1V, výkon her z fyzického a emulovaného RAM disku) jsou
 v [docs/plan.md](docs/plan.md), sekce „Nápady do budoucna“. Debugger a důkladnější test paměti karet už jsou hotové.
