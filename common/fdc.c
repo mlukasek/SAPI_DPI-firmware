@@ -445,7 +445,8 @@ static void finish(job_t *j, uint8_t ic, uint8_t s1, uint8_t s2, uint8_t c, uint
     // why, for 'disk' and the web (2026-10-20: three reads of an empty drive showed only "errors 3")
     if (said_cmd != f->commands) {
         snprintf(f->last_error, sizeof(f->last_error), "unit %d C%d H%d R%d: ST0 %02X ST1 %02X ST2 %02X%s", j->unit, c,
-                 h, r, o[0], s1, s2, (s1 & 0x01) ? " (no address mark: no disk?)" : "");
+                 h, r, o[0], s1, s2, (o[0] & ST0_NR) ? " (not ready: no disk?)"
+                                     : (s1 & 0x01) ? " (no address mark: no disk?)" : "");
     }
 }
 
