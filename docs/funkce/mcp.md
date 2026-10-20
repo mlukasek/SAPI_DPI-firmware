@@ -15,9 +15,12 @@ claude mcp add --transport http dpi http://dpi1.local/mcp --header "Authorizatio
   Místo `Authorization: Bearer` jde poslat i `X-Password`.
 - Vypnout: `DPI.INI [mcp] enable=0` (pak `/mcp` vrací 404). Výchozí je zapnuto.
 - Jen místní síť a Claude Code. Claude Desktop a claude.ai chtějí HTTPS, to DPI nemá.
-- **U Martina připojeno 2026-10-20** (PC autora, rozsah uživatele, tedy ze všech rep):
-  `claude mcp add --transport http --scope user dpi1 http://dpi1.local/mcp` (heslo pro web v SECRET.INI není,
-  hlavička tedy ne). `claude mcp get dpi1`: Connected. Nástroje se objeví v novém sezení Claude Code (nebo po
+- **Heslo je volitelné** (`config_password_ok`: bez `[web] password` v SECRET.INI pustí každého, s ním ho chce web,
+  telnet i MCP). Teď je vypnuté (Martin 2026-10-20).
+- **U Martina připojeno 2026-10-20** (PC autora, rozsah uživatele, tedy ze všech rep), bez hlavičky s heslem:
+  `claude mcp add --transport http --scope user dpi1 http://dpi1.local/mcp`. Až se heslo zapne, Martin sám:
+  `claude mcp remove dpi1 -s user` a znovu `add` s `--header "Authorization: Bearer <heslo>"` (Claude heslo nečte
+  ani nezapisuje). `claude mcp get dpi1`: Connected. Nástroje se objeví v novém sezení Claude Code (nebo po
   `/mcp`), jako `mcp__dpi1__show`, `mcp__dpi1__screen` atd. Ověřeno `claude -p` s povoleným `mcp__dpi1__show`:
   vrátil výpis `status` DPI. DPI-1L by šla přidat vedle jako `dpi` (`http://dpi.local/mcp`).
 
