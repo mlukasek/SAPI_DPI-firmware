@@ -52,7 +52,10 @@ DPI# debug go
 
 - `debug` bez parametru vypíše stav, `debug set <reg> <hex>`: `AF BC DE HL IX IY AF' BC' DE' HL'`, 8bitové
   `A F B C D E H L`, `I`, `PC`, `SP`. Je to příkaz pro vývojáře (`expert`).
-- Příklad výše je CP/M na `A>`: PC F33Fh je smyčka BIOSu `IN A,(11h)` (čeká na klávesu).
+- Příklad výše je CP/M na `A>`: PC F33Fh je smyčka BIOSu `IN A,(11h)` (čeká na klávesu). CP/M SAPI přerušení
+  nepoužívá ani pro klávesnici (Martin), proto „interrupts off“ (IFF2 = 0).
+- MCP nástroj `debug` (stop, regs, set, go) ověřený 2026-10-20 v novém sezení Claude Code na CP/M: `set IY 1234`
+  a zpět, po `go` CP/M odpovídá na `A>`.
 
 ## Web a MCP
 
