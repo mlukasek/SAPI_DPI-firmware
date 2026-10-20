@@ -309,14 +309,14 @@ static bool write_back(int s, int why) {
 // has just used may be newer than the tick read here; as unsigned that "-1" was the oldest of all, and the block
 // the Z80 was reading (or the one just read ahead) was thrown out (measured 2026-10-15: 1 miss in 6 blocks).
 //
-// Unchanged blocks first ('ramdisk evict clean N', 2026-10-20, plan point 8; off): a changed block has to be
-// written before its slot is reused (Prince of Persia: 254 of 392 blocks written in 14 min were evictions). When an
-// unchanged block is among the oldest 1/N of the cache, it goes instead of an older changed one. Measured with
-// tests/z80/zrdload.asm (docs/mereni.md): N = 4 writes a third less to the SD card, but the Z80 waits twice as
-// often (it throws out hot blocks just written back, the Z80 wants them again); N = 8 is worse on both, 16 and 32
-// write as much as LRU and wait longer. So LRU stays; the switch is for trying it with PoP.
-static bool evict_clean = false;
-static int evict_window = 4;            // the oldest 1/N of the cache
+// Unchanged blocks first (2026-10-20, plan point 8; 'ramdisk evict lru' turns it off): a changed block has to be
+// written before its slot is reused, and a hot one (the frame buffers of Prince of Persia, the directory of CP/M)
+// read again soon after. When an unchanged block is among the oldest quarter of the cache, it goes instead of an
+// older changed one. tests/z80/zrdload.asm (docs/mereni.md): frames like PoP that do not fit the cache, 67 % fewer
+// SD writes and 55 % less waiting of the Z80; frames that fit, the same as LRU. Worse only with most of the cache
+// changed and rewritten (32 of 42 blocks: a third fewer writes, twice the waits), not seen in CP/M or PoP.
+static bool evict_clean = true;
+static int evict_window = 4;            // the oldest 1/N of the cache ('ramdisk evict clean N')
 static uint32_t evict_dirty, evict_clean_n, evict_preferred;  // evictions of changed / unchanged blocks; unchanged
                                                               // ones taken instead of an older changed one
 

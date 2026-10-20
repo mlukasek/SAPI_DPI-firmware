@@ -1695,7 +1695,7 @@ static const sh_cmd_t cmds[] = {
 
     {"ramdisk", NULL, "RAM disk: the emulated one, the real card and its job", U, c_ramdisk, NULL},
     {"ramdisk flush", NULL, "emulated: changed blocks to the SD card now", U, c_ramdisk_flush, NULL},
-    {"ramdisk evict", "lru|clean [N]", "emulated: the cache evicts the least recently used (default) or unchanged first",
+    {"ramdisk evict", "lru|clean [N]", "emulated: the cache evicts unchanged blocks first (default) or the least recently used",
      E, c_ramdisk_evict, NULL},
     {"ramdisk save", "[file] [addr len]", "the RAM disk to the SD card (.hex Intel HEX, else raw)", U, c_ramdisk_save,
      "ramdisk save ZRMD/BACKUP.HEX"},

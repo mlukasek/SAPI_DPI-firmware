@@ -1898,7 +1898,19 @@ Podrobně v `docs/karty/fdc1.md`. C: = emulovaná RMD-1 (nový obraz `/RMD/RMDJB
 | nezměněné napřed, 1/16 | 20 040 | 26 980 | 684×, 7,6 s | 33 |
 | nezměněné napřed, 1/32 | 20 030 | 26 970 | 682×, 7,6 s | 33 |
 
-- **Výsledek:** úspora zápisů není zadarmo. Při 1/4 o třetinu méně zápisů na SD, ale Z80 čeká dvakrát častěji:
-  vyhazují se horké bloky, které se právě zapsaly po prodlevě (tedy „nezměněné“), a Z80 je pak chce znovu. Užší
-  okna zápisy skoro nemění. **Výchozí zůstává LRU**, `ramdisk evict clean N` je k vyzkoušení na PoP, až bude ZRMD-1
-  venku (PoP čeká na bloky víc než tato zátěž, tam může vyjít jinak).
+- Tahle zátěž ale PoP neodpovídá (Martin): PoP zapisuje jen buffery pozadí (`DAT_PEEL`, 2 × 4 KB, každý snímek,
+  SAPI-Prince-of-Persia `docs/port.md`), CP/M hlavně adresář. Tady bylo změněných 32 ze 42 bloků a strategie
+  vyhazovala horké bloky, které se právě zapsaly po prodlevě (tedy „nezměněné“).
+- **Zátěž jako PoP** (`zrdload.asm` přepsaný na „snímky“: přečíst F celých bloků proudu přes 1 MB, pak přepsat
+  2 celé bloky; `--equ FR=… --equ HOT=2`), fáze po 2 min, každá 2×, výsledky obou opakování skoro shodné:
+
+| Snímek | LRU: bloky na SD (vyhozením) | LRU: Z80 čekal | Nezměněné napřed 1/4: bloky na SD | Čekal |
+|---|---|---|---|---|
+| 12 bloků čtení | 56 (0) | 14×, 38 ms | 55 (0) | 14×, 39 ms |
+| 30 bloků | 52 (0) | 16×, 44 ms | 54 (0) | 15×, 42 ms |
+| 48 bloků (víc než cache) | 170 (170) | 101×, 244 ms | **56 (0)** | **44×, 111 ms** |
+
+- **Výsledek:** když se snímek do cache vejde, jsou obě strategie stejné (na SD jen zápisy po prodlevě 4 s). Když ne,
+  LRU vyhazuje horké buffery a zase je načítá; „nezměněné napřed“ je udrží: o 67 % méně zápisů a o 55 % méně čekání,
+  propustnost stejná. **Výchozí je od teď „nezměněné napřed“ (nejstarší čtvrtina)**, `ramdisk evict lru` vrátí LRU.
+  Ověřit na skutečném PoP, až bude ZRMD-1 venku.

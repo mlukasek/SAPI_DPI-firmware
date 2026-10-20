@@ -68,9 +68,10 @@ readonly=0
   se načetlo dopředu. Řádek `written` (po `expert`): kolik bloků šlo na SD a proč (po prodlevě, vyhozením,
   `flush`, pro kartu, která si stránku vzala) a kolikrát `f_sync`. Řádek `evicted`: kolik vyhozených bloků bylo
   nezměněných a změněných.
-- `ramdisk evict lru | clean N` (expert): cache vyhazuje nejdéle nepoužitý blok (výchozí), nebo nezměněný blok
-  z nejstarší 1/N místo staršího změněného. Měření v `docs/mereni.md` (2026-10-20): méně zápisů na SD, víc čekání
-  Z80, proto zůstává LRU. U chybějících bloků i důvod: jestli ještě čekaly ve frontě, byly vyhozené, nebo se nikdy
+- `ramdisk evict clean N | lru` (expert): cache vyhazuje nezměněný blok z nejstarší čtvrtiny (1/N) místo staršího
+  změněného (výchozí od 2026-10-20), nebo nejdéle nepoužitý blok (LRU). Horké změněné bloky (buffery PoP, adresář
+  CP/M) tak zůstanou v cache: při zátěži jako PoP o 67 % méně zápisů na SD a o 55 % méně čekání Z80
+  (`docs/mereni.md`). U chybějících bloků i důvod: jestli ještě čekaly ve frontě, byly vyhozené, nebo se nikdy
   nenačetly.
 - `bus loop`: nejdelší doba jednotlivých částí hlavní smyčky od posledního `bus loop`. Co v ní běží dlouho, zdrží načtení
   bloku, na který Z80 čeká.
