@@ -479,16 +479,19 @@ async function ask(title, text, value, label) {
 }
 
 // a file of a directory of the SD card: {name, wp} or null
-async function pickFile(title, dir, filter, withWp = true) {
+// cur, wpNow: the file in the drive now and its protection (Change starts from them, 2026-10-20)
+async function pickFile(title, dir, filter, withWp = true, cur = null, wpNow = false) {
   let list;
   try { list = await getJSON('/api/v1/files?dir=' + encodeURIComponent(dir)); }
   catch (e) { toast(dir + ': ' + e.message, 'bad'); return null; }
   const files = list.files.filter(f => !f.d && (!filter || filter.test(f.n))).sort((a, b) => a.n.localeCompare(b.n));
   let chosen = null, p = null;
   const wp = h('input', { type: 'checkbox' });
+  wp.checked = !!wpNow;
   const box = h('div', { class: 'files' }, files.length ? files.map(f => {
     const row = h('div', { onclick: () => { box.querySelectorAll('.on').forEach(x => x.classList.remove('on')); row.classList.add('on'); chosen = f.n; },
                            ondblclick: () => p.close({ name: f.n, wp: wp.checked }) }, f.n, h('span', {}, gb(f.s)));
+    if (cur && f.n.toUpperCase() === cur.toUpperCase()) { row.classList.add('on'); chosen = f.n; }
     return row;
   }) : h('p', { class: 'empty', style: 'padding:10px;margin:0' }, 'no files here'));
   const body = h('div', {}, h('p', { class: 'sub' }, dir), box, withWp ? h('label', { class: 'check', style: 'margin-top:12px' }, wp, 'write protected') : null);
@@ -904,8 +907,8 @@ function pageMedia(root) {
   const unitName = u => Object.keys(units).find(k => units[k] === u);
   // what a drive takes: RPD-1 .8SD, FDC-1 and MFC-1A plain images (the size says the format, karty/fdc1.md)
   const filters = { rpd: /\.8SD$/i, fdc: /\.(IMG|8SD|SP1|SP2|DSK)$/i, mfc: /\.(IMG|8SD|SP1|SP2|DSK)$/i };
-  async function mount(unit, letter, folder, filter) {
-    const r = await pickFile(unitName(unit) + ' drive ' + letter, folder, filter);
+  async function mount(unit, letter, folder, filter, d) {      // d: the disk in the drive (Change), as it is
+    const r = await pickFile(unitName(unit) + ' drive ' + letter, folder, filter, true, d ? d.img.split('/').pop() : null, d ? d.wp : false);
     if (r) { await cmd('disk mount ' + unit + ' ' + letter + ' ' + r.name + (r.wp ? ' wp' : '')); draw(); }
   }
   const driveRow = (letter, d, actions) => h('div', { class: 'drive' }, h('div', { class: 'letter' }, letter),
@@ -931,7 +934,7 @@ function pageMedia(root) {
           const letter = l.l.slice(-1), d = parseDrive(l.v);
           const dir = unit === 'rpd' && d && dirOf(d.img) ? dirOf(d.img) : folder;
           return driveRow(letter, d, [
-            h('button', { class: 'btn sm', onclick: () => mount(unit, letter, dir, filters[unit] || null) }, d ? 'Change' : 'Insert'),
+            h('button', { class: 'btn sm', onclick: () => mount(unit, letter, dir, filters[unit] || null, d) }, d ? 'Change' : 'Insert'),
             d ? h('button', { class: 'btn sm danger', onclick: () => confirmDo('Eject', 'Take ' + d.img.split('/').pop() + ' out of drive ' + letter + '?', 'Eject', 'disk eject ' + unit + ' ' + letter).then(draw) }, 'Eject') : null]);
         }),
         rest.length ? h('div', { style: 'margin-top:12px' }, kv(rest)) : null,

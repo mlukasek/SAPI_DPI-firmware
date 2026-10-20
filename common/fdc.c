@@ -347,6 +347,8 @@ static void __not_in_flash_func(fdc_write)(uint8_t port, uint8_t v) {
 
 // ---- core 0: the image and the DMA ----
 
+static uint32_t said_cmd = ~0u;         // the command whose error last_error tells already (SD card, DMA)
+
 static FRESULT sector_io(drive_t *d, int track, int head, int r, bool write) {
     const geom_t *g = d->g;
     uint32_t size = 128u << g->n;
@@ -359,6 +361,7 @@ static FRESULT sector_io(drive_t *d, int track, int head, int r, bool write) {
         f->errors++;
         snprintf(f->last_error, sizeof(f->last_error), "%s C%d H%d R%d: FatFs %d", write ? "write" : "read", track,
                  head, r, fr);
+        said_cmd = f->commands;
         sd_health_error(write ? "FDC write" : "FDC read", fr);
     }
     return fr;
@@ -393,6 +396,7 @@ static int dma_move(int k, bool to_mem, bool *tc) {
     const char *err = take_bus();
     if (err) {
         snprintf(f->last_error, sizeof(f->last_error), "DMA: %s", err);
+        said_cmd = f->commands;
         return -2;
     }
     uint32_t t0 = time_us_32();         // the bus is ours from here (the waits of take_bus left out)
@@ -436,7 +440,13 @@ typedef struct {
 static void finish(job_t *j, uint8_t ic, uint8_t s1, uint8_t s2, uint8_t c, uint8_t h, uint8_t r, uint8_t n) {
     uint8_t o[7] = {(uint8_t)(ic | j->head << 2 | j->unit), s1, s2, c, h, r, n};
     memcpy(j->out, o, 7);
-    if (ic & 0xC0) f->errors++;
+    if (!(ic & 0xC0)) return;
+    f->errors++;
+    // why, for 'disk' and the web (2026-10-20: three reads of an empty drive showed only "errors 3")
+    if (said_cmd != f->commands) {
+        snprintf(f->last_error, sizeof(f->last_error), "unit %d C%d H%d R%d: ST0 %02X ST1 %02X ST2 %02X%s", j->unit, c,
+                 h, r, o[0], s1, s2, (s1 & 0x01) ? " (no address mark: no disk?)" : "");
+    }
 }
 
 // the next C H R after a sector (the result after TC, as the chip)

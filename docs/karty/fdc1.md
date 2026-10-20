@@ -69,7 +69,8 @@ wp_b=1                      ; drive_c, drive_d, wp_c, wp_d
 ```
 
 Web: stránka **Disks & tape** ukáže jednotky FDC-1 nebo MFC-1A (vložit ze složky `/FDC`, vyměnit, vysunout, ochrana
-proti zápisu; 2026-10-20). Konzole: `disk` ukáže jednotky (i prázdné a složku), `disk mount fdc B CPM48AF.IMG wp`, `disk eject fdc B` (i `mfc`), zapíše se to do
+proti zápisu; 2026-10-20). Change začne od diskety, která v jednotce je (vybraná a se svou ochranou). Chyba příkazu
+8272 jde do `disk` a na web i s důvodem (`the last: unit 1 C2 H0 R1: ST0 41 ST1 01 … (no address mark: no disk?)`). Konzole: `disk` ukáže jednotky (i prázdné a složku), `disk mount fdc B CPM48AF.IMG wp`, `disk eject fdc B` (i `mfc`), zapíše se to do
 `DPI.INI`. V režimu expert i MSR, poslední příkaz 8272 a stav výsledku, registry 8257 a karty. Přidání: `card add
 FDC-1` nebo `card add MFC-1A`. Druhá z nich se přidá i k vypnuté první, s upozorněním.
 
@@ -84,6 +85,7 @@ FDC-1` nebo `card add MFC-1A`. Druhá z nich se přidá i k vypnuté první, s u
 | Bus master | sběrnice držená nejvýš 330 µs na sektor 128 B (asi 2,3 µs na bajt) |
 | FDC-1, **monitor J. Bíby MON130711 v PicoROM** (`python tools/rom.py jb-fdc`), boot z `F1RMD.IMG` (SAPIMAN `f1_rmd1m_130711`, C: = RMD-1 40h) | „BIOS-1K V130711JB“, `A>`; `DIR` A:, B: (Z6), D: (Peřina); `B:STAT C:` 1020K; `PIPU C:=B:STAT.COM[V]`, `C:=B:M80.COM[V]`, `A:XX.COM=B:L80.COM[V]`, `ERA`: bez chyby (1108 sektorů čteno, 91 zapsáno) |
 | MFC-1A, **MON281211** (`rom.py jb-mfc`), boot z `Z6PROGR.IMG` (SAPIMAN Z6, programy s IRMD40), B: Z5 (zdroje) | „BIOS-1K V281211JB“, `A>`; `DIR` A:, B:, C:; `PIPU A:XX.COM=C:M80.COM[V]`, `C:Y.COM=A:XX.COM[V]`, `ERA`, `STAT`: bez chyby, sběrnice nejvýš 401 µs |
+| **Web, Disks & tape** (2026-10-20, FDC-1, ECMON varianta 0: v BIOSu ECBIF8 je B: = jednotka A, C: = jednotka B, D: = PMD32-SD) | Insert do D (CPM48AF, ochrana) zapsaný do `DPI.INI`; Change jednotky B na Z4PROG: `DIR C:` hned ukáže Z4PROG; Eject B: `DIR C:` dá „Bdos Err On C: Bad Sector“, ^C zpět k `A>`; vrácení přes web, `DPI.INI` obsahem stejný |
 
 Obrazy na SD v `/FDC`: `CPM48AF.IMG` (systém Peřiny s FORM6), `TEST8.IMG` (pokusná), `Z4PROG.IMG`, `F1ZRMD4.IMG`,
 `M1ZRMD.IMG`, `Z6PROG.IMG` (SAPIMAN), `FMT8.IMG` (naformátovaná FORM6), od večera i `F1RMD.IMG`, `Z6PROGR.IMG`,
