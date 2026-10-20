@@ -89,4 +89,24 @@ Kód `firmware/memweb.c` (API) a stránka **Memory** ve `firmware/web/index.html
 - **Ověřeno 2026-10-20:** `bus dump` 0000h, F800h (AND-1V se zprávou), C000h s `C0`; stažení 64 KB BIN a HEX
   (stejný obsah, CRC32 shodné s DPI); nahrání malého programu CP/M jako BIN i HEX a `bus run -`: vypsal svůj text na
   COM17; vadný HEX odmítnut s číslem řádku; na stránce výpis a zápis bajtů kliknutím.
-- **Zatím ne:** znaky KOI-8 ve výpisu (jen ASCII), obraz CGA-1V jako PNG, debugger (plán bod 7).
+- **Zatím ne:** znaky KOI-8 ve výpisu (jen ASCII), debugger (plán bod 7).
+
+### Obrazovka AND-1V a CGA-1V z videopaměti, uložení PNG (2026-10-20)
+
+Karta **Screen** na stránce Memory: přečte videopaměť a obraz vykreslí prohlížeč stejně jako SAPIemu
+(`src/cards/and1v.cpp`, `cga1v.cpp`); **Save PNG** uloží `AND-1V-<datum>-<čas>.png` nebo `CGA-1V-….png`.
+
+- **AND-1V:** F800h, 64 × 20 znaků, obraz 640 × 480. Generátor znaků autorovy karty (rev 2.3, font typ 1,
+  `SAPIemu/roms/and-1v/font_and1v22_1024.bin`) je ve stránce: `tools/gen_and1v_font.py` z 32 KB ROM vybere
+  256 znaků po 24 řádcích 10 bodů tak, jak je čte karta (`const AND1V_FONT`). Barva inkoustu jako propojky S1
+  (výchozí jantarová, stránka si ji pamatuje).
+- **CGA-1V:** C000h s MAP1 = MAP2 = H, 16 000 B, 320 × 200 zobrazené 2 × 2 (640 × 400 jako na VGA). Převod jako
+  karta: P7–P5 barevná doména (řádek / 32), P4–P1 atribut (EGA dolní půlbajt, CGA posunutý), P0 bod (D7 vlevo).
+- **Co z CGA-1V přečíst nejde:** RAMDAC Bt476 má nezapojené /RD (SAPIemu `docs/desky/CGA-1V.md`; ověřeno, čtení
+  palety vrací jen obsah SRAM pod registry) a CONFIG jde jen zapisovat. Paleta, režim (EGA/CGA) a zobrazená
+  stránka se proto volí na stránce: paleta barev testovacího obrazce (bench test), 16 barev EGA podle atributu,
+  nebo šedá podle čísla barvy; vždy COLMASK 1Fh. Čte se stránka, kterou má zrovna nastavenou procesor (u programů,
+  které kreslí do skryté stránky, to může být rozkreslený snímek). Přesný obraz by dal odposlech zápisů do
+  registrů karty (`docs/plan.md` bod 6).
+- **Ověřeno 2026-10-20:** AND-1V (menu ECMONu se zprávou na horním řádku, font sedí); CGA-1V s monoskopem
+  z bench testu (paleta testovacího obrazce): shodný s náhledem obrazce; PNG 11,9 KB.
