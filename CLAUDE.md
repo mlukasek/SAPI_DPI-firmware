@@ -74,7 +74,10 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
   prázdný port vrátí nabití). Web: fajfky pod kartami v rámu, sloupec na stránce Rack. Na DPI-1 i paměťové karty
   (RAM-1V, AND-1V, CGA-1V: `sapimem_probe`, `bus map … probe`; prázdná paměť podrží nabití i s pomalým strobe).
   Hodiny 72421 fyzické ZRMD-1 nastavené 18. 10. 19:36:55 (stály ve
-  STOP/TEST): 19. 10. zkontrolovat posun a jestli je superkapacitor udržel (mereni.md).
+  STOP/TEST): superkapacitor ověřen 20. 10. ráno, 9,7 h bez napájení, data (0 rozdílů) i hodiny přesně (mereni.md).
+- **Rám 2026-10-20 dopoledne:** DPI-1, ZRMD-1 zpět místo MPH-1V (MPH-1V zůstává v `[bench]`, Martin; `bench check`
+  ji hlásí missing), Martinovo `DPI.INI`. DSM-1V kanál B (14h) 9600 Bd. Pomocné skripty (`webcon.py`, `popcheck.py`)
+  jsou jen v dočasné složce sezení.
 - **Pracoviště teď** (`docs/pracoviste.md`): **od 2026-10-18 noci zase DPI-1L v rámu** (COM14, sériové
   `A2B45BF3FCC5DE2A`, `http://dpi.local/` 192.168.1.184, `load.py` platí beze změny; `DPI.INI` s PMD32-SD na DPP-1),
   DPI-1 venku. **MPH-1V v rámu není** (`bench check`), z `[bench]` DPI-1L odebraná; na SD DPI-1 ji Martin v `[bench]`
@@ -385,7 +388,14 @@ cmake -S . -B build -G Ninja && cmake --build build
   testu (tick PMD32 nad hlavní smyčkou se zámkem DPP-1), nalezeno přes Debug Probe (SWD, `openocd`, `gdb`).
 - **`bench test` (2026-10-20, `firmware/benchtest.c`, `docs/funkce/benchtest.md`, jen DPI-1):** skutečný test karet
   z `[bench]`, Z80 v `DI; HALT` (NMI) mezi relacemi, otázky `bench yes/no` (konzole, web Rack, MCP), ZRMD-1 přes
-  úlohy `zrdhw` (záloha `/ZRMD/BTEST.BIN`), na konci reset SAPI. Na kartách zatím neověřeno.
+  úlohy `zrdhw` (záloha `/ZRMD/BTEST.BIN`), na konci reset SAPI. **Ověřeno 2026-10-20 s Martinem na všech kartách**
+  (obrazec AND-1V s čísly po obvodu, monoskop CGA-1V, melodie MPH-1V podle něj); zbývá tlačítko K4 joysticku.
+  Otázky s akcí čekají 60 s (přes chat 20 s nestačilo). DSM-1V kanál A smyčku přes PC: COM17 vrací, co přijme.
+- **RAM disk a SD (2026-10-20):** blok jde na SD **jen z kopie** (`bounce` z poolu). Ovladač SD počítá CRC16 během
+  DMA z téhož bufferu; zápis Z80 do stránky cache mezitím = karta blok odmítne („Block Write not accepted“, token
+  EBh), 60/h při Prince of Persia. Platí pro každý buffer, do kterého píše jádro 1. Změněný blok na SD
+  `write_delay_ms` (4 s) po **první** změně, `f_sync` jednou za prodlevu; `sd` ukáže zapsané sektory
+  (`/DPI/SDWEAR.TXT`, `-Wl,--wrap=disk_write`). U PoP je většina zápisů vyhození z cache (plán bod 8).
 - **MCP server (2026-10-20, `firmware/mcp.c`, `docs/funkce/mcp.md`):** `POST /mcp` na webu, JSON-RPC 2.0 jen
   s odpověďmi JSON (bez SSE a relace), nástroje obalují `shell_capture` a pomocné funkce `web_api.c`
   (`web_api_read/files/delete/is_view`), text se na místě převede na řetězec JSON v bufferu webu (16 KB), halda

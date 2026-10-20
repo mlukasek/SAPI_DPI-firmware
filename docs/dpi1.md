@@ -204,3 +204,6 @@ zkontroluje (bod 8). Každý krok samostatně, chování DPI-1L se nesmí změni
    **Regrese s kartou RAM-1V zpět v rámu** (18. 10. večer, `mereni.md`): všechny karty, data přes všechny disky,
    bus master, NMI, /INT0, okno (rezerva M1 jako dřív), časování `devio1`, souběh 400 s, 3× nahrání, 10× reset: bez
    regrese. Opraveno navíc `bus poke` (jen 13 bajtů) a `ramdisk save` při dlouhém WAIT Repository (znovu za 10 ms).
+8. **`bench test`, ověřeno 2026-10-20** (`funkce/benchtest.md`): skutečný test karet v rámu bus masterem, Z80 v HALT
+   přes NMI. S Martinem karta po kartě: RAM-1V, AND-1V, CGA-1V, ZRMD-1 (data beze změny), MPH-1V, DSM-1V se smyčkou,
+   JPR-1V. Důkladnější test paměti (March C-, test na Z80) v `plan.md` bod 9.

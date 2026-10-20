@@ -92,6 +92,10 @@ které kartu nezmění, a pozná, jestli odpovídá karta, nebo prázdná sběrn
 fajfku ✓ (odpovídá), ✗ (neodpovídá) nebo ? (nejde ověřit, třeba paměťová karta na DPI-1L; DPI-1 ověří i RAM-1V,
 AND-1V a CGA-1V čtením jejich paměti)
 ([docs/konfigurace.md](docs/konfigurace.md)).
+**`bench test`** (DPI-1) karty v rámu opravdu vyzkouší: paměti RAM-1V, AND-1V (obrazec s čísly po obvodu) a CGA-1V
+(monoskop), ZRMD-1 se zálohou a nahráním zpět, MPH-1V (čítač, YM3812, melodie, joystick), DSM-1V (rychlost, smyčka)
+a klávesnici JPR-1V; otázky („je obraz v pořádku?“) na webu, v konzoli i přes MCP. 2026-10-20 ověřený na všech
+kartách v rámu ([docs/funkce/benchtest.md](docs/funkce/benchtest.md)).
 
 ### Záloha skutečného RAM disku
 
@@ -409,7 +413,7 @@ nápověda neukazuje.
   vypnutí. CS karty je na DPI-1L trvale na zemi. Analyzátor vyloučil napájení (3V3 při zátěži nejníž 3,24 V) a při
   třetí poruše ukázal, že karta dostává takt i příkazy a nikdy nebudí MISO: zamrzlý řadič karty. Od 2026-10-17 je
   v DPI Patriot VX V30 16 GB, sleduje se, jestli se porucha vrátí ([docs/mereni.md](docs/mereni.md),
-  [docs/funkce/sd.md](docs/funkce/sd.md)).
+  [docs/funkce/sd.md](docs/funkce/sd.md)). Od 2026-10-20 DPI počítá, kolik se na kartu zapsalo (`sd`).
 - **Druhý COM port USB** (linka DSM-1) „po hodinách bez dat“: nejspíš vyřešeno 2026-10-17. Znak z PC v DSM-1
   a DSP-1 po 35,8 minutách klidu na lince čekal až dalších 36 minut (čas příjmu porovnaný se znaménkem); opraveno.
 - Nastavení pro sestavy s DRAM, kde procesor nesmí čekat dlouho (`[bus] dram`).
@@ -436,9 +440,10 @@ pod tagem **`kroky-01-21`** (`git checkout kroky-01-21`), měření z nich v [do
 | po 0.3.0 | 2026-10-19 | **RAM podle karet:** halda pevně 32 KB (dřív zbytek, ~13 KB na DPI-1) s hlídáním, nad ní pool stránek: zapnuté karty si berou jen to, co potřebují (RPD-1, linky TCP, okno, RAM-1V), práce na chvíli si půjčuje (záloha ZRMD-1, `sd stress`), zbytek je cache RAM disku (DPI-1 164 KB). Přepis `DPI.INI` po řádcích, bez limitu 4 KB. **`card add`, `card remove`, `card list`**, na webu Add a card a Remove (vypnutá karta v rámu zašedlá, odebraná zmizí), `mem`. **Dva kusy** DPP-1, IDE-1, DSM-1/DSM-1V, ZRD-1V/ZRMD-1 a RMD-1 (`[card.dpp.2]`, `card add` najde volnou bázi). **Studený start:** DPI zapnutá spolu se SAPI drží Z80 ve WAIT, dokud karty neběží (asi 1,2 s), pak SAPI jednou resetuje (`dpi restart cold` to vyzkouší); nahrání firmwaru ani `dpi restart` SAPI nezastaví. Ověřeno skutečným zapnutím: WAIT 70 ms po náběhu, dřív než skončí power-on reset SAPI (289 ms). **Menu ECMONu po zapnutí** (jen DPI-1, `[bus] ecmon_menu`): podpis AA 55 00 na F792h přežíval krátké vypnutí a ECMON zaváděl rozpadlou volbu z 003Bh. DPI ho po zapnutí SAPI smaže bus masterem, i když je napájená z USB (pozná zapnutí, drží WAIT do konce resetu). **FDC-1 a MFC-1A** (jen DPI-1): 8272 + DMA 8257, DMA bus masterem, ECMON FDC8 a MFC8 (oprava RET v ZRMD-1), PIP, FORM6, boot z diskety s monitory J. Bíby v PicoROM (`rom.py jb-fdc`, `jb-mfc`) |
 | po 0.3.0 | 2026-10-20 | **`bench test`** (DPI-1): skutečný test karet v rámu bus masterem, Z80 v HALT přes NMI, paměti RAM-1V, AND-1V, CGA-1V (s obrázkem a otázkou), ZRMD-1 se zálohou a nahráním zpět, MPH-1V (82C54, YM3812, tón, joystick), DSM-1V (vysílání, smyčka), klávesnice; na webu Rack s otázkami Yes/No ([docs/funkce/benchtest.md](docs/funkce/benchtest.md)). **Diskety FDC-1 a MFC-1A na webu** (Disks & tape). **Oprava zámku mezi jádry** (livelock po 35 min nočního testu, nalezen přes SWD) |
 | po 0.3.0 | 2026-10-20 | **MCP server** `POST /mcp`: Claude Code ovládá DPI přímo přes Wi-Fi, 18 nástrojů (stav, karty, log, soubory, obrazovka AND-1V, paměť SAPI, reset, restart, konzole), heslo `[web] password` ([docs/funkce/mcp.md](docs/funkce/mcp.md)) |
+| po 0.3.0 | 2026-10-20 | **`bench test` ověřený s Martinem na všech kartách v rámu**: RAM-1V, AND-1V, CGA-1V, ZRMD-1 (data po testu beze změny, porovnáno se zálohou), MPH-1V, DSM-1V se smyčkou, klávesnice JPR-1V; AND-1V obrazec s čísly po obvodu, CGA-1V monoskop, MPH-1V melodie. **RAM disk:** blok jde na SD z kopie (při Prince of Persia karta odmítala bloky kvůli CRC: ovladač počítal CRC z bufferu, do kterého Z80 dál psal; teď 0 chyb za hodinu), změněný blok na SD nejpozději `write_delay_ms` (4 s) po první změně, počítadlo zápisů na kartu (`sd`, `/DPI/SDWEAR.TXT`). Superkapacitor ZRMD-1 udržel data i hodiny 9,7 h bez napájení ([docs/mereni.md](docs/mereni.md)). |
 
-Nápady do budoucna (destruktivní test fyzických karet, odposlech obrazovky AND-1V, výpis a nahrávání paměti
-a debugger) jsou v [docs/plan.md](docs/plan.md), sekce „Nápady do budoucna“.
+Nápady do budoucna (odposlech obrazovky AND-1V, výpis a nahrávání paměti a debugger, důkladnější test paměti
+karet, přednost nezměněným blokům v cache RAM disku) jsou v [docs/plan.md](docs/plan.md), sekce „Nápady do budoucna“.
 
 ## Poznámky
 
