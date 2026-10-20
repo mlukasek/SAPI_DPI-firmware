@@ -1160,8 +1160,8 @@ function pageMemory(root) {
   ink.value = store.get('ink', 'amber');
   const mode = h('select', { class: 'f' }, h('option', { value: 'ega' }, 'EGA'), h('option', { value: 'cga' }, 'CGA'));
   // The palette of the CGA-1V cannot be read (its Bt476 has /RD not wired, SAPIemu docs/desky/CGA-1V.md), so one is
-  // assumed, with COLMASK 1Fh: the colours of the bench test card, the 16 EGA colours by attribute (dot off black),
-  // or grey by the colour number (the shapes)
+  // assumed: the colours of the bench test card, the 16 EGA colours by attribute (dot off black), or grey by the
+  // colour number (the shapes); COLMASK from the SRAM (regs)
   const palSel = h('select', { class: 'f' }, h('option', { value: 'card' }, 'test card colours'),
     h('option', { value: 'ega' }, '16 EGA colours by attribute'), h('option', { value: 'grey' }, 'grey by colour number'));
   palSel.value = store.get('cgapal', 'card');
@@ -1192,7 +1192,7 @@ function pageMemory(root) {
   ink.onchange = () => { store.set('ink', ink.value); shot(false); };
   mode.onchange = () => shot(false);
   palSel.onchange = () => { store.set('cgapal', palSel.value); shot(false); };
-  let vram = null, vcard = null;
+  let vram = null, vcard = null, regs = null;                   // regs: CONFIG and COLMASK as the SRAM keeps them
 
   async function bin(a, n, map) {
     const r = await api('/api/v1/mem?addr=' + hex4(a) + '&len=' + n + '&format=bin' + (map ? '&map=' + map : ''));
@@ -1206,12 +1206,21 @@ function pageMemory(root) {
       if (read || !vram || vcard !== card.value) {
         vcard = card.value;
         if (vcard === 'and') vram = await bin(0xF800, 64 * 20);
-        else vram = await bin(0xC000, 16000, 'C0');
+        else {
+          vram = await bin(0xC000, 16000, 'C0');
+          // Every write to the registers goes into the SRAM under them too (CGA-1V.md), so the last CONFIG (FFFBh, the
+          // one written while this page was the CPU's) and COLMASK (FFFEh) can be read; D7 reads as the VBI flag.
+          const r = await bin(0xFFFB, 4, 'C0');
+          regs = { config: r[0] & 0x7F, mask: r[3] & 0x7F };
+          mode.value = regs.config & 4 ? 'cga' : 'ega';
+        }
       }
       if (vcard === 'and') drawAnd(); else drawCga();
       sinfo.textContent = (vcard === 'and' ? 'AND-1V, 640 × 480, font of rev 2.3 type 1'
-        : 'CGA-1V, 320 × 200 shown 2 × 2, ' + mode.value.toUpperCase() + ', the page the CPU has now; the card ' +
-          'cannot tell its palette, mode or shown page (write only), they are chosen here') +
+        : 'CGA-1V, 320 × 200 shown 2 × 2, ' + mode.value.toUpperCase() + ', COLMASK ' + hex2(regs.mask) + ' (bits 0–6), ' +
+          'the page the CPU has now; the last CONFIG written on it ' + hex2(regs.config) + 'h (shown page ' +
+          (regs.config & 1 ? 'B' : 'A') + ', CPU page ' + (regs.config & 2 ? 'B' : 'A') + ', ' + (regs.config & 4 ? 'CGA' : 'EGA') +
+          '); the palette cannot be read, it is chosen here') +
         ', read ' + new Date().toLocaleTimeString() + '.';
     } catch (e) { sinfo.textContent = e.message; }
   }
@@ -1247,7 +1256,7 @@ function pageMemory(root) {
         const b = vram[y * 80 + k];
         for (let px = 0; px < 4; px++) {
           const low = (cga ? b << px : b) & 15, v = (y >> 5) << 5 | low << 1 | (b >> (7 - px) & 1);
-          const i = (v & 0x1F) * 3, r = pal[i], g = pal[i + 1], bl = pal[i + 2];
+          const i = (v & regs.mask & 0x1F) * 3, r = pal[i], g = pal[i + 1], bl = pal[i + 2];
           for (let dy = 0; dy < 2; dy++) {
             let o = ((2 * y + dy) * 640 + 2 * (4 * k + px)) * 4;
             for (let dx = 0; dx < 2; dx++, o += 4) { d[o] = r; d[o + 1] = g; d[o + 2] = bl; d[o + 3] = 255; }
@@ -1276,8 +1285,9 @@ function pageMemory(root) {
       h('button', { class: 'btn sm primary', onclick: () => shot(true) }, 'Read'),
       h('button', { class: 'btn sm', onclick: png }, icon('down'), 'Save PNG')),
     h('div', { style: 'margin-top:12px' }, cv), sinfo,
-    h('p', { class: 'note' }, 'The CGA-1V has its RAMDAC write only (/RD not wired) and CONFIG write only: its palette, mode ' +
-      'and shown page cannot be read back. The picture is the page the CPU has, in the palette chosen here (COLMASK 1Fh).')));
+    h('p', { class: 'note' }, 'The CGA-1V has its RAMDAC write only (/RD not wired): the palette is chosen here. CONFIG and ' +
+      'COLMASK come from the SRAM under the registers, which keeps the last byte written there; the mode follows that ' +
+      'CONFIG and can be changed. The picture is the page the CPU has now.')));
   shot(true);
   every(() => auto.checked || !last ? read() : null);     // the first time, then only when asked
 }

@@ -103,10 +103,14 @@ Karta **Screen** na stránce Memory: přečte videopaměť a obraz vykreslí pro
 - **CGA-1V:** C000h s MAP1 = MAP2 = H, 16 000 B, 320 × 200 zobrazené 2 × 2 (640 × 400 jako na VGA). Převod jako
   karta: P7–P5 barevná doména (řádek / 32), P4–P1 atribut (EGA dolní půlbajt, CGA posunutý), P0 bod (D7 vlevo).
 - **Co z CGA-1V přečíst nejde:** RAMDAC Bt476 má nezapojené /RD (SAPIemu `docs/desky/CGA-1V.md`; ověřeno, čtení
-  palety vrací jen obsah SRAM pod registry) a CONFIG jde jen zapisovat. Paleta, režim (EGA/CGA) a zobrazená
-  stránka se proto volí na stránce: paleta barev testovacího obrazce (bench test), 16 barev EGA podle atributu,
-  nebo šedá podle čísla barvy; vždy COLMASK 1Fh. Čte se stránka, kterou má zrovna nastavenou procesor (u programů,
-  které kreslí do skryté stránky, to může být rozkreslený snímek). Přesný obraz by dal odposlech zápisů do
-  registrů karty (`docs/plan.md` bod 6).
+  palety vrací jen obsah SRAM pod registry) a CONFIG jde jen zapisovat. Paleta se proto volí na stránce: barvy
+  testovacího obrazce (bench test), 16 barev EGA podle atributu, nebo šedá podle čísla barvy. Čte se stránka, kterou
+  má zrovna nastavenou procesor (u programů, které kreslí do skryté stránky, to může být rozkreslený snímek).
+- **CONFIG a COLMASK ze SRAM pod registry:** každý zápis do FFC0h–FFFFh jde i do SRAM stránky procesoru a ta se
+  čte (D7 je při čtení příznak VBI). Stránka proto bere **COLMASK z FFFEh** (bity 0–6) a ukáže **poslední CONFIG
+  z FFFBh**; režim EGA/CGA se podle něj nastaví a jde přepnout. Zápis CONFIG se uloží na stránku, kterou měl
+  procesor *před* zápisem (bench test: 00h, 02h, 00h → na stránce A zůstalo 02h), takže je to nápověda, ne jistota.
+  Ověřeno 2026-10-20: FFFEh = 9Fh → COLMASK 1Fh jako v bench testu. Paleta tak zjistit nejde (zůstane jen poslední
+  zapsaný bajt). Odposlech zápisů do registrů: `docs/plan.md` bod 6, nejnižší priorita.
 - **Ověřeno 2026-10-20:** AND-1V (menu ECMONu se zprávou na horním řádku, font sedí); CGA-1V s monoskopem
   z bench testu (paleta testovacího obrazce): shodný s náhledem obrazce; PNG 11,9 KB.

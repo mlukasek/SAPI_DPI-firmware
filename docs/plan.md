@@ -345,10 +345,13 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
      - RAM 2 KB (+ atributy a kurzor podle karty), web: obnova obrazu (dotazování nebo WebSocket).
      - CGA-1V (16 KB a více, MAP) by bylo totéž ve větším, zatím ne.
    - Zjistit: přesné mapování AND-1V (řádky × sloupce, kurzor, atributy) ze SAPIemu `docs/desky/AND-1V.md`.
-   - **CGA-1V (2026-10-20):** obraz z videopaměti už je na webu (`docs/funkce/sapimem.md`), ale paleta (Bt476 má /RD
-     nezapojené), režim EGA/CGA a zobrazená stránka (CONFIG jen zápis) se zpětně přečíst nedají. Odposlech zápisů
-     do registrů karty (FFC0h–FFFFh při MAP1 = MAP2 = H: CONFIG, adresa a data palety, COLMASK) by dal přesný obraz;
-     stejná technika jako odposlech AND-1V, jen jiná adresa a málo zápisů (paleta, přepnutí stránky za snímek).
+   - **CGA-1V (2026-10-20):** obraz z videopaměti už je na webu (`docs/funkce/sapimem.md`), COLMASK a poslední CONFIG
+     ze SRAM pod registry. Paletu (Bt476 má /RD nezapojené) zpětně přečíst nejde.
+   - **Zachycení registrů CGA-1V odposlechem: velmi nízká priorita, spíš vůbec** (Martin 2026-10-20: „nechci jakkoli
+     navalit stávající zpracování v PIO, bylo to dost ladění a chodí to dobře“). Jediná cesta bez zásahu do
+     `devio1`: krátce (~0,2 s) zapnout režim „vše“ (`sniff1`, jako `bus cycles all`) a vybrat zápisy do FFC0h–FFFFh
+     (CONFIG, paleta, COLMASK; MAP ze zápisů do 63h). Po tu dobu ale emulované karty neodpovídají (`devio1` je vyjmutý
+     z PIO). Trvalý odposlech by znamenal přepsat `devio1` (32 instrukcí, plné): nedělat.
 
 7. **Paměť SAPI v konzoli a na webu, později debugger** (Martin, 2026-10-19 v noci; jen DPI-1).
    - **Hotovo 2026-10-20** (`docs/funkce/sapimem.md`, `firmware/memweb.c`): `bus dump` (hex a ASCII, do 4 KB, `map`),
