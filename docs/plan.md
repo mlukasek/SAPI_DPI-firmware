@@ -395,7 +395,9 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
      ověřit na skutečném PoP (ZRMD-1 venku, emulovaná ZRD-1V na 60h).
 
 9. **`bench test`: důkladnější test paměti karet** (Martin, 2026-10-20: „aby bylo ověřené, že to fakt funguje“;
-   dnešní 4 průchody zůstanou, tyto přibudou za ně, zpomalení nevadí; zatím jen zapsané).
+   dnešní 4 průchody zůstanou, tyto přibudou za ně, zpomalení nevadí).
+   - **March C- hotovo 2026-10-20** (`docs/funkce/benchtest.md`): na vzoru podle adresy i na 00h/FFh, RAM-1V,
+     AND-1V, obě stránky CGA-1V; ověřeno modelem s vloženými vadami a na kartách. **Zbývá:** test na Z80.
    - **Dnes:** vzor podle adresy a jeho inverze, vždy zapsat celou oblast a pak přečíst (`mem_passes` ve
      `firmware/benchtest.c`). Chytí bit trvale v 0/1, vadnou adresní linku (adresy lišící se v jednom bitu mají jiný
      vzor) a většinu zkratů datových linek. Nechytí vazby mezi buňkami a časové okraje.

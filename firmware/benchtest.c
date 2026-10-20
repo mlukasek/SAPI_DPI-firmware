@@ -58,6 +58,7 @@ static struct {
     int step, pass;
     uint32_t pos, lo, hi;               // a memory pass
     uint32_t errs, first;
+    int first_pass;                     // the pass of the first wrong byte (mem_result)
     uint8_t bits;
     bool slow;
     uint32_t t0, v1, v2;
@@ -174,11 +175,30 @@ static void out1(uint8_t port, uint8_t v) {             // one I/O write in a se
     }
 }
 
-// ---- memory: a pass of a pattern over [lo, hi] ----
+// ---- memory: 4 passes of a pattern over [lo, hi], then March C- twice ----
+//
+// Passes 0-3: the pattern of the address written everywhere, read everywhere, then its inverse (stuck bits, address
+// lines: two addresses one bit apart have other patterns). Then March C- (2026-10-20, Martin: "so that it is checked
+// that it really works", docs/plan.md point 9): up w0; up r0 w1; up r1 w0; down r0 w1; down r1 w0; down r0, once with
+// 0/1 = the pattern / its inverse, once with 00h/FFh. It also finds cells that change when another one is written
+// (coupling) and decoder faults in both directions. 10 accesses a byte per March, so about 6 times the 4 passes.
+
+#define PASSES 4
+#define MARCH 6                                         // elements of March C-
+#define ALL_PASSES (PASSES + 2 * MARCH)
+
+static const struct { bool down; int8_t r, w; } march[MARCH] = {   // r, w: the value 0 or 1 read / written, -1 none
+    {false, -1, 0}, {false, 0, 1}, {false, 1, 0}, {true, 0, 1}, {true, 1, 0}, {true, 0, -1}};
 
 static uint8_t pat(uint32_t a, int pass) {
     uint8_t v = (uint8_t)(a ^ (a >> 8) ^ (a >> 16) ^ 0x5Au);
     return pass >= 2 ? (uint8_t)~v : v;                 // passes 0, 1: write, read; 2, 3: the inverse
+}
+
+static uint8_t march_val(uint32_t a, int bg, int bit) { // bg 0: the pattern and its inverse, 1: 00h and FFh
+    if (bg) return bit ? 0xFF : 0x00;
+    uint8_t v = pat(a, 0);
+    return bit ? (uint8_t)~v : v;
 }
 
 static void mem_begin(uint32_t lo, uint32_t hi, bool slow) {
@@ -189,11 +209,17 @@ static void mem_begin(uint32_t lo, uint32_t hi, bool slow) {
     st.slow = slow;
 }
 
-// the next pieces of the 4 passes; true when all are done (st.errs, st.first, st.bits)
-static bool mem_passes(void) {
-    for (int s = 0; s < SESSIONS && st.pass < 4; s++) {
-        if (!bus()) return true;
-        bm_mem_slow(st.slow);
+static void wrong(uint32_t a, uint8_t got, uint8_t want) {
+    if (!st.errs++) {
+        st.first = a;
+        st.first_pass = st.pass;                        // where the first one came (mem_result)
+    }
+    st.bits |= (uint8_t)(got ^ want);
+}
+
+// one piece (up to CHUNK addresses) of the pass st.pass; true when the pass is through
+static bool mem_piece(void) {
+    if (st.pass < PASSES) {
         uint32_t end = st.pos + CHUNK - 1 > st.hi ? st.hi : st.pos + CHUNK - 1;
         for (uint32_t a = st.pos; a <= end; a++) {
             uint8_t want = pat(a, st.pass);
@@ -201,28 +227,57 @@ static bool mem_passes(void) {
                 bm_mem_write((uint16_t)a, want);
             } else {
                 uint8_t got = bm_mem_read((uint16_t)a);
-                if (got != want) {
-                    if (!st.errs++) st.first = a;
-                    st.bits |= (uint8_t)(got ^ want);
-                }
+                if (got != want) wrong(a, got, want);
             }
         }
+        st.pos = end + 1;
+        return end == st.hi;
+    }
+    int k = st.pass - PASSES, bg = k / MARCH;           // March C-: each address read and written before the next
+    bool down = march[k % MARCH].down;
+    int r = march[k % MARCH].r, w = march[k % MARCH].w;
+    for (int n = 0; n < CHUNK; n++) {
+        uint32_t a = st.pos;
+        if (r >= 0) {
+            uint8_t want = march_val(a, bg, r), got = bm_mem_read((uint16_t)a);
+            if (got != want) wrong(a, got, want);
+        }
+        if (w >= 0) bm_mem_write((uint16_t)a, march_val(a, bg, w));
+        if (a == (down ? st.lo : st.hi)) return true;
+        st.pos = down ? a - 1 : a + 1;
+    }
+    return false;
+}
+
+// the next pieces of all the passes; true when all are done (st.errs, st.first, st.bits)
+static bool mem_passes(void) {
+    for (int s = 0; s < SESSIONS && st.pass < ALL_PASSES; s++) {
+        if (!bus()) return true;
+        bm_mem_slow(st.slow);
+        bool through = mem_piece();
         bm_mem_slow(false);
         bus_end();
         st.touched = true;
-        st.pos = end + 1;
-        if (st.pos > st.hi) {
-            st.pos = st.lo;
+        if (through) {
             st.pass++;
+            bool down = st.pass >= PASSES && st.pass < ALL_PASSES && march[(st.pass - PASSES) % MARCH].down;
+            st.pos = down ? st.hi : st.lo;
         }
     }
-    return st.pass >= 4 || bus_err;
+    return st.pass >= ALL_PASSES || bus_err;
 }
 
 static void mem_result(tcard_t *c, const char *what) {
-    if (bus_err) set(c, R_FAIL, "bus master: %s", bus_err);
-    else if (st.errs) set(c, R_FAIL, "%s: %lu bytes wrong, the first at %04lXh, bits %02Xh", what, (unsigned long)st.errs,
-                          (unsigned long)st.first, st.bits);
+    if (bus_err) {
+        set(c, R_FAIL, "bus master: %s", bus_err);
+    } else if (st.errs) {
+        char where[40];
+        int k = st.first_pass - PASSES;
+        if (k < 0) snprintf(where, sizeof(where), "pass %d", st.first_pass + 1);
+        else snprintf(where, sizeof(where), "March C- element %d (%s)", k % MARCH + 1, k < MARCH ? "pattern" : "00h/FFh");
+        set(c, R_FAIL, "%s: %lu bytes wrong, the first at %04lXh in %s, bits %02Xh", what, (unsigned long)st.errs,
+            (unsigned long)st.first, where, st.bits);
+    }
 }
 
 static void mem_reset_counts(void) {
@@ -248,7 +303,7 @@ static bool test_ram(tcard_t *c) {
     default:
         if (!mem_passes()) return false;
         mem_result(c, "0000h-F7FFh");
-        if (!bus_err && !st.errs) set(c, R_OK, "0000h-F7FFh (62 KB), 4 passes: address patterns and their inverse");
+        if (!bus_err && !st.errs) set(c, R_OK, "0000h-F7FFh (62 KB): 4 passes and March C- on the address pattern and on 00h/FFh");
         return true;
     }
 }
@@ -300,7 +355,7 @@ static bool test_and(tcard_t *c) {
     default: {
         int a = answered();
         if (a < 0) return false;
-        if (a) set(c, R_OK, "F800h-FFFFh (2 KB), 4 passes; the picture with the numbered edges is right (user)");
+        if (a) set(c, R_OK, "F800h-FFFFh (2 KB), 4 passes and March C- x2; the picture with the numbered edges is right (user)");
         else set(c, R_FAIL, "F800h-FFFFh (2 KB) passed, but the picture is wrong (user)");
         return true;
     }
@@ -448,7 +503,7 @@ static bool test_cga(tcard_t *c) {
     default: {
         int a = answered();
         if (a < 0) return false;
-        if (a) set(c, R_OK, "C000h-FFBFh of pages A and B, 4 passes each; the test card is right (user)");
+        if (a) set(c, R_OK, "C000h-FFBFh of pages A and B, 4 passes and March C- x2 each; the test card is right (user)");
         else set(c, R_FAIL, "the memory passed, but the test card is wrong (user)");
         return true;
     }
