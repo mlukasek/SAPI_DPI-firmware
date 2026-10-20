@@ -89,7 +89,7 @@ CON: AND1Z + C259.11 (SM7202)
 - `C:XDIR C:` a `C:STAT C:*.COM` běží z RAM disku (1,4 milionu zápisů a 2,3 milionu čtení Z80 bez chyby).
 - Na bootovací disketě nejsou `STAT` ani `PIP`, jsou na Z6 (B:) jako `STAT` a `PIPU`.
 
-## Systémy ZPS-4: R. Peřina a ELIS (připraveno 2026-10-20, na JPR-1V zatím neověřeno)
+## Systémy ZPS-4: R. Peřina a ELIS (ověřeno 2026-10-20 večer s Martinem na JPR-1V)
 
 V SAPIemu oba běží s RMD-1 256 KB na 40h (`docs/software/CPM_ZPS-4.md`, sestavy `machines/zps/`). ROM jsou pro
 původní JPR-1Z; monitory J. Bíby pro JPR-1ZI na JPR-1V s PicoROM chodí, tyhle zatím nikdo nezkusil.
@@ -115,4 +115,20 @@ Postup (konzole těch systémů je jen AND-1V a klávesnice: odpovědi na otázk
 3. Peřina: `RTEST` (inicializace E:), `SAVE 4 E:TEST.COM`, `DIR E:`. ELIS: `INIRMD5`, volba 2, `PIP C:=A:*.*`,
    `STAT C:`, `DIR C:`, případně program z C:.
 4. Na konci `rom.py ecmon`, `/DPI/ZPS/DPI_ORIG.INI` zpět jako `/DPI/DPI.INI`, `dpi restart`, CP/M ze ZRMD-1.
+
+**Výsledek 2026-10-20 večer** (JPR-1V s PicoROM, RAM-1V, AND-1V, klávesnice Martina; DPI-1 emuluje RPD-1 nebo
+FDC-1 a RMD-1 256 KB; psal Martin, obrazovku četl Claude přes MCP `screen` a `bus dump F800`):
+
+| Systém | Zavedení | Zkouška | Disk |
+|---|---|---|---|
+| Peřina CP/M 2.2/P 62K z RPD-1 | „SAPI-1 ZPS4-62K“, „CPM V2.2 V/P1“, `A>` | `DIR`, `RTEST` („RAM DISK READY“), `SAVE 4 E:TEST.COM`, `DIR E:` | RPD-1 151 sektorů, 2 přeskočené bajty (Z80 pozdě) při zavádění; RMD-1 264 192 čtení, 262 912 zápisů |
+| ELIS v7.01 61K z RPD-1 | „Dobrý den přeje ELIS 62k MON-č R62Z v7.01“, „ELIS 61k CP/M V2.2“, „C: RAM-DISK Rmd-1“ | `DIR`, `INIRMD5` volba 2, `PIP C:=A:*.*` (8 souborů), `STAT C:` (188K volno), `DIR C:` | RPD-1 859 sektorů, 3 přeskočené bajty; obsah C: proti disketě 974 záznamů shodných |
+| Peřina pro FDC-1 (MOR62ZF) | „SAPI-1 ZPS4-62K/FDC-1“, „CPM V2.2 V/P1“, `A>` | `DIR`, `DIR B:`, `RTEST`, `SAVE 4 E:TEST.COM`, `DIR E:` | FDC-1 176 sektorů přes DMA, sběrnice nejvýš 343 µs, bez chyby |
+
+- Monitory ZPS-4 pro JPR-1Z tedy na JPR-1V s PicoROM chodí, klávesnice i obrazovka AND-1V taky.
+- Přeskočené bajty RPD-1 („Z80 late“): jako u skutečné mechaniky, bajt přečtený pozdě se ztratí. Data nepoškodily
+  (kopie z A: na C: je shodná, `scratchpad zps_cmp.py`: každý 128bajtový záznam souboru z obrazu diskety je
+  v obrazu RAM disku); nejspíš je BIOS přečetl znovu. Dřív s ECMON RPD8 0 přeskočených (tabulka výše).
+- Obraz RAM disku `/RMD/RMDZPS.BIN` (256 KB) zůstal na SD s posledním stavem (Peřina FDC: `TEST.COM` na E:).
+  Obraz otevřený emulovanou kartou web nestáhne (409); stáhnout až s kartou vypnutou.
 

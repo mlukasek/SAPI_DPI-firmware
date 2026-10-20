@@ -1934,3 +1934,12 @@ Podrobně v `docs/karty/fdc1.md`. C: = emulovaná RMD-1 (nový obraz `/RMD/RMDJB
   mezi znaky v pořádku. Konzole CP/M na DSM-1V potřebuje pomalé psaní (`cpm_run.py --pace`), s debuggerem to
   nesouvisí.
 - Host test kroků: `tests/host/z80next_test.c` (MSVC): 1782 délek proti `z80dis` webu a 32 případů skoků, 0 chyb.
+
+## 2026-10-20 večer: systémy ZPS-4 s emulovanou RMD-1 (s Martinem u klávesnice)
+
+- Peřina CP/M 2.2/P 62K (MOR62Z, RPD-1), ELIS v7.01 61K (RPD-1) a Peřina pro FDC-1 (MOR62ZF) na JPR-1V
+  s PicoROM: všechny se zavedly a RAM disk RMD-1 256 KB (40h) inicializovaly a používaly bez chyby. Podrobně
+  `docs/karty/rmd1.md`, „Systémy ZPS-4“.
+- RPD-1: 2 a 3 přeskočené bajty (Z80 četl pozdě) při zavádění monitorem; kopie ELIS z A: na C: přesto shodná
+  (974 záznamů). FDC-1: 176 sektorů přes DMA, sběrnice nejvýš 343 µs.
+- Na konci zpět ECMON (`rom.py ecmon`), Martinův `DPI.INI` (`/DPI/ZPS/DPI_ORIG.INI`), CP/M ze ZRMD-1.
