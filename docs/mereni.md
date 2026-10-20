@@ -2001,3 +2001,13 @@ dalo nesmyslné znaky; výchozí hodnota nástrojů teď 115200).
 - Web: stránka Karty s druhými kusy (Vypnout, Odebrat), rám na přehledu se štítky „#2“.
 - `card remove card.dpp.2|card.zrd.2|card.rmd.2|card.ide.2`: `DPI.INI` **bajt po bajtu jako před zkouškou**,
   `dpi restart`, CP/M dál běží; testovací obrazy smazané.
+
+## 2026-10-20 21:50: studený start DPI-1L na Saleae
+
+`tools/power_on_capture.py 90` (kanály 0 /RES, 1 RDY, 13 /M1 na DKS-1), DPI-1L bez USB, SAPI zapnuto Martinem:
+
+- /RES plave 1,03 ms po zapnutí (106 náhodných /M1, náběh napájení), pak power-on reset 1,0–290,5 ms.
+- **RDY dole (WAIT) 66,5–1320,7 ms = 1254 ms**, DPI-1L ho stáhne dřív, než skončí power-on reset (DPI-1 19. 10.:
+  70 ms). Po power-on resetu Z80 stihl 1 fetch (/M1), pak stál ve WAIT.
+- Reset od DPI: /RES 20,6 ms po uvolnění WAITu (/RTL). Log DPI-1L: „cold start: SAPI held in WAIT 1254 ms until
+  the cards ran, then reset“ = měření. RDY přímo z Pico (open-drain) se chová jako na DPI-1 přes hradlo.
