@@ -1239,8 +1239,9 @@ static void c_bus_peek(int argc, char **argv, char *raw) {
            (unsigned long)t.grant_ns, err ? ", " : "", err ? err : "");
 }
 
-// bus dump <addr> [n] [map]: n bytes (up to 4 KB, default 256) of the memory of SAPI, hex and ASCII; F800h on with
-// the slow strobe (AND-1V), map (bits 7-6 of 63h, e.g. C0) switched for the time (CGA-1V); memweb.h
+// bus dump <addr> [n] [map]: n bytes (up to 4 KB, default 256) of the memory of SAPI, hex and text (ASCII, the Czech
+// letters of KOI-8cs2 at C0h-FFh); F800h on with the slow strobe (AND-1V), map (bits 7-6 of 63h, e.g. C0) switched
+// for the time (CGA-1V); memweb.h
 static void c_bus_dump(int argc, char **argv, char *raw) {
     UNUSED;
     if (argc < 1) {
@@ -1260,16 +1261,27 @@ static void c_bus_dump(int argc, char **argv, char *raw) {
         return;
     }
     for (uint32_t i = 0; i < n; i += 16) {
-        char asc[17];
+        char txt[16 * 3 + 1];                           // a Czech letter is 2 bytes of UTF-8
+        size_t t = 0;
         uint32_t k = n - i < 16 ? n - i : 16;
         printf("%04lX:", (unsigned long)(a + i));
         for (uint32_t j = 0; j < 16; j++) {
             if (j < k) printf(" %02X", d[i + j]);
             else printf("   ");
-            asc[j] = j < k && d[i + j] >= 0x20 && d[i + j] < 0x7F ? (char)d[i + j] : (j < k ? '.' : ' ');
+            if (j >= k) continue;
+            uint8_t b = d[i + j];
+            char u[4] = ".";
+            if (b >= 0x20 && b < 0x7F) {
+                u[0] = (char)b;
+            } else if (b >= 0xC0) {                     // KOI-8cs2; an empty position gives '_'
+                uint8_t one[2] = {b, 0};
+                koi8_to_utf8(one, u, sizeof(u));
+                if (!strcmp(u, "_")) strcpy(u, ".");
+            }
+            for (char *c = u; *c; c++) txt[t++] = *c;
         }
-        asc[16] = 0;
-        printf("  %s\n", asc);
+        txt[t] = 0;
+        printf("  %s\n", txt);
     }
     if (map >= 0) printf("(63h bits 7-6 = %02X while read)\n", map);
 }

@@ -117,7 +117,7 @@ DPI-1 vidí i paměťové cykly a umí sběrnici převzít (/HOLD), proto má na
   binární soubor kamkoli do paměti a spustí ho přes **NMI**, i když SAPI zrovna něco dělá. `bus run PROGRAM.COM`
   spustí program CP/M ze SD karty, jako by ho uživatel napsal. `sapimem.py say "text"` napíše zprávu na horní řádek
   AND-1V. Výpis a zápis paměti `bus dump`/`peek`/`poke`, s přepnutými linkami MAP i do VRAM CGA-1V (`bus map`; `bus map …
-  probe` pozná, jestli na adrese nějaká paměť odpovídá). **Na webu stránka Memory:** výpis hex a ASCII (RAM, obrazovka
+  probe` pozná, jestli na adrese nějaká paměť odpovídá). **Na webu stránka Memory:** výpis hex a text s KOI-8 (RAM, obrazovka
   AND-1V, CGA-1V), zápis bajtu kliknutím, stažení 64 KB jako BIN nebo HEX, nahrání souboru a spuštění, **obraz
   AND-1V a CGA-1V** z videopaměti jako PNG
   ([docs/funkce/sapimem.md](docs/funkce/sapimem.md)).
@@ -153,7 +153,7 @@ konzole: web, telnet i USB tak říkají vždy totéž. Popis, API a poučení z
 |---|---|
 | **Overview** | SAPI (reset), DPI (verze, restart), čas z NTP, Wi-Fi se signálem, SD karta, USB; **rám SAPI** jako čelní panely karet: zdroj ZDR s tlačítkem RESET, fyzické karty z `[bench]`, DPI-1L a karty, které emuluje (klik otevře detail), vypnuté karty zašedlé (klik je zapne), u linek DSM-1 a DSP-1 port a rychlost, u kazety KAZ, VSYS na dlaždici DPI |
 | **Cards** | stav emulovaných karet, po přepnutí *expert* i registry a čítače; **Disable / Enable** karty (nastavení zůstane v `DPI.INI`); kdo je na sériových linkách (DCD) |
-| **Memory** | jen DPI-1: paměť SAPI (RAM, obrazovka AND-1V, CGA-1V) jako hex a ASCII, zápis bajtu kliknutím, stažení BIN/HEX, nahrání souboru (`.bin`, `.com`, Intel HEX) a spuštění; **obraz AND-1V a CGA-1V** z videopaměti, uložení jako PNG |
+| **Memory** | jen DPI-1: paměť SAPI (RAM, obrazovka AND-1V, CGA-1V) jako hex a text (KOI-8), zápis bajtu kliknutím, stažení BIN/HEX, nahrání souboru (`.bin`, `.com`, Intel HEX) a spuštění; **obraz AND-1V a CGA-1V** z videopaměti, uložení jako PNG |
 | **Disks & tape** | diskety PMD32-SD a RPD-1, kazeta DSM-1: vložit (výběr ze souborů na SD), vysunout, ochrana proti zápisu, zápis změn; **RAM disk** stáhnout a nahrát (Intel HEX nebo BIN, emulovaný i fyzický), záloha, porovnání, výsledek úlohy zeleně nebo červeně a oznámení, když doběhne |
 | **Files** | **správce souborů na SD**: procházení složek, stažení a nahrání (tlačítko i přetažení myší, s průběhem), přejmenování, smazání, nová složka. Soubory, které má emulovaná karta otevřené, jsou označené *in use* |
 | **Ports** | mapa všech 256 portů: emulované karty, fyzické karty, kolize |

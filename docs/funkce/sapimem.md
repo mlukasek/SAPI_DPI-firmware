@@ -28,7 +28,7 @@ sapimem say                                řádek pod zprávou zpět
 | Příkaz | Co dělá |
 |---|---|
 | `bus peek <addr> [n]`, `bus poke <addr> <bajty…>` | čtení / zápis paměti (hex) |
-| `bus dump <addr> [n] [map]` | výpis hex a ASCII, nejvýš 4 KB (výchozí 256 B); od F800h pomalý strobe (AND-1V), `map` (bity 7–6 portu 63h, `C0` = CGA-1V) přepnutý na dobu čtení (2026-10-20) |
+| `bus dump <addr> [n] [map]` | výpis hex a text (ASCII a česká písmena KOI-8čs2 C0h–FFh), nejvýš 4 KB (výchozí 256 B); od F800h pomalý strobe (AND-1V), `map` (bity 7–6 portu 63h, `C0` = CGA-1V) přepnutý na dobu čtení (2026-10-20) |
 | `bus load <soubor> [addr]` | soubor ze SD do paměti: `.HEX` na své adresy, jinak binárně od addr (výchozí 0100h) |
 | `bus go <addr>` | spuštění přes NMI |
 | `bus run <soubor.COM>\|- [parametry]` | program CP/M ze SD (`-`: už je na 0100h) jako od CCP |
@@ -77,7 +77,8 @@ Kód `firmware/memweb.c` (API) a stránka **Memory** ve `firmware/web/index.html
 - **Oblast:** RAM, jak ji Z80 vidí teď (0000h–FFFFh); obrazovka AND-1V (F800h, 2 KB); stránka CGA-1V (C000h, 16 KB,
   MAP1 = MAP2 = H přepnuté na dobu každého kusu). Pak adresa, délka výpisu (256 B, 1 KB, 4 KB), ◀ ▶ po stránkách,
   **Read** a volitelně obnova každých 5 s (každé čtení na chvíli zastaví Z80, proto ne samo).
-- **Výpis:** hex a ASCII po 16 bajtech; bajty, které se od minulého čtení změnily, jsou zvýrazněné. **Klik na bajt**:
+- **Výpis:** hex a text po 16 bajtech (ASCII a česká písmena KOI-8čs2 na C0h–FFh, tabulka jako `common/koi8.c`;
+  semigrafika 80h–BFh a prázdné pozice jako tečka); bajty, které se od minulého čtení změnily, jsou zvýrazněné. **Klik na bajt**:
   zapsat jeden nebo víc bajtů od té adresy (hex, `3E 41 C9`), DPI je přečte zpět.
 - **Download BIN / HEX:** celá zvolená oblast (64 KB za 0,2 s, Intel HEX 0,3 s), kontrola CRC32 jako u souborů.
 - **Load a file:** `.bin`, `.com`, `.rom` od zadané adresy (`.com` od 0100h), nebo Intel HEX na své adresy; každý kus
@@ -89,7 +90,8 @@ Kód `firmware/memweb.c` (API) a stránka **Memory** ve `firmware/web/index.html
 - **Ověřeno 2026-10-20:** `bus dump` 0000h, F800h (AND-1V se zprávou), C000h s `C0`; stažení 64 KB BIN a HEX
   (stejný obsah, CRC32 shodné s DPI); nahrání malého programu CP/M jako BIN i HEX a `bus run -`: vypsal svůj text na
   COM17; vadný HEX odmítnut s číslem řádku; na stránce výpis a zápis bajtů kliknutím.
-- **Zatím ne:** znaky KOI-8 ve výpisu (jen ASCII), debugger (plán bod 7).
+- **KOI-8 ověřeno 2026-10-20:** „Žluťoučký kůň úpěl“ zapsané na 0200h ukáže `bus dump` i sloupec na webu.
+- **Zatím ne:** debugger (plán bod 7).
 
 ### Obrazovka AND-1V a CGA-1V z videopaměti, uložení PNG (2026-10-20)
 

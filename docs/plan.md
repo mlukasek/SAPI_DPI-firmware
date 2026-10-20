@@ -354,10 +354,10 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
      z PIO). Trvalý odposlech by znamenal přepsat `devio1` (32 instrukcí, plné): nedělat.
 
 7. **Paměť SAPI v konzoli a na webu, později debugger** (Martin, 2026-10-19 v noci; jen DPI-1).
-   - **Hotovo 2026-10-20** (`docs/funkce/sapimem.md`, `firmware/memweb.c`): `bus dump` (hex a ASCII, do 4 KB, `map`),
+   - **Hotovo 2026-10-20** (`docs/funkce/sapimem.md`, `firmware/memweb.c`): `bus dump` (hex a text s KOI-8, do 4 KB, `map`),
      stránka **Memory** (RAM, AND-1V, CGA-1V; výpis, zápis bajtu kliknutím, stažení BIN/HEX, nahrání `.bin`/`.com`/HEX
      a spuštění `bus run -` nebo `bus go`), API `/api/v1/mem`. Obraz AND-1V a CGA-1V z videopaměti a PNG (karta Screen).
-     **Zbývá:** KOI-8 ve výpisu, přesná paleta CGA-1V (bod 6), debugger.
+     KOI-8 ve výpisu hotové. **Zbývá:** přesná paleta CGA-1V (bod 6, spíš vůbec), debugger.
    - **Dnes už je:** `bus peek`/`bus poke` (hex), `bus load` (soubor .HEX nebo binární ze SD do paměti), `bus run`
      a `bus go` (start přes NMI), `bus map` (CGA-1V při MAP1 = MAP2 = H), `sapimem.py dump/load` na PC. Chybí
      pohodlné rozhraní a web.

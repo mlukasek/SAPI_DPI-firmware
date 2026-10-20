@@ -1045,6 +1045,8 @@ function pageMedia(root) {
 }
 
 // ---- the memory of SAPI (DPI-1 as bus master, 2026-10-20, plan point 7; firmware/memweb.h)
+// KOI-8cs2 C0h-FFh, the Czech set of SAPI (common/koi8.c); · = an empty position
+const KOI8 = '·á·čďěŕ·üíůĺľöňóôäřšťú·éàýž·ˇ·¬·´Á·ČĎĚŔ·ÜÍŮĹĽÖŇÓÔÄŘŠŤÚ·ÉÀÝŽ·····';
 function pageMemory(root) {
   if (board() === 'DPI-1L') {
     root.append(h('p', { class: 'empty' }, 'Only the DPI-1 reaches the memory of SAPI (the DPI-1L has no memory cycles).'));
@@ -1086,7 +1088,7 @@ function pageMemory(root) {
       for (let i = r; i < r + 16 && i < b.length; i++) {
         const a = at + i;
         bytes.append(h('span', { class: before && before[i] !== b[i] ? 'chg' : '', title: hex4(a) + 'h', onclick: () => poke(a, b[i]) }, hex2(b[i])), ' ');
-        chars.push(b[i] >= 0x20 && b[i] < 0x7F ? String.fromCharCode(b[i]) : '·');
+        chars.push(b[i] >= 0x20 && b[i] < 0x7F ? String.fromCharCode(b[i]) : b[i] >= 0xC0 ? KOI8[b[i] - 0xC0] : '·');
       }
       view.append(h('div', { class: 'hr' }, h('span', { class: 'ha' }, hex4(at + r)), bytes, h('span', { class: 'hc' }, chars.join(''))));
     }
