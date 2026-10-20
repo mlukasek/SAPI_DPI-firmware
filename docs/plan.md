@@ -441,6 +441,23 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
       3. Bad Apple: rezerva na snímek jen se zásahem do dema (čekání na časovač); nejdřív stačí 2.
     - Výsledek do `docs/mereni.md` a do README (co od emulovaného RAM disku čekat).
 
+11. **ImageDisk (`.imd`) pro FDC-1 a MFC-1A, nízká priorita** (Martin 2026-10-20: zatím ne, „komplikace bez
+    velkého přínosu“).
+    - **Stav:** obrazy bez hlavičky podle velikosti má DPI stejné jako SAPIemu. Ten má navíc jen IMD
+      (`src/chips/floppy.cpp`: `load_imd`, `save_imd`, `format_track`; `i8272.cpp` `search()`, test
+      `tests/test_floppy_imd.cpp`, rozhodnutí `docs/rozhodnuti.md`): vlastní čísla sektorů a prokládání, FM/MFM
+      a rychlost po stopách, deleted data, chyby CRC, sektory bez dat, komprimované sektory, FORMAT s libovolným
+      rozložením. Vzorky v SAPIemu `media/sapiman/prazdna_8_FM_14x256.imd`, `prazdna_8_FM_8x512.imd`. RPD-1
+      v SAPIemu bere i standardní 8" IMD. PMD32-SD (`images.cfg`), IDE-1 a RAM disky mají stejné formáty jako
+      SAPIemu.
+    - **Kdyby se dělalo:** při připojení jen začátky stop (stovky bajtů RAM), stopu rozebrat až při přístupu
+      (poslední v cache). Zápis do komprimovaného sektoru mění délku záznamu: IMD připojené pro zápis jednou
+      rozbalit (zůstane platné IMD, jen větší). FORMAT se stejným počtem a velikostí sektorů na místě, jiný přes
+      dočasnou kopii. READ ID a hledání podle C, H, R, N jako `search()` v SAPIemu. Test na PC (MSVC) proti
+      vzorkům SAPIemu, na SAPI s kopiemi obrazů přes CP/M a MFC-1A.
+    - **Levná varianta:** jen přidat do tabulky velikostí 8" FM 77 × 14 × 256 (275 968 B) a 77 × 8 × 512
+      (315 392 B) jako obrazy bez hlavičky (sektory 1..n po sobě, bez prokládání).
+
 ## Ověření fáze 1 jako celku
 
 - `iotest.py` hlásí PASS pro všech 18 vstupů.

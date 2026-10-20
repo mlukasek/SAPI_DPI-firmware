@@ -110,5 +110,6 @@ hlásil overrun (145× za boot, monitor to zkoušel znovu). Teď relace DMA na �
 
 ## Dál
 
-- ECBIF3/F5 (EC1045, HD 3,5" a 5,25"), `.imd` (FM 14 × 256, 8 × 512), SAPI-1.5 (`.sp2`, MFC-1A).
+- ECBIF3/F5 (EC1045, HD 3,5" a 5,25"), SAPI-1.5 (`.sp2`, MFC-1A).
+- `.imd` (FM 14 × 256, 8 × 512): nízká priorita, rozbor a postup v `docs/plan.md` bod 11.
 - Rychlejší smyčka DMA.
