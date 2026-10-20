@@ -442,8 +442,12 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
       3. Bad Apple: rezerva na snímek jen se zásahem do dema (čekání na časovač); nejdřív stačí 2.
     - Výsledek do `docs/mereni.md` a do README (co od emulovaného RAM disku čekat).
     - **2026-10-20 večer, emulovaná část na DPI-1:** `ZRDBENCH` `INIR` 27,7 T/bajt, `OTIR` 28,7, `IN A,(C)` 31,9
-      (fyzická 21,1 / 21,2 / 25,1), tedy +6,5–7,5 T na bajt (`docs/mereni.md`). **Zbývá:** proč víc než DPI-1L
-      (+3 T), fyzická ZRMD-1 na DPI-1 (`ZRDBENCH` na 60h), snímky za sekundu PoP a Bad Apple.
+      (fyzická 21,1 / 21,2 / 25,1), tedy +6,5–7,5 T na bajt (`docs/mereni.md`).
+    - **2026-10-21 v noci:** příčina nalezena (délka kódu jádra 1 na DPI-1, ne sběrnice) a zkrácená: rychlá cesta
+      a `DEVIO_WRITE_ORDER` (`docs/devio.md`). `INIR` 25,6, `OTIR` 24,9, `IN A,(C)` 29,6 T; data ověřená (`ZRDT W`,
+      `ZRDT S 64` proti PC). **Zbývá:** případně další zkrácení (`docs/devio.md`), regrese okna a RAM-1V
+      emulace a DPI-1L s novým kódem, fyzická ZRMD-1 na DPI-1, snímky za sekundu PoP a Bad Apple, pád `ZRDT S`
+      na 049Bh (RAM-1V?, `docs/mereni.md` 21. 10.).
 
 11. **ImageDisk (`.imd`) pro FDC-1 a MFC-1A, nízká priorita** (Martin 2026-10-20: zatím ne, „komplikace bez
     velkého přínosu“).

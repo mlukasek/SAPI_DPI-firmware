@@ -58,6 +58,26 @@ Kód je v historii gitu: `git show 4e3866e:common/repo.c`, `git show 4e3866e:com
   zápisů. Obě varianty jde kombinovat: `DEVIO_WRITE_WAIT` je volba **pro každý port**, bez ní je zápis „posted“
   a `drain()` ho zpracuje ze snifferu. Pro posted porty s pomalou obsluhou by se `devio_hold` dal vrátit.
 
+## DPI-1: rychlá cesta jádra 1 a `DEVIO_WRITE_ORDER` (2026-10-21)
+
+Na DPI-1 jde každý cyklus přes kruh (DMA) k jádru 1 a odpověď přes týž stavový automat devio1
+(`sniffer_dpi1.c`). Do 20. 10. to stálo ~440 taktů na naše `IN` (1,75 µs WAIT, 7 čekacích taktů u `INIR` z RAM
+disku): kontroly ostatních režimů, statistiky a 9 uložených registrů v `dpi1_bus_poll` a `dpi1_bus_answer`;
+obsluha karty byla menší část. Přístupy k PIO, DMA, SRAM a zámek samy drahé nejsou (0–2 takty, zámek ~10).
+Měření a čísla: `docs/mereni.md` 20. a 21. 10.
+
+- **Rychlá cesta** pro běžný případ (ne okno, ne `all`, generace kruhu beze změny) je na začátku
+  `dpi1_bus_poll` a `dpi1_bus_answer`. Vše ostatní jde původní cestou (`poll_slow`, `answer_slow`). Statistiky
+  `bus win` (mezery smyčky) počítá jen pomalá cesta, tedy hlavně okno.
+- **`DEVIO_WRITE_ORDER`** (s `DEVIO_WRITE_WAIT`): zápis, kterému stačí pořadí vůči dalším našim cyklům. Jádro 1
+  přečte bajt z PB, odpoví (Z80 jede dál) a teprve pak volá obsluhu. Další náš cyklus čeká v PIO za ním, cizí
+  cykly jdou mimo jádro 1. Mají ho porty RAM disku (ZRD-1V, ZRMD-1, RMD-1). Nepatří tam, kde obsluha mění něco,
+  co Z80 uvidí jinudy než přes naše porty (přerušení, latch, MAP, PIO). Na DPI-1L se chová jako
+  `DEVIO_WRITE_WAIT`.
+- Výsledek: `INIR` 27,9 → 25,6 T/bajt, `OTIR` 29,0 → 24,9 (fyzická karta 21,1 / 21,2).
+- Dál by šlo: obsluha `rd_read` (~140 taktů s režií smyčky) a odpověď (~90) zkrátit předpočítanými ukazateli
+  na registry PIO a DMA, nebo účetnictví RAM disku (LRU, `note_block`, počty) přesunout za odpověď.
+
 ## Další možnosti zrychlení (nezkoušeno)
 
 - Předpočítaný stavový bajt Repository API: čtení stavu by bylo jen načtení hodnoty bez výpočtu.

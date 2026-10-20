@@ -24,6 +24,10 @@ typedef void (*devio_write_fn)(uint8_t port, uint8_t data);
 typedef void (*devio_cycle_fn)(uint32_t pins);          // every captured cycle (cycle word, dpi_bus.h)
 
 #define DEVIO_WRITE_WAIT 1u     // devio_map flag: the Z80 waits in the OUT until the write handler is done
+// With DEVIO_WRITE_WAIT: the write has only to keep its order with the next cycles of ours (the RAM disk: nothing
+// outside its own ports sees what the handler does). DPI-1: the Z80 goes on before the handler runs; core 1 takes
+// the cycles from the ring one by one, so the next cycle of ours waits behind it. DPI-1L: as DEVIO_WRITE_WAIT.
+#define DEVIO_WRITE_ORDER 2u
 
 // PIO, DMA and the sniffer. Call once after dpi_bus_init_passive(). No port is ours yet.
 void devio_init(void);

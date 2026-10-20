@@ -150,6 +150,18 @@ static int __not_in_flash_func(slot_of)(disk_t *d, uint32_t b) {
     }
 }
 
+// slot_of, the hit inline: core 1 does not call it, save its registers and load its addresses just for a block that
+// is in the cache (2026-10-20, docs/mereni.md: the Z80 waits for this). Returns with the lock held.
+static __force_inline int slot_lock(disk_t *d, uint32_t b) {
+    dpi_lock(&lock);
+    if (b < d->nblk) {
+        int s = d->map[b];
+        if (s >= 0) return s;
+    }
+    dpi_unlock(&lock);
+    return slot_of(d, b);
+}
+
 // the piece of a port: the second only when the port is among its own
 static __force_inline disk_t *zrd_of(uint8_t port) {
     return n_zrd > 1 && (uint8_t)(port - zrd[1]->base) < 4 ? zrd[1] : zrd[0];
@@ -175,7 +187,7 @@ static uint8_t __not_in_flash_func(rd_read)(uint8_t port) {
         return 0xFF;
     }
     uint32_t a = d->addr;
-    int s = slot_of(d, a >> BLK_SHIFT);
+    int s = slot_lock(d, a >> BLK_SHIFT);
     uint8_t v = 0xFF;
     if (s >= 0) {
         v = pool_page(s)[a & (BLK - 1)];
@@ -202,7 +214,7 @@ static void __not_in_flash_func(rd_write)(uint8_t port, uint8_t v) {
     uint32_t a = d->addr;
     bool allowed = !d->readonly && (!d->zrmd || (d->write_enable >> (a >> 20) & 1));
     int s = -1;
-    if (allowed) s = slot_of(d, a >> BLK_SHIFT);    // returns with the lock held
+    if (allowed) s = slot_lock(d, a >> BLK_SHIFT);  // returns with the lock held
     else dpi_lock(&lock);
     if (s >= 0) {
         pool_page(s)[a & (BLK - 1)] = v;
@@ -226,7 +238,7 @@ static inline uint32_t __not_in_flash_func(rm_full)(disk_t *d) {
 
 static void __not_in_flash_func(rm_fetch)(disk_t *d) {     // latch = the byte at the address, the address + 1
     uint32_t a = rm_full(d);
-    int s = slot_of(d, a >> BLK_SHIFT);                     // returns with the lock held
+    int s = slot_lock(d, a >> BLK_SHIFT);                   // returns with the lock held
     d->latch = s >= 0 ? pool_page(s)[a & (BLK - 1)] : 0xFF;
     if (s >= 0) {
         slot_use[s] = ++tick;
@@ -254,7 +266,7 @@ static void __not_in_flash_func(rmd_write)(uint8_t port, uint8_t v) {
     default: break;
     }
     uint32_t a = rm_full(d);
-    int s = slot_of(d, a >> BLK_SHIFT);
+    int s = slot_lock(d, a >> BLK_SHIFT);
     if (s >= 0) {
         pool_page(s)[a & (BLK - 1)] = v;
         slot_use[s] = ++tick;
@@ -706,8 +718,9 @@ bool ramdisk_init(const char *section, int n) {
     snprintf(d->tag, sizeof(d->tag), "%s %02Xh", zrmd ? "ZRMD-1" : "ZRD-1V", base);
     warm_keep(d->tag, sizeof(d->addr), keep_save[d->idx], keep_restore[d->idx]);
     // ZRMD-1: only the data port reads (61h-63h are not readable: nothing answers); ZRD-1V: all four
-    devio_map(base, base, rd_read, rd_write, DEVIO_WRITE_WAIT);
-    devio_map((uint8_t)(base + 1), (uint8_t)(base + 3), zrmd ? NULL : rd_read, rd_write, DEVIO_WRITE_WAIT);
+    devio_map(base, base, rd_read, rd_write, DEVIO_WRITE_WAIT | DEVIO_WRITE_ORDER);
+    devio_map((uint8_t)(base + 1), (uint8_t)(base + 3), zrmd ? NULL : rd_read, rd_write,
+              DEVIO_WRITE_WAIT | DEVIO_WRITE_ORDER);
     config_log("%s RAM disk on %02Xh-%02Xh, %s (%lu KB)%s", d->name, base, base + 3, d->path,
                (unsigned long)(d->nblk * BLK / 1024), ro ? ", read only" : "");
     return true;
@@ -904,10 +917,11 @@ bool rmd1_init(const char *section, int n) {
     rmd[n_rmd++] = d;
     snprintf(d->tag, sizeof(d->tag), "RMD-1 %02Xh", base);
     warm_keep(d->tag, 4, keep_save[d->idx], keep_restore[d->idx]);
-    devio_map(base, (uint8_t)(base + 1), NULL, rmd_write, DEVIO_WRITE_WAIT);
-    devio_map((uint8_t)(base + 2), (uint8_t)(base + 2), rmd_read, rmd_write, DEVIO_WRITE_WAIT);
-    devio_map((uint8_t)(base + 3), (uint8_t)(base + 3), NULL, rmd_write, DEVIO_WRITE_WAIT);
-    devio_map((uint8_t)(base + 5), (uint8_t)(base + 5), NULL, rmd_write, DEVIO_WRITE_WAIT);
+    const unsigned f = DEVIO_WRITE_WAIT | DEVIO_WRITE_ORDER;
+    devio_map(base, (uint8_t)(base + 1), NULL, rmd_write, f);
+    devio_map((uint8_t)(base + 2), (uint8_t)(base + 2), rmd_read, rmd_write, f);
+    devio_map((uint8_t)(base + 3), (uint8_t)(base + 3), NULL, rmd_write, f);
+    devio_map((uint8_t)(base + 5), (uint8_t)(base + 5), NULL, rmd_write, f);
     config_log("%s RAM disk on %02Xh-%02Xh, %s (%lu KB)", d->name, base, base + 5, d->path, (unsigned long)kb);
     return true;
 }

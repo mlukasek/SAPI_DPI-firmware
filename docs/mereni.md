@@ -2046,7 +2046,88 @@ PoP (`/RAMDISK/POPN1020.BIN`), MPH-1V v rámu (stopky). ECMON 3, `ZRDBENCH` pře
 
 - Emulovaný RAM disk na DPI-1 stojí asi **6,5–7,5 T na bajt** (~1,7 µs při 4 MHz, WAIT, než jádro 1 najde bajt
   v cache). Víc než DPI-1L 15. 10. (~+3 T, 5,99 µs/bajt) a než odhad `docs/casovani.md` (asi 1 čekací takt).
-  Příčinu zatím nezkoumáno (cesta WAIT na DPI-1: RDY přes U6 a DMA tabulku?). PoP přesto hraje normálně.
+  Příčina a zrychlení viz další dva oddíly (délka kódu jádra 1, ne sběrnice). PoP přesto hraje normálně.
+
+## 2026-10-20 23:45: proč emulovaný RAM disk na DPI-1 čeká déle než na DPI-1L (Saleae, ZRDBENCH)
+
+Saleae 100 MS/s: RDY (1), /IOR (2), /IOW (3), CLK (12) během `ZRDBENCH` (skript `rdy_bench.py`, rozdělení po 50 ms
+`rdy_phases.py`). CLK přesně 4,000 MHz.
+
+| | RDY dole (medián) | p90 | strobe | T na bajt |
+|---|---|---|---|---|
+| `INIR` z 60h | 1820 ns | 1830 ns | 2370 ns | 27,9 |
+| `OTIR` do 60h | 2110 ns | 2160 ns | 2620 ns | 29,0 |
+| cizí `IN 11h` (DSM-1V) | 90 ns (Z80 nečeká) | | 620 ns | |
+| DPI-1L 15. 10., `INIR` | 740 ns | | | 24,0 |
+
+- Čekání je **stálé** (p90 jen o 10 ns nad mediánem) a stejné u `INIR` i u pomalejší smyčky `IN A,(C)`: pevná
+  latence od strobu k odpovědi, ne propustnost a ne zámek s jádrem 0 (ten by rozptyloval).
+- DMA cesta je rychlá: cizí čtení uvolní tabulka bez jádra 1 za 90 ns.
+- `time_us_32()` (APB) v `dpi1_bus_answer` a v zápisové větvi `bus_poll` nahrazen `dpi_cyc()`: medián beze
+  změny (zdržení APB jen občas; oprava zůstává kvůli ocasu).
+- **Dočasné měření v jádře 1** (čítač cyklů, 250 MHz, průměr přes ZRDBENCH, 175 000 čtení, 66 000 zápisů):
+
+  | úsek | IN | OUT |
+  |---|---|---|
+  | `dpi1_bus_poll`, které cyklus našlo (kruh, generace, tabulka, statistika) | 132 | 163 |
+  | obsluha `rd_read` / `rd_write` (zámek, `slot_of`, blok, `note_block`) | 180 | 196 |
+  | `dpi1_bus_answer` (kontroly `win`/`all`, zámek, `waiting()`, `pio_sm_put`) | 125 | 115 |
+  | **součet** | **437 = 1,75 µs** | **474 = 1,9 µs** |
+
+  Součet sedí na RDY ze Saleae.
+- **Přístupy nejsou drahé:** jádro 0 i jádro 1 (64 opakování, přerušení vypnutá): prázdná smyčka 4,0–4,4 taktu,
+  SRAM +0,7, SIO +0, PIO PC +1, PIO FSTAT +0, DMA +0, TIMER +2, zámek `dpi_lock`/`dpi_unlock` +10 taktů.
+  Sběrnice tedy nebrzdí, překlad je `-O3`. Je to prostě **délka kódu**: kolem 200 instrukcí na cyklus (každá
+  globální proměnná je literal + load, `dpi1_bus_poll` a `dpi1_bus_answer` ukládají 9 registrů, kontroly režimů
+  `win`, `all`, `ring_gen`, statistiky).
+- Obsluha samotná (180 taktů ≈ 0,72 µs) je zhruba celé čekání DPI-1L. Navíc má DPI-1 zachycení v kruhu a odpověď
+  přes jeden stavový automat (~260 taktů ≈ 1 µs, asi 4 čekací takty). DPI-1L má pro to přímé příznaky PIO.
+- Zrychlení hned potom viz další oddíl.
+
+## 2026-10-21 00:45: rychlejší cesta jádra 1 na DPI-1 (emulovaný RAM disk)
+
+Jen C na jádře 1, PIO beze změny (`docs/devio.md`, oddíl DPI-1):
+
+1. `dpi1_bus_poll` a `dpi1_bus_answer` (`sniffer_dpi1.c`): **rychlá cesta** pro běžný případ (devio1 v I/O
+   režimu, ne okno, ne `all`, generace kruhu beze změny), krátká, bez ukládání 9 registrů. Vzácné větve
+   (`poll_slow` se statistikami `bus win`, `poll_idle`, `poll_write`, `answer_slow`) zvlášť.
+2. `rd_read` / `rd_write` / RMD-1 (`ramdisk.c`): blok v cache bez volání `slot_of` (`slot_lock`, inline).
+3. **`DEVIO_WRITE_ORDER`** (nový příznak, `devio.h`): zápis na RAM disk (ZRD-1V, ZRMD-1, RMD-1) jen potřebuje
+   pořadí vůči dalším našim cyklům. Na DPI-1 jádro 1 přečte bajt z PB, **pustí Z80 a teprve pak** spustí obsluhu.
+   Další náš cyklus čeká v kruhu za ním. Na DPI-1L se chová jako `DEVIO_WRITE_WAIT`. Ostatní karty beze změny.
+
+Měření (dočasné čítače v jádře 1, průměr přes ZRDBENCH, takty 250 MHz; pak odstraněné):
+
+| úsek | před | po 1 | po 1–3 |
+|---|---|---|---|
+| IN: zachycení / obsluha / odpověď | 132 / 180 / 125 | 79 / 179 / 93 | 79 / 140 / 93 |
+| OUT: zachycení / obsluha / odpověď | 163 / 196 / 115 | 119 / 196 / 84 | 118 / (po odpovědi) / 81 |
+
+**Saleae, CLK 4,000 MHz, čistý firmware:**
+
+| T na bajt | před | teď | DPI-1L 15. 10. | fyzická ZRD-1V |
+|---|---|---|---|---|
+| `INIR` (RDY dole) | 27,9 (1820 ns) | **25,6** (1260 ns) | 24,0 (740 ns) | 21,1 |
+| `OTIR` (RDY dole) | 29,0 (2110 ns) | **24,9** (1080 ns) | | 21,2 |
+| smyčka `IN A,(C)` | 31,9 | **29,6** | | 25,1 |
+
+ZRDBENCH dává totéž po přepočtu podle `LDIR` paměť → paměť (jeho měření taktu tentokrát ukázalo 2,59 MHz, jindy
+3,85: na takt programu nespoléhat, přepočítávat podle `LDIR` nebo smyčky `LD A,(HL)`, které nečekají).
+
+**Správnost dat:**
+- `ZRDT W` (přeloženo pro 60h–63h, zápis vzoru do 64 stránek na 3F0000h, kontrola, vrácení): 0 chybných bajtů,
+  dvakrát.
+- `ZRDT S 64` (součty všech 4 MB po 64 KB) se **shodují s PC** (obraz `POPN1020.BIN` zkopírovaný přes `sd pc`),
+  všech 64. Výchozí firmware dal totéž (28 bloků do pádu, viz níže).
+- CP/M z emulované ZRD-1V (A:), IDE-1 (C:), PMD32-SD (D:) bez chyby. Okno a emulace RAM-1V jdou pomalou
+  cestou (kód beze změny kromě rozdělení na funkce), tentokrát neověřené.
+
+**Vedlejší nález: `ZRDT S` padá na 049Bh** (s výchozím i novým firmwarem, 3×): program skončí v `DI; HALT`
+na 0040h (zbytek po `bench test`), zásobník `049D 0563`. Na 049Bh je `DJNZ` (10 F7) smyčky `sumpage`; Z80
+místo `DJNZ` vykonal jednobajtovou instrukci a F7h na 049Ch jako `RST 30h`. Pak prošel nulami 0030h–003Fh.
+HL a B ukazují pokaždé jinou iteraci (8., 24. bajt stránky). Stejný program posunutý o 257 B (`sumpage` na
+058Ch) prošel všech 64 bloků bez pádu. **Podezření: občas vadné čtení buňky 049Bh v RAM-1V** (bit 4?). Neověřeno,
+March C- v `bench test` 20. 10. prošel. Na DPI-1L 15. 10. týž program doběhl (jiná sestava?).
 
 ## 2026-10-20 22:45: `bench test` na DPI-1 s firmwarem 0.4.0 (s Martinem)
 

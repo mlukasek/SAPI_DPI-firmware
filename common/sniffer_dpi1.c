@@ -1021,8 +1021,45 @@ void dpi1_poll_gaps(uint32_t *out_max, uint32_t *in_max) {
 }
 
 static int __not_in_flash_func(bus_poll)(uint32_t *word);
+static int __not_in_flash_func(poll_write)(uint port, uint32_t *word);
+static void __not_in_flash_func(poll_idle)(void);
 
+static int __noinline __not_in_flash_func(poll_slow)(uint32_t *word);
+
+// The common case first, short: devio1 in the I/O mode (not the window, not 'all'), no switch of the modes. 2026-10-20:
+// from the ring to the answer core 1 took ~440 cycles (1.75 us of WAIT per IN of the RAM disk, docs/mereni.md), most
+// of it in the checks of the other modes, the statistics and the registers that the long function saved; less than
+// half was the handler. Everything else goes the slow way (poll_slow, with the statistics of 'bus win').
 int __not_in_flash_func(dpi1_bus_poll)(uint32_t *word) {
+    uint32_t gen = ring_gen;
+    if (__builtin_expect(gen == rd_gen && !win && !all, 1)) {     // rd_gen is even: set only by an even gen
+        poll_quiet = false;             // the statistics of poll_slow: only between two slow passes
+        uint wr = ((uint32_t)dma_hw->ch[ring_ch].write_addr >> 2) & (RING_N - 1u);  // the ring is aligned
+        __dmb();
+        if (ring_gen == gen) {
+            if (rd == wr) {
+                static uint k;
+                if ((++k & 3u) == 0u) poll_idle();
+                return DPI1_EV_NONE;
+            }
+            uint32_t v = ring[rd];
+            uint backlog = (wr - rd) & (RING_N - 1u);
+            if (backlog > ring_backlog_max) ring_backlog_max = backlog;
+            rd = (rd + 1u) & (RING_N - 1u);
+            uint port = v & 0xFFu, x = (v >> 8) & 3u;
+            if (x == 1u) {
+                n_io_r++;
+                *word = port;
+                return table[0x100 | port] == pc_read_wait ? DPI1_EV_READ : DPI1_EV_READ_SEEN;
+            }
+            if (x == 2u) return poll_write(port, word);
+            return DPI1_EV_NONE;        // both strobes low: the bus has no power
+        }
+    }
+    return poll_slow(word);
+}
+
+static int __noinline __not_in_flash_func(poll_slow)(uint32_t *word) {
     uint32_t t = dpi_cyc();
     if (poll_quiet && t - poll_t_exit > poll_gap_max) poll_gap_max = t - poll_t_exit;
     int ev = bus_poll(word);
@@ -1052,15 +1089,8 @@ static int __not_in_flash_func(bus_poll)(uint32_t *word) {
             win_check();
             return DPI1_EV_NONE;
         }
-        // nothing to do: watch /RES (the pulse after /RTL lasts a few us; the Z80 does nothing meanwhile)
         static uint k;
-        if ((++k & 3u) == 0u && !all) {
-            int st = dpi1_status_sample();
-            if (st >= 0 && !(st & DPI1_S_RES)) {
-                if (!res_low) n_res++;
-                res_low = true;
-            }
-        }
+        if ((++k & 3u) == 0u && !all) poll_idle();
         return DPI1_EV_NONE;
     }
     uint backlog = (wr + RING_N - rd) % RING_N;
@@ -1078,24 +1108,38 @@ static int __not_in_flash_func(bus_poll)(uint32_t *word) {
         *word = port;
         return table[0x100 | port] == pc_read_wait ? DPI1_EV_READ : DPI1_EV_READ_SEEN;
     }
-    if (x == 2u) {                      // a write: the PIO holds it at write_wait, U3 open: D0-D7 on PB
-        n_io_w++;
-        uint32_t t0 = time_us_32();
+    if (x == 2u) return poll_write(port, word);
+    return DPI1_EV_NONE;                // both strobes low: the bus has no power
+}
+
+// nothing to do: watch /RES (the pulse after /RTL lasts a few us; the Z80 does nothing meanwhile)
+static void __noinline __not_in_flash_func(poll_idle)(void) {
+    int st = dpi1_status_sample();
+    if (st >= 0 && !(st & DPI1_S_RES)) {
+        if (!res_low) n_res++;
+        res_low = true;
+    }
+}
+
+// a write: the PIO holds it at write_wait, U3 open: D0-D7 on PB
+static int __not_in_flash_func(poll_write)(uint port, uint32_t *word) {
+    n_io_w++;
+    if (pio_sm_get_pc(pio, sm) != pc_write_wait || !pio_sm_is_tx_fifo_empty(pio, sm)) {
+        uint32_t t0 = dpi_cyc();        // not time_us_32(): see dpi_cyc.h
         while (pio_sm_get_pc(pio, sm) != pc_write_wait || !pio_sm_is_tx_fifo_empty(pio, sm)) {
-            if (time_us_32() - t0 > 20u) {  // not there (cut off meanwhile): the write is lost
+            if (dpi_cyc() - t0 > 20u * DPI_CYC_PER_US) {    // not there (cut off meanwhile): the write is lost
                 n_broken++;
                 n_broken_kind[3]++;
                 return DPI1_EV_NONE;
             }
         }
-        uint8_t d = (uint8_t)(sio_hw->gpio_in >> DPI_PIN_PB0);
-        *word = port << 8 | d;
-        if (port == WIN_PORT && win_enabled && (d & WIN_MASK) == WIN_VALUE) {
-            win_swap(true);             // the Z80 waits in this OUT: mem1 from now on, this cycle released
-        }
-        return DPI1_EV_WRITE;
     }
-    return DPI1_EV_NONE;                // both strobes low: the bus has no power
+    uint8_t d = (uint8_t)(sio_hw->gpio_in >> DPI_PIN_PB0);
+    *word = port << 8 | d;
+    if (port == WIN_PORT && win_enabled && (d & WIN_MASK) == WIN_VALUE) {
+        win_swap(true);                 // the Z80 waits in this OUT: mem1 from now on, this cycle released
+    }
+    return DPI1_EV_WRITE;
 }
 
 // Is the state machine still waiting for this answer? (not cut off, not answered by the watchdog)
@@ -1109,21 +1153,36 @@ static inline bool __not_in_flash_func(waiting)(void) {
 // a = 0x100 | byte: drive it; 0: do not (a write: any). To devio1: the byte and the address to go on.
 // Core 1 may be quicker than the DMA that sends devio1 to read_wait: wait for it, at most 20 us (then the cycle was
 // cut off or answered by the watchdog).
+static bool __noinline __not_in_flash_func(answer_slow)(uint32_t a);
+
 bool __not_in_flash_func(dpi1_bus_answer)(uint32_t a) {
+    if (__builtin_expect(!win_swapped && !win, 1)) {    // the common case, as in dpi1_bus_poll: one try
+        uint32_t word = (a & 0xFFu) | (uint32_t)((a & 0x100u) ? pc_drive : pc_release) << 8;
+        dpi_lock(&answer_lock);
+        uint pc = pio_sm_get_pc(pio, sm);
+        bool w = !all && (pc == pc_read_wait || pc == pc_write_wait) && pio_sm_is_tx_fifo_empty(pio, sm);
+        if (w) pio_sm_put(pio, sm, word);
+        dpi_unlock(&answer_lock);
+        if (w) return true;
+    }
+    return answer_slow(a);
+}
+
+static bool __noinline __not_in_flash_func(answer_slow)(uint32_t a) {
     if (win_swapped) {                  // core 1 swapped the program in this cycle: it is released already
         win_swapped = false;
         return true;
     }
     if (win) return win_io_answer(a);
     uint32_t word = (a & 0xFFu) | (uint32_t)((a & 0x100u) ? pc_drive : pc_release) << 8;
-    uint32_t t0 = time_us_32();
+    uint32_t t0 = dpi_cyc();            // not time_us_32(): see dpi_cyc.h
     while (true) {
         dpi_lock(&answer_lock);
         bool w = waiting();
         if (w) pio_sm_put(pio, sm, word);
         dpi_unlock(&answer_lock);
         if (w) return true;
-        if (time_us_32() - t0 > 20u) return false;
+        if (dpi_cyc() - t0 > 20u * DPI_CYC_PER_US) return false;
     }
 }
 
