@@ -400,6 +400,22 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
      to, co se má ověřit.
    - Výsledky do `bench` jako dnes, každý test zvlášť (bus master, March, Z80).
 
+10. **Výkon her a dem: fyzický RAM disk proti emulovanému** (Martin, 2026-10-20; zatím jen zapsané).
+    - **Co víme:** fyzická ZRD-1V čte `INIR` za 21,14 T/bajt bez čekání, stejně jako paměť (`ZRDBENCH` z PoP, 8. 10.,
+      SAPI-Prince-of-Persia `docs/hw-otazky.md`). Emulovaná na DPI-1L 5,99 µs/bajt, asi +3 T (+14 %, Saleae 15. 10.).
+      Na DPI-1 neměřeno (podle `docs/casovani.md` asi 1 čekací takt). K tomu čekání na blok mimo cache (2–5 ms).
+      PoP z emulované: 15 000 čekání za hodinu, 55 s (1,5 % času), nejdéle 16 ms (`docs/mereni.md` 20. 10.). Bad Apple
+      z emulované (DPI-1L 15. 10.): plynule, za 3 min 40 s čekání 24,8 ms, nejdéle 7 ms.
+    - **Měřit:**
+      1. `ZRDBENCH.COM` (PoP repo, takty na bajt `IN`, `INIR`, `OTIR`; stopky čítač 0 MPH-1V, **MPH-1V musí být
+         v rámu**): fyzická ZRMD-1 na 60h (čte poslední blok a zapisuje zpět stejné bajty; předtím záloha
+         `ramdisk save`), emulovaná ZRD-1V jako varianta přeložená na 64h (`[card.zrd.2]`, ZRMD-1 může zůstat v rámu).
+      2. **Snímky za sekundu bez zásahu do programu:** DPI-1 vidí všechny cykly sběrnice; počítat přepnutí stránky
+         CGA-1V za sekundu (zápis CONFIG FFFBh při MAP1 = MAP2 = H), případně jiný zápis, který hra dělá jednou za
+         snímek. PoP z fyzické a z emulované (emulovaná na 60h jen se ZRMD-1 venku), Bad Apple totéž.
+      3. Bad Apple: rezerva na snímek jen se zásahem do dema (čekání na časovač); nejdřív stačí 2.
+    - Výsledek do `docs/mereni.md` a do README (co od emulovaného RAM disku čekat).
+
 ## Ověření fáze 1 jako celku
 
 - `iotest.py` hlásí PASS pro všech 18 vstupů.
