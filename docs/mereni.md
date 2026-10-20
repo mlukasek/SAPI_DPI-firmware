@@ -1914,3 +1914,23 @@ Podrobně v `docs/karty/fdc1.md`. C: = emulovaná RMD-1 (nový obraz `/RMD/RMDJB
   LRU vyhazuje horké buffery a zase je načítá; „nezměněné napřed“ je udrží: o 67 % méně zápisů a o 55 % méně čekání,
   propustnost stejná. **Výchozí je od teď „nezměněné napřed“ (nejstarší čtvrtina)**, `ramdisk evict lru` vrátí LRU.
   Ověřit na skutečném PoP, až bude ZRMD-1 venku.
+
+## 2026-10-20 večer: lehký debugger (plán bod 7, `docs/funkce/debug.md`)
+
+- **Etapa 1** (zastavení NMI, registry, pokračování): CP/M na `A>` stojí na F33Fh (`IN A,(11h)` BIOSu), IFF2 = 0
+  (CP/M SAPI přerušení nepoužívá, Martin). Obsluha 72 B na 0066h, proměnné a registry 00B6h–00D1h. Čítač na
+  9000h: `set HL 0`, po `go` jede od nuly. MCP `debug` v novém sezení Claude Code: `set IY 1234` a zpět.
+- **Etapa 2** (body přerušení RST 30h, kroky) na `tests/z80/dbgstep.asm` přes MCP: zastavení na bodu 901Fh se
+  zásobníkem 9008h, kroky přes `RET NZ` nesplněný, `RET`, `DJNZ` (B 2 → 1), `JP (HL)`, `JR Z` přes HALT, `over`
+  přes CALL (s bodem v podprogramu zastaví na bodu, bez něj za CALL), pokračování z bodu. Po `clear all`
+  0030h–0037h nuly, program beze změny.
+- Hlídání bodu: 2 bajty 0036h bus masterem každých 10 ms, `bus peek` 4 bajty drží sběrnici asi 30 µs, tedy
+  asi 0,3 % času Z80, jen když jsou body nastavené.
+- **Chyba a oprava:** při resetu SAPI s nastaveným bodem DPI body zapomněla, ale bajty (smyčka na 0030h, F7h na
+  bodu) v paměti zůstaly: zápis v okamžiku resetu neprošel. Teď je vrací až 300 ms poté, co SAPI zase běží
+  (a jen kde ještě jsou). Ověřeno resetem s bodem na 9012h a bootem CP/M.
+- Web s CP/M: klik na řádek F33Fh nastavil bod, tři kroky (`IN`, `RLA`, `JP NC` zpět na bod), Clear all, Go on.
+- Pozor při zkouškách: `DIR` poslaný do COM17 najednou (bez mezer mezi znaky) CP/M přijal jako `DR`, se 50 ms
+  mezi znaky v pořádku. Konzole CP/M na DSM-1V potřebuje pomalé psaní (`cpm_run.py --pace`), s debuggerem to
+  nesouvisí.
+- Host test kroků: `tests/host/z80next_test.c` (MSVC): 1782 délek proti `z80dis` webu a 32 případů skoků, 0 chyb.

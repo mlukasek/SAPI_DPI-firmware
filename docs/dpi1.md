@@ -206,4 +206,10 @@ zkontroluje (bod 8). Každý krok samostatně, chování DPI-1L se nesmí změni
    regrese. Opraveno navíc `bus poke` (jen 13 bajtů) a `ramdisk save` při dlouhém WAIT Repository (znovu za 10 ms).
 8. **`bench test`, ověřeno 2026-10-20** (`funkce/benchtest.md`): skutečný test karet v rámu bus masterem, Z80 v HALT
    přes NMI. S Martinem karta po kartě: RAM-1V, AND-1V, CGA-1V, ZRMD-1 (data beze změny), MPH-1V, DSM-1V se smyčkou,
-   JPR-1V. Důkladnější test paměti (March C-, test na Z80) v `plan.md` bod 9.
+   JPR-1V. Důkladnější test paměti (March C-, test na Z80) hotový týž den (`plan.md` bod 9).
+9. **Paměť SAPI na webu, 2026-10-20** (`funkce/sapimem.md`): stránka Memory (výpis s KOI-8, zápis, stažení,
+   nahrání a start), obraz AND-1V a CGA-1V z videopaměti jako PNG, `bus dump`, MCP server pro Claude Code.
+10. **Lehký debugger, 2026-10-20 večer** (`funkce/debug.md`): etapa 1 zastavení přes NMI do obsluhy v půjčené
+    RAM 0066h–00D1h, registry, změna, pokračování; etapa 2 body přerušení RST 30h (smyčka na 0030h–0037h,
+    `debug_poll` každých 10 ms) a kroky (dočasný bod podle `z80next.c`). Web Debug s disassemblerem Zilog /
+    Intel 8080, konzole `debug`, MCP `debug`. Bez změny PIO.

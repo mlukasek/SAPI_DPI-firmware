@@ -413,6 +413,11 @@ cmake -S . -B build -G Ninja && cmake --build build
   jde (`firmware/z80next.c`, podmínky z příznaků; host test `tests/host/z80next_test.c` MSVC), pokračování z bodu
   přes krok. Reset SAPI: bajty debuggeru zpět až 300 ms po běhu SAPI (při resetu zápis neprošel). Vše ověřeno na
   `tests/z80/dbgstep.asm` přes MCP a na CP/M přes web.
+  Zkoušení: `dbgstep.asm` přeložit pasmem, `bus poke 9000 …` (39 B) a `bus go 9000` (CP/M tím skončí, potom
+  reboot SAPI do CP/M). Nové akce nástroje MCP `debug` vidí Claude Code až po svém restartu. Host test na PC:
+  `cmd /c "\"C:\Program Files\Microsoft Visual Studio\18\Professional\VC\Auxiliary\Build\vcvars64.bat\" && cl /nologo
+  /I firmware tests\host\z80next_test.c firmware\z80next.c"` ve složce scratchpadu, exe spouštět plnou cestou
+  (z PowerShellu `Set-Location` pro `cmd /c` neplatí). Psaní do CP/M na COM17: po znacích s ~50 ms mezerou.
 - **MCP server (2026-10-20, `firmware/mcp.c`, `docs/funkce/mcp.md`):** `POST /mcp` na webu, JSON-RPC 2.0 jen
   s odpověďmi JSON (bez SSE a relace), nástroje obalují `shell_capture` a pomocné funkce `web_api.c`
   (`web_api_read/files/delete/is_view`), text se na místě převede na řetězec JSON v bufferu webu (16 KB), halda

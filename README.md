@@ -457,8 +457,8 @@ pod tagem **`kroky-01-21`** (`git checkout kroky-01-21`), měření z nich v [do
 | po 0.3.0 | 2026-10-20 | **Lehký debugger, etapa 1** (DPI-1): `debug stop`, `go`, `set` (NMI, obsluha v půjčené RAM 0066h–00D1h, registry včetně alternativních, I, R, IFF2), stránka Debug s disassemblerem Z80 (Zilog / Intel 8080), `/api/v1/debug`, MCP `debug` ([docs/funkce/debug.md](docs/funkce/debug.md)) |
 | po 0.3.0 | 2026-10-20 | **Lehký debugger, etapa 2** (DPI-1): body přerušení `debug break`/`clear` (RST 30h, na 0030h–0037h smyčka, DPI ji hlídá každých 10 ms), `debug step` a `over` (dočasný bod tam, kam instrukce půjde, `firmware/z80next.c`), pokračování z bodu, po resetu SAPI vrátí své bajty; na webu Step, Over a klik na řádek kódu ([docs/funkce/debug.md](docs/funkce/debug.md)) |
 
-Nápady do budoucna (odposlech obrazovky AND-1V, debugger, důkladnější test paměti karet, výkon her z fyzického
-a emulovaného RAM disku) jsou v [docs/plan.md](docs/plan.md), sekce „Nápady do budoucna“.
+Nápady do budoucna (odposlech obrazovky AND-1V, výkon her z fyzického a emulovaného RAM disku) jsou
+v [docs/plan.md](docs/plan.md), sekce „Nápady do budoucna“. Debugger a důkladnější test paměti karet už jsou hotové.
 
 ## Poznámky
 
