@@ -290,7 +290,8 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
      - DSM-1V: registry UART 6402, přenos s propojkou TX→RX; JPR-1V: „stiskni klávesu“ (latche 3212 na 01h–03h, bus master je nevidí: program Z80).
    - **Napsáno 2026-10-20 v noci** (`docs/funkce/benchtest.md`): Z80 v `DI; HALT` přes NMI mezi krátkými relacemi
      (relace běží s vypnutými přerušeními), klávesnice programem Z80 (porty JPR-1V bus master nevidí), registry
-     CGA-1V vynechané; přeloženo, na kartách ověřit.
+     CGA-1V vynechané. **Ověřeno 2026-10-20 dopoledne s Martinem na všech kartách** (`docs/funkce/benchtest.md`);
+     zbývá tlačítko K4 joysticku MPH-1V.
 3. **MCP server v DPI-1 (a případně DPI-1L).** Konzole už všechno umí, MCP by přidal:
    - Nástroje s popsanými parametry a výsledky (stav, `bench check`, paměť a porty SAPI, nahrání a spuštění
      programu, soubory na SD, konzole CP/M) přímo pro AI asistenta, bez skriptů na PC a bez USB, i přes Wi-Fi.
@@ -304,7 +305,8 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
      s označením jen čte / mění stav (Claude Code se před zápisem zeptá). Přístup: Bearer = `[web] password`
      ze SECRET.INI, `[mcp] enable`. Konzole CP/M zatím ne (fyzickou DSM-1V DPI nevidí; později emulovaná DSM-1
      nebo bod 6). Jen místní síť a Claude Code (Desktop a claude.ai chtějí HTTPS).
-   - **Hotovo 2026-10-20 v noci** (`docs/funkce/mcp.md`): přeloženo, test na PC; na DPI ověřit.
+   - **Hotovo 2026-10-20 v noci** (`docs/funkce/mcp.md`): test na PC, na DPI ověřeno curl (initialize, tools/list,
+     show, screen, log). Z Claude Code jako MCP server zatím nepřipojeno.
 4. **Paměť a zdroje.** Funkcí přibývá a halda DPI-1 je malá (2026-10-19: statická pole `bench check` vzala ~4 KB,
    FatFs pak neotevřel SECRET.INI a Wi-Fi zůstala vypnutá).
    **Hotovo 2026-10-19 (etapy 1–3):** halda pevně 32 KB s hlídáním, pool stránek pro zapnuté karty a práci, zbytek
