@@ -1771,6 +1771,10 @@ Podrobně v `docs/karty/fdc1.md`. C: = emulovaná RMD-1 (nový obraz `/RMD/RMDJB
 - Martin ZRMD-1 vytáhl (test superkapacitoru: data i hodiny přes noc bez napájení). `DPI.INI`: `[card.zrd]
   type=ZRMD-1 image=/RAMDISK/RD60N.BIN enable=1`, `[card.rtc] enable=1`, ZRMD-1 pryč z `[bench]`. Zapnutí: menu
   ECMONu, volba 3, `DIR A:` a `DIR D:` v pořádku.
+- **Ráno 20. 10. (ZRMD-1 asi 9,7 h bez napájení, vrácena ~08:35):** `ramdisk verify /ZRMD/NOC1019.BIN`: 4 194 304 B,
+  **0 rozdílů** (10,7 s). Hodiny 72421 (`bench check`) 08:40:52 = NTP 08:40:52. **Superkapacitor drží data i hodiny.**
+  Předtím vrácený původní `DPI.INI` (emulovaná ZRD-1V a RTC vypnuté, ZRMD-1 zpět v `[bench]`), Z80 mezitím porty
+  60h–7Fh nečetl.
 - **MPH-1V** do volného slotu. Po něm SAPI stálo (Z80 ve WAIT: `no /HLDA`, `bench check` vše ✗, Z80 bez cyklů).
   Nejspíš zasunutí za chodu; po vypnutí a zapnutí `bench check` vše ✓ (MPH-1V STATUS 53h: E0).
 - **Prince of Persia** (`SAPI-Prince-of-Persia/build/ramdisk.bin` ze 14:28 = `ramdisk.hex` bajt po bajtu, CRC32
