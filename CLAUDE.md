@@ -401,6 +401,8 @@ cmake -S . -B build -G Ninja && cmake --build build
   (`web_api_read/files/delete/is_view`), text se na místě převede na řetězec JSON v bufferu webu (16 KB), halda
   nic. Heslo Bearer = `[web] password`, ochrana `Content-Type: application/json`. Test na PC: MSVC s náhradními
   funkcemi (scratchpad `mcptest/`), na DPI ověřeno curl (initialize, tools/list, show, screen, log).
+  **V Claude Code připojený jako `dpi1`** (2026-10-20, rozsah uživatele): v novém sezení jsou nástroje
+  `mcp__dpi1__*` (show, screen, peek, console …), skripty `webcon.py`/`dpi_console.py` pak nejsou potřeba.
 - **FDC-1 a MFC-1A (2026-10-19, `common/fdc.c`, `docs/karty/fdc1.md`, jen DPI-1):** 8272 + 8257 na 04h–0Fh, jádro 1
   porty, jádro 0 sektor ze SD a DMA bus masterem najednou. Pokusné obrazy v `/FDC` na SD, ECMON volba 0 (FDC8) a 2
   (MFC8; ZRMD-1 opravená: RET na 583Dh). FDC-1 je v `DPI.INI` zapnutá, MFC-1A vypnutá (stejné porty).
