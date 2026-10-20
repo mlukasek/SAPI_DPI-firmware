@@ -73,7 +73,7 @@ beze změny. Propojky JP1/JP2 na DPI-1L zůstávají v poloze BM (software SAPI 
 | IDE-1 | 58h–5Fh | disk IDE z obrazu (B: a C: v BIOSu ECBIHD), PMD32-SD i na IDE-1 | [docs/karty/ide1.md](docs/karty/ide1.md) |
 | DSM-1 / DSM-1V | 10h–17h | sériová linka na druhém COM portu USB, přes telnet, nebo obojí naráz (CP/M přes Wi-Fi bez USB), kazeta jako soubor `.DTP` | [docs/karty/dsm1.md](docs/karty/dsm1.md) |
 | ZRD-1V / ZRMD-1 | 60h–63h | RAM disk 4 MB z obrazu na SD, cache 192 KB s předčítáním: CP/M i demo Bad Apple (3 MB videa) z něj běží plynule | [docs/karty/ramdisk.md](docs/karty/ramdisk.md) |
-| RMD-1 / RMD-1Z | 40h–45h | RAM disk 256 KB nebo 1 MB pro CP/M J. Bíby, R. Peřiny a ELIS, obraz na SD, sdílí cache se ZRD | [docs/karty/rmd1.md](docs/karty/rmd1.md) |
+| RMD-1 / RMD-1Z | 40h–45h | RAM disk 256 KB nebo 1 MB pro CP/M J. Bíby, R. Peřiny a ELIS (všechny ověřené na JPR-1V), obraz na SD, sdílí cache se ZRD | [docs/karty/rmd1.md](docs/karty/rmd1.md) |
 | FDC-1, MFC-1A (jen DPI-1) | 04h–0Fh | řadiče disket 8272 s DMA 8257: DPI přenáší sektory jako bus master do paměti SAPI, obrazy 8" SD, HD, DD a SAPI-1.5 na SD; ECMON volby 0 (FDC8) a 2 (MFC8), FORM6 | [docs/karty/fdc1.md](docs/karty/fdc1.md) |
 | RTC ze ZRMD-1 | 70h–7Fh | hodiny Epson RTC-72421 s časem z NTP | [docs/karty/rtc.md](docs/karty/rtc.md) |
 | RTC-1 | A0h–AFh | týdenní hodiny (8255 nad čítačem dvousekund), 2× 8253, watchdog na /RTL; čas z NTP | [docs/karty/rtc1.md](docs/karty/rtc1.md) |
@@ -432,7 +432,7 @@ nápověda neukazuje.
   a DSP-1 po 35,8 minutách klidu na lince čekal až dalších 36 minut (čas příjmu porovnaný se znaménkem); opraveno.
 - Nastavení pro sestavy s DRAM, kde procesor nesmí čekat dlouho (`[bus] dram`).
 - Další karty podle [docs/emulace_karet.md](docs/emulace_karet.md): RKD-1 … (FDC-1 a MFC-1A ne: potřebují DMA).
-  RMD-1 hotová, zbývá vyzkoušet CP/M R. Peřiny a ELIS.
+  RMD-1 hotová a ověřená se všemi systémy, které ji používají (J. Bíba, R. Peřina, ELIS).
 - Joystick z Bluetooth gamepadu (Xbox) jako registr JOY karty MPH-1V nebo vstup JPR-1S.
 - Podrobný plán a otevřené otázky: [docs/plan_faze2.md](docs/plan_faze2.md).
 
@@ -459,6 +459,7 @@ pod tagem **`kroky-01-21`** (`git checkout kroky-01-21`), měření z nich v [do
 | po 0.3.0 | 2026-10-20 | **Lehký debugger, etapa 1** (DPI-1): `debug stop`, `go`, `set` (NMI, obsluha v půjčené RAM 0066h–00D1h, registry včetně alternativních, I, R, IFF2), stránka Debug s disassemblerem Z80 (Zilog / Intel 8080), `/api/v1/debug`, MCP `debug` ([docs/funkce/debug.md](docs/funkce/debug.md)) |
 | po 0.3.0 | 2026-10-20 | **Lehký debugger, etapa 2** (DPI-1): body přerušení `debug break`/`clear` (RST 30h, na 0030h–0037h smyčka, DPI ji hlídá každých 10 ms), `debug step` a `over` (dočasný bod tam, kam instrukce půjde, `firmware/z80next.c`), pokračování z bodu, po resetu SAPI vrátí své bajty; na webu Step, Over a klik na řádek kódu ([docs/funkce/debug.md](docs/funkce/debug.md)) |
 | po 0.3.0 | 2026-10-20 | **Web česky i anglicky**: automaticky podle prohlížeče nebo tlačítkem CZ / EN; česky celé GUI, výpisy firmwaru anglicky jako v konzoli ([docs/funkce/web.md](docs/funkce/web.md), „Jazyk“) |
+| po 0.3.0 | 2026-10-20 | **Systémy ZPS-4 s emulovanou RMD-1** ověřené s Martinem na JPR-1V s PicoROM: CP/M 2.2/P R. Peřiny z RPD-1 (MOR62Z) i z FDC-1 (MOR62ZF) a ELIS v7.01 z RPD-1; zavedení, inicializace RAM disku, `SAVE`, `PIP` (kopie z diskety shodná). **Konzole na seriové lince:** MOR62Z ji při startu s připojeným PC (/DCD na DSM-1) přepne na linku, MOR62ZF a ELIS ne ([docs/karty/rmd1.md](docs/karty/rmd1.md)) |
 
 Nápady do budoucna (odposlech obrazovky AND-1V, výkon her z fyzického a emulovaného RAM disku) jsou
 v [docs/plan.md](docs/plan.md), sekce „Nápady do budoucna“. Debugger a důkladnější test paměti karet už jsou hotové.

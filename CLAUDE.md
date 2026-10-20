@@ -106,7 +106,10 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
   Část souborů je v repu s CRLF: Python s `newline=''` je přepíše na LF (zkontrolovat `git ls-files --eol`).
 
 - **Další krok:** sledovat SD kartu (nová Patriot 16 GB; při poruše nevypínat, `sd`, `sd probe`, analyzátor),
-  joystick z gamepadu až později. CP/M R. Peřiny a ELIS s RMD-1 ověřené 2026-10-20 večer (`docs/karty/rmd1.md`). Oprava příjmu DSM-1 ověřená (klávesa po 37 min
+  joystick z gamepadu až později. CP/M R. Peřiny a ELIS s RMD-1 ověřené 2026-10-20 večer (`docs/karty/rmd1.md`):
+  přepínání `DPI.INI` z `/DPI/ZPS/*.INI` přes `PUT /api/v1/file`, monitor `rom.py perina-rpd|perina-fdc|elis`,
+  zpět `rom.py ecmon` a `DPI_ORIG.INI`. Konzoli na DSM-1 (COM17 otevřený při resetu = /DCD) dá jen MOR62Z.
+  Obraz otevřený emulovanou kartou web nestáhne (409): porovnávat až po vypnutí karty. Oprava příjmu DSM-1 ověřená (klávesa po 37 min
   klidu došla za 0,31 s).
 - **2026-10-17 noc:** RMD-1 (`[card.rmd]`, 40h, 1 MB, `common/ramdisk.c`: bloky za ZRD v jedné cache,
   `docs/karty/rmd1.md`, `tests/z80/rmdt.c`) ověřená ze Z80 a CP/M J. Bíby (MON271111 z PicoROM `rom.py jb-rpd`,
