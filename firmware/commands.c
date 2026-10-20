@@ -894,6 +894,13 @@ static void c_dpi_keep(int argc, char **argv, char *raw) {
     if (ramdisk_on()) ramdisk_flush();
     printf("%s\n", warm_save_file() ? "the state of the cards is in /DPI/WARM.BIN" : "no state written");
 }
+static void c_ramdisk_evict(int argc, char **argv, char *raw) {
+    (void)raw;
+    if (argc && sh_is(argv[0], "lru")) ramdisk_evict_clean(false, 0);
+    else if (argc && sh_is(argv[0], "clean")) ramdisk_evict_clean(true, argc > 1 ? atoi(argv[1]) : 0);
+    else printf("ramdisk evict lru | clean [N: among the oldest 1/N, 2-64]\n");
+    ramdisk_print();
+}
 static void c_ramdisk_flush(int argc, char **argv, char *raw) {
     UNUSED;
     if (!ramdisk_on()) {
@@ -1688,6 +1695,8 @@ static const sh_cmd_t cmds[] = {
 
     {"ramdisk", NULL, "RAM disk: the emulated one, the real card and its job", U, c_ramdisk, NULL},
     {"ramdisk flush", NULL, "emulated: changed blocks to the SD card now", U, c_ramdisk_flush, NULL},
+    {"ramdisk evict", "lru|clean [N]", "emulated: the cache evicts the least recently used (default) or unchanged first",
+     E, c_ramdisk_evict, NULL},
     {"ramdisk save", "[file] [addr len]", "the RAM disk to the SD card (.hex Intel HEX, else raw)", U, c_ramdisk_save,
      "ramdisk save ZRMD/BACKUP.HEX"},
     {"ramdisk load", "<file> [addr]", "a file from the SD card into the RAM disk", U, c_ramdisk_load,

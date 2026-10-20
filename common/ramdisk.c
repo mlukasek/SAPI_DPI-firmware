@@ -308,20 +308,53 @@ static bool write_back(int s, int why) {
 // The least recently used slot. The age is taken with a sign: core 1 moves tick on all the time, and a slot it
 // has just used may be newer than the tick read here; as unsigned that "-1" was the oldest of all, and the block
 // the Z80 was reading (or the one just read ahead) was thrown out (measured 2026-10-15: 1 miss in 6 blocks).
+//
+// Unchanged blocks first ('ramdisk evict clean N', 2026-10-20, plan point 8; off): a changed block has to be
+// written before its slot is reused (Prince of Persia: 254 of 392 blocks written in 14 min were evictions). When an
+// unchanged block is among the oldest 1/N of the cache, it goes instead of an older changed one. Measured with
+// tests/z80/zrdload.asm (docs/mereni.md): N = 4 writes a third less to the SD card, but the Z80 waits twice as
+// often (it throws out hot blocks just written back, the Z80 wants them again); N = 8 is worse on both, 16 and 32
+// write as much as LRU and wait longer. So LRU stays; the switch is for trying it with PoP.
+static bool evict_clean = false;
+static int evict_window = 4;            // the oldest 1/N of the cache
+static uint32_t evict_dirty, evict_clean_n, evict_preferred;  // evictions of changed / unchanged blocks; unchanged
+                                                              // ones taken instead of an older changed one
+
+static uint32_t age_of(int s, uint32_t now) {
+    int32_t dt = (int32_t)(now - slot_use[s]);
+    return dt > 0 ? (uint32_t)dt : 0;
+}
+
 static int victim(void) {
-    int best = -1;
-    uint32_t oldest = 0, now = tick;
+    int best = -1, clean = -1, n = 0;
+    uint32_t oldest = 0, oldest_clean = 0, now = tick;
     for (int s = 0; s < pool_pages; s++) {
         if (!pool_is_cache(s)) continue;    // a card took it, or a job borrowed it (pool.h)
         if (slot_blk[s] < 0) return s;
-        int32_t dt = (int32_t)(now - slot_use[s]);
-        uint32_t age = dt > 0 ? (uint32_t)dt : 0;
+        n++;
+        uint32_t age = age_of(s, now);
         if (best < 0 || age > oldest) {
             best = s;
             oldest = age;
         }
+        if (slot_gen[s] == slot_saved[s] && (clean < 0 || age > oldest_clean)) {
+            clean = s;
+            oldest_clean = age;
+        }
     }
-    return best;
+    if (best < 0 || clean == best || !evict_clean || clean < 0) return best;
+    int older = 0;                      // slots older than the oldest unchanged one
+    for (int s = 0; s < pool_pages; s++) {
+        if (pool_is_cache(s) && slot_blk[s] >= 0 && age_of(s, now) > oldest_clean) older++;
+    }
+    if (older * evict_window > n) return best;
+    evict_preferred++;
+    return clean;
+}
+
+void ramdisk_evict_clean(bool on, int window) {
+    evict_clean = on;
+    if (window >= 2 && window <= 64) evict_window = window;
 }
 
 static bool load(int id, bool ahead) {
@@ -332,6 +365,8 @@ static bool load(int id, bool ahead) {
     if (s < 0) return false;            // no page for the cache (pool.h keeps at least POOL_LEND_MIN)
     if (slot_blk[s] >= 0) {
         int old = slot_blk[s];
+        if (slot_gen[s] != slot_saved[s]) evict_dirty++;
+        else evict_clean_n++;
         dpi_lock(&lock);                // out of sight of core 1 first, then the old content goes to the card
         disk_of(old)->map[ID_BLK(old)] = -1;
         dpi_unlock(&lock);
@@ -710,6 +745,10 @@ void ramdisk_print(void) {
             sh_line("written", "%lu after %lu ms, %lu evicted, %lu flush, %lu for a card; f_sync %lu",
                     (unsigned long)wb_why[WB_DELAY], (unsigned long)d->write_delay, (unsigned long)wb_why[WB_EVICT],
                     (unsigned long)wb_why[WB_FLUSH], (unsigned long)wb_why[WB_TAKEN], (unsigned long)syncs);
+            sh_line("evicted", "%lu unchanged (%lu instead of an older changed one), %lu changed; %s",
+                    (unsigned long)evict_clean_n, (unsigned long)evict_preferred, (unsigned long)evict_dirty,
+                    evict_clean ? "unchanged first" : "least recently used ('ramdisk evict')");
+            if (evict_clean) sh_line("", "unchanged ones among the oldest 1/%d of the cache", evict_window);
             sh_line("misses", "%lu queued, %lu evicted, %lu never loaded; the longest wait %lu us",
                     (unsigned long)miss_queued, (unsigned long)miss_evicted, (unsigned long)miss_cold,
                     (unsigned long)stall_us_max);

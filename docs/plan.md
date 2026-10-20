@@ -377,6 +377,11 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
      jako nezměněné.
    - **Pozor:** příliš silná přednost vyhodí čerstvě čtené bloky (víc chybějících bloků, Z80 čeká). Měřit na PoP
      (zápisy na SD podle důvodu, `misses`, čekání Z80) a na sekvenčním čtení (boot CP/M, Bad Apple) proti dnešku.
+   - **Zkoušeno 2026-10-20** (`docs/mereni.md`, zátěž `tests/z80/zrdload.asm` na emulované ZRD-1V 64h, protože na 60h
+     je fyzická ZRMD-1): okno nejstarší 1/4 cache = o 32 % méně zápisů na SD, ale Z80 čeká 2× častěji; užší okna
+     zápisy nemění. Výchozí zůstává LRU, přepínač `ramdisk evict clean N` (expert) zůstal. **Zbývá:** zkusit na PoP
+     (ZRMD-1 venku, emulovaná ZRD-1V na 60h), případně jiný přístup (zapsat změněný blok dřív, než zestárne, když
+     je SD volná).
 
 9. **`bench test`: důkladnější test paměti karet** (Martin, 2026-10-20: „aby bylo ověřené, že to fakt funguje“;
    dnešní 4 průchody zůstanou, tyto přibudou za ně, zpomalení nevadí; zatím jen zapsané).

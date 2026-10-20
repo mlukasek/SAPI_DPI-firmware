@@ -45,6 +45,7 @@ Překlad pasmo 0.5.3 (`E:\SAPI_GIT\Tools\pasmo-0.5.3\pasmo.exe tests\z80\memst.a
 | `memio.asm` | emulovaná RAM-1V: zápis hned po IN/OUT (cizí i náš port) | `sapimem.py run memio.com` |
 | `iordt.asm` | emulovaná RAM-1V: data našeho IN a zápisy `INIR` hned po něm, bez CP/M | `load iordt.bin --addr 9000`, `go 9000`, `dump --addr 9000 --len 10` |
 | `ioout.asm` | emulovaná RAM-1V: port a data OUT, data IN (latche 8255 IDE-1), 262 144 cyklů | `load ioout.bin --addr 9000`, `go 9000` |
+| `zrdload.asm` | cache RAM disku: proud čtení 1 MB a zápisy do 32 „horkých“ bloků (jako PoP), emulovaná ZRD-1V na 64h | `sapimem.py --web … run zrdload.com`, klávesa ukončí; `ramdisk evict lru\|clean N` ([mereni.md](../../docs/mereni.md) 2026-10-20) |
 | `memst.asm` | emulovaná RAM-1V: LDIR, PUSH/POP, rekurze CALL (čtení hned po zápisu), INIR, dokola | `load memst.bin --addr 8000`, `go 8000`, `dump --addr 8000 --len 20` |
 
 Testy bez CP/M (`iordt`, `ioout`, `memst`) přepíšou paměť CP/M a nastaví 8255 IDE-1 jinak: potom `sapi reset`

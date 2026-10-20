@@ -29,6 +29,7 @@ bool ramdisk_on(void);                  // the RAM disk is emulated
 uint8_t ramdisk_base(void);             // its first port
 
 void ramdisk_flush(void);               // all changed blocks to the SD card now
+void ramdisk_evict_clean(bool on, int window);  // unchanged blocks first among the oldest 1/window, or LRU (default)
 void ramdisk_sd_leaving(void);
 void ramdisk_sd_back(void);
 const char *ramdisk_image(int n);       // the image open in disk n (ZRD pieces, then RMD), NULL = none

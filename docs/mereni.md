@@ -1881,3 +1881,24 @@ Podrobně v `docs/karty/fdc1.md`. C: = emulovaná RMD-1 (nový obraz `/RMD/RMDJB
   zápisů vyhození změněného bloku: pracovní záběr hry je větší než cache (42 bloků). Další krok v `docs/plan.md`
   bod 8 (při vyhazování přednost nezměněným blokům).
 - Odhad opotřebení (`docs/funkce/sd.md`): 7 MB/h je i s velkým zesílením zápisu levné karty na roky nepřetržité hry.
+
+## 2026-10-20 odpoledne: cache RAM disku, přednost nezměněným blokům (plán bod 8)
+
+- PoP má port 60h napevno a tam je fyzická ZRMD-1, proto zátěž podobná PoP: `tests/z80/zrdload.asm` na druhé emulované
+  ZRD-1V na 64h (`[card.zrd.2]`, jen na test). Proud čtení 1 MB po stránkách a po každých 4 stránkách 192 B do jednoho
+  z 32 „horkých“ bloků (4 KB čteno na 768 B zapsaných). Cache 42 bloků jako při PoP, prodleva zápisu 4 s.
+- Přepínač `ramdisk evict lru | clean N` (expert): `clean N` vyhodí nezměněný blok místo staršího změněného, když je
+  mezi nejstaršími 1/N cache. Fáze po 3 min, za běhu přepínáno (rozdíly počítadel):
+
+| Strategie | Bloky na SD | Načtení ze SD | Z80 čekal | Čekání na 1 mil. čtení |
+|---|---|---|---|---|
+| LRU (3×) | 20 310–20 330 | 27 350–27 380 | 679–682×, 5,2 s | 33 |
+| nezměněné napřed, 1/4 (2×) | 13 900–14 000 (−32 %) | 20 800 | 1 280–1 330×, 8,8–9,5 s | 63–66 |
+| nezměněné napřed, 1/8 | 18 640 | 25 310 | 1 876×, 14,2 s | 95 |
+| nezměněné napřed, 1/16 | 20 040 | 26 980 | 684×, 7,6 s | 33 |
+| nezměněné napřed, 1/32 | 20 030 | 26 970 | 682×, 7,6 s | 33 |
+
+- **Výsledek:** úspora zápisů není zadarmo. Při 1/4 o třetinu méně zápisů na SD, ale Z80 čeká dvakrát častěji:
+  vyhazují se horké bloky, které se právě zapsaly po prodlevě (tedy „nezměněné“), a Z80 je pak chce znovu. Užší
+  okna zápisy skoro nemění. **Výchozí zůstává LRU**, `ramdisk evict clean N` je k vyzkoušení na PoP, až bude ZRMD-1
+  venku (PoP čeká na bloky víc než tato zátěž, tam může vyjít jinak).
