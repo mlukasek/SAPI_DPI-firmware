@@ -256,6 +256,13 @@ form.inline { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 input.f { background: var(--bg2); border: 1px solid var(--line2); border-radius: 8px; padding: 6px 10px; min-width: 0; }
 input.f:focus { outline: 2px solid color-mix(in srgb, var(--accent) 50%, transparent); border-color: var(--accent); }
 .check { display: inline-flex; gap: 7px; align-items: center; color: var(--muted); }
+/* the memory of SAPI: hex viewer */
+.hexv { font: 12.5px/1.6 var(--mono); overflow-x: auto; }
+.hexv .hr { display: flex; gap: 16px; white-space: pre; }
+.hexv .ha, .hexv .hc { color: var(--muted); }
+.hexv .hb span { cursor: pointer; border-radius: 3px; }
+.hexv .hb span:hover { background: var(--panel2); color: var(--accent); }
+.hexv .hb span.chg { color: var(--accent); font-weight: 700; }
 
 /* ---- console ---- */
 .term { background: #0a0e13; color: #d6dde6; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; box-shadow: var(--shadow); }
@@ -376,6 +383,7 @@ const ICON = {
   edit: 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4',
   trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6',
   up: 'M12 19V6M7 11l5-5 5 5',
+  mem: 'M7 4h10v16H7zM4 8h3M4 12h3M4 16h3M17 8h3M17 12h3M17 16h3',
 };
 function icon(n) {
   const NS = 'http://www.w3.org/2000/svg', s = document.createElementNS(NS, 'svg'), p = document.createElementNS(NS, 'path');
@@ -579,6 +587,7 @@ const PAGES = [
   { id: 'overview', title: 'Overview', icon: 'home', render: pageOverview },
   { id: 'cards', title: 'Cards', icon: 'cards', render: pageCards },
   { id: 'media', title: 'Disks & tape', icon: 'media', render: pageMedia },
+  { id: 'memory', title: 'Memory', icon: 'mem', render: pageMemory },
   { id: 'files', title: 'Files', icon: 'files', render: pageFiles },
   { id: 'ports', title: 'Ports', icon: 'ports', render: pagePorts },
   { id: 'rack', title: 'Rack', icon: 'bench', render: pageRack },
@@ -1030,6 +1039,115 @@ function pageMedia(root) {
     if (ok) await download('/ZRMD/' + name, name, 0);
   }
   every(draw);
+}
+
+// ---- the memory of SAPI (DPI-1 as bus master, 2026-10-20, plan point 7; firmware/memweb.h)
+function pageMemory(root) {
+  if (board() === 'DPI-1L') {
+    root.append(h('p', { class: 'empty' }, 'Only the DPI-1 reaches the memory of SAPI (the DPI-1L has no memory cycles).'));
+    return;
+  }
+  // map: bits 7-6 of port 63h set for the time of each read (sapimem_mapped); '' = as the Z80 has it now
+  const REGIONS = [
+    { label: 'RAM as the Z80 sees it now (0000h–FFFFh)', addr: 0x0000, len: 0x10000, map: '' },
+    { label: 'AND-1V screen (F800h, 2 KB)', addr: 0xF800, len: 0x800, map: '' },
+    { label: 'CGA-1V page (C000h, MAP1 = MAP2 = H, 16 KB)', addr: 0xC000, len: 0x4000, map: 'C0' },
+  ];
+  const hex4 = n => (n & 0xFFFF).toString(16).toUpperCase().padStart(4, '0');
+  const hex2 = n => n.toString(16).toUpperCase().padStart(2, '0');
+  let reg = REGIONS[0], at = 0x0100, n = 256, last = null;
+  const sel = h('select', { class: 'f' }, REGIONS.map((r, i) => h('option', { value: i }, r.label)));
+  const addr = h('input', { class: 'f', value: hex4(at), style: 'width:6em', title: 'hex' });
+  const lenSel = h('select', { class: 'f' }, [256, 1024, 4096].map(v => h('option', { value: v }, v + ' B')));
+  const auto = h('input', { type: 'checkbox' });
+  const view = h('div', { class: 'hexv' }), info = h('p', { class: 'sub' });
+  const mapQ = () => reg.map ? '&map=' + reg.map : '';
+  sel.onchange = () => { reg = REGIONS[+sel.value]; at = reg.addr; addr.value = hex4(at); read(); };
+  addr.onkeydown = e => { if (e.key === 'Enter') { at = parseInt(addr.value, 16) || 0; read(); } };
+  lenSel.onchange = () => { n = +lenSel.value; read(); };
+  const move = d => { at = Math.max(0, Math.min(0x10000 - n, at + d * n)); addr.value = hex4(at); read(); };
+
+  async function read() {
+    at = Math.max(0, Math.min(0x10000 - n, parseInt(addr.value, 16) || 0));
+    addr.value = hex4(at);
+    let j;
+    try { j = await getJSON('/api/v1/mem?addr=' + hex4(at) + '&len=' + n + mapQ()); }
+    catch (e) { info.textContent = e.message; return; }
+    const b = new Uint8Array(j.hex.length / 2);
+    for (let i = 0; i < b.length; i++) b[i] = parseInt(j.hex.substr(2 * i, 2), 16);
+    const before = last && last.at === at && last.b.length === b.length && last.map === reg.map ? last.b : null;
+    last = { at, b, map: reg.map };
+    view.innerHTML = '';
+    for (let r = 0; r < b.length; r += 16) {
+      const bytes = h('span', { class: 'hb' }), chars = [];
+      for (let i = r; i < r + 16 && i < b.length; i++) {
+        const a = at + i;
+        bytes.append(h('span', { class: before && before[i] !== b[i] ? 'chg' : '', title: hex4(a) + 'h', onclick: () => poke(a, b[i]) }, hex2(b[i])), ' ');
+        chars.push(b[i] >= 0x20 && b[i] < 0x7F ? String.fromCharCode(b[i]) : '·');
+      }
+      view.append(h('div', { class: 'hr' }, h('span', { class: 'ha' }, hex4(at + r)), bytes, h('span', { class: 'hc' }, chars.join(''))));
+    }
+    info.textContent = hex4(at) + '–' + hex4(at + b.length - 1) + 'h' + (reg.map ? ', MAP ' + reg.map : ', as the Z80 has it') +
+      ', read ' + new Date().toLocaleTimeString() + (before ? ' (changed bytes highlighted)' : '') + '. Click a byte to change it.';
+  }
+
+  // bytes from a, typed as hex ("3E 41 C9"); every byte is read back by the DPI
+  async function poke(a, now) {
+    const t = await ask('Write at ' + hex4(a) + 'h', 'Hex bytes from ' + hex4(a) + 'h on, e.g. 3E 41 C9' + (reg.map ? ' (MAP ' + reg.map + ')' : '') + '.', hex2(now), 'Write');
+    if (t === null || !t) return;
+    const bytes = t.split(/[\s,]+/).filter(Boolean).map(x => parseInt(x, 16));
+    if (!bytes.length || bytes.some(x => isNaN(x) || x < 0 || x > 255)) { toast('not hex bytes: ' + t, 'bad'); return; }
+    const r = await api('/api/v1/mem?addr=' + hex4(a) + '&format=bin' + mapQ(), { method: 'PUT', body: new Uint8Array(bytes) });
+    const j = await r.json().catch(() => ({}));
+    if (r.ok) toast(bytes.length + ' B at ' + hex4(a) + 'h written and read back', 'ok');
+    else toast(j.error || 'HTTP ' + r.status, 'bad');
+    read();
+  }
+
+  // a .bin / .com from an address, or Intel HEX at its own addresses; then a start, if wanted
+  async function upl() {
+    const inp = h('input', { type: 'file', accept: '.bin,.com,.hex,.rom' });
+    const file = await new Promise(res => { inp.onchange = () => res(inp.files[0]); inp.click(); });
+    if (!file) return;
+    const isHex = /\.hex$/i.test(file.name), isCom = /\.com$/i.test(file.name);
+    const from = h('input', { class: 'f', value: isCom ? '0100' : hex4(at), style: 'width:6em' });
+    const start = h('select', { class: 'f' },
+      h('option', { value: '' }, 'do not start'),
+      isCom ? h('option', { value: 'run' }, 'as a CP/M program (the CCP must wait at A>)') : null,
+      h('option', { value: 'go' }, 'by NMI at the address below (interrupts off)'));
+    const goAt = h('input', { class: 'f', value: isCom ? '0100' : hex4(at), style: 'width:6em' });
+    const yes = await dialog('Load into the memory of SAPI', h('div', {},
+      h('p', {}, file.name + ', ' + size2(file.size) + (isHex ? ': Intel HEX, the bytes go to the addresses in the file.' : ': raw bytes from the address.')),
+      isHex ? null : h('p', { class: 'row' }, 'From', from, 'h'),
+      h('p', { class: 'sub' }, (reg.map ? 'With MAP ' + reg.map + ' for each piece. ' : '') + 'Every piece is read back; the Z80 runs on between the pieces.'),
+      h('p', { class: 'row' }, 'Then', start), h('p', { class: 'row' }, 'Start at', goAt, 'h')),
+      [{ label: 'Cancel', value: false }, { label: 'Load', value: true, cls: 'primary' }]);
+    if (!yes) return;
+    const a = isHex ? 0 : parseInt(from.value, 16) || 0;
+    const ok = await upload(file, null, false, '/api/v1/mem?addr=' + hex4(a) + '&format=' + (isHex ? 'hex' : 'bin') + mapQ());
+    if (ok && start.value === 'run') await cmd('bus run -');
+    else if (ok && start.value === 'go') await cmd('bus go ' + (goAt.value || '0100'));
+    read();
+  }
+  const size2 = v => v >= 1024 ? (v / 1024).toFixed(v % 1024 ? 1 : 0) + ' KB' : v + ' B';
+  const dl = fmt => download(null, 'SAPI.' + fmt.toUpperCase(), 0,
+    '/api/v1/mem?addr=' + hex4(reg.addr) + '&len=' + reg.len + '&format=' + fmt + mapQ());
+
+  root.append(h('section', { class: 'card' },
+    h('header', {}, h('h3', {}, 'Memory of SAPI'), h('span', { class: 'chip phys' }, 'bus master')),
+    h('div', { class: 'row', style: 'align-items:center' }, sel, 'from', addr, 'h', lenSel,
+      h('button', { class: 'btn sm', onclick: () => move(-1) }, '◀'), h('button', { class: 'btn sm', onclick: () => move(1) }, '▶'),
+      h('button', { class: 'btn sm primary', onclick: read }, 'Read'),
+      h('label', { class: 'check' }, auto, 'every 5 s')),
+    h('div', { style: 'margin-top:12px' }, view), info,
+    h('div', { class: 'row', style: 'margin-top:12px' },
+      h('button', { class: 'btn sm', onclick: () => dl('bin') }, icon('down'), 'Download BIN'),
+      h('button', { class: 'btn sm', onclick: () => dl('hex') }, icon('down'), 'Download HEX'),
+      h('button', { class: 'btn sm', onclick: upl }, icon('upl'), 'Load a file …')),
+    h('p', { class: 'note' }, 'Download takes the whole region chosen above. Every read and write stops the Z80 for a moment ' +
+      '(pieces of 512 B, with MAP switched 1 KB); a range read while a program runs is not one moment of the memory. ' +
+      'Console: bus dump, bus poke, bus load, bus go, bus run.')));
+  every(() => auto.checked || !last ? read() : null);     // the first time, then only when asked
 }
 
 // ---- ports

@@ -346,7 +346,10 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
      - CGA-1V (16 KB a více, MAP) by bylo totéž ve větším, zatím ne.
    - Zjistit: přesné mapování AND-1V (řádky × sloupce, kurzor, atributy) ze SAPIemu `docs/desky/AND-1V.md`.
 
-7. **Paměť SAPI v konzoli a na webu, později debugger** (Martin, 2026-10-19 v noci; zatím jen zapsané, jen DPI-1).
+7. **Paměť SAPI v konzoli a na webu, později debugger** (Martin, 2026-10-19 v noci; jen DPI-1).
+   - **Hotovo 2026-10-20** (`docs/funkce/sapimem.md`, `firmware/memweb.c`): `bus dump` (hex a ASCII, do 4 KB, `map`),
+     stránka **Memory** (RAM, AND-1V, CGA-1V; výpis, zápis bajtu kliknutím, stažení BIN/HEX, nahrání `.bin`/`.com`/HEX
+     a spuštění `bus run -` nebo `bus go`), API `/api/v1/mem`. **Zbývá:** KOI-8 ve výpisu, CGA-1V jako PNG, debugger.
    - **Dnes už je:** `bus peek`/`bus poke` (hex), `bus load` (soubor .HEX nebo binární ze SD do paměti), `bus run`
      a `bus go` (start přes NMI), `bus map` (CGA-1V při MAP1 = MAP2 = H), `sapimem.py dump/load` na PC. Chybí
      pohodlné rozhraní a web.

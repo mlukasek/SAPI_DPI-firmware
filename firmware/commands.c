@@ -51,6 +51,7 @@
 #include "telnet.h"
 #include "printer.h"
 #include "sapimem.h"
+#include "memweb.h"
 #if defined(DPI_BOARD_DPI1)
 #include "memwin.h"
 #include "fdc.h"
@@ -1238,6 +1239,41 @@ static void c_bus_peek(int argc, char **argv, char *raw) {
            (unsigned long)t.grant_ns, err ? ", " : "", err ? err : "");
 }
 
+// bus dump <addr> [n] [map]: n bytes (up to 4 KB, default 256) of the memory of SAPI, hex and ASCII; F800h on with
+// the slow strobe (AND-1V), map (bits 7-6 of 63h, e.g. C0) switched for the time (CGA-1V); memweb.h
+static void c_bus_dump(int argc, char **argv, char *raw) {
+    UNUSED;
+    if (argc < 1) {
+        printf("bus dump <addr> [n] [map]   (n up to 4096, default 256; map: 63h bits 7-6, e.g. C0 for the CGA-1V)\n");
+        return;
+    }
+    static uint8_t d[4096];
+    uint32_t a = strtoul(argv[0], NULL, 16), n = argc > 1 ? strtoul(argv[1], NULL, 0) : 256;
+    int map = argc > 2 ? (int)(strtoul(argv[2], NULL, 16) & 0xC0u) : -1;
+    if (n < 1) n = 1;
+    if (n > sizeof(d)) n = sizeof(d);
+    if (a > 0xFFFFu) a = 0xFFFFu;
+    if (n > 0x10000u - a) n = 0x10000u - a;
+    const char *err = memweb_read(map, (uint16_t)a, d, n);
+    if (err) {
+        printf("%s\n", err);
+        return;
+    }
+    for (uint32_t i = 0; i < n; i += 16) {
+        char asc[17];
+        uint32_t k = n - i < 16 ? n - i : 16;
+        printf("%04lX:", (unsigned long)(a + i));
+        for (uint32_t j = 0; j < 16; j++) {
+            if (j < k) printf(" %02X", d[i + j]);
+            else printf("   ");
+            asc[j] = j < k && d[i + j] >= 0x20 && d[i + j] < 0x7F ? (char)d[i + j] : (j < k ? '.' : ' ');
+        }
+        asc[16] = 0;
+        printf("  %s\n", asc);
+    }
+    if (map >= 0) printf("(63h bits 7-6 = %02X while read)\n", map);
+}
+
 // bus poke <addr> <byte> [byte ...]: write the memory of SAPI as bus master, read it back
 static void c_bus_poke(int argc, char **argv, char *raw) {
     UNUSED;
@@ -1774,6 +1810,8 @@ static const sh_cmd_t cmds[] = {
     {"bus cycles", "[all]", "cycles per second by kind (all: memory too)", E, c_bus_cycles, "bus cycles all"},
     {"bus trace", "[addr|any [n]]", "cycles from the next /M1 fetch at addr", E, c_bus_trace, "bus trace 0000 64"},
     {"bus peek", "<addr> [n]", "the memory of SAPI as bus master (hex)", E, c_bus_peek, "bus peek 0100 32"},
+    {"bus dump", "<addr> [n] [map]", "the memory of SAPI, hex and ASCII, up to 4 KB (map C0: CGA-1V)", E, c_bus_dump,
+     "bus dump F800 128"},
     {"bus poke", "<addr> <byte ...>", "write the memory of SAPI as bus master", E, c_bus_poke, "bus poke 8000 55 AA"},
     {"bus load", "<file> [addr]", "a file from the SD card into the memory of SAPI (.HEX or binary)", E, c_bus_load,
      "bus load /DPITEST/PROG.HEX"},

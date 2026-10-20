@@ -116,8 +116,9 @@ DPI-1 vidí i paměťové cykly a umí sběrnici převzít (/HOLD), proto má na
 - **Paměť SAPI z PC:** `tools/sapimem.py` (nebo `bus load`, `bus go`, `bus run` v konzoli) nahraje `.HEX`, `.COM` nebo
   binární soubor kamkoli do paměti a spustí ho přes **NMI**, i když SAPI zrovna něco dělá. `bus run PROGRAM.COM`
   spustí program CP/M ze SD karty, jako by ho uživatel napsal. `sapimem.py say "text"` napíše zprávu na horní řádek
-  AND-1V. Výpis a zápis paměti `bus peek`/`poke`, s přepnutými linkami MAP i do VRAM CGA-1V (`bus map`; `bus map …
-  probe` pozná, jestli na adrese nějaká paměť odpovídá)
+  AND-1V. Výpis a zápis paměti `bus dump`/`peek`/`poke`, s přepnutými linkami MAP i do VRAM CGA-1V (`bus map`; `bus map …
+  probe` pozná, jestli na adrese nějaká paměť odpovídá). **Na webu stránka Memory:** výpis hex a ASCII (RAM, obrazovka
+  AND-1V, CGA-1V), zápis bajtu kliknutím, stažení 64 KB jako BIN nebo HEX, nahrání souboru a spuštění
   ([docs/funkce/sapimem.md](docs/funkce/sapimem.md)).
 - **Přerušení /INT0** (`bus int0`, IM 1, s vektorem i **IM 2**: DPI-1 dá vektor na sběrnici v cyklu INTA) a **NMI**
   přes /INT1 (`bus nmi`).
@@ -151,6 +152,7 @@ konzole: web, telnet i USB tak říkají vždy totéž. Popis, API a poučení z
 |---|---|
 | **Overview** | SAPI (reset), DPI (verze, restart), čas z NTP, Wi-Fi se signálem, SD karta, USB; **rám SAPI** jako čelní panely karet: zdroj ZDR s tlačítkem RESET, fyzické karty z `[bench]`, DPI-1L a karty, které emuluje (klik otevře detail), vypnuté karty zašedlé (klik je zapne), u linek DSM-1 a DSP-1 port a rychlost, u kazety KAZ, VSYS na dlaždici DPI |
 | **Cards** | stav emulovaných karet, po přepnutí *expert* i registry a čítače; **Disable / Enable** karty (nastavení zůstane v `DPI.INI`); kdo je na sériových linkách (DCD) |
+| **Memory** | jen DPI-1: paměť SAPI (RAM, obrazovka AND-1V, CGA-1V) jako hex a ASCII, zápis bajtu kliknutím, stažení BIN/HEX, nahrání souboru (`.bin`, `.com`, Intel HEX) a spuštění |
 | **Disks & tape** | diskety PMD32-SD a RPD-1, kazeta DSM-1: vložit (výběr ze souborů na SD), vysunout, ochrana proti zápisu, zápis změn; **RAM disk** stáhnout a nahrát (Intel HEX nebo BIN, emulovaný i fyzický), záloha, porovnání, výsledek úlohy zeleně nebo červeně a oznámení, když doběhne |
 | **Files** | **správce souborů na SD**: procházení složek, stažení a nahrání (tlačítko i přetažení myší, s průběhem), přejmenování, smazání, nová složka. Soubory, které má emulovaná karta otevřené, jsou označené *in use* |
 | **Ports** | mapa všech 256 portů: emulované karty, fyzické karty, kolize |
@@ -360,7 +362,7 @@ Po `expert`:
 |---|---|
 | `repo <cmd> [p …]`, `repo dir\|list\|get\|put\|big\|in\|out\|fixture` | Repository API z konzole (testy) |
 | `bus pins\|stats\|counters\|loop\|log\|in\|out` | piny sběrnice, porty za 1 s, čítače rámce, časy hlavní smyčky, zápisy na port BFh (`bus log port 03` jiný port), jeden cyklus bus masteru |
-| `bus peek\|poke\|load\|go\|run\|nmi\|int0\|map\|say` | DPI-1: paměť SAPI jako bus master, spuštění programu přes NMI, přerušení /INT0, zpráva na AND-1V |
+| `bus dump\|peek\|poke\|load\|go\|run\|nmi\|int0\|map\|say` | DPI-1: paměť SAPI jako bus master, spuštění programu přes NMI, přerušení /INT0, zpráva na AND-1V |
 | `bus win\|ram1v\|trace\|cycles` | DPI-1: okno paměti, emulace RAM-1V, odposlech cyklů od adresy, počty cyklů |
 | `sd spi\|reinit\|test\|probe\|stress` | SD karta: takt SPI, zotavení, zkoušky |
 | `usb`, `usb reconnect` | navíc čítače druhého COM portu (SOF, uspání, DTR, bajty), nové vyjmenování |
@@ -442,8 +444,8 @@ pod tagem **`kroky-01-21`** (`git checkout kroky-01-21`), měření z nich v [do
 | po 0.3.0 | 2026-10-20 | **MCP server** `POST /mcp`: Claude Code ovládá DPI přímo přes Wi-Fi, 18 nástrojů (stav, karty, log, soubory, obrazovka AND-1V, paměť SAPI, reset, restart, konzole), heslo `[web] password` ([docs/funkce/mcp.md](docs/funkce/mcp.md)) |
 | po 0.3.0 | 2026-10-20 | **`bench test` ověřený s Martinem na všech kartách v rámu**: RAM-1V, AND-1V, CGA-1V, ZRMD-1 (data po testu beze změny, porovnáno se zálohou), MPH-1V, DSM-1V se smyčkou, klávesnice JPR-1V; AND-1V obrazec s čísly po obvodu, CGA-1V monoskop, MPH-1V melodie. **RAM disk:** blok jde na SD z kopie (při Prince of Persia karta odmítala bloky kvůli CRC: ovladač počítal CRC z bufferu, do kterého Z80 dál psal; teď 0 chyb za hodinu), změněný blok na SD nejpozději `write_delay_ms` (4 s) po první změně, počítadlo zápisů na kartu (`sd`, `/DPI/SDWEAR.TXT`). Superkapacitor ZRMD-1 udržel data i hodiny 9,7 h bez napájení ([docs/mereni.md](docs/mereni.md)). |
 
-Nápady do budoucna (odposlech obrazovky AND-1V, výpis a nahrávání paměti a debugger, důkladnější test paměti
-karet, přednost nezměněným blokům v cache RAM disku) jsou v [docs/plan.md](docs/plan.md), sekce „Nápady do budoucna“.
+Nápady do budoucna (odposlech obrazovky AND-1V, debugger, důkladnější test paměti karet, výkon her z fyzického
+a emulovaného RAM disku) jsou v [docs/plan.md](docs/plan.md), sekce „Nápady do budoucna“.
 
 ## Poznámky
 

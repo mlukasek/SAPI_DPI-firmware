@@ -28,6 +28,7 @@ sapimem say                                řádek pod zprávou zpět
 | Příkaz | Co dělá |
 |---|---|
 | `bus peek <addr> [n]`, `bus poke <addr> <bajty…>` | čtení / zápis paměti (hex) |
+| `bus dump <addr> [n] [map]` | výpis hex a ASCII, nejvýš 4 KB (výchozí 256 B); od F800h pomalý strobe (AND-1V), `map` (bity 7–6 portu 63h, `C0` = CGA-1V) přepnutý na dobu čtení (2026-10-20) |
 | `bus load <soubor> [addr]` | soubor ze SD do paměti: `.HEX` na své adresy, jinak binárně od addr (výchozí 0100h) |
 | `bus go <addr>` | spuštění přes NMI |
 | `bus run <soubor.COM>\|- [parametry]` | program CP/M ze SD (`-`: už je na 0100h) jako od CCP |
@@ -68,3 +69,24 @@ sapimem say                                řádek pod zprávou zpět
   cykly od F800h mají strobe 1,5 µs místo 600 ns (`bm_mem_slow`).
 - **Dohoda s Martinem (2026-10-18):** když Claude používá SAPI (testy, resety), napíše to na AND-1V
   (`sapimem say "Claude: …"`), a až skončí nebo potřebuje Martina, napíše to tam taky.
+
+## Na webu: stránka Memory (2026-10-20, plán bod 7)
+
+Kód `firmware/memweb.c` (API) a stránka **Memory** ve `firmware/web/index.html`, jen DPI-1.
+
+- **Oblast:** RAM, jak ji Z80 vidí teď (0000h–FFFFh); obrazovka AND-1V (F800h, 2 KB); stránka CGA-1V (C000h, 16 KB,
+  MAP1 = MAP2 = H přepnuté na dobu každého kusu). Pak adresa, délka výpisu (256 B, 1 KB, 4 KB), ◀ ▶ po stránkách,
+  **Read** a volitelně obnova každých 5 s (každé čtení na chvíli zastaví Z80, proto ne samo).
+- **Výpis:** hex a ASCII po 16 bajtech; bajty, které se od minulého čtení změnily, jsou zvýrazněné. **Klik na bajt**:
+  zapsat jeden nebo víc bajtů od té adresy (hex, `3E 41 C9`), DPI je přečte zpět.
+- **Download BIN / HEX:** celá zvolená oblast (64 KB za 0,2 s, Intel HEX 0,3 s), kontrola CRC32 jako u souborů.
+- **Load a file:** `.bin`, `.com`, `.rom` od zadané adresy (`.com` od 0100h), nebo Intel HEX na své adresy; každý kus
+  přečtený zpět. Potom volitelně spustit: jako program CP/M (`bus run -`, CCP musí čekat u `A>`) nebo přes NMI na
+  adrese (`bus go`).
+- API: `GET /api/v1/mem?addr=&len=[&map=]` JSON pro výpis (nejvýš 4 KB), `format=bin|hex` stažení, `PUT` nahrání
+  (`format=bin` od `addr`, `format=hex` na své adresy; odpověď: bajty, od, do, start ze záznamu 03/05, CRC32).
+  Při bench testu se zápis odmítne. Popis v `firmware/memweb.h`, seznam v [web.md](web.md).
+- **Ověřeno 2026-10-20:** `bus dump` 0000h, F800h (AND-1V se zprávou), C000h s `C0`; stažení 64 KB BIN a HEX
+  (stejný obsah, CRC32 shodné s DPI); nahrání malého programu CP/M jako BIN i HEX a `bus run -`: vypsal svůj text na
+  COM17; vadný HEX odmítnut s číslem řádku; na stránce výpis a zápis bajtů kliknutím.
+- **Zatím ne:** znaky KOI-8 ve výpisu (jen ASCII), obraz CGA-1V jako PNG, debugger (plán bod 7).

@@ -17,6 +17,8 @@
 //   GET  /api/v1/xfer?id=N       the CRC32 of what stream N (header X-Stream) sent: the page checks its download
 //   GET  /api/v1/ramdisk         the emulated RAM disk as Intel HEX (format=bin: raw), as the Z80 sees it now
 //   PUT  /api/v1/ramdisk         HEX (or format=bin) into it, only the bytes the file has (common/rdhex.c)
+//   GET  /api/v1/mem?addr=&len=  the memory of SAPI: JSON for the hex viewer, format=bin|hex a download (DPI-1)
+//   PUT  /api/v1/mem?addr=       into the memory of SAPI, raw from addr or Intel HEX (firmware/memweb.h)
 //   POST /api/v1/cmd             a command line (body), the output as text (expert=1: as after 'expert',
 //                                color=1: with the ANSI colours of the console)
 //
@@ -58,6 +60,7 @@
 #endif
 #include "ramdisk.h"
 #include "rdhex.h"
+#include "memweb.h"
 #include "tape.h"
 #include "mcp.h"
 
@@ -746,6 +749,15 @@ static void handler(const web_req_t *q, web_resp_t *r, char *buf, size_t size) {
         bool as_hex = strcasecmp(fmt, "bin") != 0;
         const char *msg;
         int st = get ? rdhex_web_get(as_hex, r, &msg) : rdhex_web_put(q, as_hex, r, &msg);
+        if (st) {
+            jb_raw(&j, "{");
+            jb_kv(&j, "error", msg);
+            jb_raw(&j, "}");
+            json(r, st, buf, j.n);
+        }
+    } else if ((get || put) && !strcmp(q->path, "/api/v1/mem")) {
+        const char *msg;
+        int st = get ? memweb_get(q, r, buf, size, &msg) : memweb_put(q, r, &msg);
         if (st) {
             jb_raw(&j, "{");
             jb_kv(&j, "error", msg);
