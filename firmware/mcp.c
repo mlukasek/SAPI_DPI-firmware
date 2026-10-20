@@ -328,10 +328,14 @@ static const tool_t tools[] = {
      "\"required\":[\"file\"]}",
      DESTRUCTIVE},
     {"debug", "The light debugger: stop (the program of SAPI stops by NMI, its registers are shown), regs (show them), "
-              "set (a register: AF BC DE HL IX IY AF' BC' DE' HL' A F B C D E H L I PC SP, value hex), go (it goes on). "
-              "While stopped, peek and the web show the memory of the program; page 0 at 0066h-00D1h is borrowed.",
+              "set (a register: AF BC DE HL IX IY AF' BC' DE' HL' A F B C D E H L I PC SP, value hex), go (it goes on), "
+              "step (one instruction), over (a CALL or RST as one), break (a breakpoint at value), clear (the one at "
+              "value, or 'all'). A breakpoint is RST 30h: RAM only, 0030h-0037h is the debugger's while any is set; "
+              "a reached one shows in regs. While stopped, peek and the web show the memory of the program; page 0 at "
+              "0066h-00D1h is borrowed.",
      "{\"type\":\"object\",\"properties\":{\"action\":{\"type\":\"string\",\"enum\":[\"stop\",\"regs\","
-     "\"set\",\"go\"]},\"reg\":{\"type\":\"string\"},\"value\":{\"type\":\"string\",\"description\":\"hex\"}},"
+     "\"set\",\"go\",\"step\",\"over\",\"break\",\"clear\"]},\"reg\":{\"type\":\"string\"},"
+     "\"value\":{\"type\":\"string\",\"description\":\"hex (clear: also all)\"}},"
      "\"required\":[\"action\"]}",
      DESTRUCTIVE},
 #endif
@@ -519,8 +523,18 @@ static bool tool_call(const char *name, jv_t args, char *out, size_t size, size_
             char v[16];
             if (!arg_str(args, "reg", b, sizeof(b)) || !arg_hex(args, "value", v, sizeof(v))) goto bad_args;
             snprintf(line, sizeof(line), "debug set %s %s", b, v);
-        } else {
+        } else if (!strcmp(a, "break") || !strcmp(a, "clear")) {
+            char v[16];
+            if (!strcmp(a, "clear") && arg_str(args, "value", v, sizeof(v)) && !strcmp(v, "all")) {
+                snprintf(line, sizeof(line), "debug clear all");
+            } else {
+                if (!arg_hex(args, "value", v, sizeof(v))) goto bad_args;
+                snprintf(line, sizeof(line), "debug %s %s", a, v);
+            }
+        } else if (!strcmp(a, "stop") || !strcmp(a, "go") || !strcmp(a, "step") || !strcmp(a, "over")) {
             snprintf(line, sizeof(line), "debug %s", a);
+        } else {
+            goto bad_args;
         }
     }
 #endif

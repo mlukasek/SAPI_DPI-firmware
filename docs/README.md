@@ -21,7 +21,7 @@
 | [funkce/okno.md](funkce/okno.md) | okno paměti DPI-1: 16 KB na C000h při `OUT 63h,40h` (emulace paměti, `mem1.pio`) |
 | [funkce/ram1v.md](funkce/ram1v.md) | DPI-1 místo karty RAM-1V: 64 KB, díry podle MAP, MAP1/MAP2 z latche, bez čekacích taktů |
 | [funkce/sapimem.md](funkce/sapimem.md) | paměť SAPI z PC (DPI-1): nahrání `.HEX`/`.COM`, spuštění přes NMI, zprávy na AND-1V |
-| [funkce/debug.md](funkce/debug.md) | lehký debugger (DPI-1, 2026-10-20): zastavení přes NMI, registry, změna, pokračování, disassembler Zilog / Intel 8080 na webu |
+| [funkce/debug.md](funkce/debug.md) | lehký debugger (DPI-1, 2026-10-20): zastavení přes NMI, registry, změna, pokračování, body přerušení (RST 30h), kroky, disassembler Zilog / Intel 8080 na webu |
 
 ## Emulované karty
 

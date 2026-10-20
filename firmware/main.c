@@ -43,6 +43,7 @@
 #include "printer.h"
 #include "bm.h"
 #include "pool.h"
+#include "debug.h"
 
 // ---- SD card ----
 
@@ -233,6 +234,7 @@ int main(void) {
         if (bus) power_on_poll();   // SAPI switched on while we run: the ECMON signature, then the Z80 goes on
         if (bus) bench_check_poll();    // [bench] against the rack, 2 s after SAPI runs (benchcheck.h)
         if (bus) benchtest_poll();      // 'bench test': the next piece (benchtest.h)
+        if (bus) debug_poll();          // the debugger: a breakpoint reached, SAPI reset (debug.h)
         was_running = running;
         if (bus && devio_watchdog()) {
             printf("\n[devio] core 1 did not answer for 50 ms: the watchdog answered FFh\n");

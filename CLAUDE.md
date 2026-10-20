@@ -407,7 +407,12 @@ cmake -S . -B build -G Ninja && cmake --build build
   v půjčené RAM 0066h–00D1h (`tests/z80/dbgstub.asm` → `firmware/dbgstub.h` přes `tools/gen_dbgstub.py`; obsah
   se odloží, výpis paměti ho během zastavení ukazuje z kopie), registry, `debug set`, pokračování RETN. Web Debug
   s disassemblerem `z80dis()` (Zilog / Intel 8080, test `node tests/web/z80dis_test.js`), `/api/v1/debug`, MCP
-  `debug`. Při zastavení odmítnou `bus nmi/go/run` a `bench test`. Etapa 2 (RST 30h, krok) podle `docs/plan.md` bod 7.
+  `debug`. Při zastavení odmítnou `bus nmi/go/run` a `bench test`.
+- **Debugger etapa 2 (2026-10-20):** body přerušení RST 30h (na 0030h–0037h `LD (0036h),SP; JR $`, `debug_poll`
+  čte 0036h každých 10 ms a zastaví NMI; PC = slovo na zásobníku − 1), krok = dočasný bod na místě, kam instrukce
+  jde (`firmware/z80next.c`, podmínky z příznaků; host test `tests/host/z80next_test.c` MSVC), pokračování z bodu
+  přes krok. Reset SAPI: bajty debuggeru zpět až 300 ms po běhu SAPI (při resetu zápis neprošel). Vše ověřeno na
+  `tests/z80/dbgstep.asm` přes MCP a na CP/M přes web.
 - **MCP server (2026-10-20, `firmware/mcp.c`, `docs/funkce/mcp.md`):** `POST /mcp` na webu, JSON-RPC 2.0 jen
   s odpověďmi JSON (bez SSE a relace), nástroje obalují `shell_capture` a pomocné funkce `web_api.c`
   (`web_api_read/files/delete/is_view`), text se na místě převede na řetězec JSON v bufferu webu (16 KB), halda

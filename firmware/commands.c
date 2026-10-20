@@ -815,7 +815,7 @@ static void c_dpi_restart(int argc, char **argv, char *raw) {
 
 void commands_poll(void) {
     if (!restart_due || !time_reached(restart_at)) return;
-    if (debug_stopped()) debug_go();    // page 0 back to the program, it goes on
+    debug_release();                    // page 0 and the breakpoints back to the program, it goes on
     dpi_sd_leaving();                   // RAM disk, diskettes, tape, disks: written and closed
     warm_save_now();                    // the cards as they are now, for the start (warm.h)
     stdio_flush();
@@ -892,7 +892,8 @@ static void c_ramdisk(int argc, char **argv, char *raw) {
 // before new firmware (tools/load.py): changes to the SD card, the state of the cards to /DPI/WARM.BIN (warm.h)
 static void c_dpi_keep(int argc, char **argv, char *raw) {
     UNUSED;
-    if (debug_stopped()) printf("the program goes on first: %s\n", debug_go() ? "FAILED" : "ok");
+    if (debug_active()) printf("the debugger lets go first (the program goes on, no breakpoints)\n");
+    debug_release();
     static char b[8] = "flush";
     rpd1_command(b);
     if (ramdisk_on()) ramdisk_flush();
@@ -1246,15 +1247,22 @@ static void c_bus_peek(int argc, char **argv, char *raw) {
            (unsigned long)t.grant_ns, err ? ", " : "", err ? err : "");
 }
 
-// debug [stop|go|set <reg> <hex>]: the light debugger (debug.h): stop the program of SAPI by NMI, its registers,
-// change one, go on
+// debug [stop|go|step|over|set <reg> <hex>|break <addr>|clear <addr>|all]: the light debugger (debug.h): stop the
+// program of SAPI by NMI, its registers, change one, go on; breakpoints and steps
 static void c_debug(int argc, char **argv, char *raw) {
     (void)raw;
     const char *e = NULL;
     if (argc && sh_is(argv[0], "stop")) e = debug_stop();
     else if (argc && sh_is(argv[0], "go")) e = debug_go();
+    else if (argc && sh_is(argv[0], "step")) e = debug_step(false);
+    else if (argc && sh_is(argv[0], "over")) e = debug_step(true);
     else if (argc >= 3 && sh_is(argv[0], "set")) e = debug_set(argv[1], (uint32_t)strtoul(argv[2], NULL, 16));
-    else if (argc) e = "debug [stop | go | set <reg> <hex>]";
+    else if (argc >= 2 && sh_is(argv[0], "break")) e = debug_break((uint16_t)strtoul(argv[1], NULL, 16));
+    else if (argc >= 2 && sh_is(argv[0], "clear")) {
+        e = debug_clear(sh_is(argv[1], "all") ? -1 : (int32_t)(strtoul(argv[1], NULL, 16) & 0xFFFF));
+    } else if (argc) {
+        e = "debug [stop | go | step | over | set <reg> <hex> | break <addr> | clear <addr>|all]";
+    }
     if (e) printf("%s\n", e);
     debug_print();
 }
@@ -1844,8 +1852,9 @@ static const sh_cmd_t cmds[] = {
     {"bus peek", "<addr> [n]", "the memory of SAPI as bus master (hex)", E, c_bus_peek, "bus peek 0100 32"},
     {"bus dump", "<addr> [n] [map]", "the memory of SAPI, hex and ASCII, up to 4 KB (map C0: CGA-1V)", E, c_bus_dump,
      "bus dump F800 128"},
-    {"debug", "[stop|go|set <reg> <hex>]", "stop the program of SAPI by NMI, its registers, change, go on (DPI-1)", E,
-     c_debug, "debug set PC 0100"},
+    {"debug", "[stop|go|step|over|set <reg> <hex>|break <addr>|clear <addr>|all]",
+     "stop the program of SAPI by NMI, its registers, change, go on; breakpoints, steps (DPI-1)", E, c_debug,
+     "debug break 0100"},
     {"bus poke", "<addr> <byte ...>", "write the memory of SAPI as bus master", E, c_bus_poke, "bus poke 8000 55 AA"},
     {"bus load", "<file> [addr]", "a file from the SD card into the memory of SAPI (.HEX or binary)", E, c_bus_load,
      "bus load /DPITEST/PROG.HEX"},

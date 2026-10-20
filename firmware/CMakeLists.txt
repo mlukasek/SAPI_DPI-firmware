@@ -64,7 +64,8 @@ add_executable(dpi
     commands.c             # the console commands (common/shell)
     sapimem.c              # the memory of SAPI as bus master (DPI-1): loading, NMI start, AND-1V messages
     memweb.c               # the memory of SAPI on the web and 'bus dump' (DPI-1)
-    debug.c                # the light debugger: stop by NMI, registers, go on (DPI-1)
+    debug.c                # the light debugger: stop by NMI, registers, go on, breakpoints, steps (DPI-1)
+    z80next.c              # where a Z80 instruction goes (debugger steps)
     web_api.c              # the web page and its JSON API (common/web)
     mcp.c                  # MCP server on the web: POST /mcp for AI assistants
     benchtest.c            # bench test: a destructive test of the physical cards (DPI-1)

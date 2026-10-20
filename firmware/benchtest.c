@@ -1161,7 +1161,7 @@ const char *benchtest_start(const char *which) {
 #else
     if (benchtest_running()) return "a bench test runs: 'bench stop' first";
     if (!dpi_bus_sapi_running()) return "SAPI is off";
-    if (debug_stopped()) return "the program is stopped by the debugger: 'debug go' first";
+    if (debug_active()) return "the debugger has the program (stopped or breakpoints): 'debug go', 'debug clear all'";
     if (zrdhw_running()) return "a RAM disk job runs ('ramdisk')";
     if (dpi_config.dram) return "[bus] dram=1: the Z80 refreshes the DRAM, it must not stop";
     bench_card_t b[16];

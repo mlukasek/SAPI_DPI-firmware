@@ -268,6 +268,9 @@ canvas.screen { max-width: 100%; image-rendering: pixelated; background: #000; b
 .reg { font: 13px var(--mono); background: var(--panel2); border: 1px solid var(--line); border-radius: 7px; padding: 4px 9px; color: var(--text); cursor: pointer; }
 .reg b { color: var(--muted); font-weight: 600; }
 .hexv .hr.pc { background: color-mix(in srgb, var(--accent) 18%, transparent); border-radius: 4px; }
+.hexv .hr.dl { cursor: pointer; }
+.hexv .hr.dl:hover { background: var(--panel2); border-radius: 4px; }
+.hexv .bp { color: #d33; }
 
 /* ---- console ---- */
 .term { background: #0a0e13; color: #d6dde6; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; box-shadow: var(--shadow); }
@@ -1411,8 +1414,9 @@ function z80dis(get, addr, intel) {
   }
 }
 
-// ---- the light debugger (DPI-1, 2026-10-20, plan point 7 stage 1; firmware/debug.h): stop by NMI, registers,
-// change one, go on; the code around PC disassembled (z80dis, Zilog or Intel 8080 mnemonics)
+// ---- the light debugger (DPI-1, 2026-10-20, plan point 7; firmware/debug.h): stop by NMI, registers, change one,
+// go on; the code around PC disassembled (z80dis, Zilog or Intel 8080 mnemonics); breakpoints (a click on a line of
+// the code) and steps (stage 2)
 function pageDebug(root) {
   if (board() === 'DPI-1L') {
     root.append(h('p', { class: 'empty' }, 'Only the DPI-1 can stop the program of SAPI (NMI and bus master).'));
@@ -1424,8 +1428,8 @@ function pageDebug(root) {
   mnem.value = store.get('mnem', 'z');
   const from = h('input', { class: 'f', style: 'width:6em', title: 'hex; empty: PC' });
   const state = h('span', { class: 'chip' }, '…'), regsBox = h('div', { class: 'regs' }), code = h('div', { class: 'hexv' });
-  const stackBox = h('div', { class: 'hexv' }), note = h('p', { class: 'sub' });
-  let dbg = { stopped: false };
+  const stackBox = h('div', { class: 'hexv' }), note = h('p', { class: 'sub' }), bpsBox = h('div', { class: 'row' });
+  let dbg = { stopped: false, bps: [] }, lastStart = null;     // the code stays where it was while the program runs
 
   async function memory(a, n) {
     const j = await getJSON('/api/v1/mem?addr=' + hex4(a) + '&len=' + n);
@@ -1435,17 +1439,29 @@ function pageDebug(root) {
   }
 
   async function disasm() {
-    const start = from.value.trim() ? parseInt(from.value, 16) & 0xFFFF : dbg.stopped ? parseInt(dbg.pc, 16) : null;
+    const start = from.value.trim() ? parseInt(from.value, 16) & 0xFFFF : dbg.stopped ? parseInt(dbg.pc, 16) : lastStart;
+    lastStart = start;
     code.innerHTML = '';
     if (start === null) { code.append(h('p', { class: 'empty' }, 'Stop the program, or give an address.')); return; }
     const n = Math.min(128, 0x10000 - start), b = await memory(start, n), pc = dbg.stopped ? parseInt(dbg.pc, 16) : -1;
     const get = a => (a - start >= 0 && a - start < n) ? b[a - start] : 0;
     for (let a = start, k = 0; k < 24 && a - start < n - 4; k++) {
-      const d = z80dis(get, a, mnem.value === 'i');
-      code.append(h('div', { class: 'hr' + (a === pc ? ' pc' : '') }, h('span', { class: 'ha' }, (a === pc ? '► ' : '  ') + hex4(a)),
+      const d = z80dis(get, a, mnem.value === 'i'), at = hex4(a), on = (dbg.bps || []).includes(at);
+      code.append(h('div', { class: 'hr dl' + (a === pc ? ' pc' : ''), title: on ? 'Clear the breakpoint' : 'Set a breakpoint',
+        onclick: () => act('debug ' + (on ? 'clear ' : 'break ') + at) },
+        h('span', { class: 'ha' }, h('span', { class: 'bp' }, on ? '● ' : '  '), (a === pc ? '► ' : '  ') + at),
         h('span', { class: 'hc', style: 'min-width:9em' }, d.bytes.map(hex2).join(' ')), h('span', {}, d.text)));
       a += d.len;
     }
+  }
+
+  function bps() {
+    bpsBox.innerHTML = '';
+    const list = dbg.bps || [];
+    if (!list.length) { bpsBox.append(h('span', { class: 'sub' }, 'No breakpoints: a click on a line of the code sets one.')); return; }
+    bpsBox.append(h('span', { class: 'sub' }, 'Breakpoints'), ...list.map(a =>
+      h('button', { class: 'reg', title: 'Clear it', onclick: () => act('debug clear ' + a) }, a, h('b', {}, ' ×'))),
+      h('button', { class: 'btn sm', onclick: () => act('debug clear all') }, 'Clear all'));
   }
 
   // a register by a click: its new value (hex) goes to the handler, it takes it on 'go'
@@ -1481,12 +1497,14 @@ function pageDebug(root) {
 
   // full: also the code and the stack (they read the memory of SAPI: the Z80 stops for a moment)
   async function refresh(full) {
-    const was = dbg.stopped;
+    const was = dbg.stopped + ' ' + dbg.pc + ' ' + (dbg.bps || []).join(',');
     try { dbg = await getJSON('/api/v1/debug'); } catch (e) { note.textContent = e.message; return; }
-    state.textContent = dbg.stopped ? 'stopped at ' + dbg.pc + 'h' : 'running';
+    state.textContent = dbg.stopped ? 'stopped at ' + dbg.pc + 'h (' + dbg.why + ')' :
+      dbg.stepping ? 'running, the step not ended yet' : 'running';
     state.className = 'chip ' + (dbg.stopped ? 'phys' : 'emu');
     regs();
-    if (full || was !== dbg.stopped) { await disasm(); await stack(); }
+    bps();
+    if (full || was !== dbg.stopped + ' ' + dbg.pc + ' ' + dbg.bps.join(',')) { await disasm(); await stack(); }
   }
 
   async function act(line) {
@@ -1504,11 +1522,15 @@ function pageDebug(root) {
       h('div', { class: 'row', style: 'align-items:center' },
         h('button', { class: 'btn sm primary', onclick: () => act('debug stop') }, 'Stop'),
         h('button', { class: 'btn sm', onclick: () => act('debug go') }, 'Go on'),
+        h('button', { class: 'btn sm', title: 'One instruction (into a CALL)', onclick: () => act('debug step') }, 'Step'),
+        h('button', { class: 'btn sm', title: 'One instruction, a CALL or RST as one', onclick: () => act('debug over') }, 'Over'),
         h('button', { class: 'btn sm', onclick: () => refresh(true) }, 'Read again')),
       h('div', { style: 'margin-top:12px' }, regsBox), note,
+      h('div', { style: 'margin-top:8px;align-items:center' }, bpsBox),
       h('p', { class: 'note' }, 'Stop: an NMI takes the program into a handler the DPI puts at 0066h-00D1h (what was there ' +
         'is kept and comes back on Go on; the Memory page shows the program\'s bytes there). Registers change by a click. ' +
-        'Breakpoints and steps come later (plan point 7, stage 2).')),
+        'A breakpoint is RST 30h in place of the instruction (RAM only; 0030h-0037h is the debugger\'s while any is set); ' +
+        'Step and Over put one where the instruction goes.')),
     h('section', { class: 'card', style: 'margin-top:16px' },
       h('header', {}, h('h3', {}, 'Code'), h('span', { class: 'row', style: 'align-items:center' }, 'from', from, 'h', mnem)),
       code),

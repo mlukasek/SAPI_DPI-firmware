@@ -357,9 +357,11 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
    - **Hotovo 2026-10-20** (`docs/funkce/sapimem.md`, `firmware/memweb.c`): `bus dump` (hex a text s KOI-8, do 4 KB, `map`),
      stránka **Memory** (RAM, AND-1V, CGA-1V; výpis, zápis bajtu kliknutím, stažení BIN/HEX, nahrání `.bin`/`.com`/HEX
      a spuštění `bus run -` nebo `bus go`), API `/api/v1/mem`. Obraz AND-1V a CGA-1V z videopaměti a PNG (karta Screen).
-     KOI-8 ve výpisu hotové. **Debugger etapa 1 hotová 2026-10-20** (`docs/funkce/debug.md`): `debug stop|go|set`,
+     KOI-8 ve výpisu hotové. **Debugger etapa 1 i 2 hotové 2026-10-20** (`docs/funkce/debug.md`): `debug stop|go|set`,
      stránka Debug (registry, změna kliknutím, kód Zilog / Intel 8080, zásobník), API `/api/v1/debug`, MCP `debug`.
-     **Zbývá:** etapa 2 debuggeru (body přerušení RST 30h, krokování), přesná paleta CGA-1V (bod 6, spíš vůbec).
+     Etapa 2: body přerušení RST 30h (`debug break/clear`, klik na řádek kódu), `debug step/over`.
+     **Zbývá:** přesná paleta CGA-1V (bod 6, spíš vůbec). Debugger případně dál: podmíněné body, krok přes celé
+     smyčky, stopa posledních instrukcí (ta by chtěla PIO, tedy spíš ne).
    - **Dnes už je:** `bus peek`/`bus poke` (hex), `bus load` (soubor .HEX nebo binární ze SD do paměti), `bus run`
      a `bus go` (start přes NMI), `bus map` (CGA-1V při MAP1 = MAP2 = H), `sapimem.py dump/load` na PC. Chybí
      pohodlné rozhraní a web.
