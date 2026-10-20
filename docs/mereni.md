@@ -2029,3 +2029,21 @@ smyčka. Cache 47 bloků (188 KB), prodleva zápisu 4 s, výchozí „nezměněn
 - **Bod 8 ověřený na skutečné hře:** změněný blok se nevyhodil ani jednou, na SD jdou jen herní buffery jednou
   za 4 s (asi 6,5 MB za hodinu hraní, `sd`: 1858 KB za 17 min). Zápis z kopie: 0 chyb SD. Halda nejvýš 2432 B.
 - `DPI.INI` DPI-1L potom vrácený (ZRMD-1 v `[bench]`, emulace ZRD-1V a RTC vypnutá); platí po dalším startu.
+
+## 2026-10-20 22:30: ZRDBENCH na emulované ZRD-1V (DPI-1, firmware 0.4.0, plán bod 10)
+
+DPI-1 v rámu (0.4.0 nahraná, REV `DPI-1 v0.4.0`, REVD `00 04 44 00`), ZRMD-1 venku, emulovaná ZRD-1V na 60h s obrazem
+PoP (`/RAMDISK/POPN1020.BIN`), MPH-1V v rámu (stopky). ECMON 3, `ZRDBENCH` přes COM17. Program změřil takt 3,85 MHz,
+`LDIR` paměť → paměť 20,43 T místo 21,18, proto přepočteno faktorem 21,18 / 20,43 = 1,037 (paměť nečeká):
+
+| T na bajt | naměřeno | přepočteno | fyzická ZRD-1V 8. 10. | rozdíl |
+|---|---|---|---|---|
+| `INIR` RAM disk → paměť | 26,69 | 27,7 | 21,14 | +6,5 T (+31 %) |
+| `OTIR` paměť → RAM disk | 27,70 | 28,7 | 21,22 | +7,5 T (+35 %) |
+| smyčka `IN A,(C)` z 60h | 30,78 | 31,9 | 25,08 | +6,8 T (+27 %) |
+| smyčka `LD A,(HL)` / `INC HL` | 25,21 | 26,1 | 26,12 | 0 |
+| `LDIR` paměť → CGA-1V / zpět | 22,78 / 21,96 | 23,6 / 22,8 | 23,61 / 22,44 | 0 |
+
+- Emulovaný RAM disk na DPI-1 stojí asi **6,5–7,5 T na bajt** (~1,7 µs při 4 MHz, WAIT, než jádro 1 najde bajt
+  v cache). Víc než DPI-1L 15. 10. (~+3 T, 5,99 µs/bajt) a než odhad `docs/casovani.md` (asi 1 čekací takt).
+  Příčinu zatím nezkoumáno (cesta WAIT na DPI-1: RDY přes U6 a DMA tabulku?). PoP přesto hraje normálně.
