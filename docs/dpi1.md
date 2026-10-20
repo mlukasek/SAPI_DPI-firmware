@@ -4,7 +4,7 @@ Rozbor 2026-10-17. Firmware vznikl na DPI-1L a je na ní ověřený. DPI-1 (pln�
 stejným firmwarem (`-DDPI_BOARD=DPI1`). Zapojení DPI-1 je ověřené z netů v `DPI-1.kicad_pcb` (Pico A1, U1–U12, RN1–RN3,
 J1) a shoduje se s `SAPI_DPI-1/docs/navrh.md`.
 
-**Stav 2026-10-20: firmware 0.4.0** (kroky 8–10 níže: `bench test`, paměť na webu, lehký debugger; regrese DPI-1L
+**Stav 2026-10-21:** rychlejší emulovaný RAM disk (krok 11). **Stav 2026-10-20: firmware 0.4.0** (kroky 8–10 níže: `bench test`, paměť na webu, lehký debugger; regrese DPI-1L
 prošla). **Stav 2026-10-18 (firmware 0.3.0):** deska osazená a oživená, v SAPI ověřeno všechno z postupu níže: emulace portů
 bez čekacího taktu, sniffer celé sběrnice, bus master do paměti a I/O, NMI (`bus run`, `tools/sapimem.py`), /INT0,
 okno paměti, emulace RAM-1V bez karty a celá regrese s kartou RAM-1V zpět v rámu (`mereni.md`), vektor pro IM 2
@@ -214,3 +214,7 @@ zkontroluje (bod 8). Každý krok samostatně, chování DPI-1L se nesmí změni
     RAM 0066h–00D1h, registry, změna, pokračování; etapa 2 body přerušení RST 30h (smyčka na 0030h–0037h,
     `debug_poll` každých 10 ms) a kroky (dočasný bod podle `z80next.c`). Web Debug s disassemblerem Zilog /
     Intel 8080, konzole `debug`, MCP `debug`. Bez změny PIO.
+11. **Rychlejší emulovaný RAM disk, 2026-10-21** (`devio.md`, `mereni.md`): `INIR` z emulované ZRD-1V čekal o 3 T
+    na bajt víc než na DPI-1L. Příčina: délka kódu jádra 1 (~440 taktů na `IN`). Rychlá cesta jádra 1, blok v cache
+    bez hledání, `DEVIO_WRITE_ORDER`. `INIR` 27,9 → 25,6 T, `OTIR` 29,0 → 24,9 T. Bez změny PIO. Zbývá regrese okna
+    a emulace RAM-1V (jdou pomalou cestou) a DPI-1L s novým `devio.c` / `ramdisk.c`.

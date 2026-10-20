@@ -78,9 +78,12 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
 - **Rám 2026-10-20 odpoledne:** DPI-1, ZRMD-1 zpět místo MPH-1V (MPH-1V zůstává v `[bench]`, Martin; `bench check`
   ji hlásí missing), Martinovo `DPI.INI`, v něm teď **MFC-1A zapnutá a FDC-1 vypnutá** (Martin). DSM-1V kanál B (14h) 9600 Bd. Pomocné skripty (`webcon.py`, `popcheck.py`)
   jsou jen v dočasné složce sezení.
-- **Od 2026-10-20 večer je v rámu DPI-1L** (regrese s firmwarem po 0.3.0 prošla, `docs/mereni.md`; potom číslo
-  verze **0.4.0**, na DPI-1L nahrané 21:06, DPI-1 ho dostane po návratu do rámu), DPI-1 venku,
-  MCP `dpi1` proto neodpovídá; DPI-1L COM14, **`dpi1l.local`** (`[web] name=dpi1l` od 2026-10-20) 192.168.1.184. COM17 (DSM-1V A) je na **115200 Bd**,
+- **Od 2026-10-20 ~22 h je v rámu zase DPI-1 s 0.4.0** (COM8, 192.168.1.173, `dpi1.local`, MCP `dpi1`), DPI-1L venku.
+  **ZRMD-1 je venku**, místo ní emulovaná ZRD-1V na 60h s obrazem PoP (`/RAMDISK/POPN1020.BIN`); Martinovo `DPI.INI`
+  je v `/DPI/DPI_NIGHT_ORIG.INI` (vrátit, až bude ZRMD-1 zpět). V rámu JPR-1V, RAM-1V, AND-1V, CGA-1V, MPH-1V, DSM-1V.
+  Noc 20./21. 10.: PoP z emulované ZRD-1V na DPI-1 s rychlou cestou jádra 1 (`docs/mereni.md`).
+- **2026-10-20 večer byla v rámu DPI-1L** (regrese s firmwarem po 0.3.0 prošla, `docs/mereni.md`; potom číslo
+  verze **0.4.0**, na DPI-1L nahrané 21:06); DPI-1L COM14, **`dpi1l.local`** (`[web] name=dpi1l` od 2026-10-20) 192.168.1.184. COM17 (DSM-1V A) je na **115200 Bd**,
   `load.py`, `cpm_run.py`, `xmodem_send.py` to mají výchozí. Na DPI-1L chybí bus master do paměti, takže ECMON po
   zapnutí může vzít rozpadlou volbu (volba 3 a reset).
 - **Pracoviště dřív** (`docs/pracoviste.md`): **od 2026-10-18 noci zase DPI-1L v rámu** (COM14, sériové
@@ -404,6 +407,11 @@ cmake -S . -B build -G Ninja && cmake --build build
   Paměti: 4 průchody, **March C-** dvakrát a totéž **na Z80** (`tests/z80/memz80.asm` → `firmware/memz80.h`,
   `tools/gen_memz80.py`; program na 8000h/0100h mimo testovaný rozsah, výsledek v bloku na +2).
   Otázky s akcí čekají 60 s (přes chat 20 s nestačilo). DSM-1V kanál A smyčku přes PC: COM17 vrací, co přijme.
+- **DPI-1 rychlá cesta jádra 1 (2026-10-21, `docs/devio.md`):** čekání na naše porty určuje počet instrukcí
+  jádra 1, ne přístupy (PIO, DMA, SRAM 0–2 takty, zámek ~10). `dpi1_bus_poll`/`dpi1_bus_answer` mají krátkou cestu
+  pro běžný případ, vzácné věci jsou v `__noinline` `poll_slow`, `poll_idle`, `poll_write`, `answer_slow`.
+  Do rychlé cesty nepřidávat statistiky ani volání. **`DEVIO_WRITE_ORDER`** (jen porty RAM disku): obsluha zápisu až
+  po odpovědi; nepoužívat, když obsluha mění něco, co Z80 vidí jinudy než přes naše porty. Měřit čítačem `dpi_cyc()`.
 - **RAM disk a SD (2026-10-20):** blok jde na SD **jen z kopie** (`bounce` z poolu). Ovladač SD počítá CRC16 během
   DMA z téhož bufferu; zápis Z80 do stránky cache mezitím = karta blok odmítne („Block Write not accepted“, token
   EBh), 60/h při Prince of Persia. Platí pro každý buffer, do kterého píše jádro 1. Změněný blok na SD
