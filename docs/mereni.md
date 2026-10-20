@@ -2047,3 +2047,16 @@ PoP (`/RAMDISK/POPN1020.BIN`), MPH-1V v rámu (stopky). ECMON 3, `ZRDBENCH` pře
 - Emulovaný RAM disk na DPI-1 stojí asi **6,5–7,5 T na bajt** (~1,7 µs při 4 MHz, WAIT, než jádro 1 najde bajt
   v cache). Víc než DPI-1L 15. 10. (~+3 T, 5,99 µs/bajt) a než odhad `docs/casovani.md` (asi 1 čekací takt).
   Příčinu zatím nezkoumáno (cesta WAIT na DPI-1: RDY přes U6 a DMA tabulku?). PoP přesto hraje normálně.
+
+## 2026-10-20 22:45: `bench test` na DPI-1 s firmwarem 0.4.0 (s Martinem)
+
+V rámu JPR-1V, RAM-1V, AND-1V, CGA-1V, MPH-1V, DSM-1V; ZRMD-1 venku (emulovaná ZRD-1V na 60h), karta po kartě:
+
+| Karta | Výsledek |
+|---|---|
+| RAM-1V | ok: 0000h–F7FFh, 4 průchody a March C- 2×, bus masterem i na Z80 v plné rychlosti |
+| AND-1V | ok: paměť bus masterem i na Z80, obrazec s čísly po obvodu celý (Martin) |
+| CGA-1V | ok: stránky A i B, monoskop sedí, kruhy kulaté (Martin) |
+| MPH-1V | ok: 82C54 55 851 Hz, YM3812 časovač 1 a IRQ, melodie zní (Martin); tlačítko K4 neotestované (joystick není) |
+| JPR-1V | ok: klávesa 70h („p“) |
+| DSM-1V | ok: A 86 µs na znak (~116 kBd), smyčka přes PC (COM17 vracel) ok; B 1043 µs (~9600 Bd), smyčka přeskočená (propojka TX–RX venku) |

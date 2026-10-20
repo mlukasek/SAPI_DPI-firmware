@@ -50,6 +50,8 @@ Ostatní karty z `[bench]`: „no test for this card“. Výsledky jdou do konzo
 | JPR-1V | klávesa 32h („2“) |
 | DSM-1V | A: 87 µs na znak (115 200 Bd), smyčka přes PC (COM17 vracel A5h) ok; B (14h): 1041 µs (9600 Bd), smyčka s propojkou TX–RX na konektoru ok (po vypnutí a zapnutí SAPI, Martin dal propojku); bez propojky „loop FAILED“, test tedy smyčku opravdu ověřuje |
 
+- **2026-10-20 večer, firmware 0.4.0 (DPI-1):** RAM-1V, AND-1V, CGA-1V, MPH-1V, JPR-1V, DSM-1V znovu ok (`mereni.md`);
+  K4 dál neotestované (joystick není), smyčka kanálu B přeskočená. ZRMD-1 byla venku.
 - **ZRMD-1 (2026-10-20 11:25, vrácená do rámu místo MPH-1V, Martinovo `DPI.INI`):** předem vlastní záloha
   `/ZRMD/PRED1020.BIN` (CRC32 7B7C5578, 0 rozdílů proti noční `/ZRMD/NOC1019.BIN`). `bench test ZRMD-1` ok za 45 s:
   4 MB vzoru zapsané a přečtené, všechny MB zapisovatelné (S1–S4), záloha nahraná zpět, hodiny 72421 běží.
