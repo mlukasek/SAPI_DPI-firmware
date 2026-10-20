@@ -48,7 +48,7 @@ Ostatní karty z `[bench]`: „no test for this card“. Výsledky jdou do konzo
 | CGA-1V | obě stránky ok, monoskop sedí, kruhy kulaté (Martin) |
 | MPH-1V | 82C54 55 921 Hz, YM3812 časovač 1 a IRQ ok, melodie zní (Martin); K4 netestované (joystick nebyl po ruce) |
 | JPR-1V | klávesa 32h („2“) |
-| DSM-1V | A: 87 µs na znak (115 200 Bd), smyčka přes PC (COM17 vracel A5h) ok; B (14h): 1041 µs (9600 Bd), smyčka s propojkou TX–RX na konektoru ok (po vypnutí a zapnutí SAPI, Martin dal propojku) |
+| DSM-1V | A: 87 µs na znak (115 200 Bd), smyčka přes PC (COM17 vracel A5h) ok; B (14h): 1041 µs (9600 Bd), smyčka s propojkou TX–RX na konektoru ok (po vypnutí a zapnutí SAPI, Martin dal propojku); bez propojky „loop FAILED“, test tedy smyčku opravdu ověřuje |
 
 - Úpravy podle Martina během testu: rámeček a čísla po obvodu u AND-1V, monoskop místo pruhů u CGA-1V, melodie místo
   stálého tónu u MPH-1V (při uvolnění klávesy se ztrácely horní bity F-number, tón v doznívání spadl o oktávu:
