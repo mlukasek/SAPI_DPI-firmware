@@ -130,5 +130,14 @@ FDC-1 a RMD-1 256 KB; psal Martin, obrazovku četl Claude přes MCP `screen` a `
   (kopie z A: na C: je shodná, `scratchpad zps_cmp.py`: každý 128bajtový záznam souboru z obrazu diskety je
   v obrazu RAM disku); nejspíš je BIOS přečetl znovu. Dřív s ECMON RPD8 0 přeskočených (tabulka výše).
 - Obraz RAM disku `/RMD/RMDZPS.BIN` (256 KB) zůstal na SD s posledním stavem (Peřina FDC: `TEST.COM` na E:).
+- **Konzole na seriové lince** (Martinova otázka; COM17 = DSM-1V kanál A na 10h, otevřený port dává /DCD, reset
+  SAPI s otevřeným portem):
+  - **MOR62Z (Peřina z RPD-1): ano.** Při studeném startu (F071h) resetuje UART DSM-1 (OUT 13h), dá RTS a formát
+    0Dh (8 bitů, bez parity) a čte /DCD (`IN A,(10h)`, `AND 20h`). Při připojeném PC přepíše skoky CONST, CONIN
+    a CONOUT na sériové rutiny (F38Bh, F3F9h, F3C3h). Ověřeno: hlášky, `A>`, `DIR` i `DIR E:` přes COM17, AND-1V
+    beze změny. Rychlost je propojka DSM-1V (tady 115200 Bd).
+  - **MOR62ZF (Peřina pro FDC-1): ne.** DSM-1 inicializuje, /DCD nečte; IOBYTE (55h) používá jen pro RDR, PUN a LST.
+  - **ELIS v7.01: ne.** DSM-1 inicializuje, /DCD ani IOBYTE v ROM nečte (`IN A,(10h)` v systémových stopách je jen
+    tabulka adres), takže ani `STAT CON:=TTY:` by nepomohl.
   Obraz otevřený emulovanou kartou web nestáhne (409); stáhnout až s kartou vypnutou.
 
