@@ -2212,7 +2212,13 @@ a 14h (kanál B `raw:2324`), `[card.ram1v] enable=1`; Martinovo ranní `DPI.INI`
   stop` (PC F341h), `bus run` ZRDBENCH, `RAMT` (TPA 4 vzory a díra CGA-1V) **0 rozdílů**, `MEMIO` 3× po 3 průchodech
   **0 rozdílů**. ZRDBENCH: paměť bez čekání (`LDIR` 21,17 T, `LD A,(HL)` 26,12 T, CGA-1V 23,60 / 22,75 jako s kartou),
   I/O obsluhuje jádro 1 (`INIR` z fyzické ZRMD-1 29,1 T, `OTIR` 30,2, `IN A,(C)` 32,3; s kartou RAM-1V 21,0 / 25,0 /
-  25,0). Rezerva M1 na Saleae tentokrát neměřená (kanály /MR, /M1, ~OE_D nezapojené).
+  25,0).
+- **Pojistka proti kartě RAM-1V v rámu** (`954402b`, `funkce/ram1v.md`): bez karty planý poplach nespustila; bus master
+  s emulací zapnutou čte v 0000h a 8000h prázdnou sběrnici (00/FF), na F800h AND-1V (`bus map 00 probe`).
+- **Rezerva M1** (Martin zapojil kanál 11 zpět na J3 pin 14 = ~OE_D; Saleae 250 MS/s, kanály 6 /MR, 11 ~OE_D, 13 /M1,
+  12 CLK 4,000 MHz, CP/M na `A>`, 0,4 s, 322 213 čtení): /MR → U3 budí **M1 196–232 ns (medián 216), čtení 208–228 ns
+  (medián 220)**. 18. 10.: M1 196–240 (216), čtení 204–236 (220). Z80 bere M1 ve 328 ns: rezerva **asi 90 ns**
+  (s daty o ~8 ns později), beze změny proti 18. 10.
 
 ## 2026-10-20 22:45: `bench test` na DPI-1 s firmwarem 0.4.0 (s Martinem)
 

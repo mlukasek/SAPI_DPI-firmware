@@ -117,7 +117,7 @@ Reset jde i z DPI-1L příkazem `rtl` (kroky 02 a 03). Vypnutí SAPI vrátí ECM
 Logic 2 (2.4.48) se spouští jen na měření. Automation API je na portu 10430, MCP na `http://127.0.0.1:10530/mcp`.
 
 Kanály **od 2026-10-18 odpoledne** (ověřeno proti trase snifferu a bus masteru): 0–10 na DKS-1 (sběrnice), 11 na
-liště J3 DPI-1 (GP10 = ~OE_D, pin 14 J3; pin 13 vedle je GND), 12–15 zapojil Martin pro měření okna paměti.
+liště J3 DPI-1 (GP10 = ~OE_D, pin 14 J3; pin 13 vedle je GND; 21. 10. ověřeno a znovu zapojeno), 12–15 zapojil Martin pro měření okna paměti.
 
 | Kanál | Signál | Kanál | Signál |
 |---|---|---|---|
