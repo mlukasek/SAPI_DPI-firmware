@@ -295,8 +295,9 @@ canvas.screen { max-width: 100%; image-rendering: pixelated; background: #000; b
 .term .in input { flex: 1; background: none; border: 0; outline: 0; color: #e6edf3; font: 13px var(--mono); }
 .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
 .term .scr.tty { white-space: pre; overflow-wrap: normal; outline: 0; cursor: text; }
-.term .tty-cv { display: block; width: 100%; max-width: min(1200px, calc((100vh - 240px) * 800 / 576)); margin: 0 auto;
-                background: #000; outline: 0; cursor: text; image-rendering: pixelated; }   /* 24 rows fit the window */
+.term.cv { width: fit-content; max-width: 100%; background: #000; padding: 12px 14px; }  /* AND-1V: the window is the screen */
+.term .tty-cv { display: block; width: min(800px, calc((100vh - 240px) * 800 / 576)); max-width: 100%; background: #000;
+                outline: 0; cursor: text; image-rendering: pixelated; }   /* 1:1, smaller only to fit the window */
 .term .scr.tty .cur { background: #67e8f9; color: #0a0e13; }
 .term .scr.tty:not(:focus) .cur { background: none; color: inherit; outline: 1px solid #67e8f9; }
 .term .scr.tty .note { color: #8b96a5; }
@@ -2108,6 +2109,7 @@ function pageTerminal(root) {
   const scr = h('div', { class: 'scr tty', tabindex: '0' });
   const cv = h('canvas', { class: 'tty-cv', tabindex: '0', width: COLS * 10, height: VIEW * 24 });
   const note = h('span', { class: 'sub' });
+  const box = h('div', { class: 'term', onclick: () => screen().focus({ preventScroll: true }) }, cv, scr);
   let rows = [[]], r = 0, c = 0, esc = '', from = null, line = store.get('termline', ''), keys = '', sending = false;
   let failed = 0, top = null;           // top: the first row shown on the canvas, null = follow the end
   const row = i => { while (rows.length <= i) rows.push([]); return rows[i]; };
@@ -2206,6 +2208,7 @@ function pageTerminal(root) {
   function draw() {
     const and = fontSel.value === 'and';
     cv.style.display = and ? '' : 'none';
+    box.classList.toggle('cv', and);
     scr.style.display = and ? 'none' : '';
     if (and) drawCanvas(); else drawText();
   }
@@ -2279,7 +2282,7 @@ function pageTerminal(root) {
       h('label', {}, T('ink')), inkSel,
       h('button', { class: 'btn sm', onclick: () => { send('\x03'); screen().focus({ preventScroll: true }); } }, 'Ctrl+C'),
       h('button', { class: 'btn sm', onclick: () => { clearScr(); screen().focus({ preventScroll: true }); } }, T('Clear the screen'))),
-    h('div', { class: 'term', onclick: () => screen().focus({ preventScroll: true }) }, cv, scr),
+    box,
     h('p', {}, note),
     h('p', { class: 'sub' }, T('Click the screen and type. The arrows send ^E ^X ^S ^D (WordStar), Ctrl+C is ^C. XMODEM goes over telnet or USB, not here.')));
   draw();
