@@ -483,6 +483,8 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
     2. **Jádro 0 občas stojí přes 200 ms** (bod 10, noc 21. 10.: Z80 čekal na blok až 220 ms). Rozbor v kódu.
        **Rozbor 13:00 (`docs/mereni.md`):** web, `warm`, `vsys`, NTP ne; nejspíš busy SD karty při zápisu bloku
        RAM disku (`write_back` nemá měřený čas). Ověřit malou změnou (čas `write_back`/`f_sync`, kdy padlo maximum).
+       **Měření napsáno 21. 10. odpoledne** (`ramdisk` v expert: nejdelší zápis bloku a `f_sync`, kdy, kolik přes
+       50 ms; `bus loop` s časem maxima), na DPI zatím nenahrané.
     3. **Cizí `OUT` na DPI-1 čeká ~1 µs** (bod 10): rozbor změny PIO `devio1` (D0–D7 číst v PIO a WAIT pustit hned),
        přínos, rizika, co všechno se dotkne. Jen návrh pro Martina. **Rozbor 13:00 v `docs/devio.md`:** doporučení
        zatím nedělat (přínos jen zápisy RAM disku, program plný); kdyby, tak varianta A s tabulkou i pro zápisy.
@@ -496,6 +498,9 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
        zjistit proč.
     8. **Joystick z Bluetooth gamepadu (Xbox)** jako registr JOY karty MPH-1V nebo vstup JPR-1S (README, Plány):
        napřed rozbor zdrojů (RAM a flash BT zásobníku, souběh s Wi-Fi v CYW43, který gamepad).
+    8a. **LED D3 a tlačítko SW2 (21. 10. odpoledne, `docs/funkce/led_tlacitko.md`):** LED podle `[bus] led` (výchozí
+       stav Wi-Fi a problémů), krátký stisk = IP adresa na obrazovce SAPI (AND-1V, připraveno na další karty), dlouhý =
+       SD karta do PC a zpět. Napsáno a přeloženo, na DPI neověřeno.
     9. Otevřené z dřívějška (potřebují restart DPI nebo Martina u rámu): regrese okna C000h po rychlé cestě jádra 1,
        Z80 ve WAIT po `dpi restart` v emulaci RAM-1V (bod 10), regrese DPI-1L s novým `devio.c` / `ramdisk.c`, pád
        `ZRDT S` na 049Bh, Martinovo `DPI.INI` zpět (`/DPI/DPI_1021_ORIG.INI`, s fyzickou DSM-1V), tlačítko K4

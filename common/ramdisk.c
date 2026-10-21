@@ -102,6 +102,26 @@ static int qn;
 // statistics
 static volatile uint32_t misses, stall_us_max, stall_us_total;
 static uint32_t loads, ahead_loads, writebacks, load_us_max;
+// The writes to the SD card (2026-10-21: the Z80 waited up to 220 ms for a block one night, the longest pass of the
+// main loop; suspect: the card busy while it writes, SD allows 250 ms): the longest block and f_sync, when, and how
+// many took 50 ms or more.
+#define SD_SLOW_US 50000u
+static uint32_t wb_us_max, wb_max_ms, sync_us_max, sync_max_ms, sd_slow;
+
+static void sd_time(uint32_t t, uint32_t *max, uint32_t *at) {
+    if (t >= SD_SLOW_US) sd_slow++;
+    if (t > *max) {
+        *max = t;
+        *at = to_ms_since_boot(get_absolute_time());
+    }
+}
+
+static FRESULT timed_sync(FIL *f) {
+    uint32_t t = time_us_32();
+    FRESULT fr = f_sync(f);
+    sd_time(time_us_32() - t, &sync_us_max, &sync_max_ms);
+    return fr;
+}
 enum { WB_DELAY, WB_EVICT, WB_FLUSH, WB_TAKEN, WB_N };  // why a block went to the card
 static uint32_t wb_why[WB_N], syncs;
 static uint32_t load_errors, write_errors;
@@ -302,8 +322,10 @@ static bool write_back(int s, int why) {
         src = bounce;
     }
     UINT bw;
+    uint32_t t = time_us_32();
     FRESULT fr = f_lseek(&d->fil, (FSIZE_t)ID_BLK(id) << BLK_SHIFT);
     if (fr == FR_OK) fr = f_write(&d->fil, src, BLK, &bw);
+    sd_time(time_us_32() - t, &wb_us_max, &wb_max_ms);
     if (fr != FR_OK || bw != BLK) {
         write_errors++;
         last_error = fr;
@@ -474,7 +496,7 @@ void ramdisk_poll(void) {
     for (int i = 0; i < n_disk; i++) {
         disk_t *d = disk[i];
         if (d->unsynced && d->open_ && now - d->sync_ms >= d->write_delay) {
-            f_sync(&d->fil);
+            timed_sync(&d->fil);
             d->unsynced = false;
             d->sync_ms = now;
             syncs++;
@@ -487,7 +509,7 @@ void ramdisk_flush(void) {
     if (!n_disk) return;
     for (int s = 0; s < pool_pages; s++) write_back(s, WB_FLUSH);
     for (int i = 0; i < n_disk; i++) {
-        if (disk[i]->open_) f_sync(&disk[i]->fil);
+        if (disk[i]->open_) timed_sync(&disk[i]->fil);
         disk[i]->unsynced = false;
     }
 }
@@ -766,6 +788,11 @@ void ramdisk_print(void) {
                     (unsigned long)miss_queued, (unsigned long)miss_evicted, (unsigned long)miss_cold,
                     (unsigned long)stall_us_max);
             sh_line("main loop", "the longest pass %lu us", (unsigned long)poll_gap_max);
+            uint32_t now_ms = to_ms_since_boot(get_absolute_time());
+            sh_line("SD writes", "a block at most %lu us (%lu s ago), f_sync %lu us (%lu s ago); %lu took %lu ms or more",
+                    (unsigned long)wb_us_max, (unsigned long)(wb_us_max ? (now_ms - wb_max_ms) / 1000u : 0),
+                    (unsigned long)sync_us_max, (unsigned long)(sync_us_max ? (now_ms - sync_max_ms) / 1000u : 0),
+                    (unsigned long)sd_slow, (unsigned long)(SD_SLOW_US / 1000u));
         }
     }
 }

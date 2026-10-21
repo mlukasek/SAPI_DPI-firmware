@@ -79,6 +79,9 @@ extern volatile bool dpi1_alive;
 
 // Read the status register: ~OE_ST low for about 100 ns, interrupts off meanwhile. 0xFF before the board check.
 uint8_t dpi1_status(void);
+// The last one read from the pins (the monitor reads it every 1 ms while SAPI has power), no read of its own: false
+// when older than max_age_us (SAPI off: the monitor does not read it then)
+bool dpi1_status_recent(uint8_t *s, uint32_t max_age_us);
 
 // Write the control latch U9 (PB out for about 400 ns, a pulse on CLK_CTL), interrupts off meanwhile. Nothing
 // before the board check. dpi1_latch() is what was written last (U9 can not be read back).

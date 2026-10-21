@@ -74,6 +74,9 @@ static uint8_t __not_in_flash_func(status_after)(uint8_t pre) {
     return (uint8_t)(in >> DPI_PIN_PB0);
 }
 
+static volatile uint8_t status_fresh = 0xFFu;   // U6 as read last from the pins, and when (dpi1_status_recent)
+static volatile uint32_t status_us;
+
 uint8_t __not_in_flash_func(dpi1_status)(void) {
     static uint8_t last = 0xFFu;
     if (!idle) return 0xFFu;
@@ -82,7 +85,11 @@ uint8_t __not_in_flash_func(dpi1_status)(void) {
         // lasts ~1 us; if the bus stays busy for 10 us (the Z80 waits for core 1), the last value.
         for (int i = 0; i < 100; i++) {
             int st = dpi1_status_sample();
-            if (st >= 0) return last = (uint8_t)st;
+            if (st >= 0) {
+                status_fresh = last = (uint8_t)st;
+                status_us = time_us_32();
+                return last;
+            }
             busy_wait_at_least_cycles(25);
         }
         return last;
@@ -97,6 +104,12 @@ uint8_t __not_in_flash_func(dpi1_status)(void) {
     sniffer_pb_give();
     restore_interrupts(s);
     return last;
+}
+
+bool dpi1_status_recent(uint8_t *s, uint32_t max_age_us) {
+    uint32_t at = status_us;
+    *s = status_fresh;
+    return at && time_us_32() - at <= max_age_us;
 }
 
 uint8_t __not_in_flash_func(dpi1_status_raw)(void) {

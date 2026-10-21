@@ -47,6 +47,7 @@
 #include "pool.h"
 #include "vsys.h"
 #include "warm.h"
+#include "button.h"
 #include "serline.h"
 #include "telnet.h"
 #include "printer.h"
@@ -1011,6 +1012,9 @@ static void sd_lend(bool pc) {
     }
     usb_print();
 }
+void commands_sd_lend(bool pc) {
+    sd_lend(pc);
+}
 static void c_sd_pc(int argc, char **argv, char *raw) { UNUSED; sd_lend(true); }
 static void c_sd_sapi(int argc, char **argv, char *raw) { UNUSED; sd_lend(false); }
 static void c_sdcard(int argc, char **argv, char *raw) {        // the old 'sdcard [pc|sapi]'
@@ -1194,6 +1198,15 @@ static void c_bus_led(int argc, char **argv, char *raw) {
     }
     led_hand = on;
     led_now = on;
+}
+static void c_bus_btn(int argc, char **argv, char *raw) {
+    UNUSED;
+    bool lng = argc > 0 && !strcmp(argv[0], "long");
+    if (argc < 1 || (!lng && strcmp(argv[0], "short"))) {
+        printf("bus btn short|long\n");
+        return;
+    }
+    button_press(lng);
 }
 static void c_bus_nmi(int argc, char **argv, char *raw) {
     UNUSED;
@@ -1925,6 +1938,8 @@ static const sh_cmd_t cmds[] = {
     {"bus pins", NULL, "the bus pins now", E, c_bus_pins, NULL},
     {"bus led", "on|off|auto", "the LED of the card (DPI-1: D3, needs +5 V); auto: as [bus] led says", E, c_bus_led,
      "bus led on"},
+    {"bus btn", "short|long", "as the button SW2: short = the IP address on the screen, long = the SD card to the PC "
+     "and back", E, c_bus_btn, "bus btn short"},
     {"bus nmi", NULL, "a pulse on /INT1: NMI, the Z80 jumps to 0066h (DPI-1)", E, c_bus_nmi, NULL},
     {"bus int0", "[n] [vector]", "n interrupts on /INT0, each until /INTA (DPI-1; IM 1, with a vector IM 2)", E, c_bus_int0,
      "bus int0 100"},

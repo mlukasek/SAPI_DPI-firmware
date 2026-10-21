@@ -36,6 +36,8 @@
 #include "commands.h"
 #include "telnet.h"
 #include "serline.h"
+#include "notice.h"
+#include "button.h"
 #include "web_api.h"
 #include "web.h"
 #include "stackmon.h"
@@ -76,17 +78,23 @@ void sapi_reset_pulse(void) {
 // the longest time of each part of the main loop (console 'bus loop'): whatever runs long here delays the emulated
 // cards (a RAM disk block the Z80 waits for is loaded only when the loop gets to it)
 static const char *const loop_names[] = {"repo", "wifi", "netgame", "usb", "cards", "other", "console"};
-static uint32_t loop_max[7];
+static uint32_t loop_max[7], loop_at[7];  // the longest, and when (ms since the start; 2026-10-21)
 
 static uint32_t loop_mark(int i, uint32_t t) {
     uint32_t now = time_us_32();
-    if (now - t > loop_max[i]) loop_max[i] = now - t;
+    if (now - t > loop_max[i]) {
+        loop_max[i] = now - t;
+        loop_at[i] = to_ms_since_boot(get_absolute_time());
+    }
     return now;
 }
 
 void loop_print(void) {
+    uint32_t ms = to_ms_since_boot(get_absolute_time());
     for (int i = 0; i < 7; i++) {
-        printf("  %-8s %7lu us\n", loop_names[i], (unsigned long)loop_max[i]);
+        printf("  %-8s %7lu us", loop_names[i], (unsigned long)loop_max[i]);
+        if (loop_max[i]) printf("  %lu s ago", (unsigned long)((ms - loop_at[i]) / 1000u));
+        printf("\n");
         loop_max[i] = 0;
     }
 }
@@ -243,6 +251,8 @@ int main(void) {
         if (bus) benchtest_poll();      // 'bench test': the next piece (benchtest.h)
         if (bus) debug_poll();          // the debugger: a breakpoint reached, SAPI reset (debug.h)
         if (bus) commands_led_poll();   // the LED of the DPI-1 ([bus] led)
+        if (bus) button_poll();         // the button SW2 of the DPI-1
+        notice_poll();                  // a message on the screen of SAPI goes after its time
         was_running = running;
         if (bus && devio_watchdog()) {
             printf("\n[devio] core 1 did not answer for 50 ms: the watchdog answered FFh\n");

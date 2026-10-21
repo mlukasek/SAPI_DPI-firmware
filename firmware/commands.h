@@ -12,6 +12,7 @@ void commands_poll(void);               // main loop: a 'dpi restart' that is du
 void commands_restart_soon(void);       // as 'dpi restart': in 1 s, from the main loop
 void commands_led_poll(void);           // main loop: the LED of the DPI-1 as [bus] led says
 int commands_led(void);                 // the LED now: 1 on, 0 off, -1 none (DPI-1L, not written yet)
+void commands_sd_lend(bool pc);         // as 'sd pc' / 'sd sapi' (the button SW2)
 
 // main.c
 void sapi_reset_pulse(void);            // /RTL for 100 ms

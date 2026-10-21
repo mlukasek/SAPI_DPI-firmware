@@ -69,6 +69,8 @@ add_executable(dpi
     web_api.c              # the web page and its JSON API (common/web)
     mcp.c                  # MCP server on the web: POST /mcp for AI assistants
     term.c                 # the DPI's own terminal on a serial line: the web page and the MCP tool cpm
+    notice.c               # short messages of the DPI on the screen of SAPI (AND-1V), the console and the log
+    button.c               # the button SW2 of the DPI-1: short = the IP address, long = the SD card to the PC and back
     benchtest.c            # bench test: a destructive test of the physical cards (DPI-1)
     ${CMAKE_CURRENT_BINARY_DIR}/web_assets.c
     hw_config.c            # microSD on SPI1
