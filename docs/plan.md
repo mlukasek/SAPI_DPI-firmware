@@ -448,6 +448,8 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
       `ZRDT S 64` proti PC). **Zbývá:** případně další zkrácení (`docs/devio.md`), regrese okna a RAM-1V
       emulace a DPI-1L s novým kódem, fyzická ZRMD-1 na DPI-1, snímky za sekundu PoP a Bad Apple, pád `ZRDT S`
       na 049Bh (RAM-1V?, `docs/mereni.md` 21. 10.).
+    - **Noc 21. 10.:** PoP 6 h 20 min na DPI-1 s novým kódem bez chyby. Z80 ale čekal na bloky 1,7 % času, nejdéle
+      220 ms = nejdelší průchod hlavní smyčkou jádra 0. **Zbývá:** najít, co trvá přes 200 ms (`f_sync`, busy karty?).
 
 11. **ImageDisk (`.imd`) pro FDC-1 a MFC-1A, nízká priorita** (Martin 2026-10-20: zatím ne, „komplikace bez
     velkého přínosu“).

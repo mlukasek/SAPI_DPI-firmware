@@ -2129,6 +2129,31 @@ HL a B ukazují pokaždé jinou iteraci (8., 24. bajt stránky). Stejný program
 058Ch) prošel všech 64 bloků bez pádu. **Podezření: občas vadné čtení buňky 049Bh v RAM-1V** (bit 4?). Neověřeno,
 March C- v `bench test` 20. 10. prošel. Na DPI-1L 15. 10. týž program doběhl (jiná sestava?).
 
+## Noc 2026-10-21: Prince of Persia na DPI-1 s rychlou cestou jádra 1 (6 h 20 min)
+
+DPI-1 s firmwarem z 21. 10. 00:45 (`4b6ab2f`), ZRMD-1 venku, emulovaná ZRD-1V na 60h (`/RAMDISK/POPN1020.BIN`) a hodiny
+na 70h, MPH-1V v rámu. CP/M z A:, `POP` v 1:54, úvodní smyčka bez hráče. Skript na PC každých 5 min `ramdisk`, `sd`,
+`mem` přes web (77 vzorků 1:54–8:15):
+
+| | noc 21. 10. (DPI-1, 380 min) | DPI-1L 20. 10. 22:00 (17 min, Martin hrál) |
+|---|---|---|
+| čtení / zápisy Z80 | 269,8 mil. / 44,4 mil. (rovnoměrně ~42,6 mil. čtení za hodinu) | 20,5 mil. / 2,95 mil. |
+| cache | 39 bloků (156 KB) | 47 bloků (188 KB) |
+| bloky ze SD | 859 727 (86 % dopředu), nejdéle 42,6 ms | |
+| bloky na SD | 5939, všechny po prodlevě 4 s, 0 vyhozením změněného; 24,8 MB (~3,9 MB/h) | 432 |
+| chyby SD | **0** | 0 |
+| Z80 čekal | 128 065×, 387 s (1,7 %), nejdéle 220 ms | 2270×, 6,3 s (0,6 %), nejdéle 5,5 ms |
+| halda | nejvýš 3000 B z 35 768 B | nejvýš 2432 B |
+
+- **DPI bez chyby:** web odpověděl na všech 77 vzorků, v `/DPI/LOG.TXT` od večerního nahrání žádný start ani chyba
+  SD, Z80 četl celou noc stejným tempem (žádné zaseknutí). Rychlá cesta jádra 1 a `DEVIO_WRITE_ORDER` přes noc
+  v pořádku.
+- **Čekání na bloky je delší než na DPI-1L:** menší cache (39 bloků místo 47, DPI-1 má víc statických dat) a úvodní
+  smyčka jezdí celý obraz dokola (4106 chybějících bloků ve frontě). Nejdelší čekání 220 ms = nejdelší průchod
+  hlavní smyčkou (220 840 µs; 1. vzorek 114 ms, po 1 h 216 ms). Co jádru 0 trvá přes 200 ms, zatím nezkoumáno
+  (kandidát: `f_sync` nebo zápis bloku, když karta dlouho drží busy). Hře to nevadí, ale Z80 tu stojí ve WAIT.
+- Ráno vrátit Martinovo `DPI.INI` (`/DPI/DPI_NIGHT_ORIG.INI`), až bude ZRMD-1 zpět.
+
 ## 2026-10-20 22:45: `bench test` na DPI-1 s firmwarem 0.4.0 (s Martinem)
 
 V rámu JPR-1V, RAM-1V, AND-1V, CGA-1V, MPH-1V, DSM-1V; ZRMD-1 venku (emulovaná ZRD-1V na 60h), karta po kartě:
