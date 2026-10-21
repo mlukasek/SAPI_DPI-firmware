@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <ctype.h>
+#include <stdlib.h>
 #include "pico/stdlib.h"
 #include "ff.h"
 #include "f_util.h"
@@ -14,6 +15,9 @@
 #include "board.h"
 #include "sapimem.h"
 #include "debug.h"
+#include "config.h"
+#include "repo_fs.h"
+#include "commands.h"
 
 #if defined(DPI_BOARD_DPI1)          // memory cycles: U7/U8 of the DPI-1
 
@@ -349,6 +353,74 @@ const char *sapimem_ram_card(int *answers) {
     if (err) return err;
     for (int i = 0; i < SAPIMEM_RAM_PROBES; i++) *answers += a[i] == b[i];
     return NULL;
+}
+
+// The RAM-1V emulated while the card RAM-1V is in the rack too: both drive D0-D7 on every read and the Z80 reads the
+// AND of the two. CP/M still runs (the writes of the Z80 go to both), but what the DPI writes by bus master (the NMI
+// jump at 0066h, 'bus run') comes out wrong (2026-10-21: the card forgotten in the rack for an hour).
+#define R1_DELAY_US 1000000u
+#define R1_TRIES 10
+static int r1_state = -1, r1_answers, r1_tries;
+static uint32_t r1_due_us;
+
+void sapimem_ram1v_poll(bool running) {
+    if (r1_state < 0) {                 // the first call: on, or turned off by the guard before the last start?
+        char v[4];
+        r1_state = memwin_ram() ? SAPIMEM_R1_WAIT : SAPIMEM_R1_OFF;
+        if (!memwin_ram() && config_get("card.ram1v", "stopped", v, sizeof(v)) && atoi(v) > 0) {
+            r1_state = SAPIMEM_R1_STOPPED;
+            r1_answers = atoi(v);
+            config_problem("RAM-1V emulation off: the card RAM-1V answered in the rack ('bus ram1v on' when it is "
+                           "out, 'bus ram1v off' clears this)");
+        }
+    }
+    if (!memwin_ram()) return;
+    if (!running) {
+        if (r1_state != SAPIMEM_R1_STOPPED) r1_state = SAPIMEM_R1_WAIT;
+        r1_tries = 0;
+        r1_due_us = 0;
+        return;
+    }
+    if (r1_state != SAPIMEM_R1_WAIT) return;
+    uint32_t now = time_us_32();
+    if (!r1_due_us) {
+        r1_due_us = (now + R1_DELAY_US) | 1u;
+        return;
+    }
+    if ((int32_t)(now - r1_due_us) < 0 || dpi_bus_power_on_held()) return;
+    const char *err = sapimem_ram_card(&r1_answers);
+    if (err) {
+        if (++r1_tries < R1_TRIES) {
+            r1_due_us = (now + R1_DELAY_US) | 1u;
+        } else {
+            r1_state = SAPIMEM_R1_UNCHECKED;
+            config_log("RAM-1V emulated: the card RAM-1V not checked (%s)", err);
+        }
+        return;
+    }
+    if (r1_answers < SAPIMEM_RAM_CARD) {
+        r1_state = SAPIMEM_R1_OK;
+        return;
+    }
+    r1_state = SAPIMEM_R1_STOPPED;
+    config_problem("RAM-1V emulation off: a memory answers in 0000h-BFFFh too (%d of %d bytes, the card RAM-1V in "
+                   "the rack?), both drove the bus; the DPI restarts without it", r1_answers, SAPIMEM_RAM_PROBES);
+    char v[4];
+    snprintf(v, sizeof(v), "%d", r1_answers);       // how many bytes answered, for 'status' after the restart
+    repo_config_set("card.ram1v", "enable", "0");
+    repo_config_set("card.ram1v", "stopped", v);
+    commands_restart_soon();
+}
+
+int sapimem_ram1v_state(int *answers) {
+    if (answers) *answers = r1_answers;
+    return r1_state < 0 ? (memwin_ram() ? SAPIMEM_R1_WAIT : SAPIMEM_R1_OFF) : r1_state;
+}
+
+void sapimem_ram1v_clear(void) {
+    char v[4];
+    if (config_get("card.ram1v", "stopped", v, sizeof(v)) && atoi(v) > 0) repo_config_set("card.ram1v", "stopped", "0");
+    if (r1_state == SAPIMEM_R1_STOPPED && !memwin_ram()) r1_state = SAPIMEM_R1_OFF;
 }
 
 static uint8_t say_saved[SAY_LEN], say_shown[SAY_LEN];

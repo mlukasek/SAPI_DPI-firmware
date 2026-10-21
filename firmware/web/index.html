@@ -192,6 +192,11 @@ table.files tr:hover td { background: var(--panel2); }
 .pnl.off::after { content: "DISABLED"; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) rotate(-90deg);
                   font: 700 13px var(--mono); color: #fff; background: #3d434a; padding: 3px 8px; border-radius: 4px; }
 :lang(cs) .pnl.off::after { content: "VYPNUTÁ"; }
+/* a problem (the RAM-1V emulated while the card is in the rack): a red frame round the slot, outside the grey filter */
+.slot.err { outline: 3px solid var(--bad); outline-offset: 1px; border-radius: 3px; }
+.slot.err .px { color: var(--bad); font-weight: 700; }
+.pnl.off.clash::after { content: "CARD IN THE RACK"; background: var(--bad); white-space: nowrap; }
+:lang(cs) .pnl.off.clash::after { content: "KARTA V RÁMU"; }
 .pnl.emu { cursor: pointer; box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent2) 60%, transparent); }
 .pnl.emu .badge { background: var(--accent2); }
 .pnl.emu:hover { transform: translateY(-3px); }
@@ -643,6 +648,7 @@ function pageOverview(root) {
       h('span', {}, h('i', { style: 'background:#3d434a' }), 'physical card (Rack)'),
       h('span', {}, h('b', { class: 'ck ok' }, '✓'), h('b', { class: 'ck bad' }, '✗'), h('b', { class: 'ck unk' }, '?'),
         'in the rack: answers, does not answer, cannot be checked'),
+      h('span', {}, h('i', { style: 'background:transparent;outline:2px solid var(--bad)' }), 'a problem (click it)'),
       h('span', {}, 'click an emulated card for its details; the numbers are the I/O ports')));
   let bench = [], checks = {};
   view('bench').then(v => {
@@ -770,18 +776,45 @@ function rackPanels(bench, checks = {}) {
   }
   const repo = S.cards.find(c => c.name === 'Repository');
   right.push(panel('dpi', board(), repo ? repo.port : 0xB0, repo ? hex2(repo.port) + 'h' : '', board() + ' · this card'));
+  // the RAM-1V emulated by the DPI-1 (DPI.INI [card.ram1v]): the main memory, no I/O port. Red when its guard found the
+  // card RAM-1V in the rack too and turned the emulation off (sapimem.h)
+  const r1 = S.ram1v;
+  if (r1 && r1.s > 0 && r1.s < 4) {
+    right.push(panel('emu', 'RAM-1V', 0, 'mem', r1.s === 3 ? 'RAM-1V · emulated by the DPI · the rack could not be checked for the card'
+      : 'RAM-1V · emulated by the DPI · the main memory of SAPI, 64 KB', () => { location.hash = 'memory'; }));
+    if (r1.s === 3) right[right.length - 1].classList.add('err');
+  } else if (r1 && r1.s === 4) {
+    const s = panel('off', 'RAM-1V', 0, 'mem', 'RAM-1V · emulation turned off: the card RAM-1V answered in the rack · click for details', ram1vClash);
+    s.classList.add('err');
+    s.querySelector('.pnl').classList.add('clash');
+    right.push(s);
+  }
   // the cards that run, and greyed the ones that are off (enable=0, still in the rack); a removed card is gone
   const shown = { 'card.zrd': 'RAM disk', 'card.rtc': 'RTC 72421' };          // as the cards that run are named
   const emu = S.cards.filter(c => c !== repo).map(c => ({ ...c, on: true }))
     .concat((S.off || []).map(c => ({ name: shown[c.section] || c.name, type: c.name, port: c.port, on: false })))
     .sort((a, b) => a.port - b.port);
+  // a DSM card runs under the name of its section ("DSM-1"): the panel and the title of its type (DSM-1V: D-sub)
+  const typed = c => {
+    const l = /^DSM-1/.test(c.name) && S.dsm ? S.dsm.lines.find(x => x[0] === c.port) : null;
+    return l && S.dsm.names && S.dsm.names[l[2]] ? S.dsm.names[l[2]] : c.name;
+  };
   for (const c of emu) {
-    if (c.on) right.push(panel('emu', c.name, c.port, hex2(c.port) + 'h', c.name + ' · emulated by the DPI · ' + hex2(c.port) + 'h',
+    if (c.on) right.push(panel('emu', typed(c), c.port, hex2(c.port) + 'h', typed(c) + ' · emulated by the DPI · ' + hex2(c.port) + 'h',
       () => { location.hash = 'cards/' + encodeURIComponent(c.name); }));
     else right.push(panel('off', c.name, c.port, hex2(c.port) + 'h', c.type + ' · disabled (DPI.INI enable=0) · click to enable it',
       () => cardSwitch(c.type, true)));
   }
   return h('div', { class: 'rack-in' }, right.reverse());
+}
+
+function ram1vClash() {
+  const r1 = S.ram1v || {};
+  dialog('RAM-1V: the card is in the rack', h('div', {},
+    h('p', {}, 'The DPI emulated the RAM-1V, but the card RAM-1V answered in the rack too (' + r1.n + ' of ' + r1.of + ' bytes in 0000h-BFFFh). Both drove the data bus: the Z80 read the AND of the two memories.'),
+    h('p', {}, 'The DPI turned the emulation off and restarted; SAPI runs from the card now.'),
+    h('p', {}, 'To emulate it again: switch SAPI off, take the card RAM-1V out, then bus ram1v on and Restart DPI. To stay with the card: bus ram1v off clears this.')),
+    [{ label: 'Close', value: null }]);
 }
 
 function sdTile(tile) {
@@ -2070,6 +2103,14 @@ const CS = {
   'emulated by the DPI': 'emuluje DPI', 'emulated, disabled': 'emulovaná, vypnutá', 'physical card (Rack)': 'fyzická karta (Rám)',
   'in the rack: answers, does not answer, cannot be checked': 'v rámu: odpovídá, neodpovídá, nejde ověřit',
   'click an emulated card for its details; the numbers are the I/O ports': 'klik na emulovanou kartu ukáže podrobnosti; čísla jsou I/O porty',
+  'a problem (click it)': 'problém (klikněte)',
+  'RAM-1V · emulated by the DPI · the main memory of SAPI, 64 KB': 'RAM-1V · emuluje DPI · hlavní paměť SAPI, 64 KB',
+  'RAM-1V · emulated by the DPI · the rack could not be checked for the card': 'RAM-1V · emuluje DPI · rám se nepodařilo zkontrolovat, jestli v něm není karta',
+  'RAM-1V · emulation turned off: the card RAM-1V answered in the rack · click for details': 'RAM-1V · emulace vypnutá: v rámu odpověděla karta RAM-1V · klik ukáže podrobnosti',
+  'RAM-1V: the card is in the rack': 'RAM-1V: karta je v rámu',
+  'The DPI turned the emulation off and restarted; SAPI runs from the card now.': 'DPI emulaci vypnula a restartovala se; SAPI teď běží z karty.',
+  'To emulate it again: switch SAPI off, take the card RAM-1V out, then bus ram1v on and Restart DPI. To stay with the card: bus ram1v off clears this.': 'Znovu emulovat: vypnout SAPI, vytáhnout kartu RAM-1V, pak bus ram1v on a Restartovat DPI. Zůstat u karty: bus ram1v off tohle hlášení smaže.',
+  'The DPI emulated the RAM-1V, but the card RAM-1V answered in the rack too ({} of {} bytes in 0000h-BFFFh). Both drove the data bus: the Z80 read the AND of the two memories.': 'DPI emulovala RAM-1V, ale v rámu odpovídala i karta RAM-1V ({} z {} bajtů v 0000h–BFFFh). Obě budily datovou sběrnici: Z80 četl AND obou pamětí.',
   'Running': 'Běží', 'Off': 'Vypnuto', 'the Z80 is on the bus': 'Z80 je na sběrnici',
   'switched off, or held in reset': 'vypnuté, nebo držené v resetu',
   'up {} · {} MHz · VSYS {} V (lowest {})': 'běží {} · {} MHz · VSYS {} V (nejméně {})',

@@ -15,9 +15,15 @@ Pořadí je důležité: **karta RAM-1V a DPI nesmí být v rámu obě zapnuté*
 **Pojistka (2026-10-21):** `bus ram1v on` za běhu SAPI napřed bus masterem přečte 12 bajtů v 0000h–BFFFh jako
 `bench check`; když odpovídá aspoň 8, emulaci nezapne (karta je v rámu). S emulací zapnutou DPI totéž zkusí 1 s
 poté, co SAPI běží (start DPI, zapnutí, reset; PIO při tom stojí, čte se jen sběrnice). Když karta odpovídá, zapíše
-`[card.ram1v] enable=0`, hlášení do `LOG.TXT` a na web a restartuje se; Z80 jede dál z karty, která má všechno, co
+`[card.ram1v] enable=0` a `stopped=<počet odpovídajících bajtů>`, hlášení do `LOG.TXT` a na web a restartuje se; Z80 jede dál z karty, která má všechno, co
 Z80 zapsal. Proč: 21. 10. zůstala karta v rámu hodinu. CP/M běželo, ale Z80 četl AND obou pamětí, takže vše, co DPI
 zapsalo bus masterem jen do svého obrazu (skok NMI na 0066h, `bus run`, `debug stop`), vyšlo špatně (`mereni.md`).
+
+**Kde je vidět:** `status` a `cards` (řádek RAM-1V), `/api/v1/status` (`ram1v`: `s` 0 vypnutá, 1 čeká na kontrolu,
+2 bez karty, 3 nešlo zkontrolovat, 4 vypnutá pojistkou; `n` odpovídajících bajtů z `of`). Ve vaně na webu je
+emulovaná RAM-1V panel vedle DPI-1 (popisek `mem`, klik vede na stránku Memory). Po zásahu pojistky je panel šedý
+s nápisem KARTA V RÁMU a **červeným rámečkem**, klik ukáže co se stalo a co dál; hlášení zůstává i po restartu, dokud
+ho `bus ram1v on` nebo `off` nesmaže.
 
 ```text
 bus ram1v on        [card.ram1v] enable=1 do DPI.INI

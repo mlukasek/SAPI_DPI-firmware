@@ -50,6 +50,9 @@
 #include "repo.h"
 #include "web_api.h"
 #include "cards.h"
+#if defined(DPI_BOARD_DPI1)
+#include "sapimem.h"
+#endif
 #include "dsm1.h"
 #include "dsp1.h"
 #include "vsys.h"
@@ -172,7 +175,14 @@ static void status(jb_t *j) {
         if (i) jb_raw(j, ",");
         jb_str(j, config_problem_text(i));
     }
+#if defined(DPI_BOARD_DPI1)
+    int r1n, r1 = sapimem_ram1v_state(&r1n);                         // the RAM-1V emulated (the rack shows it)
+    jb_fmt(j, "],\"ram1v\":{\"s\":%d,\"n\":%d,\"of\":%d", r1, r1n, SAPIMEM_RAM_PROBES);
+    jb_raw(j, "}");
+    jb_fmt(j, ",\"problems_n\":%d,\"off\":[", config_problems());
+#else
     jb_fmt(j, "],\"problems_n\":%d,\"off\":[", config_problems());
+#endif
     for (int i = 0; i < cards_off(); i++) {                          // turned off with enable=0
         jb_raw(j, i ? ",{" : "{");
         jb_kv(j, "name", cards_off_name(i));
@@ -185,6 +195,11 @@ static void status(jb_t *j) {
     int nl = dsm1_lines(lp, lb, lc);                                 // [port, baud, card] (two DSM cards, 2026-10-19)
     jb_fmt(j, "],\"dsm\":{\"tape\":%u,\"lines\":[", dsm1_tape_port());
     for (int i = 0; i < nl; i++) jb_fmt(j, "%s[%u,%lu,%u]", i ? "," : "", lp[i], (unsigned long)lb[i], lc[i]);
+    jb_raw(j, "],\"names\":[");                                    // card k of the lines: its type and number
+    for (int k = 0; dsm1_card_name(k); k++) {
+        if (k) jb_raw(j, ",");
+        jb_str(j, dsm1_card_name(k));
+    }
     jb_raw(j, "]},");
     dsp1_lines(lp, lb);
     jb_fmt(j, "\"dsp\":[[%u,%lu],[%u,%lu]],\"cards\":[", lp[0], (unsigned long)lb[0], lp[1], (unsigned long)lb[1]);

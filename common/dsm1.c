@@ -438,6 +438,12 @@ void dsm1_tape_command(char *args) {
     tape_print();
 }
 
+// the devio name of a card is that of the section ("DSM-1"); the web draws the panel of the type (2026-10-21: an
+// emulated DSM-1V had the two FRB connectors of a DSM-1 in the rack)
+const char *dsm1_card_name(int k) {
+    return k >= 0 && k < n_card ? card[k]->name : NULL;
+}
+
 int dsm1_lines(uint8_t port[4], uint32_t baud[4], uint8_t which[4]) {
     int n = 0;
     for (int k = 0; k < n_card; k++) {

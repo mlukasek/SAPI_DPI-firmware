@@ -48,6 +48,20 @@ const char *sapimem_probe(uint8_t map, uint16_t addr, uint16_t step, uint32_t n,
 #define SAPIMEM_RAM_CARD 8
 const char *sapimem_ram_card(int *answers);
 
+// The guard of the RAM-1V emulation (main loop, 'status', 'cards', the rack on the web). Checked 1 s after SAPI runs
+// (the start of the DPI, a power on, a reset): a card that answers turns the emulation off in DPI.INI ([card.ram1v]
+// enable=0, stopped=<bytes that answered>) and restarts the DPI; the Z80 goes on with the card. 'stopped' stays until 'bus ram1v on|off'.
+enum {
+    SAPIMEM_R1_OFF,                     // not emulated
+    SAPIMEM_R1_WAIT,                    // emulated, not checked yet (SAPI off, or less than 1 s on)
+    SAPIMEM_R1_OK,                      // emulated, no card answers
+    SAPIMEM_R1_UNCHECKED,               // emulated, the bus master could not check
+    SAPIMEM_R1_STOPPED,                 // turned off: the card answered (now, or before the last start)
+};
+void sapimem_ram1v_poll(bool running);
+int sapimem_ram1v_state(int *answers);
+void sapimem_ram1v_clear(void);         // 'bus ram1v on|off': the note 'stopped' goes
+
 // A message bar on the top line of the AND-1V screen (F800h, 64 characters, text in UTF-8 -> KOI-8cs2). The line
 // under it is kept and put back by sapimem_say(NULL), unless the screen has changed it meanwhile (scrolled).
 const char *sapimem_say(const char *text);

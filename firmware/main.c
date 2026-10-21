@@ -45,7 +45,6 @@
 #include "pool.h"
 #include "debug.h"
 #if defined(DPI_BOARD_DPI1)
-#include "memwin.h"
 #include "sapimem.h"
 #endif
 
@@ -157,52 +156,6 @@ static void power_on_poll(void) {
                menu ? menu : "signature cleared");
 }
 
-#if defined(DPI_BOARD_DPI1)
-// The RAM-1V emulated while the card RAM-1V is in the rack too: both drive D0-D7 on every read and the Z80 reads the
-// AND of the two. CP/M still runs (the writes of the Z80 go to both), but what the DPI writes by bus master (the NMI
-// jump at 0066h, 'bus run') comes out wrong (2026-10-21: the card forgotten in the rack for an hour). Checked 1 s
-// after SAPI runs (the start of the DPI, a power on, a reset): a card that answers turns the emulation off in DPI.INI
-// and restarts the DPI; the Z80 goes on with the card, which has every byte the Z80 wrote.
-#define RAM_GUARD_DELAY_US 1000000u
-#define RAM_GUARD_TRIES 10
-static void ram1v_guard_poll(bool running) {
-    static bool done;
-    static int tries;
-    static uint32_t due_us;
-    if (!memwin_ram()) return;
-    if (!running) {
-        done = false;
-        tries = 0;
-        due_us = 0;
-        return;
-    }
-    uint32_t now = time_us_32();
-    if (done) return;
-    if (!due_us) {
-        due_us = (now + RAM_GUARD_DELAY_US) | 1u;
-        return;
-    }
-    if ((int32_t)(now - due_us) < 0 || dpi_bus_power_on_held()) return;
-    int n;
-    const char *err = sapimem_ram_card(&n);
-    if (err) {
-        if (++tries < RAM_GUARD_TRIES) {
-            due_us = (now + RAM_GUARD_DELAY_US) | 1u;
-        } else {
-            done = true;
-            config_log("RAM-1V emulated: the card RAM-1V not checked (%s)", err);
-        }
-        return;
-    }
-    done = true;
-    if (n < SAPIMEM_RAM_CARD) return;
-    config_problem("RAM-1V emulation off: a memory answers in 0000h-BFFFh too (%d of %d bytes, the card RAM-1V in "
-                   "the rack?), both drove the bus; the DPI restarts without it", n, SAPIMEM_RAM_PROBES);
-    repo_config_set("card.ram1v", "enable", "0");
-    commands_restart_soon();
-}
-#endif
-
 int main(void) {
     stackmon_paint();               // first: the free stack gets a pattern ('dpi' in expert mode shows the depth)
     pool_init();                    // the RAM above the heap: pages for the cards and the RAM disk cache (pool.h)
@@ -283,7 +236,7 @@ int main(void) {
         if (!was_running && running) bench_check_request();     // SAPI on: the cards in the rack may have changed
         if (bus) power_on_poll();   // SAPI switched on while we run: the ECMON signature, then the Z80 goes on
 #if defined(DPI_BOARD_DPI1)
-        if (bus) ram1v_guard_poll(running);     // the RAM-1V emulated: is the card in the rack too?
+        if (bus) sapimem_ram1v_poll(running);   // the RAM-1V emulated: is the card in the rack too?
 #endif
         if (bus) bench_check_poll();    // [bench] against the rack, 2 s after SAPI runs (benchcheck.h)
         if (bus) benchtest_poll();      // 'bench test': the next piece (benchtest.h)

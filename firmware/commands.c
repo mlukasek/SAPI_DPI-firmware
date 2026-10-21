@@ -616,6 +616,22 @@ static void banner(void) {
     sh_hint("Type help or ? for the commands.");
 }
 
+#if defined(DPI_BOARD_DPI1)
+// the RAM-1V emulated by the DPI (sapimem.h): one line for 'status' and 'cards'
+static void ram1v_line(void) {
+    int n, st = sapimem_ram1v_state(&n);
+    switch (st) {
+    case SAPIMEM_R1_WAIT: sh_line("RAM-1V", "emulated by the DPI, 64 KB (the card is checked 1 s after SAPI runs)"); break;
+    case SAPIMEM_R1_OK: sh_line("RAM-1V", "emulated by the DPI, 64 KB; no card RAM-1V in the rack"); break;
+    case SAPIMEM_R1_UNCHECKED: sh_line("RAM-1V", "%semulated by the DPI, 64 KB; the rack could not be checked for the card%s",
+                                       sh_red(), sh_off()); break;
+    case SAPIMEM_R1_STOPPED: sh_line("RAM-1V", "%semulation off: the card RAM-1V answered in the rack (%d of %d bytes); "
+                                     "'bus ram1v on' when it is out%s", sh_red(), n, SAPIMEM_RAM_PROBES, sh_off()); break;
+    default: break;
+    }
+}
+#endif
+
 static void c_status(int argc, char **argv, char *raw) {
     (void)argc, (void)argv, (void)raw;
     uint32_t up = to_ms_since_boot(get_absolute_time()) / 1000;
@@ -634,6 +650,9 @@ static void c_status(int argc, char **argv, char *raw) {
     if (usb_serial_what()) sh_line("USB", "console, %s (second COM port)", usb_serial_what());
     else sh_line("USB", "console");
     sh_line("cards", "%s", card_list(sh_json() ? 0 : 2 + SH_LABEL + 1));
+#if defined(DPI_BOARD_DPI1)
+    ram1v_line();
+#endif
     if (config_problems()) {
         sh_line("problems", "%s%d at the start ('config' shows them)%s", sh_red(), config_problems(), sh_off());
     }
@@ -656,6 +675,13 @@ static void c_status(int argc, char **argv, char *raw) {
 static void c_cards(int argc, char **argv, char *raw) {
     UNUSED;
     cards_print();
+#if defined(DPI_BOARD_DPI1)
+    if (sapimem_ram1v_state(NULL) != SAPIMEM_R1_OFF) {
+        sh_head("RAM-1V", "%s", sapimem_ram1v_state(NULL) == SAPIMEM_R1_STOPPED ? "the main memory of SAPI, not emulated now"
+                : "0000h-FFFFh but the hole of the map, the main memory of SAPI ('bus win')");
+        ram1v_line();
+    }
+#endif
     if (dpi_config.repo_enable) {
         sh_head("Repository", "%02Xh-%02Xh", dpi_config.repo_port, dpi_config.repo_port + 1);
         sh_line("for SAPI", "files on the SD card, time, Wi-Fi, TCP and DNS, NET (DPI.COM, games)");
@@ -1569,6 +1595,7 @@ static void c_bus_ram1v(int argc, char **argv, char *raw) {
         printf("DPI.INI could not be written\n");
         return;
     }
+    sapimem_ram1v_clear();
     printf("[card.ram1v] enable=%d in DPI.INI: 'dpi restart' %s. %s\n", on ? 1 : 0,
            on ? "makes the DPI the RAM of SAPI" : "gives the memory back to the RAM disk cache",
            on ? "Only without the card RAM-1V in SAPI (both would drive the bus); the restart clears the memory, "
