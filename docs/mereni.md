@@ -2375,6 +2375,7 @@ SAPI does not run, no reset“). **Oprava konfigurace:** `[card.dsm]` jako na DP
 | nahrání firmwaru za běhu CP/M (`dpi keep`) | CP/M běží dál, `DIR B:`, `C:`, `D:`, `E:` |
 | zapnutí SAPI s DPI-1L na USB | ECMON zavedl starou volbu (podpis na F792h přežil, DPI-1L ho nesmaže, známé), reset a volba 3: v pořádku |
 | RMD-1 1 MB (emulovaná, 40h, zkušební obraz `/RMD/RMDT1021.BIN` z `RMD40_20261018.BAK`): `RMDT S`, `A`, `W`, `S` | součty 16 řad = výpočet z obrazu na PC; čítač A7→A8 přenáší, A15 do řady ne; `W` 1 MB 0 vadných bajtů (přes 10 min); součty po `W` (8000 v každé řadě) = obraz stažený na PC. `RMD40.BIN` zpět |
+| studený start bez USB (DPI-1L jen ze SAPI, SAPI 10 s vypnuté) | log: „SAPI held in WAIT 1305 ms until the cards ran, then reset“; ECMON zavedl starou volbu (podpis smaže jen DPI-1), reset s volbou 3: CP/M, `DIR` v pořádku |
 | DSP-1 X2 (48h, 9600 Bd, raw TCP 2325): DOCPMP a DOPCP, 20 KB náhodných dat | 160 paketů, 0 opakování, 48 s tam, 30 s zpět (0 NAK), shodné |
 
 **RMDT na DPI-1 shodil CP/M (21. 10. večer), protože DPI-1 RMD-1 neemuluje:** RMDT pak čte a píše prázdné porty

@@ -511,7 +511,7 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
        neběží“ aspoň 3 ms (záznam `bus monitor` čeká na další výskyt, `docs/mereni.md` 21. 10. večer).
     9. Otevřené z dřívějška:
        - ✔ **regrese DPI-1L** s firmwarem z 21. 10. (i `devio.c`, `ramdisk.c` přes RMD-1): **hotová 21. 10. 22:00–23:00**
-         (`docs/mereni.md`), všechno v pořádku; zbývá jen studený start DPI-1L bez USB s novým firmwarem.
+         (`docs/mereni.md`), všechno v pořádku, i studený start bez USB (WAIT 1305 ms, pak reset).
        - ☐ regrese okna C000h po rychlé cestě jádra 1 (DPI-1, jen software);
        - ☐ Z80 ve WAIT po `dpi restart` v emulaci RAM-1V (bod 10; karta RAM-1V venku, Martin);
        - ☐ pád `ZRDT S` na 049Bh (podezření na RAM-1V, bod 10);
