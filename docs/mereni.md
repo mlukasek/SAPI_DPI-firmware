@@ -2154,6 +2154,40 @@ na 70h, MPH-1V v rámu. CP/M z A:, `POP` v 1:54, úvodní smyčka bez hráče. S
   (kandidát: `f_sync` nebo zápis bloku, když karta dlouho drží busy). Hře to nevadí, ale Z80 tu stojí ve WAIT.
 - Ráno vrátit Martinovo `DPI.INI` (`/DPI/DPI_NIGHT_ORIG.INI`), až bude ZRMD-1 zpět.
 
+## 2026-10-21 ráno: snímky PoP, ZRMD-1 po noci venku, cizí `OUT` na DPI-1 čeká ~1 µs
+
+**Snímky za sekundu PoP (emulovaná ZRD-1V, úvodní smyčka):** DPI-1 čte bus masterem proměnnou hry `cfg` (0F17h,
+stín CONFIG CGA-1V), ~55× za s; změna D0 (zobrazená stránka) = snímek. 2 min: 3,1 snímku/s v průměru, v ukázce hry
+5–11, u obrázků skoro 0; bus master občas až 0,8 s nedostal sběrnici (Z80 ve WAIT na blok). Rozdíl emulované proti
+fyzické kartě je pod rozlišením. **Spočteno z nočních počítadel** (11 800 čtení a 1950 zápisů RAM disku za s, Z80
+4 MHz): čekání na bajty 2,4 % času před zrychlením, 1,5 % po něm; čekání na bloky ze SD 1,7 %. Proti fyzické kartě
+bez DPI tedy úvodní smyčka asi o 3 % pomalejší (před zrychlením 4 %). S DPI-1 v rámu je ale fyzický `OTIR` stejně
+pomalý jako emulovaný (níže).
+
+**ZRMD-1 po noci venku (vytažená ~21:57, zpět ~08:35):**
+- `ramdisk verify /ZRMD/BTEST.BIN` (záloha z `bench test` 20. 10. 19:12): 77 684 rozdílů, všechny v adresáři CP/M
+  (smazané `T40.BIN`, `T20.TXT`, `T20P.TXT`) a v souvislých 80 KB textu (bloky 4 KB 166–185): soubory regrese DPI-1L
+  z večera („data přes všechny disky“), ne ztráta dat. Stav uložen do `/ZRMD/RANO1021.BIN` (CRC32 D95B2600).
+- **Hodiny 72421 stojí:** `bench check` ukazuje 2026-10-20 21:56:56, STOP, TEST, tedy zhruba okamžik vytažení.
+  SRAM data udržela, hodiny ne (19./20. 10. 9,7 h přesně). Zatím nenastavené.
+- Martinovo `DPI.INI` zpět (`/DPI/DPI_NIGHT_ORIG.INI`), `dpi restart`, `bench check`: vše ok, MPH-1V missing
+  (vytažená). CP/M ze ZRMD-1 (`load.py --reset serial --boot 3`).
+
+**ZRDBENCH na fyzické ZRMD-1 s DPI-1 v rámu** (MPH-1V venku, takže časy programu nesmyslné; měřeno na Saleae: /IOR,
+/IOW, RDY, CLK, 100 MS/s, 3,999 MHz; `bus run /ZRDBENCH.COM`; emulovaná ZRD-1V vypnutá, 60h–63h cizí porty):
+
+| T na bajt | DPI-1 v rámu | bez DPI 8. 10. | RDY dole na cyklus |
+|---|---|---|---|
+| `INIR` | 21,0 | 21,14 | 90 ns (pod 1 takt, bez čekání) |
+| smyčka `IN A,(C)` | 25,0 | 25,09 | 90 ns |
+| `OTIR` | **25,0** | 21,22 | **1070 ns** (max 1480), od začátku /IOW 60 ns |
+
+- **Každý cizí `OUT` čeká na jádro 1 asi 1 µs** (+4 T u `OTIR`, +19 %). Je to vlastnost `devio1.pio`: zápis čeká,
+  až jádro 1 přečte D0–D7 z PB (pro sledování cizích portů: MAP 63h, ZRD, log BFh, tiskárna 03h) a odpoví. Cizí čtení
+  pouští DMA (90 ns). Náš zápis s `DEVIO_WRITE_ORDER` trvá totéž (1080 ns), proto je emulovaný `OTIR` (24,9 T) teď
+  stejně rychlý jako fyzický s DPI-1 v rámu.
+- Týká se zápisů na každou fyzickou I/O kartu (ZRMD-1, DSM-1V, MPH-1V, MAP 63h). Zápisy do paměti ne.
+
 ## 2026-10-20 22:45: `bench test` na DPI-1 s firmwarem 0.4.0 (s Martinem)
 
 V rámu JPR-1V, RAM-1V, AND-1V, CGA-1V, MPH-1V, DSM-1V; ZRMD-1 venku (emulovaná ZRD-1V na 60h), karta po kartě:
