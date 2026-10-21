@@ -2349,7 +2349,36 @@ jako terminál.
 
 **Neověřeno:** tlačítko K4 joysticku MPH-1V v `bench test` (joystick není).
 
-## 2026-10-20 22:45: `bench test` na DPI-1 s firmwarem 0.4.0 (s Martinem)
+## 2026-10-21 22:00: regrese DPI-1L s firmwarem z 21. 10. (terminál, telnet, monitor)
+
+DPI-1L v rámu místo DPI-1 (Martin), firmware `fde45eb` přes `tools/load.py firmware`. Rám: JPR-1V, RAM-1V,
+CGA-1V, AND-1V, ZRMD-1, MPH-1V; **DSM-1V venku**.
+
+**Po zapnutí binec na AND-1V:** v `DPI.INI` DPI-1L byla DSM vypnutá (`[card.dsm] enable=0`, typ DSM-1) a fyzická
+DSM-1V je od rána venku: na 10h–13h nikdo, port čte FFh (DR = „znak čeká“), ECMON pořád bral FFh jako znaky
+(`load.py` po resetu: nejvytíženější port 11h). Navíc starý firmware DPI-1L po startu SAPI neresetoval („cold start:
+SAPI does not run, no reset“). **Oprava konfigurace:** `[card.dsm]` jako na DPI-1 (DSM-1V, 10h `usb,telnet:2323`
+115200, 14h `telnet:2324` 38400, `charset=none`, `enable=1`), `[bench]` MPH-1V:50-57 místo DSM-1V:10-17; původní
+`DPI.INI` v `/DPI/DPI_1L_1021_ORIG.INI`.
+
+| Zkouška | Výsledek |
+|---|---|
+| `mem` | halda nejvýš 1996 B z 34 764 B, cache 47 stránek (188 KB); terminál si při použití půjčí 1 stránku |
+| bus master ZRMD-1: `ramdisk save` 4 MB | 9440 ms, CRC32 `D95B2600` (stejný jako na DPI-1 týž den) |
+| 40 KB náhodných dat: SD → A: (ZRMD-1) → B:, C: (IDE-1) → E: (PMD32-SD, prázdný `REGT1021.8SD`) → SD (`DPI PUT`) | kopie z B:, C:, E: shodné |
+| totéž, při zápisu na E: souběžně `ramdisk save` a `bench check` | shodné, Z80 čekal na úlohu PMD32-SD nejvýš 11,7 ms |
+| XMODEM přes emulovanou DSM-1V (telnet): DOCPM10/DOPC10 10h 115200, DOCPM/DOPC 14h 38400 | 4 KB tam 14 s a zpět 5,5 s, 0 opakování |
+| tiskárna `PIP LST:` 20 400 B | úloha `/PRINT/LST-20261021-220518.TXT` shodná bajt po bajtu |
+| webový terminál (`/api/v1/term`), MCP `cpm` (13 nástrojů) | `DIR` 2285 znaků; `cpm DIR` 1,2 s, konec výzvou |
+| telnet: druhý klient na 2323 a 23 | linku převezme, první skončí RST; konzole pozdraví nového |
+| 10× reset (ECMON 3 a 1 střídavě, telnet připojený) | 10/10 `A>`, `DIR D:` |
+| nahrání firmwaru za běhu CP/M (`dpi keep`) | CP/M běží dál, `DIR B:`, `C:`, `D:`, `E:` |
+| zapnutí SAPI s DPI-1L na USB | ECMON zavedl starou volbu (podpis na F792h přežil, DPI-1L ho nesmaže, známé), reset a volba 3: v pořádku |
+
+E: zpět na `1618_1.8SD`. Zkušební soubory na SD DPI-1L: `/R40*.BIN`, `/R41*.BIN`, `/T20L.TXT`, `/ZZTEST.BIN`,
+`/PMD32/REGT1021.8SD`, zálohy `/ZRMD/L1021.BIN`, `/ZRMD/LBUSY.BIN`.
+
+
 
 V rámu JPR-1V, RAM-1V, AND-1V, CGA-1V, MPH-1V, DSM-1V; ZRMD-1 venku (emulovaná ZRD-1V na 60h), karta po kartě:
 

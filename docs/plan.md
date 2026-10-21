@@ -509,7 +509,8 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
        nejsilnějšího, i na přeplněném kanálu 1); web: dřívější uvolnění visících spojení (4 sloty) a tiché opakování
        odmítnutého spojení na stránce („Network error“). **Otevřené:** proč monitor jednou (17:56) viděl „SAPI
        neběží“ aspoň 3 ms (záznam `bus monitor` čeká na další výskyt, `docs/mereni.md` 21. 10. večer).
-    9. ☐ Otevřené z dřívějška (potřebují restart DPI nebo Martina u rámu): regrese okna C000h po rychlé cestě jádra 1,
+    9. ☐ Otevřené z dřívějška (potřebují restart DPI nebo Martina u rámu): ~~regrese DPI-1L~~ **hotová 21. 10. 22:00**
+       (`docs/mereni.md`); regrese okna C000h po rychlé cestě jádra 1,
        Z80 ve WAIT po `dpi restart` v emulaci RAM-1V (bod 10), regrese DPI-1L s novým `devio.c` / `ramdisk.c`, pád
        `ZRDT S` na 049Bh, Martinovo `DPI.INI` zpět (`/DPI/DPI_1021_ORIG.INI`, s fyzickou DSM-1V), tlačítko K4
        joysticku v `bench test`, snímky za sekundu PoP a Bad Apple změřit (zatím jen spočítané).

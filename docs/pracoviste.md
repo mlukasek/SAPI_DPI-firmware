@@ -14,6 +14,9 @@ Stav 2026-10-14. Karty v rámu se mění, před měřením ověřit.
   (`funkce/benchtest.md`).
 - **2026-10-20 odpoledne:** v `DPI.INI` **MFC-1A zapnutá, FDC-1 vypnutá** (Martin; stejné porty 04h–0Fh, obě sekce
   zůstaly). MCP DPI-1 v Claude Code jako `dpi1`.
+- **2026-10-21 22:00: v rámu DPI-1L** (COM14, `http://dpi1l.local/`, 192.168.1.184) místo DPI-1, regrese prošla.
+  V jejím `DPI.INI` teď emulovaná DSM-1V jako na DPI-1 (původní `/DPI/DPI_1L_1021_ORIG.INI`); bez DSM na 10h ECMON
+  čte FFh jako znaky (binec na AND-1V).
 - **2026-10-21 večer:** v rámu JPR-1V, RAM-1V (fyzická), CGA-1V, AND-1V, ZRMD-1, MPH-1V (bez joysticku), DPI-1;
   **DSM-1V venku**, emulovaná (10h `usb,telnet:2323` 115200, 14h `telnet:2324` 38400, `charset=none`; původní
   hodnoty v `scratchpad/vcom/ini_before_xm.ini`, Martinovo ranní `DPI.INI` v `/DPI/DPI_1021_ORIG.INI`). Wi-Fi
