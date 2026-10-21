@@ -295,6 +295,8 @@ canvas.screen { max-width: 100%; image-rendering: pixelated; background: #000; b
 .term .in input { flex: 1; background: none; border: 0; outline: 0; color: #e6edf3; font: 13px var(--mono); }
 .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
 .term .scr.tty { white-space: pre; overflow-wrap: normal; outline: 0; cursor: text; }
+.term .tty-cv { display: block; width: 100%; max-width: min(1200px, calc((100vh - 240px) * 800 / 576)); margin: 0 auto;
+                background: #000; outline: 0; cursor: text; image-rendering: pixelated; }   /* 24 rows fit the window */
 .term .scr.tty .cur { background: #67e8f9; color: #0a0e13; }
 .term .scr.tty:not(:focus) .cur { background: none; color: inherit; outline: 1px solid #67e8f9; }
 .term .scr.tty .note { color: #8b96a5; }
@@ -1114,6 +1116,9 @@ function pageMedia(root) {
 
 // ---- the memory of SAPI (DPI-1 as bus master, 2026-10-20, plan point 7; firmware/memweb.h)
 // KOI-8cs2 C0h-FFh, the Czech set of SAPI (common/koi8.c); · = an empty position
+// the inks of the AND-1V: its jumpers S1 (SAPIemu vga_ink); the screen of the AND-1V and the terminal
+const INKS = { amber: '#FFAA00', white: '#FFFFFF', green: '#00FF00', red: '#FF0000', blue: '#0000FF', cyan: '#00FFFF',
+               yellow: '#FFFF00', magenta: '#FF00FF' };
 const KOI8 = '·á·čďěŕ·üíůĺľöňóôäřšťú·éàýž·ˇ·¬·´Á·ČĎĚŔ·ÜÍŮĹĽÖŇÓÔÄŘŠŤÚ·ÉÀÝŽ·····';
 function pageMemory(root) {
   if (board() === 'DPI-1L') {
@@ -1222,8 +1227,6 @@ function pageMemory(root) {
       'Console: bus dump, bus poke, bus load, bus go, bus run.')));
 
   // ---- the screen of the AND-1V or the CGA-1V from their video RAM (2026-10-20), saved as PNG
-  const INKS = { amber: '#FFAA00', white: '#FFFFFF', green: '#00FF00', red: '#FF0000', blue: '#0000FF', cyan: '#00FFFF',
-                 yellow: '#FFFF00', magenta: '#FF00FF' };      // the jumpers S1 of the AND-1V (SAPIemu vga_ink)
   const card = h('select', { class: 'f' }, h('option', { value: 'and' }, 'AND-1V (F800h, 64 × 20)'),
     h('option', { value: 'cga' }, 'CGA-1V (C000h, 320 × 200, the page the CPU has)'));
   const ink = h('select', { class: 'f' }, Object.keys(INKS).map(k => h('option', { value: k }, k)));
@@ -2089,16 +2092,28 @@ function pageConsole(root) {
 
 // ---- terminal (2026-10-21, docs/funkce/terminal.md): the DPI is a terminal on an emulated serial line of SAPI
 // (/api/v1/term), beside its telnet and USB sides. A screen of 80 columns: CR, LF, BS, TAB, FF and the usual escapes
-// (ANSI CSI H J K, VT52 ESC H J K E Y); keys as on a terminal, the arrows as WordStar (^E ^X ^S ^D).
+// (ANSI CSI H J K, VT52 ESC H J K E Y); keys as on a terminal, the arrows as WordStar (^E ^X ^S ^D). Drawn with the
+// character generator of the AND-1V (10 x 24 dots, a canvas, the wheel scrolls back) in an ink of its jumpers, or as
+// text (it can be selected and copied).
+const KOI8_CODE = {};                   // a character of the page -> its KOI-8cs2 code, the glyph of the AND-1V
+[...KOI8].forEach((ch, i) => { if (ch !== '·') KOI8_CODE[ch] = 0xC0 + i; });
+let and1vFont = null;
 function pageTerminal(root) {
-  const COLS = 80, KEEP = 400;
-  const scr = h('div', { class: 'scr tty', tabindex: '0' }), sel = h('select', { class: 'f' });
+  const COLS = 80, VIEW = 24, KEEP = 400;
+  const sel = h('select', { class: 'f' });
+  const fontSel = h('select', { class: 'f' }, h('option', { value: 'and' }, 'AND-1V'), h('option', { value: 'text' }, 'text'));
+  const inkSel = h('select', { class: 'f' }, Object.keys(INKS).map(k => h('option', { value: k }, k)));
+  fontSel.value = store.get('termfont', 'and');
+  inkSel.value = store.get('termink', store.get('ink', 'green'));
+  const scr = h('div', { class: 'scr tty', tabindex: '0' });
+  const cv = h('canvas', { class: 'tty-cv', tabindex: '0', width: COLS * 10, height: VIEW * 24 });
   const note = h('span', { class: 'sub' });
   let rows = [[]], r = 0, c = 0, esc = '', from = null, line = store.get('termline', ''), keys = '', sending = false;
-  let failed = 0;
+  let failed = 0, top = null;           // top: the first row shown on the canvas, null = follow the end
   const row = i => { while (rows.length <= i) rows.push([]); return rows[i]; };
-  const top = () => Math.max(0, rows.length - 24);       // the visible 24 lines: where the escapes put the cursor
-  const clearScr = () => { rows = [[]]; r = 0; c = 0; draw(); };
+  const vtop = () => Math.max(0, rows.length - VIEW);    // the visible 24 lines: where the escapes put the cursor
+  const clearScr = () => { rows = [[]]; r = 0; c = 0; top = null; draw(); };
+  const screen = () => fontSel.value === 'and' ? cv : scr;
   function put(ch) {
     const L = row(r);
     while (L.length < c) L.push(' ');
@@ -2116,17 +2131,17 @@ function pageTerminal(root) {
       const p = esc.slice(2, -1).split(';').map(x => parseInt(x) || 0);
       if (ch === 'J') erase(p[0]);
       else if (ch === 'K') row(r).length = Math.min(row(r).length, c);
-      else if (ch === 'H' || ch === 'f') { r = top() + Math.max(0, (p[0] || 1) - 1); c = Math.min(COLS - 1, Math.max(0, (p[1] || 1) - 1)); }
+      else if (ch === 'H' || ch === 'f') { r = vtop() + Math.max(0, (p[0] || 1) - 1); c = Math.min(COLS - 1, Math.max(0, (p[1] || 1) - 1)); }
       return true;
     }
     if (esc[1] === 'Y') {                                 // VT52: ESC Y row+32 column+32
       if (esc.length < 4) return false;
-      r = top() + Math.max(0, esc.charCodeAt(2) - 32);
+      r = vtop() + Math.max(0, esc.charCodeAt(2) - 32);
       c = Math.max(0, Math.min(COLS - 1, esc.charCodeAt(3) - 32));
       return true;
     }
     if (ch === '[' || ch === 'Y') return false;
-    if (ch === 'H') { r = top(); c = 0; }
+    if (ch === 'H') { r = vtop(); c = 0; }
     else if (ch === 'J') erase(0);
     else if (ch === 'K') row(r).length = Math.min(row(r).length, c);
     else if (ch === 'E') erase(2);
@@ -2149,19 +2164,57 @@ function pageTerminal(root) {
       else if (k >= 32 && k !== 127) put(ch);
     }
     row(r);
-    if (rows.length > KEEP) { const d = rows.length - KEEP; rows.splice(0, d); r -= d; }
+    if (rows.length > KEEP) { const d = rows.length - KEEP; rows.splice(0, d); r -= d; if (top != null) top = Math.max(0, top - d); }
   }
-  function draw() {
+  function drawText() {
     const atEnd = scr.scrollTop + scr.clientHeight >= scr.scrollHeight - 4;
+    scr.style.color = INKS[inkSel.value];
     scr.innerHTML = '';
     rows.forEach((L, i) => {
       if (i !== r) { scr.append(L.join('') + '\n'); return; }
       const t = L.slice();
       while (t.length <= c) t.push(' ');
-      scr.append(t.slice(0, c).join(''), h('span', { class: 'cur' }, t[c]), t.slice(c + 1).join('') + '\n');
+      scr.append(t.slice(0, c).join(''), h('span', { class: 'cur', style: 'background:' + INKS[inkSel.value] }, t[c]),
+        t.slice(c + 1).join('') + '\n');
     });
     if (atEnd) scr.scrollTop = scr.scrollHeight;
   }
+  // the canvas: 24 rows of the AND-1V font, the cursor inverted
+  const glyph = ch => { const k = ch.charCodeAt(0); return k >= 0x20 && k < 0x7F ? k : KOI8_CODE[ch] ?? 0x3F; };
+  function drawCanvas() {
+    if (!and1vFont) and1vFont = Uint8Array.from(atob(AND1V_FONT), x => x.charCodeAt(0));
+    const x = cv.getContext('2d'), img = x.createImageData(cv.width, cv.height), d = img.data;
+    const ink = parseInt(INKS[inkSel.value].slice(1), 16), R = ink >> 16, G = ink >> 8 & 255, B = ink & 255;
+    for (let i = 3; i < d.length; i += 4) d[i] = 255;   // black, opaque
+    const first = top == null ? vtop() : top;
+    for (let vr = 0; vr < VIEW; vr++) {
+      const ri = first + vr, L = rows[ri];
+      if (!L && ri !== r) continue;
+      for (let col = 0; col < COLS; col++) {
+        const cur = ri === r && col === c, g = glyph((L && L[col]) || ' ') * 48;
+        for (let m = 0; m < 24; m++) {
+          let bits = and1vFont[g + 2 * m] | and1vFont[g + 2 * m + 1] << 8;
+          if (cur) bits = ~bits & 0x3FF;
+          if (!bits) continue;
+          let o = ((vr * 24 + m) * cv.width + col * 10) * 4;
+          for (let k = 9; k >= 0; k--, o += 4) if (bits >> k & 1) { d[o] = R; d[o + 1] = G; d[o + 2] = B; }
+        }
+      }
+    }
+    x.putImageData(img, 0, 0);
+  }
+  function draw() {
+    const and = fontSel.value === 'and';
+    cv.style.display = and ? '' : 'none';
+    scr.style.display = and ? 'none' : '';
+    if (and) drawCanvas(); else drawText();
+  }
+  cv.addEventListener('wheel', e => {                     // back through what scrolled away
+    const first = (top == null ? vtop() : top) + Math.sign(e.deltaY) * 3;
+    top = first >= vtop() ? null : Math.max(0, first);
+    draw();
+    e.preventDefault();
+  }, { passive: false });
   // One request at a time: the keys typed since the last one go with it, the answer is what SAPI sent since 'from'.
   async function poll() {
     if (sending) return;
@@ -2182,7 +2235,7 @@ function pageTerminal(root) {
       }
       sel.value = String(j.line);
       if (j.lost && from != null) feed('\r\n' + T('[… older output is gone]') + '\r\n');
-      if (j.text) feed(j.text);
+      if (j.text) { feed(j.text); top = null; }
       if (j.text || j.lost) draw();
       from = j.from;
       failed = 0;
@@ -2201,7 +2254,7 @@ function pageTerminal(root) {
   const send = t => { keys += t; poll(); };
   const WS = { ArrowUp: '\x05', ArrowDown: '\x18', ArrowLeft: '\x13', ArrowRight: '\x04', Enter: '\r', Backspace: '\b',
     Tab: '\t', Escape: '\x1b', Delete: '\x7f', PageUp: '\x12', PageDown: '\x03' };
-  scr.addEventListener('keydown', e => {
+  function key(e) {
     if (e.metaKey || (e.ctrlKey && (e.key === 'v' || e.key === 'c' && window.getSelection().toString()))) return;   // copy, paste
     if (e.ctrlKey && !e.altKey && /^[a-z@\[\\\]^_]$/i.test(e.key)) {
       send(String.fromCharCode(e.key.toUpperCase().charCodeAt(0) & 31));
@@ -2213,18 +2266,25 @@ function pageTerminal(root) {
       send(e.key);
       e.preventDefault();
     }
-  });
-  scr.addEventListener('paste', e => { send((e.clipboardData.getData('text') || '').replace(/\r?\n/g, '\r')); e.preventDefault(); });
-  sel.addEventListener('change', () => { line = sel.value; store.set('termline', line); from = null; clearScr(); scr.focus(); });
-  root.append(h('div', { class: 'tbar' }, h('label', {}, T('Line')), sel,
-      h('button', { class: 'btn sm', onclick: () => { send('\x03'); scr.focus(); } }, 'Ctrl+C'),
-      h('button', { class: 'btn sm', onclick: () => { clearScr(); scr.focus(); } }, T('Clear the screen'))),
-    h('div', { class: 'term', onclick: () => scr.focus() }, scr),
+  }
+  const paste = e => { send((e.clipboardData.getData('text') || '').replace(/\r?\n/g, '\r')); e.preventDefault(); };
+  for (const el of [scr, cv]) {
+    el.addEventListener('keydown', key);
+    el.addEventListener('paste', paste);
+  }
+  sel.addEventListener('change', () => { line = sel.value; store.set('termline', line); from = null; clearScr(); screen().focus({ preventScroll: true }); });
+  fontSel.addEventListener('change', () => { store.set('termfont', fontSel.value); draw(); screen().focus({ preventScroll: true }); });
+  inkSel.addEventListener('change', () => { store.set('termink', inkSel.value); draw(); screen().focus({ preventScroll: true }); });
+  root.append(h('div', { class: 'tbar' }, h('label', {}, T('Line')), sel, h('label', {}, T('font')), fontSel,
+      h('label', {}, T('ink')), inkSel,
+      h('button', { class: 'btn sm', onclick: () => { send('\x03'); screen().focus({ preventScroll: true }); } }, 'Ctrl+C'),
+      h('button', { class: 'btn sm', onclick: () => { clearScr(); screen().focus({ preventScroll: true }); } }, T('Clear the screen'))),
+    h('div', { class: 'term', onclick: () => screen().focus({ preventScroll: true }) }, cv, scr),
     h('p', {}, note),
     h('p', { class: 'sub' }, T('Click the screen and type. The arrows send ^E ^X ^S ^D (WordStar), Ctrl+C is ^C. XMODEM goes over telnet or USB, not here.')));
   draw();
   loop();
-  scr.focus();
+  screen().focus({ preventScroll: true });
 }
 
 // ---------------------------------------------------------------- the language of the page (2026-10-20)
@@ -2459,7 +2519,7 @@ const CS = {
   'LED D3: [bus] led in DPI.INI (status: Wi-Fi on, connecting blinks, a problem blinks fast)':
     'LED D3: [bus] led v DPI.INI (status: svítí = Wi-Fi, bliká = připojuje se, rychle bliká = problém)',
   // terminal
-  'Terminal': 'Terminál', 'Line': 'Linka', 'Clear the screen': 'Smazat obrazovku',
+  'Terminal': 'Terminál', 'Line': 'Linka', 'Clear the screen': 'Smazat obrazovku', 'font': 'písmo', 'text': 'text',
   '[… older output is gone]': '[… starší výstup už není]',
   'typed here goes to SAPI as from a terminal on {}; telnet and USB see the same':
     'co tu napíšete, dostane SAPI jako z terminálu na {}; telnet a USB vidí totéž',
