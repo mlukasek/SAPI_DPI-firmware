@@ -653,7 +653,11 @@ function pageOverview(root) {
   root.append(h('h2', {}, 'At a glance'), tiles, h('h2', {}, 'The rack'), rack,
     // the squares as the panels look: the blue frame of the emulated ones, dark (switched off), light (a physical card)
     h('div', { class: 'legend' }, h('span', {}, h('i', { style: 'background:transparent;outline:2px solid var(--accent2)' }), 'emulated by the DPI'),
-      h('span', {}, h('i', { style: 'background:#6b6e71' }), 'emulated, disabled'),
+      h('label', { class: 'switch', title: 'show the disabled cards in the rack' }, h('input', { type: 'checkbox', checked: rackOff, onchange: e => {
+        rackOff = e.target.checked;
+        store.set('rackoff', rackOff ? '1' : '0');
+        draw();
+      } }), h('i', { style: 'background:#6b6e71' }), 'emulated, disabled'),
       h('span', {}, h('i', { style: 'background:#d7dade;box-shadow:inset 0 0 0 1px #868c93' }), 'physical card (Rack)'),
       h('span', {}, h('b', { class: 'ck ok' }, '✓'), h('b', { class: 'ck bad' }, '✗'), h('b', { class: 'ck unk' }, '?'),
         'in the rack: answers, does not answer, cannot be checked'),
@@ -744,10 +748,12 @@ function panelFace(type, badge, port, emu) {
     case 'ZRD': return [B, h('div', { class: 'ledl' }, l('ZAM'), P.led('#e5484d')), h('div', { class: 'ledl' }, l('DSK'), P.led('#3fb950', true))];
     case 'RTC': return /^RTC-1/i.test(badge)                     // RTC-1: one FRB30, as high as the upper one of the others
       ? [P.frb30(), B, h('div', { style: 'width:16px;height:62px' })] : [B, P.led('#3fb950', true)];
-    case 'DPI': return badge === 'DPI-1'                          // DPI-1: SD, SW1 (Pico reset), SW2, LED D3, D4 (3V3)
-      ? [h('div', { class: 'ledl' }, l('SD'), P.sd()), h('div', { class: 'ledl' }, l('RST'), P.btn()),
-        h('div', { class: 'ledl' }, l('BTN'), P.btn()), B, h('div', { class: 'ledl' }, l('LED'), P.led('#3fb950', false)),
-        h('div', { class: 'ledl' }, l('3V3'), P.led('#3fb950', true))]
+    case 'DPI': return badge === 'DPI-1'                          // DPI-1: SD, SW1 (Pico reset), SW2, LED D3 (green,
+      ? [h('div', { class: 'ledl' }, l('SD'), P.sd()), h('div', { class: 'ledl' }, l('RST'), P.btn()),     // [bus] led),
+        h('div', { class: 'ledl' }, l('BTN'), P.btn()), B,                                                 // D4 3V3 yellow
+        h('div', { class: 'ledl', title: 'LED D3: [bus] led in DPI.INI (status: Wi-Fi on, connecting blinks, a problem blinks fast)' },
+          l('LED'), P.led('#3fb950', S.led > 0)),
+        h('div', { class: 'ledl' }, l('3V3'), P.led('#e3b341', true))]
       : [h('div', { class: 'ledl' }, l('SD'), P.sd()), P.btn(), B,
         h('div', { class: 'ledl' }, l('Wi-Fi'), P.led('#3fb950', S.wifi.state === 'connected'))];
     default: return [B];
@@ -762,6 +768,7 @@ function benchTick(c) {
   if (!c) return null;
   return h('b', { class: 'ck ' + (c.s === 1 ? 'ok' : c.s === 2 ? 'bad' : 'unk'), title: c.v }, c.s === 1 ? '✓' : c.s === 2 ? '✗' : '?');
 }
+let rackOff = store.get('rackoff', '1') === '1';     // the rack shows the emulated cards that are off (DPI.INI enable=0)
 function rackPanels(bench, checks = {}) {
   const short = n => /^RAM disk/i.test(n) ? 'ZRD' : n.replace(/[- ].*/, '').slice(0, 3).toUpperCase();
   const slot = (p, label, tick) => h('div', { class: 'slot' }, p, h('div', { class: 'px' }, tick || null, label));
@@ -811,7 +818,7 @@ function rackPanels(bench, checks = {}) {
   for (const c of emu) {
     if (c.on) right.push(panel('emu', typed(c), c.port, hex2(c.port) + 'h', typed(c) + ' · emulated by the DPI · ' + hex2(c.port) + 'h',
       () => { location.hash = 'cards/' + encodeURIComponent(c.name); }));
-    else right.push(panel('off', c.name, c.port, hex2(c.port) + 'h', c.type + ' · disabled (DPI.INI enable=0) · click to enable it',
+    else if (rackOff) right.push(panel('off', c.name, c.port, hex2(c.port) + 'h', c.type + ' · disabled (DPI.INI enable=0) · click to enable it',
       () => cardSwitch(c.type, true)));
   }
   return h('div', { class: 'rack-in' }, right.reverse());
@@ -2442,6 +2449,9 @@ const CS = {
   'The same commands as on the USB console and over telnet. "help" lists them, "help <command>" explains one.':
     'Stejné příkazy jako na konzoli USB a přes telnet. „help“ je vypíše, „help <příkaz>“ jeden vysvětlí.',
   '(nothing)': '(nic)', 'the DPI does not answer: {}': 'DPI neodpovídá: {}',
+  'show the disabled cards in the rack': 'ukázat vypnuté karty v rámu',
+  'LED D3: [bus] led in DPI.INI (status: Wi-Fi on, connecting blinks, a problem blinks fast)':
+    'LED D3: [bus] led v DPI.INI (status: svítí = Wi-Fi, bliká = připojuje se, rychle bliká = problém)',
   // terminal
   'Terminal': 'Terminál', 'Line': 'Linka', 'Clear the screen': 'Smazat obrazovku',
   '[… older output is gone]': '[… starší výstup už není]',

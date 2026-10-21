@@ -180,7 +180,8 @@ static void status(jb_t *j) {
     }
 #if defined(DPI_BOARD_DPI1)
     int r1n, r1 = sapimem_ram1v_state(&r1n);                         // the RAM-1V emulated (the rack shows it)
-    jb_fmt(j, "],\"ram1v\":{\"s\":%d,\"n\":%d,\"of\":%d", r1, r1n, SAPIMEM_RAM_PROBES);
+    jb_fmt(j, "],\"led\":%d", commands_led());
+    jb_fmt(j, ",\"ram1v\":{\"s\":%d,\"n\":%d,\"of\":%d", r1, r1n, SAPIMEM_RAM_PROBES);
     jb_raw(j, "}");
     jb_fmt(j, ",\"problems_n\":%d,\"off\":[", config_problems());
 #else

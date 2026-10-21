@@ -10,6 +10,8 @@ void commands_cycle(uint32_t pins);     // devio cycle hook (core 1): port count
 bool commands_sd_mounted(void);         // the SD card mounted at the start
 void commands_poll(void);               // main loop: a 'dpi restart' that is due
 void commands_restart_soon(void);       // as 'dpi restart': in 1 s, from the main loop
+void commands_led_poll(void);           // main loop: the LED of the DPI-1 as [bus] led says
+int commands_led(void);                 // the LED now: 1 on, 0 off, -1 none (DPI-1L, not written yet)
 
 // main.c
 void sapi_reset_pulse(void);            // /RTL for 100 ms

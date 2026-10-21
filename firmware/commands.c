@@ -1146,14 +1146,54 @@ static void c_bus_pins(int argc, char **argv, char *raw) {
     dpi_bus_print(dpi_bus_read());
     printf("SAPI running: %s\n", dpi_bus_sapi_running() ? "yes" : "no");
 }
+// The LED D3 of the DPI-1 (2026-10-21): what [bus] led says, unless 'bus led on|off' set it by hand ('auto' gives
+// it back). Written into the latch U9 only when it changes: each write holds the Z80 for about a microsecond.
+static int led_hand = -1, led_now = -1;     // -1: automatic / not written yet
+
+static void led_set(bool on) {
+    if (led_now == (int)on) return;
+    if (dpi_bus_led(on)) led_now = on;
+}
+
+void commands_led_poll(void) {
+    if (led_hand >= 0) return;
+    uint32_t ms = to_ms_since_boot(get_absolute_time());
+    uint8_t w = wifi_state();
+    bool on = false;
+    switch (dpi_config.led) {
+    case CONFIG_LED_STATUS:
+        if (config_problems() || sd_health_trouble() || sd_health_errors()) on = (ms / 125u) & 1u;     // 4 Hz
+        else if (w == WIFI_CONNECTED) on = true;
+        else on = (ms / 1000u) & 1u;                                                                     // 0.5 Hz
+        break;
+    case CONFIG_LED_WIFI: on = w == WIFI_CONNECTED; break;
+    case CONFIG_LED_SAPI: on = dpi_bus_sapi_running(); break;
+    default: break;
+    }
+    led_set(on);
+}
+
+int commands_led(void) {
+    return led_now;
+}
+
 static void c_bus_led(int argc, char **argv, char *raw) {
     UNUSED;
-    bool on = argc > 0 && !strcmp(argv[0], "on");
-    if (argc < 1 || (!on && strcmp(argv[0], "off"))) {
-        printf("bus led on|off\n");
+    bool on = argc > 0 && !strcmp(argv[0], "on"), autom = argc > 0 && !strcmp(argv[0], "auto");
+    if (argc < 1 || (!on && !autom && strcmp(argv[0], "off"))) {
+        printf("bus led on|off|auto (now %s, by %s)\n", led_now > 0 ? "on" : "off", led_hand >= 0 ? "hand" : "[bus] led");
         return;
     }
-    if (!dpi_bus_led(on)) printf("no LED of its own on this card (or the wrong board)\n");
+    if (autom) {
+        led_hand = -1;
+        return;
+    }
+    if (!dpi_bus_led(on)) {
+        printf("no LED of its own on this card (or the wrong board)\n");
+        return;
+    }
+    led_hand = on;
+    led_now = on;
 }
 static void c_bus_nmi(int argc, char **argv, char *raw) {
     UNUSED;
@@ -1883,7 +1923,8 @@ static const sh_cmd_t cmds[] = {
     {"fixture", NULL, "= repo fixture", E | A, c_repo_fixture, NULL},
 
     {"bus pins", NULL, "the bus pins now", E, c_bus_pins, NULL},
-    {"bus led", "on|off", "the LED of the card (DPI-1: D3, needs +5 V)", E, c_bus_led, "bus led on"},
+    {"bus led", "on|off|auto", "the LED of the card (DPI-1: D3, needs +5 V); auto: as [bus] led says", E, c_bus_led,
+     "bus led on"},
     {"bus nmi", NULL, "a pulse on /INT1: NMI, the Z80 jumps to 0066h (DPI-1)", E, c_bus_nmi, NULL},
     {"bus int0", "[n] [vector]", "n interrupts on /INT0, each until /INTA (DPI-1; IM 1, with a vector IM 2)", E, c_bus_int0,
      "bus int0 100"},

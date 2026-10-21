@@ -19,6 +19,7 @@
 typedef struct {
     bool dram;                  // [bus] dram: DRAM refreshed by the Z80 in the rack (WAIT limit, from step 16)
     bool ecmon_menu;            // [bus] ecmon_menu: SAPI switched on, the DPI-1 clears the ECMON signature (menu)
+    uint8_t led;                // [bus] led: what the LED D3 of the DPI-1 shows (CONFIG_LED_*)
     bool repo_enable;           // [repo] enable
     uint8_t repo_port;          // [repo] port: data port = port + 1
     char relay_host[64];        // [net] relay = host[:port]
@@ -27,6 +28,10 @@ typedef struct {
     uint8_t tcp_ip[4];          // [net] tcp_default = a.b.c.d:port (first TCPOPEN target, as Unicard TCPADDR)
     uint16_t tcp_port;
 } dpi_config_t;
+
+// [bus] led (2026-10-21): status = Wi-Fi connected on, connecting or no network slow blink, a problem (DPI.INI, the
+// SD card) fast blink; wifi = on while connected; sapi = on while SAPI runs; off
+enum { CONFIG_LED_STATUS, CONFIG_LED_WIFI, CONFIG_LED_SAPI, CONFIG_LED_OFF };
 
 extern dpi_config_t dpi_config;
 

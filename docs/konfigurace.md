@@ -52,6 +52,11 @@ dram=0                  ; 1 = v sestavě je DRAM s refreshem ze Z80 (RAM-1, RAM-
                         ; 0 = jen SRAM (RAM-1V a moderní karty): WAIT do dokončení jako originál Unicard
 ecmon_menu=1            ; DPI-1: po zapnutí SAPI smaže podpis ECMONu (AA 55 00 na F792h), ECMON ukáže menu
                         ;     volby systému (mereni.md 2026-10-19 večer); 0 = paměť se nechá, jak je
+led=status              ; DPI-1, LED D3 (od 2026-10-21): status = svítí, když je Wi-Fi připojená, pomalu bliká,
+                        ;     když se připojuje nebo síť není, rychle bliká při problému (chyba v DPI.INI,
+                        ;     chyba nebo výpadek SD karty od startu); wifi = svítí s Wi-Fi; sapi = svítí, když
+                        ;     SAPI běží; off. 'bus led on|off' ji přebije, 'bus led auto' vrátí. LED potřebuje
+                        ;     +5 V ze SAPI. Zápis do latche U9 jen při změně (Z80 stojí ~1 µs)
 
 ; zrd_port=60h          ; fyzická ZRD-1V pro zálohu bus masterem (funkce/zrd_bm.md)
 

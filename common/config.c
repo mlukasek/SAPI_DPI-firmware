@@ -23,6 +23,7 @@
 dpi_config_t dpi_config = {
     .dram = false,
     .ecmon_menu = true,
+    .led = CONFIG_LED_STATUS,
     .repo_enable = true,
     .repo_port = 0xB0,
     .relay_host = "api.mzpico.com",
@@ -40,6 +41,7 @@ static const char default_ini[] =
     "[bus]\r\n"
     "dram=0                  ; 1 = DRAM refreshed by the Z80 in the rack (RAM-1, RAM-1Z): short WAIT only\r\n"
     "ecmon_menu=1            ; DPI-1: SAPI switched on, ECMON shows its menu (its signature at F792h cleared)\r\n"
+    "led=status              ; DPI-1 LED: status (Wi-Fi on, connecting blinks, a problem blinks fast) | wifi | sapi | off\r\n"
     "\r\n"
     "[repo]                  ; Repository API (Unicard)\r\n"
     "enable=1\r\n"
@@ -205,6 +207,12 @@ static void read_values(void) {
     if (config_get("bus", "ecmon_menu", v, sizeof(v))) {
         if (parse_bool(v, &b)) c->ecmon_menu = b; else bad("bus", "ecmon_menu", v, "not 0/1");
     }
+    if (config_get("bus", "led", v, sizeof(v)) && v[0]) {
+        static const char *const leds[] = {"status", "wifi", "sapi", "off"};
+        size_t i = 0;
+        while (i < 4 && strcasecmp(v, leds[i])) i++;
+        if (i < 4) c->led = (uint8_t)i; else bad("bus", "led", v, "status, wifi, sapi or off");
+    }
     if (config_get("repo", "enable", v, sizeof(v))) {
         if (parse_bool(v, &b)) c->repo_enable = b; else bad("repo", "enable", v, "not 0/1");
     }
@@ -318,7 +326,8 @@ void config_print(void) {
     const dpi_config_t *c = &dpi_config;
     FILINFO fi;
     sh_head("configuration", "%s", have_sd ? CONFIG_PATH + 2 : "no SD card: the defaults");
-    sh_line("[bus]", "dram=%u ecmon_menu=%u", c->dram, c->ecmon_menu);
+    static const char *const leds[] = {"status", "wifi", "sapi", "off"};
+    sh_line("[bus]", "dram=%u ecmon_menu=%u led=%s", c->dram, c->ecmon_menu, leds[c->led & 3]);
     sh_line("[repo]", "enable=%u port=%02Xh", c->repo_enable, c->repo_port);
     sh_line("[net]", "relay=%s:%u transport=%s tcp_default=%u.%u.%u.%u:%u", c->relay_host, c->relay_port,
             c->relay_ws ? "ws" : "tcp", c->tcp_ip[0], c->tcp_ip[1], c->tcp_ip[2], c->tcp_ip[3], c->tcp_port);

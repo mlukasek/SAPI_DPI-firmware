@@ -242,6 +242,7 @@ int main(void) {
         if (bus) bench_check_poll();    // [bench] against the rack, 2 s after SAPI runs (benchcheck.h)
         if (bus) benchtest_poll();      // 'bench test': the next piece (benchtest.h)
         if (bus) debug_poll();          // the debugger: a breakpoint reached, SAPI reset (debug.h)
+        if (bus) commands_led_poll();   // the LED of the DPI-1 ([bus] led)
         was_running = running;
         if (bus && devio_watchdog()) {
             printf("\n[devio] core 1 did not answer for 50 ms: the watchdog answered FFh\n");
