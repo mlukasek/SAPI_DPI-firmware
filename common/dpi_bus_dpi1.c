@@ -172,6 +172,16 @@ static volatile bool wait_held;        // cold start (dpi_bus_hold_wait)
 static volatile bool pon_watch, pon_held;
 static volatile uint32_t pon_us;
 static uint32_t off_ms;                 // how long the bus has been without power
+#define MONITOR_BAD_MS 3                // samples (ms) in a row before "not running" counts
+static uint8_t bad_run, glitch_status;  // bad samples in a row; U6 at the first of them
+static bool bad_power;                  // ... and why: the strobes all low (else /RES low)
+static volatile uint32_t glitch_power, glitch_res;     // single bad samples, not believed
+
+void dpi1_monitor_print(void) {
+    printf("monitor: bad samples not believed (fewer than %u ms in a row): %lu 'no power', %lu '/RES low' "
+           "(the last U6 %02X)\n", MONITOR_BAD_MS, (unsigned long)glitch_power, (unsigned long)glitch_res,
+           glitch_status);
+}
 
 static bool monitor_callback(repeating_timer_t *t) {
     (void)t;
@@ -189,7 +199,26 @@ static bool monitor_callback(repeating_timer_t *t) {
     }
     // without power the sniffer hangs in a cycle (the strobes stay low): no status read then, it would cut it off
     // every ms
-    bool res = !strobes_all_low && (dpi1_status() & DPI1_S_RES) != 0;
+    uint8_t st = strobes_all_low ? 0 : dpi1_status();
+    bool good = !strobes_all_low && (st & DPI1_S_RES) != 0;
+    // One sample saying "no power" or "/RES low" is not believed, MONITOR_BAD_MS of them in a row are (2026-10-21:
+    // about once an hour one such sample made the main loop reset the cards, the 8255 of the DPP-1 fell back to
+    // mode 0 and CP/M hung in its next access to the PMD32-SD; docs/mereni.md). A power cut and a reset last far
+    // longer; the short /RES pulse after /RTL comes from core 1 at once, as before.
+    if (good) {
+        if (bad_run && bad_run < MONITOR_BAD_MS) {
+            if (bad_power) glitch_power++;
+            else glitch_res++;
+        }
+        bad_run = 0;
+    } else {
+        if (!bad_run) {
+            bad_power = strobes_all_low;
+            if (!strobes_all_low) glitch_status = st;
+        }
+        if (bad_run < 255) bad_run++;
+    }
+    bool res = good || (ok && bad_run < MONITOR_BAD_MS);
     if (dpi1_res_seen()) res = false;   // core 1 saw the short /RES pulse (reset through /RTL) since the last ms
     bool now_ok = res;
     if (now_ok && !ok) ok_since_us = time_us_32();

@@ -241,6 +241,7 @@ int main(void) {
         if (was_running && !running) {
             netgame_reset();        // SAPI reset or switched off: leave the NET room (no player is left in it)
             cards_reset();          // /RES resets the 8255 of the cards
+            config_log("SAPI stopped (reset or switched off): the emulated cards reset");
         }
         if (!was_running && running) bench_check_request();     // SAPI on: the cards in the rack may have changed
         if (bus) power_on_poll();   // SAPI switched on while we run: the ECMON signature, then the Z80 goes on

@@ -1149,6 +1149,9 @@ static void c_bus_pins(int argc, char **argv, char *raw) {
     UNUSED;
     dpi_bus_print(dpi_bus_read());
     printf("SAPI running: %s\n", dpi_bus_sapi_running() ? "yes" : "no");
+#if defined(DPI_BOARD_DPI1)
+    dpi1_monitor_print();
+#endif
 }
 // The LED D3 of the DPI-1 (2026-10-21): what [bus] led says, unless 'bus led on|off' set it by hand ('auto' gives
 // it back). Written into the latch U9 only when it changes: each write holds the Z80 for about a microsecond.
