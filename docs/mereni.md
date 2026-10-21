@@ -2188,6 +2188,32 @@ pomalý jako emulovaný (níže).
   stejně rychlý jako fyzický s DPI-1 v rámu.
 - Týká se zápisů na každou fyzickou I/O kartu (ZRMD-1, DSM-1V, MPH-1V, MAP 63h). Zápisy do paměti ne.
 
+## 2026-10-21 dopoledne: virtuální DSM-1V přes telnet, emulace RAM-1V s novým kódem, souběh s kartou RAM-1V
+
+Rám: JPR-1V, CGA-1V, AND-1V, ZRMD-1, MPH-1V, DPI-1 (DSM-1V a RAM-1V venku). Hodiny ZRMD-1 předtím nastavené podle PC
+(`rtcset.py`, 08:54:35, za 10 s přesně). `DPI.INI`: emulovaná **DSM-1V** na 10h (kanál A `usb,telnet:2323` UTF-8)
+a 14h (kanál B `raw:2324`), `[card.ram1v] enable=1`; Martinovo ranní `DPI.INI` v `/DPI/DPI_1021_ORIG.INI`.
+
+- **Virtuální COM přes Wi-Fi:** klient telnet na PC (`dpi1.local:2323`, připojený před resetem SAPI, DCD aktivní):
+  menu ECMONu, volba 3, boot CP/M ze ZRMD-1, `DIR A:` až `D:`, výpisy programů, vše přes telnet. Kanál B zatím
+  nezkoušený.
+- **Souběh s kartou RAM-1V (karta omylem zůstala v rámu, ~1 h):** CP/M běželo normálně (zápisy Z80 jdou do obou
+  pamětí stejně), ale vše, co DPI zapsalo bus masterem jen do obrazu, Z80 četl jako **AND staré a nové hodnoty**
+  (znak výzvy CCP 3Eh přepsaný na 23h/58h/3Fh/41h → Z80 četl 22h/18h/3Eh/00h): skok NMI na 0066h, `bus run`,
+  `bus go`, `debug stop` nefungovaly („the Z80 did not stop“), po pokusu PMD32-SD „R/W err!“. Původní 0.4.0
+  (`dpi1_base.uf2`) se chovala stejně. Po `bus ram1v off` četl bus master přes sběrnici CP/M z karty. **Návrh:**
+  před zapnutím emulace zkusit bus masterem, jestli v 0000h–F7FFh odpovídá paměť (jako `bench check`), a když ano,
+  emulaci nezapnout.
+- **Po vytažení karty:** první `dpi restart` s emulací za běhu Z80 (bez paměti, běžel po prázdné sběrnici): Z80
+  stál ve WAIT, RDY trvale dole (Saleae), `/MR` 0, `/M1` 1, výstup WAIT DPI 0, `sapi reset` nepomohl, `bus win`
+  bez jediného přístupu. Pomohl další `dpi restart` (emulace off, pak znovu on) a `sapi reset`. Odpovídá otevřenému
+  bodu z 18. 10. (`funkce/ram1v.md`: zaseknutí po nahrání firmwaru, pomohl až `dpi restart`). Zatím neřešeno.
+- **Testy emulace s firmwarem z 21. 10.** (rychlá cesta jádra 1, emulace jde pomalou cestou): boot CP/M, `debug
+  stop` (PC F341h), `bus run` ZRDBENCH, `RAMT` (TPA 4 vzory a díra CGA-1V) **0 rozdílů**, `MEMIO` 3× po 3 průchodech
+  **0 rozdílů**. ZRDBENCH: paměť bez čekání (`LDIR` 21,17 T, `LD A,(HL)` 26,12 T, CGA-1V 23,60 / 22,75 jako s kartou),
+  I/O obsluhuje jádro 1 (`INIR` z fyzické ZRMD-1 29,1 T, `OTIR` 30,2, `IN A,(C)` 32,3; s kartou RAM-1V 21,0 / 25,0 /
+  25,0). Rezerva M1 na Saleae tentokrát neměřená (kanály /MR, /M1, ~OE_D nezapojené).
+
 ## 2026-10-20 22:45: `bench test` na DPI-1 s firmwarem 0.4.0 (s Martinem)
 
 V rámu JPR-1V, RAM-1V, AND-1V, CGA-1V, MPH-1V, DSM-1V; ZRMD-1 venku (emulovaná ZRD-1V na 60h), karta po kartě:
