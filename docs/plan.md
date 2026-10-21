@@ -474,6 +474,34 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
     - **Levná varianta:** jen přidat do tabulky velikostí 8" FM 77 × 14 × 256 (275 968 B) a 77 × 8 × 512
       (315 392 B) jako obrazy bez hlavičky (sektory 1..n po sobě, bez prokládání).
 
+12. **Seznam práce od 21. 10. odpoledne** (Martin: „všechno si poznamenej a postupně to budeme řešit“). Pořadí
+    podle Martina, napřed jen rozbory bez změny kódu:
+    1. **Zaseklý telnet 2324 (DSM-1V kanál B):** v celodenním testu 21. 10. ve 12:17 DOCPM čekal na data, ale PC na
+       2324 nedostalo za 60 s ani NAK (předtím 35 min klid na 2324, kola předtím i potom ok). Rozbor příčiny.
+       **Rozbor 13:00 (`docs/mereni.md`): telnet to není**, DOCPM uvízl v přístupu na D: (PMD32-SD) ještě před první
+       zprávou na linku B; DPI nic neviděla. Skript testu teď při zaseknutí napřed zapíše `debug stop` a stav.
+    2. **Jádro 0 občas stojí přes 200 ms** (bod 10, noc 21. 10.: Z80 čekal na blok až 220 ms). Rozbor v kódu.
+       **Rozbor 13:00 (`docs/mereni.md`):** web, `warm`, `vsys`, NTP ne; nejspíš busy SD karty při zápisu bloku
+       RAM disku (`write_back` nemá měřený čas). Ověřit malou změnou (čas `write_back`/`f_sync`, kdy padlo maximum).
+    3. **Cizí `OUT` na DPI-1 čeká ~1 µs** (bod 10): rozbor změny PIO `devio1` (D0–D7 číst v PIO a WAIT pustit hned),
+       přínos, rizika, co všechno se dotkne. Jen návrh pro Martina. **Rozbor 13:00 v `docs/devio.md`:** doporučení
+       zatím nedělat (přínos jen zápisy RAM disku, program plný); kdyby, tak varianta A s tabulkou i pro zápisy.
+    4. **MCP nástroj pro konzoli CP/M:** psát příkazy a číst výstup CP/M přes emulovanou DSM-1V (bod 3 to odkládal
+       „až bude emulovaná DSM“).
+    5. **Terminál CP/M v prohlížeči** na webu DPI (bez PuTTY), linka A nebo B emulované DSM-1V.
+    6. **Měření paměti:** nejvyšší využití haldy a zásobníků při plné zátěži (bod 4, „Změřit“).
+    7. **MCP server `dpi1` se 21. 10. nepřipojil do Claude Code** (časový limit 5 s při startu, web a COM8 šly):
+       zjistit proč.
+    8. **Joystick z Bluetooth gamepadu (Xbox)** jako registr JOY karty MPH-1V nebo vstup JPR-1S (README, Plány):
+       napřed rozbor zdrojů (RAM a flash BT zásobníku, souběh s Wi-Fi v CYW43, který gamepad).
+    9. Otevřené z dřívějška (potřebují restart DPI nebo Martina u rámu): regrese okna C000h po rychlé cestě jádra 1,
+       Z80 ve WAIT po `dpi restart` v emulaci RAM-1V (bod 10), regrese DPI-1L s novým `devio.c` / `ramdisk.c`, pád
+       `ZRDT S` na 049Bh, Martinovo `DPI.INI` zpět (`/DPI/DPI_1021_ORIG.INI`, s fyzickou DSM-1V), tlačítko K4
+       joysticku v `bench test`, snímky za sekundu PoP a Bad Apple změřit (zatím jen spočítané).
+    10. Ležet (malý přínos nebo Martin zatím ne): odposlech a emulace AND-1V (bod 6, PIO), další karty (RKD-1, Z-136,
+        RMP-1, DPS-1, ROM-1), další okna paměti (ROM), debugger dál (podmíněné body, krok přes smyčku), ImageDisk
+        (bod 11; levně jen dvě velikosti 8" FM obrazů).
+
 ## Ověření fáze 1 jako celku
 
 - `iotest.py` hlásí PASS pro všech 18 vstupů.

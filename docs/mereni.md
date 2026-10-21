@@ -2267,6 +2267,33 @@ CR jako CR NUL, FFh dvakrát; konzole CP/M na kanálu A). Rychlost = `baud`/`bau
 - Pak celodenní test (od 11:06, 9 h, kolo každých 5 min, telnet a USB střídavě: `DIR`, `TYPE` 4 KB, XMODEM A,
   XMODEM B), nastavení A `usb,telnet:2323` 115200 `charset=none`, B `telnet:2324` 38400; výsledek níže.
 
+## 2026-10-21 13:00: rozbory bez změny kódu (zaseklé kolo celodenního testu, jádro 0 přes 200 ms)
+
+**Kolo 14 celodenního testu (12:17, XMODEM 14h přes telnet 2324): telnet za to nemůže.** DOCPM se spustil a vypsal
+úvod, PC na 2324 za 60 s nedostalo nic, další kolo našlo CP/M bez výzvy a test SAPI resetoval. Rozbor DOCPM.COM
+(disassembler z88dk): po úvodu `OUT 17h` (reset UART), dvakrát vyprázdní linku (~1 s s časovým limitem), pak BDOS 17
+(hledá `D:XM.BIN`), když ho najde, vypíše „Stary soubor byl vymazan“ a smaže ho (BDOS 19), založí nový (BDOS 22),
+vypíše „Cekam paket #1“ a **první NAK pošle až po ~2 s ticha**. Na konzoli nepřišlo ani „Stary soubor…“ (soubor
+z minulých kol existoval), ani „Cekam paket“. CP/M tedy uvízla v přístupu na D: (PMD32-SD na DPP-1) nebo těsně před
+ním, linka B se ještě nepoužila. DPI nic neviděla: `disk` od startu 11:00 bez chyb, Z80 na úlohu SD čekal nejvýš
+4,9 ms, SD karta bez chyb, watchdog jádra 1 odpověděl 0× (Z80 tedy nezůstal ve WAIT), `LOG.TXT` bez záznamu,
+`lines`: 2324 volný. Kola předtím i potom (i 14h přes telnet ve 12:56) ok. **Příště nezresetovat hned:** napřed
+`debug stop` (kde Z80 stojí, registry, zásobník), `disk` a `bus pins`, pak teprve reset (úprava skriptu testu).
+
+**Jádro 0 přes 200 ms (noc 21. 10., Z80 čekal na blok až 220 ms):**
+- `bus loop` (nejdelší kus každé části hlavní smyčky, od startu v 11:00 do 13:00): `console` 101 ms, `wifi` 68 ms,
+  `other` 15 ms, `cards` 9,5 ms, `usb` 7 ms. Od 13:03 každou minutu (celodenní test běží): do 4 ms ve všech částech.
+- Webové dotazy nočního skriptu a další, jeden po druhém s `bus loop` po každém: `sd`, `mem`, `ramdisk`, `dpi`,
+  `/api/v1/status`, `LOG.TXT` (34 KB), `index.html` (57 KB): nejvýš 4 ms. **Web to není.**
+- `warm_poll` jen kopíruje v RAM (každých 100 ms), `vsys_poll` 10 čtení ADC pod zámkem CYW43, `ntp_poll` jen
+  spouští SNTP. Nic z toho dlouho netrvá (pokud nečeká na zámek CYW43, tj. na obsluhu Wi-Fi v přerušení).
+- **Nejpravděpodobnější příčina: SD karta drží busy při zápisu.** Noc měla 5939 zápisů bloků RAM disku (4 KB,
+  `write_back`, jeden za průchod) a `f_sync`. Specifikace SD dovoluje kartě při zápisu busy až 250 ms (úklid
+  uvnitř karty), 220 ms do toho sedí. `write_back` jako jediná práce se SD v `ramdisk_poll` čas nemá změřený (čtení
+  bloku ano: nejvýš 42,6 ms). `bus loop` neříká kdy, ani co uvnitř `cards`.
+- **Ověřit (malá změna kódu, později):** nejdelší `write_back` a `f_sync` v `ramdisk`, u `bus loop` i čas, kdy maximum
+  padlo. Opravovat asi není co: dlouhý busy karty zdrží i následující čtení, hře to nevadí (1× za ~6 h).
+
 ## 2026-10-20 22:45: `bench test` na DPI-1 s firmwarem 0.4.0 (s Martinem)
 
 V rámu JPR-1V, RAM-1V, AND-1V, CGA-1V, MPH-1V, DSM-1V; ZRMD-1 venku (emulovaná ZRD-1V na 60h), karta po kartě:

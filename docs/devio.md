@@ -78,6 +78,51 @@ Měření a čísla: `docs/mereni.md` 20. a 21. 10.
 - Dál by šlo: obsluha `rd_read` (~140 taktů s režií smyčky) a odpověď (~90) zkrátit předpočítanými ukazateli
   na registry PIO a DMA, nebo účetnictví RAM disku (LRU, `note_block`, počty) přesunout za odpověď.
 
+## Rozbor 2026-10-21: cizí `OUT` bez čekání na jádro 1 (jen návrh, nic nezměněno)
+
+**Dnes:** `devio1` pustí cizí čtení hned (bajt z tabulky DMA), ale **každý zápis** čeká na jádro 1: tabulka má
+pro zápisy všude `write_wait`, PIO si bajt z tabulky jen vyzvedne a čeká na druhý `pull`. Jádro 1 mezitím přečte
+D0–D7 z PB (U3 otevřené) a odpoví. Stojí to ~1 µs: `OTIR` na fyzickou ZRMD-1 25,2 T místo 21,1 T bez DPI
+(`docs/mereni.md` 21. 10.). Na jádru 1 už je to rychlá cesta, kratší to bez PIO nebude.
+
+**Kdo potřebuje data cizích zápisů** (háček `commands_cycle` na jádru 1): sledování fyzické ZRMD-1 jen na 61h–63h
+(60h jen počítá přístupy, `zrd.c`), tiskárna (`printer_cycle`, port tiskárny), `bus log` (port BFh nebo nastavený),
+`bm_uart_cycle` (UART v rámu, kvůli RTS), MAP na 63h. Ostatní cizí zápisy (60h ZRMD-1, MPH-1V) jdou jen do
+statistiky portů a data k tomu netřeba.
+
+**Varianta A (malá): tabulka rozhodne i u zápisu.**
+- PIO: po `pull block` bajtu z tabulky `out pc, 5`: buď `write_wait` (jako dnes), nebo rovnou `release`. Slovo
+  s portem je v kruhu už předtím (autopush), jádro 1 cyklus uvidí, jen bez dat (FFh).
+- Tabulka: `write_wait` pro naše porty a cizí porty, jejichž data někdo sleduje (61h–63h, tiskárna, port `bus log`,
+  UART v rámu), `release` pro ostatní. Udržovat při změně `bus log port` a karet, jako dnes `dpi1_bus_port` u čtení.
+- Jádro 1 (`poll_write`): podle tabulky nový případ „zápis už vyřízený“ (jako `DPI1_EV_READ_SEEN` u čtení): nečíst PB
+  (U3 je zavřené), neodpovídat do FIFO. Jinak by se FIFO rozešlo s PIO a Z80 by zůstal ve WAIT.
+- **Háček: program má všech 32 instrukcí.** `out pc` je +1. Volné místo jde získat jen zásahem do vyladěných částí:
+  zkrátit čekání na adresu z U1 (dnes 10 taktů = 40 ns před `in pins, 8`; o 2 takty méně je 32 ns, nutné přeměřit
+  Saleae, 74HCT245 má typicky ~20–30 ns), nebo zrušit kontrolu zákmitu na /IOW ve větvi zápisu (4 instrukce, chrání
+  obsluhu našich portů před falešným zápisem). Obojí je zásah do věcí, které se ladily.
+- **Přínos:** `OTIR` na fyzickou ZRMD-1 asi 25 → 21 T (zápis RAM disku o ~16 % rychlejší), totéž u ostatních cizích
+  zápisů bez sledování. Čtení (`INIR`, 21 T) se nemění, emulované karty (naše porty) taky ne. V PoP z fyzické
+  ZRMD-1 hra zapisuje málo (2 bloky za snímek), celkově odhadem pod 1–2 % času.
+- **Rizika:** časování čtení (pokud se zkrátí U1), rozejití FIFO a jádra 1 při změně tabulky za běhu (stejné riziko
+  už nese tabulka čtení, mění se jen při konfiguraci), zápis na port, jehož data někdo potřebuje, ale nikdo ho do
+  tabulky nedal (tiše chybějící data, např. nová karta). Regrese: všechny emulované karty, tiskárna, `bus log`,
+  `ramdisk save` s fyzickou ZRMD-1, MAP a okno, RAM-1V, `bench check/test`, debugger.
+
+**Varianta B (velká): D0–D7 vzorkuje PIO, žádný zápis nečeká.**
+- PIO by data četlo samo a předalo je jádru 1 spolu s portem. Slovo v kruhu ale zároveň slouží jako adresa do
+  tabulky (DMA B → C), 8 bitů dat navíc se do něj nevejde; druhé slovo za zápis by rozbilo řetěz DMA (C by bral
+  bajt z adresy = data). Zbývá druhý stavový automat v jiném bloku PIO (blok CYW43 má volné instrukce; vstupy GPIO
+  čte každý blok): sleduje ~OE_D a DIR_D, při otevřeném U3 přečte PB a pošle bajt vlastním DMA do druhého kruhu,
+  jádro 1 páruje oba kruhy. `devio1` musí U3 držet otevřené ~40 ns (další instrukce, místo není), automat se musí
+  vypínat při bus masteru (jinak chytí jeho cykly) a v režimech `all` a okno.
+- **Přínos:** i naše zápisy „posted“ (`DEVIO_WRITE_ORDER` bez čekání), `OTIR` na emulovaný RAM disk ~25 → 21 T.
+- **Rizika:** vysoká (nový automat, dva kruhy v lockstepu, ztráta páru = špatná data ve všech sledováních).
+
+**Doporučení:** zatím nedělat. Přínos je malý (zápisy RAM disku, PoP pod 2 %), program `devio1` je plný a vyladěný
+a obě varianty sahají do časování nebo přidávají nový automat. Kdyby se dělalo, tak varianta A, se Saleae na
+čtení (data platná 120–128 ns po /IOR jako dnes) a celou regresí. Rozhodnutí: Martin.
+
 ## Další možnosti zrychlení (nezkoušeno)
 
 - Předpočítaný stavový bajt Repository API: čtení stavu by bylo jen načtení hodnoty bez výpočtu.
