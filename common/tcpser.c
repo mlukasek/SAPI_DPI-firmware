@@ -11,6 +11,11 @@
 #include "pool.h"
 
 #define RING 1024
+// TCP keepalive (2026-10-21): an idle client is asked after KEEP_IDLE_MS, then KEEP_CNT times KEEP_INTVL_MS apart;
+// no answer: the connection is gone (on_err). A client whose end got lost in a bad Wi-Fi held a line for 16 min.
+#define KEEP_IDLE_MS 20000u
+#define KEEP_INTVL_MS 5000u
+#define KEEP_CNT 4u
 
 struct tcpser {
     struct tcp_pcb *listen, *client;
@@ -20,6 +25,7 @@ struct tcpser {
     int iac;                            // telnet: 0 normal, 1 after IAC, 2 option byte follows, 3 after CR
     char peer[16];                      // the client's IP address
     uint32_t since;
+    uint32_t clients;                   // clients accepted so far (a new one may take the line at once)
 };
 
 static void put_rx(tcpser_t *t, uint8_t b) {
@@ -80,11 +86,16 @@ static void on_err(void *arg, err_t err) {
 static err_t on_accept(void *arg, struct tcp_pcb *pcb, err_t err) {
     tcpser_t *t = arg;
     if (err != ERR_OK || !pcb) return ERR_VAL;
-    if (t->client) {                    // one client at a time, as one cable
-        tcp_abort(pcb);
-        return ERR_ABRT;
+    if (t->client) {                    // one client at a time, as one cable: the new one takes the line, the old one goes
+        struct tcp_pcb *old = t->client;    // (it may be dead: its end lost in the Wi-Fi, 2026-10-21)
+        tcp_arg(old, NULL);
+        tcp_recv(old, NULL);
+        tcp_err(old, NULL);
+        tcp_abort(old);
+        t->client = NULL;
     }
     t->client = pcb;
+    t->clients++;
     t->rx_head = t->rx_tail = 0;
     t->tx_tail = t->tx_head;            // what was sent to nobody is gone
     t->iac = 0;
@@ -94,6 +105,10 @@ static err_t on_accept(void *arg, struct tcp_pcb *pcb, err_t err) {
     tcp_recv(pcb, on_recv);
     tcp_err(pcb, on_err);
     tcp_nagle_disable(pcb);
+    ip_set_option(pcb, SOF_KEEPALIVE);
+    pcb->keep_idle = KEEP_IDLE_MS;
+    pcb->keep_intvl = KEEP_INTVL_MS;
+    pcb->keep_cnt = KEEP_CNT;
     if (t->telnet) {
         static const uint8_t hello[] = {255, 251, 1, 255, 251, 3};   // IAC WILL ECHO, IAC WILL SGA
         tcp_write(pcb, hello, sizeof(hello), TCP_WRITE_FLAG_COPY);
@@ -172,4 +187,8 @@ const char *tcpser_peer(tcpser_t *t) {
 
 uint32_t tcpser_since(tcpser_t *t) {
     return t ? t->since : 0;
+}
+
+uint32_t tcpser_clients(tcpser_t *t) {
+    return t ? t->clients : 0;
 }

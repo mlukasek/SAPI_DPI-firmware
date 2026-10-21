@@ -19,6 +19,7 @@ static char pw[64];
 static size_t pw_n;
 static int tries;
 static bool was_connected;
+static uint32_t client_seen;            // tcpser_clients of the client being served
 
 static void out(const char *b, int n) {
     for (int i = 0; i < n; i++) {
@@ -94,6 +95,13 @@ static void password_key(int c) {
 void telnet_poll(void) {
     if (!srv) return;
     bool c = tcpser_connected(srv);
+    uint32_t n = tcpser_clients(srv);
+    if (c && was_connected && n != client_seen) {       // a new client took the line at once: the old session ends
+        st = S_NONE;                                    // first (the shell sees it gone: expert off, the password
+        was_connected = false;                          // asked again), then the new one is greeted
+        shell_term_poll(term);
+    }
+    if (c) client_seen = n;
     if (c && !was_connected) {                          // a new client
         tries = 0;
         pw_n = 0;
