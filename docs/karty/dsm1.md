@@ -58,6 +58,14 @@ převede na CR. **Raw** je pro přenos souborů (XMODEM, `tools/xmodem_tcp.py`),
 - **Tera Term:** Telnet i raw (TCP port, bez telnetu) fungují, Enter posílá CR.
 - Do 2026-10-17 předával telnet CR LF beze změny a PuTTY mělo stejný problém jako v raw (oprava v `tcpser.c`).
 
+**XMODEM přes telnet** (DOCPM10/DOPC10 na 10h, DOCPM/DOPC na 14h; ověřeno 2026-10-21 na 1200–115200 Bd, `mereni.md`)
+funguje jen s **`charset=none`** (UTF-8 mění bajty 80h a výš) a s klientem, který dodržuje telnet: CR posílá jako
+CR NUL (DPI bere CR NUL i CR LF jako CR a NUL/LF zahodí) a FFh dvakrát (DPI posílá FFh také dvakrát). Jinak raw nebo
+USB. Programy J. Bíby píšou průběh na tutéž linku a mezi pakety ji nečtou: paket poslat až po chvíli ticha.
+**Linka z PC je bezztrátová:** další znak jde do přijímače, až Z80 přečte předchozí, nic se nepřepíše. Co PC pošle
+dopředu (třeba NAK opakovaný během úvodního textu DOPC10), přijde Z80 celé po jednom; skutečná UART by staré znaky
+přetečením ztratila. DOPC10 pak bral staré NAKy jako odpověď na paket. Přijímač na PC má NAK posílat až po tichu.
+
 ### CP/M přes Wi-Fi bez USB
 
 1. `DPI.INI` (na webu Configuration → DPI.INI): `[card.dsm] backend=usb,telnet:2324`, Save, Restart DPI.

@@ -2243,6 +2243,30 @@ telnet; zároveň Saleae RDY, /IOR, /IOW, CLK):
 Vše jako bez DPI kromě `OTIR`: **cizí `OUT` čeká na jádro 1 ~1 µs** (+4 T), jak ukázalo ráno Saleae. Ostatní `IN`
 v záznamu (29 T) je konzole CP/M (stav emulované DSM-1V, náš port).
 
+## 2026-10-21 11:00: XMODEM přes virtuální DSM-1V (telnet a USB, kanály A a B, 1200–115200 Bd)
+
+Rám: JPR-1V, RAM-1V, CGA-1V, AND-1V, ZRMD-1, MPH-1V, DPI-1; DSM-1V venku, DPI ji emuluje (10h, 14h). Programy J. Bíby
+z A: ZRMD-1: **DOCPM10** (PC → CP/M) a **DOPC10** (CP/M → PC) na 10h, **DOCPM** a **DOPC** na 14h. Každý případ:
+4 KB náhodných dat DOCPMx na D: (PMD32-SD), zpět DOPCx, porovnání (scratchpad `vcom/xm_matrix.py`; telnet klient
+CR jako CR NUL, FFh dvakrát; konzole CP/M na kanálu A). Rychlost = `baud`/`baud_b` v `DPI.INI` (programy píšou
+„9600 Bd“, rychlost dávají propojky karty).
+
+| konfigurace | cesty | 115200 | 38400 | 9600 | 1200 |
+|---|---|---|---|---|---|
+| c1: A `usb,telnet:2323`, B `telnet:2324`, `charset=none` | A přes USB, A přes telnet, B přes telnet | ok ×3 | ok ×3 | ok ×3 | |
+| c2: A `telnet:2323`, B `usb,raw:2324` | B přes USB, A přes telnet | ok ×2 | ok ×2 | ok ×2 | ok ×2 |
+
+- **17 z 17 v pořádku**, 0 opakovaných paketů, 0 NAK. Do CP/M 32 paketů za 14 s (115200) až 53 s (1200; DOCPM píše
+  průběh mezi pakety), ven 4,6 s až 46 s.
+- Telnet s `charset=utf-8`: DOCPM10 nepřijal ani první paket (očekávaně, převod mění bajty ≥ 80h).
+- Dřív téhož dne: 8 KB DOCPM10 + DOPC10 přes USB beze změny; kanál B přes raw TCP programem `CHB.COM` (4096 B
+  ven a zpět ozvěnou z PC) 0 rozdílů. **Nálezy na straně PC:** (1) přijímač, který posílá NAK po každém cizím bajtu
+  (`tools/xmodem_tcp.py recv` během úvodního textu DOPC10), zahltí bezztrátovou emulovanou linku starými NAKy a DOPC10
+  to po 10 pokusech vzdá; (2) „C“ z textu „Cekam paket“ nebrat jako start CRC (`xmodem_send.py` to už ví);
+  (3) `TYPE` v tomto CP/M stránkuje po 22 řádcích (čeká na klávesu), nejde o zaseknutí. `karty/dsm1.md`.
+- Pak celodenní test (od 11:06, 9 h, kolo každých 5 min, telnet a USB střídavě: `DIR`, `TYPE` 4 KB, XMODEM A,
+  XMODEM B), nastavení A `usb,telnet:2323` 115200 `charset=none`, B `telnet:2324` 38400; výsledek níže.
+
 ## 2026-10-20 22:45: `bench test` na DPI-1 s firmwarem 0.4.0 (s Martinem)
 
 V rámu JPR-1V, RAM-1V, AND-1V, CGA-1V, MPH-1V, DSM-1V; ZRMD-1 venku (emulovaná ZRD-1V na 60h), karta po kartě:
