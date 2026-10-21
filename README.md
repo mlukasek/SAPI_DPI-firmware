@@ -132,7 +132,9 @@ DPI-1 vidí i paměťové cykly a umí sběrnici převzít (/HOLD), proto má na
   rezerva pro M1 asi 80 ns) ([docs/funkce/okno.md](docs/funkce/okno.md)).
 - **Emulace karty RAM-1V:** DPI je celá paměť SAPI (64 KB s dírami pro AND-1V a CGA-1V podle MAP1/MAP2) a karta RAM-1V
   může být z rámu venku. CP/M, programy a testy paměti běží bez chyby. Tlačí ale hardware na hranu (rezerva 80 ns, I/O
-  pomalejší), proto je volitelná (`bus ram1v on`) ([docs/funkce/ram1v.md](docs/funkce/ram1v.md)).
+  pomalejší), proto je volitelná (`bus ram1v on`) ([docs/funkce/ram1v.md](docs/funkce/ram1v.md)). **Pojistka:** když
+  v rámu zůstane i karta RAM-1V (obě by budily sběrnici), DPI to pozná bus masterem, emulaci vypne a restartuje se;
+  ve vaně na webu je pak RAM-1V červeně orámovaná.
 - **Odposlech celé sběrnice:** `bus trace` zachytí cykly od zvolené adresy instrukce (M1, čtení, zápisy, I/O),
   `bus cycles all` počítá cykly všech druhů.
 - **Emulované porty bez čekacího taktu:** rozhodnutí „náš, nebo cizí port“ dělá PIO a DMA, takže cizí IN Z80 nebrzdí.
@@ -463,6 +465,7 @@ pod tagem **`kroky-01-21`** (`git checkout kroky-01-21`), měření z nich v [do
 | 0.4.0 | 2026-10-20 | **Systémy ZPS-4 s emulovanou RMD-1** ověřené s Martinem na JPR-1V s PicoROM: CP/M 2.2/P R. Peřiny z RPD-1 (MOR62Z) i z FDC-1 (MOR62ZF) a ELIS v7.01 z RPD-1; zavedení, inicializace RAM disku, `SAVE`, `PIP` (kopie z diskety shodná). **Konzole na seriové lince:** MOR62Z ji při startu s připojeným PC (/DCD na DSM-1) přepne na linku, MOR62ZF a ELIS ne ([docs/karty/rmd1.md](docs/karty/rmd1.md)) |
 | 0.4.0 | 2026-10-20 | **Regrese DPI-1L** s firmwarem po 0.3.0: bus master ZRMD-1, data přes všechny disky, PMD32-SD souběžně se zálohou (bez „R/W err!“), RPD-1, RMD-1 1 MB, DSP-1, tiskárna, 10× reset, 2× nahrání za běhu, web, MCP a studený start (WAIT 1,2 s, pak reset): vše prošlo ([docs/mereni.md](docs/mereni.md)) |
 | po 0.4.0 | 2026-10-21 | **DPI-1: rychlejší emulovaný RAM disk.** Čekání na naše porty prodlužovala délka kódu jádra 1, ne sběrnice (~440 taktů na `IN`, měřeno čítačem cyklů a na Saleae). Rychlá cesta jádra 1 pro běžný případ, blok v cache bez hledání, nový příznak `DEVIO_WRITE_ORDER` (zápis na RAM disk: Z80 jede dál hned po přečtení bajtu, obsluha potom). `INIR` z emulované ZRD-1V 27,9 → 25,6 T na bajt, `OTIR` 29,0 → 24,9 T (DPI-1L 24,0, fyzická karta 21,1 / 21,2); data ověřená zápisem i součty celých 4 MB proti PC ([docs/mereni.md](docs/mereni.md), [docs/devio.md](docs/devio.md)). Na DPI-1 i `bench test` s 0.4.0 na všech kartách v rámu a `ZRDBENCH` |
+| po 0.4.0 | 2026-10-21 | **Pojistka emulace RAM-1V** (DPI-1): `bus ram1v on` ji odmítne, když v 0000h–BFFFh odpovídá karta; s emulací zapnutou to DPI zkusí 1 s po náběhu SAPI a při nálezu karty emulaci vypne (`[card.ram1v] stopped=`) a restartuje se. Ve vaně na webu je **emulovaná RAM-1V** vidět, po zásahu pojistky šedá s nápisem KARTA V RÁMU a červeným rámečkem; řádek RAM-1V i v `status` a `cards`. **Emulovaná DSM-1V** se ve vaně kreslí jako DSM-1V (dřív jako DSM-1). Ověřeno: virtuální DSM-1V přes telnet (boot CP/M i výpisy), emulace RAM-1V s novým kódem (`RAMT`, `MEMIO` 0 rozdílů, NMI, `bus run`, rezerva M1 ~90 ns), cizí `OUT` na DPI-1 čeká ~1 µs ([docs/mereni.md](docs/mereni.md)) |
 
 Nápady do budoucna (odposlech obrazovky AND-1V, výkon her z fyzického a emulovaného RAM disku) jsou
 v [docs/plan.md](docs/plan.md), sekce „Nápady do budoucna“. Debugger a důkladnější test paměti karet už jsou hotové.

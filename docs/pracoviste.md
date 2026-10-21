@@ -14,6 +14,9 @@ Stav 2026-10-14. Karty v rámu se mění, před měřením ověřit.
   (`funkce/benchtest.md`).
 - **2026-10-20 odpoledne:** v `DPI.INI` **MFC-1A zapnutá, FDC-1 vypnutá** (Martin; stejné porty 04h–0Fh, obě sekce
   zůstaly). MCP DPI-1 v Claude Code jako `dpi1`.
+- **2026-10-21 dopoledne:** ZRMD-1 zpět, **DSM-1V a RAM-1V venku**, MPH-1V v rámu. DPI-1 emuluje DSM-1V (10h telnet
+  2323 a USB, 14h raw 2324) a RAM-1V, konzole CP/M přes telnet; COM17 nikam nevede. Martinovo ranní `DPI.INI`
+  v `/DPI/DPI_1021_ORIG.INI`. Saleae kanál 11 zase na J3 pin 14 (~OE_D). Potom zpět na fyzickou RAM-1V.
 - **Od 2026-10-20 ~22 h je v rámu zase DPI-1** s 0.4.0 (COM8, 192.168.1.173, MCP `dpi1`), DPI-1L venku.
   **ZRMD-1 venku**, v `DPI.INI` emulovaná ZRD-1V na 60h (`/RAMDISK/POPN1020.BIN`, obraz PoP) a emulované hodiny na
   70h; Martinovo `DPI.INI` v `/DPI/DPI_NIGHT_ORIG.INI`. V rámu JPR-1V, RAM-1V, AND-1V, CGA-1V, MPH-1V, DSM-1V. Noc

@@ -216,5 +216,8 @@ zkontroluje (bod 8). Každý krok samostatně, chování DPI-1L se nesmí změni
     Intel 8080, konzole `debug`, MCP `debug`. Bez změny PIO.
 11. **Rychlejší emulovaný RAM disk, 2026-10-21** (`devio.md`, `mereni.md`): `INIR` z emulované ZRD-1V čekal o 3 T
     na bajt víc než na DPI-1L. Příčina: délka kódu jádra 1 (~440 taktů na `IN`). Rychlá cesta jádra 1, blok v cache
-    bez hledání, `DEVIO_WRITE_ORDER`. `INIR` 27,9 → 25,6 T, `OTIR` 29,0 → 24,9 T. Bez změny PIO. Zbývá regrese okna
-    a emulace RAM-1V (jdou pomalou cestou) a DPI-1L s novým `devio.c` / `ramdisk.c`.
+    bez hledání, `DEVIO_WRITE_ORDER`. `INIR` 27,9 → 25,6 T, `OTIR` 29,0 → 24,9 T. Bez změny PIO. Emulace RAM-1V
+    s novým kódem ověřená týž den (`RAMT`, `MEMIO`, NMI, rezerva M1 ~90 ns). Zbývá regrese okna a DPI-1L s novým
+    `devio.c` / `ramdisk.c`.
+12. **Pojistka emulace RAM-1V a RAM-1V ve vaně na webu, 2026-10-21** (`funkce/ram1v.md`): karta RAM-1V v rámu spolu
+    s emulací se pozná bus masterem, emulace se vypne. Emulovaná DSM-1V přes telnet ověřená (virtuální COM).

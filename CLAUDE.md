@@ -78,6 +78,13 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
 - **Rám 2026-10-20 odpoledne:** DPI-1, ZRMD-1 zpět místo MPH-1V (MPH-1V zůstává v `[bench]`, Martin; `bench check`
   ji hlásí missing), Martinovo `DPI.INI`, v něm teď **MFC-1A zapnutá a FDC-1 vypnutá** (Martin). DSM-1V kanál B (14h) 9600 Bd. Pomocné skripty (`webcon.py`, `popcheck.py`)
   jsou jen v dočasné složce sezení.
+- **2026-10-21 dopoledne:** ZRMD-1 zpět (hodiny nastavené, data ok), **DSM-1V a RAM-1V venku**, MPH-1V v rámu. DPI-1
+  emuluje DSM-1V (10h `usb,telnet:2323`, 14h `raw:2324`) a RAM-1V; konzole CP/M přes telnet (`dpi1.local:2323`, COM17
+  nikam nevede). Martinovo ranní `DPI.INI` v `/DPI/DPI_1021_ORIG.INI`. Pak zkouška pojistky s kartou RAM-1V a návrat
+  na fyzickou RAM-1V (`bus ram1v off`, `dpi restart`, SAPI vypnout, karta zpět).
+- **Pojistka RAM-1V (2026-10-21, `firmware/sapimem.c`, `docs/funkce/ram1v.md`):** emulace a karta RAM-1V v rámu
+  zároveň = Z80 čte AND obou pamětí; CP/M běží, ale bus master píše jen do obrazu, takže NMI, `bus run`, `debug stop`
+  „nefungují“. Pojistka čte 0000h–BFFFh bus masterem (PIO stojí, `sapimem_ram_card`), při ≥ 8 z 12 vypne emulaci.
 - **Od 2026-10-20 ~22 h je v rámu zase DPI-1 s 0.4.0** (COM8, 192.168.1.173, `dpi1.local`, MCP `dpi1`), DPI-1L venku.
   **ZRMD-1 je venku**, místo ní emulovaná ZRD-1V na 60h s obrazem PoP (`/RAMDISK/POPN1020.BIN`); Martinovo `DPI.INI`
   je v `/DPI/DPI_NIGHT_ORIG.INI` (vrátit, až bude ZRMD-1 zpět). V rámu JPR-1V, RAM-1V, AND-1V, CGA-1V, MPH-1V, DSM-1V.

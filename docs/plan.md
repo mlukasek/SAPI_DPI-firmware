@@ -450,6 +450,12 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
       na 049Bh (RAM-1V?, `docs/mereni.md` 21. 10.).
     - **Noc 21. 10.:** PoP 6 h 20 min na DPI-1 s novým kódem bez chyby. Z80 ale čekal na bloky 1,7 % času, nejdéle
       220 ms = nejdelší průchod hlavní smyčkou jádra 0. **Zbývá:** najít, co trvá přes 200 ms (`f_sync`, busy karty?).
+    - **21. 10. ráno:** cizí `OUT` na DPI-1 čeká ~1 µs (`OTIR` na fyzickou ZRMD-1 25 T místo 21), protože `devio1`
+      čeká na jádro 1 u každého zápisu. Kandidát na změnu PIO (D0–D7 číst v PIO a WAIT pustit hned); Martin: změnu PIO
+      navrhnout s rozborem dopadů, jen když je přínosná a nic nerozbije. ZRDBENCH na fyzické ZRMD-1 s fyzickou RAM-1V
+      a MPH-1V ještě udělat.
+    - **Emulace RAM-1V:** po `dpi restart` za běhu Z80 bez paměti (běžel po prázdné sběrnici) zůstal Z80 ve WAIT
+      (RDY dole, `sapi reset` nepomohl, pomohl další `dpi restart`); otevřený bod z 18. 10. (`funkce/ram1v.md`).
 
 11. **ImageDisk (`.imd`) pro FDC-1 a MFC-1A, nízká priorita** (Martin 2026-10-20: zatím ne, „komplikace bez
     velkého přínosu“).
