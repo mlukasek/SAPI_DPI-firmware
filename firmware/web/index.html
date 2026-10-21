@@ -155,7 +155,8 @@ table.files tr:hover td { background: var(--panel2); }
 
 /* ---- the rack: front panels as in the SAPI-1 of Libor Lasota (as SAPIemu draws them) ---- */
 .rack { background: linear-gradient(180deg, #bccad8, #a4b4c5); border: 1px solid #7d8fa3; border-radius: 12px;
-        padding: 10px 10px 0; overflow-x: auto; box-shadow: var(--shadow); }
+        padding: 10px 10px 0; overflow-x: auto; overflow-y: hidden; box-shadow: var(--shadow); }
+        /* overflow-x alone makes y auto too: a pixel or two below the port labels let the wheel move the rack */
 .rack-in { display: flex; gap: 2px; width: max-content; min-width: 100%; border-radius: 3px; padding: 0 2px;
            background:                  /* the card guides of the empty slots, then the dark inside of the frame */
              repeating-linear-gradient(90deg, transparent 0 27px, #858c94 27px 31px, transparent 31px 60px) left 2px top 0 / 100% 22px no-repeat,
@@ -650,9 +651,10 @@ setInterval(async () => {
 function pageOverview(root) {
   const tiles = h('div', { class: 'grid' }), rack = h('div', { class: 'rack' });
   root.append(h('h2', {}, 'At a glance'), tiles, h('h2', {}, 'The rack'), rack,
-    h('div', { class: 'legend' }, h('span', {}, h('i', { style: 'background:var(--accent2)' }), 'emulated by the DPI'),
-      h('span', {}, h('i', { style: 'background:#8a9097' }), 'emulated, disabled'),
-      h('span', {}, h('i', { style: 'background:#3d434a' }), 'physical card (Rack)'),
+    // the squares as the panels look: the blue frame of the emulated ones, dark (switched off), light (a physical card)
+    h('div', { class: 'legend' }, h('span', {}, h('i', { style: 'background:transparent;outline:2px solid var(--accent2)' }), 'emulated by the DPI'),
+      h('span', {}, h('i', { style: 'background:#6b6e71' }), 'emulated, disabled'),
+      h('span', {}, h('i', { style: 'background:#d7dade;box-shadow:inset 0 0 0 1px #868c93' }), 'physical card (Rack)'),
       h('span', {}, h('b', { class: 'ck ok' }, '✓'), h('b', { class: 'ck bad' }, '✗'), h('b', { class: 'ck unk' }, '?'),
         'in the rack: answers, does not answer, cannot be checked'),
       h('span', {}, h('i', { style: 'background:transparent;outline:2px solid var(--bad)' }), 'a problem (click it)'),
