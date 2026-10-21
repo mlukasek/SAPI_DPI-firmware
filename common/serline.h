@@ -37,3 +37,23 @@ int serline_read(serline_t *l);                         // -1 = nothing
 void serline_poll(serline_t *l);                        // main loop
 void serline_side(serline_t *l, char *b, size_t n);     // "telnet 2324 (connected), USB COM port"
 void serline_print_all(void);                           // console 'lines': one sh_line per line
+int serline_count(void);                                // the lines, in the order 'lines' shows them
+serline_t *serline_get(int i);                          // NULL past the end
+
+// The DPI's own terminal (2026-10-21, docs/funkce/terminal.md): the web page (Terminal) and the MCP tool cpm, on
+// one line at a time, beside its USB and TCP sides. What the card sends goes into a ring (a page lent from the
+// pool while the terminal is used) with a running count, so each reader takes what came since its own count; the
+// keys go to SAPI before the bytes of the other sides. While a client asked within SERLINE_TAP_IDLE_MS, the line
+// has a terminal (DCD). Core 0.
+#define SERLINE_TAP_IDLE_MS 15000u
+// Takes the line (a new line: an empty ring). NULL, or why not: the page could not be lent now.
+const char *serline_tap(serline_t *l);
+serline_t *serline_tapped(void);                        // NULL = the terminal is on no line
+uint32_t serline_tap_count(void);                       // bytes the card sent on the tapped line since it was taken
+// The bytes from *from on (KOI-8cs2 as the card sent them), at most size; *from moves past them. lost: the ring had
+// already dropped some of them (the reader came too late), the oldest kept follow.
+size_t serline_tap_read(uint32_t *from, uint8_t *out, size_t size, bool *lost);
+size_t serline_tap_keys(const uint8_t *b, size_t n);    // keys for SAPI: how many fitted
+size_t serline_tap_room(void);                          // how many keys fit now
+uint32_t serline_tap_quiet_ms(void);                    // since the card last sent a byte on the tapped line
+void serline_tap_poll(void);                            // main loop: the page back after SERLINE_TAP_IDLE_MS x 4

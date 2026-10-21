@@ -68,6 +68,7 @@ add_executable(dpi
     z80next.c              # where a Z80 instruction goes (debugger steps)
     web_api.c              # the web page and its JSON API (common/web)
     mcp.c                  # MCP server on the web: POST /mcp for AI assistants
+    term.c                 # the DPI's own terminal on a serial line: the web page and the MCP tool cpm
     benchtest.c            # bench test: a destructive test of the physical cards (DPI-1)
     ${CMAKE_CURRENT_BINARY_DIR}/web_assets.c
     hw_config.c            # microSD on SPI1

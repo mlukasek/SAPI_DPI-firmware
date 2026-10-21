@@ -9,10 +9,30 @@
 #include "usb.h"
 #include "shell.h"
 #include "koi8.h"
+#include "pool.h"
 #include "serline.h"
 
 static serline_t *lines[6];             // for 'lines'
 static int n_lines;
+
+// the DPI's own terminal (serline.h)
+#define TAP_IN 128
+static struct {
+    serline_t *line;
+    uint8_t *out;                       // POOL_PAGE bytes, lent while the terminal is used
+    uint32_t out_n;                     // bytes the card sent since the line was taken; the ring keeps the last page
+    uint8_t in[TAP_IN];
+    uint16_t in_head, in_tail;
+    uint32_t seen_ms, sent_ms;          // the last request of a client, the last byte of the card
+} tap;
+
+static uint32_t now_ms(void) {
+    return to_ms_since_boot(get_absolute_time());
+}
+
+static bool tap_here(const serline_t *l) {
+    return tap.line == l && tap.out;
+}
 
 // one side: usb, telnet:<port>, raw:<port>; false = not one of them
 static bool side_value(serline_t *l, const char *section, const char *key, const char *v) {
@@ -79,10 +99,16 @@ static bool converts(const serline_t *l) {
 }
 
 bool serline_connected(serline_t *l) {
-    return (l->usb && usb_serial_connected()) || (l->tcp && tcpser_connected(l->tcp));
+    return (l->usb && usb_serial_connected()) || (l->tcp && tcpser_connected(l->tcp)) ||
+           (tap_here(l) && now_ms() - tap.seen_ms < SERLINE_TAP_IDLE_MS);
 }
 
 void serline_write(serline_t *l, uint8_t b) {
+    if (tap_here(l)) {
+        tap.out[tap.out_n % POOL_PAGE] = b;
+        tap.out_n++;
+        tap.sent_ms = now_ms();
+    }
     if (l->usb) usb_serial_write(b);
     if (!l->tcp) return;
     if (b >= 0x80 && converts(l)) {                     // a KOI-8cs2 letter as UTF-8
@@ -126,6 +152,7 @@ static int read_converted(serline_t *l) {
 
 int serline_read(serline_t *l) {
     int b = -1;
+    if (tap_here(l) && tap.in_tail != tap.in_head) return tap.in[tap.in_tail++ % TAP_IN];
     if (l->tcp) b = converts(l) ? read_converted(l) : tcpser_read(l->tcp);
     if (b < 0 && l->usb) b = usb_serial_read();
     return b;
@@ -164,5 +191,78 @@ void serline_print_all(void) {
         if (since) snprintf(ago, sizeof(ago), ", %lu min", (unsigned long)min);
         sh_line(l->label, "%s%s, DCD %s%s%s", s, ago, dcd ? sh_green() : "", dcd ? "active (a terminal)" : "inactive",
                 dcd ? sh_off() : "");
+    }
+}
+
+int serline_count(void) {
+    return n_lines;
+}
+
+serline_t *serline_get(int i) {
+    return i >= 0 && i < n_lines ? lines[i] : NULL;
+}
+
+// ---- the DPI's own terminal ----
+
+const char *serline_tap(serline_t *l) {
+    if (!l) return "no such line";
+    if (!tap.out) {
+        tap.out = pool_lend("terminal", POOL_PAGE);
+        if (!tap.out) return "no RAM now (the RAM disk cache is at its minimum)";
+        tap.line = NULL;
+    }
+    if (tap.line != l) {                // another line: its own ring and keys
+        tap.line = l;
+        tap.out_n = 0;
+        tap.in_head = tap.in_tail = 0;
+        tap.sent_ms = now_ms();
+    }
+    tap.seen_ms = now_ms();
+    return NULL;
+}
+
+serline_t *serline_tapped(void) {
+    return tap.out ? tap.line : NULL;
+}
+
+uint32_t serline_tap_count(void) {
+    return tap.out_n;
+}
+
+size_t serline_tap_read(uint32_t *from, uint8_t *out, size_t size, bool *lost) {
+    *lost = false;
+    tap.seen_ms = now_ms();
+    if (!tap.out) return 0;
+    if (*from > tap.out_n) *from = tap.out_n;           // a count of another line, or of before a restart
+    if (tap.out_n - *from > POOL_PAGE) {
+        *lost = true;
+        *from = tap.out_n - POOL_PAGE;
+    }
+    size_t n = 0;
+    while (*from != tap.out_n && n < size) out[n++] = tap.out[(*from)++ % POOL_PAGE];
+    return n;
+}
+
+size_t serline_tap_keys(const uint8_t *b, size_t n) {
+    tap.seen_ms = now_ms();
+    if (!tap.out) return 0;
+    size_t k = 0;
+    while (k < n && (uint16_t)(tap.in_head - tap.in_tail) < TAP_IN) tap.in[tap.in_head++ % TAP_IN] = b[k++];
+    return k;
+}
+
+size_t serline_tap_room(void) {
+    return tap.out ? TAP_IN - (uint16_t)(tap.in_head - tap.in_tail) : 0;
+}
+
+uint32_t serline_tap_quiet_ms(void) {
+    return now_ms() - tap.sent_ms;
+}
+
+void serline_tap_poll(void) {
+    if (tap.out && now_ms() - tap.seen_ms > 4 * SERLINE_TAP_IDLE_MS) {   // nobody uses it: the page goes back
+        pool_return(tap.out);
+        tap.out = NULL;
+        tap.line = NULL;
     }
 }

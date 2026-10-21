@@ -29,6 +29,7 @@ i tmavý vzhled podle systému (přepínač vpravo nahoře), **česky nebo angli
 | (každá stránka) | **červený pruh**, když něco z `DPI.INI` při startu neprošlo (kolize portů, chybná hodnota), s odkazy na editor a log; vedle nadpisu „loading …“, když odpověď DPI trvá déle než 350 ms |
 | Configuration | hodnoty v použití; **editor `DPI.INI`** (před uložením kontrola TCP portů, USB a hodnot linek; Save uloží starou verzi jako `/DPI/DPI.BAK`, konce řádků CRLF zachová; změna platí po Restart DPI); celý log |
 | Console | příkazová řádka v prohlížeči s historií (šipky), rychlá tlačítka, barvy jako v terminálu; příkazy jdou po jednom v pořadí zadání, `cls`, `clear` nebo Ctrl+L smaže výpis (jen na stránce) |
+| Terminal | **terminál na emulované sériové lince** (od 2026-10-21): konzole CP/M na DSM-1V bez PuTTY, vedle telnetu a USB; výběr linky, obrazovka 80 sloupců, šipky jako WordStar ([terminal.md](terminal.md)) |
 
 Inspirace (rešerše 2026-10-16): FujiNet (web na zařízení pro nastavení a vkládání obrazů disků), Ultimate 64 /
 Ultimate II+ (REST API `/v1/...` v JSON, heslo v hlavičce `X-Password`), ESPHome v3 (karty seskupené podle
@@ -75,6 +76,7 @@ zařízení), Minnow Server (celá aplikace v čistém HTML/CSS/JS do 40 KB).
 | `PUT /api/v1/mem?addr=[&map=]&format=bin\|hex` | do paměti SAPI: BIN od `addr`, HEX na své adresy, každý kus přečtený zpět |
 | `GET /api/v1/file?path=/X/Y` | stažení souboru (`Content-Disposition: attachment`); 409 = má ho otevřený emulovaná karta, 503 = karta je v PC nebo běží jiné stažení |
 | `POST /api/v1/cmd[?expert=1][&color=1]` | jeden řádek příkazu v těle, odpověď je text výstupu; s `color=1` s ANSI barvami konzole (stránka Console je převádí na barevný text) |
+| `GET/POST /api/v1/term?line=&from=` | terminál DPI na sériové lince: co SAPI poslalo od `from`, tělo POST jsou klávesy ([terminal.md](terminal.md)) |
 
 Bloky `view` vznikají z `sh_head` a `sh_line` (`common/shell.c`, `shell_capture`): `[{"name","info","s","lines":
 [{"l","v","s"}]}]`, `s` 1 = v pořádku (konzole zeleně), 2 = problém (červeně). Výstup přes obyčejný `printf` se do

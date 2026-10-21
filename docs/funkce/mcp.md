@@ -58,13 +58,13 @@ Každý má v `annotations` `readOnlyHint` a `destructiveHint`. Claude Code se p
 | `delete_file` | smazat soubor nebo prázdnou složku na SD | ano |
 | `dpi_restart` | restart DPI za 1 s (`cold`: jako po zapnutí) | ano |
 | `console` | libovolný příkaz konzole v režimu expert | ano |
+| `cpm` | **konzole CP/M** (od 2026-10-21): napíše `text` (+ CR) na emulovanou sériovou linku a vrátí, co SAPI odpoví, až po výzvu `A>`, ticho nebo `until` ([terminal.md](terminal.md)) | ano |
 
 Nic z toho neobchází pravidla webu: SECRET.INI se nečte ani nemaže, obraz otevřený emulovanou kartou ne.
 
 ## Co zatím není
 
-- Konzole CP/M (psát příkazy do CP/M): fyzickou DSM-1V DPI nevidí. Později přes emulovanou DSM-1 nebo s
-  odposlechem AND-1V (`docs/plan.md`, bod 6).
+- Konzole CP/M s fyzickou DSM-1V: tu DPI nevidí. S emulovanou DSM-1/DSM-1V je nástroj `cpm` (2026-10-21).
 - Nahrání souboru přes MCP (požadavek má nejvýš 2 KB): soubory přes web (`PUT /api/v1/file`, `tools/sdput.py`).
 - Prostředky (resources) a výzvy (prompts): log, INI a obrazovka jsou nástroje.
 

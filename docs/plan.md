@@ -487,8 +487,10 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
        přínos, rizika, co všechno se dotkne. Jen návrh pro Martina. **Rozbor 13:00 v `docs/devio.md`:** doporučení
        zatím nedělat (přínos jen zápisy RAM disku, program plný); kdyby, tak varianta A s tabulkou i pro zápisy.
     4. **MCP nástroj pro konzoli CP/M:** psát příkazy a číst výstup CP/M přes emulovanou DSM-1V (bod 3 to odkládal
-       „až bude emulovaná DSM“).
-    5. **Terminál CP/M v prohlížeči** na webu DPI (bez PuTTY), linka A nebo B emulované DSM-1V.
+       „až bude emulovaná DSM“). **Napsáno 21. 10. odpoledne** (nástroj `cpm`, odložená odpověď webu), přeloženo,
+       na DPI neověřeno (`docs/funkce/terminal.md`).
+    5. **Terminál CP/M v prohlížeči** na webu DPI (bez PuTTY), linka A nebo B emulované DSM-1V. **Napsáno 21. 10.
+       odpoledne** (stránka Terminal, `/api/v1/term`), stránka ověřená na PC proti napodobenému API, na DPI ne.
     6. **Měření paměti:** nejvyšší využití haldy a zásobníků při plné zátěži (bod 4, „Změřit“).
     7. **MCP server `dpi1` se 21. 10. nepřipojil do Claude Code** (časový limit 5 s při startu, web a COM8 šly):
        zjistit proč.

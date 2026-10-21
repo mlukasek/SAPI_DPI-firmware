@@ -35,6 +35,7 @@
 #include "ntp.h"
 #include "commands.h"
 #include "telnet.h"
+#include "serline.h"
 #include "web_api.h"
 #include "web.h"
 #include "stackmon.h"
@@ -255,6 +256,7 @@ int main(void) {
         pool_poll();                // the heap could not give: into LOG.TXT once
         telnet_poll();
         web_poll();
+        serline_tap_poll();         // the DPI's own terminal: its page of RAM back when unused
         loop_mark(6, t);
         static bool told;
         if (!told && !sd) {

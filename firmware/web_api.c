@@ -22,6 +22,8 @@
 //   GET  /api/v1/debug           the light debugger: stopped?, registers (firmware/debug.h; actions by 'debug' cmd)
 //   POST /api/v1/cmd             a command line (body), the output as text (expert=1: as after 'expert',
 //                                color=1: with the ANSI colours of the console)
+//   GET  /api/v1/term?line=&from=   the DPI's own terminal on a serial line: what SAPI sent since from (POST: the
+//                                body are keys for SAPI; firmware/term.h)
 //
 // Every /api call needs the header X-DPI: 1 (a page of another site can not send it without asking first, so it
 // can not reset SAPI through the browser of somebody in the network) and, when /DPI/SECRET.INI has [web] password,
@@ -68,6 +70,7 @@
 #include "debug.h"
 #include "tape.h"
 #include "mcp.h"
+#include "term.h"
 
 extern const unsigned char web_index_gz[];
 extern const unsigned int web_index_gz_len;
@@ -647,6 +650,37 @@ static void done_json(jb_t *j, web_resp_t *r, char *buf, int st, const char *msg
     json(r, st ? st : 200, buf, j->n);
 }
 
+// ---- /api/v1/term: the DPI's own terminal on a serial line (firmware/term.h) ----
+
+// line= which line (term_line), from= the count the page has seen (none: the start of the ring); a POST body are
+// keys for SAPI. The answer: the lines, the one taken, what the card sent since from, the new count.
+static int term(const web_req_t *q, jb_t *j) {
+    char w[32] = "", f[16];
+    web_query(q->query, "line", w, sizeof(w));
+    serline_t *l = term_line(w);
+    const char *err = l ? serline_tap(l) : "no such line";
+    if (err) {
+        jb_raw(j, "{");
+        jb_kv(j, "error", err);
+        jb_raw(j, "}");
+        return l ? 503 : 404;
+    }
+    size_t keys = q->body_len ? term_type(q->body, q->body_len) : 0;
+    uint32_t from = web_query(q->query, "from", f, sizeof(f)) ? (uint32_t)strtoul(f, NULL, 10) : 0;
+    int at = 0;
+    jb_raw(j, "{\"lines\":[");
+    for (int i = 0; i < serline_count(); i++) {
+        if (i) jb_raw(j, ",");
+        jb_str(j, serline_get(i)->label);
+        if (serline_get(i) == l) at = i + 1;
+    }
+    jb_fmt(j, "],\"line\":%d,\"text\":", at);
+    bool lost;
+    j->n += term_json(&from, &lost, j->b + j->n, j->size - j->n - 64);
+    jb_fmt(j, ",\"from\":%lu,\"lost\":%s,\"keys\":%u}", (unsigned long)from, lost ? "true" : "false", (unsigned)keys);
+    return 200;
+}
+
 // ---- the requests ----
 
 // console commands a GET may run: they only show
@@ -797,6 +831,9 @@ static void handler(const web_req_t *q, web_resp_t *r, char *buf, size_t size) {
         web_query(q->query, "path", arg, sizeof(arg));
         const char *msg;
         done_json(&j, r, buf, folder_new(arg, &msg), msg);
+    } else if ((get || post) && !strcmp(q->path, "/api/v1/term")) {
+        int st = term(q, &j);
+        json(r, st, buf, j.n);
     } else if (post && !strcmp(q->path, "/api/v1/cmd")) {
         static char line[256];
         size_t n = q->body_len < sizeof(line) - 1 ? q->body_len : sizeof(line) - 1;

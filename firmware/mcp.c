@@ -21,6 +21,7 @@
 #include "repo.h"
 #include "koi8.h"
 #include "bm.h"
+#include "term.h"
 
 static bool enabled = true;
 
@@ -357,6 +358,18 @@ static const tool_t tools[] = {
     {"dpi_restart", "Restart the DPI in 1 s (SAPI keeps running, the emulated cards come back as SAPI left them). "
                     "cold=true: as at power on, SAPI waits for the cards and is reset.",
      "{\"type\":\"object\",\"properties\":{\"cold\":{\"type\":\"boolean\"}}}", DESTRUCTIVE},
+    {"cpm", "Type on the console of CP/M (or of any program of SAPI) and read its answer: the DPI is a terminal on an "
+            "emulated serial line (by default the one in use, else the first: DSM-1/DSM-1V line A), beside the telnet "
+            "and USB sides. text is typed (Czech letters as UTF-8, control keys as JSON escapes, Ctrl+C is u0003), "
+            "enter adds a CR "
+            "(default true). The answer is what SAPI sent from the typing on, its echo too, once it shows a CP/M prompt "
+            "(A> .. P>), after quiet_ms without output (default 1000), when until appears, or after wait_ms (default "
+            "3000, at most 25000). A program that waits for a key (TYPE after 22 lines) needs another call; text empty "
+            "and enter false only reads more. Text only, not for XMODEM.",
+     "{\"type\":\"object\",\"properties\":{\"text\":{\"type\":\"string\"},\"enter\":{\"type\":\"boolean\"},"
+     "\"line\":{\"type\":\"string\",\"description\":\"a number or a part of the name, as show lines lists them\"},"
+     "\"wait_ms\":{\"type\":\"integer\"},\"quiet_ms\":{\"type\":\"integer\"},\"until\":{\"type\":\"string\"}}}",
+     DESTRUCTIVE},
     {"console", "Any command line of the DPI console, in expert mode ('help' lists them, 'help <command>' explains "
                 "one). Prefer the other tools where one fits.",
      "{\"type\":\"object\",\"properties\":{\"command\":{\"type\":\"string\"}},\"required\":[\"command\"]}",
@@ -586,6 +599,88 @@ static void answer(web_resp_t *r, int status, ob_t *o) {
     r->len = o->n;
 }
 
+// ---- the tool cpm: typed now, answered later (web_resp_t later) once SAPI has said its part ----
+
+static struct {
+    bool on;
+    char id[72];                        // of the JSON-RPC request
+    uint32_t from, t0, wait_ms, quiet_ms;
+    char until[32];
+} cpm;
+
+static const char tail_ok[] = "}],\"isError\":false}}", tail_bad[] = "}],\"isError\":true}}";
+
+static bool cpm_later(web_resp_t *r, char *buf, size_t size) {
+    if (!r) {                           // the client went away
+        cpm.on = false;
+        return true;
+    }
+    uint32_t el = to_ms_since_boot(get_absolute_time()) - cpm.t0, quiet = serline_tap_quiet_ms();
+    bool said = serline_tap_count() > cpm.from;
+    const char *why = NULL;
+    if (said && quiet >= 150 && term_at_prompt()) why = "a prompt";
+    else if (said && quiet >= cpm.quiet_ms) why = "quiet";
+    else if (el >= cpm.wait_ms) why = "wait_ms";
+    if (cpm.until[0] && said && !why) {         // until: in the last bytes
+        uint32_t c = serline_tap_count(), f = c - cpm.from > 96 ? c - 96 : cpm.from;
+        char t[200];
+        bool lost;
+        term_plain(&f, &lost, t, sizeof(t));
+        if (strstr(t, cpm.until)) why = "until";
+    }
+    if (!why) return false;
+    ob_t o = {buf, 0, size};
+    putf(&o, "{\"jsonrpc\":\"2.0\",\"id\":%s,\"result\":{\"content\":[{\"type\":\"text\",\"text\":", cpm.id);
+    size_t cap = size - o.n - sizeof(tail_bad) - 64, n = 0;
+    bool lost;
+    uint32_t f = cpm.from;
+    char *t = buf + o.n;
+    size_t body = term_plain(&f, &lost, t + 80, cap - 160);    // room in front for the note on what was lost
+    if (lost) n += (size_t)snprintf(t, 80, "[... the start is gone: more than 4 KB came]\n");
+    memmove(t + n, t + 80, body);
+    n += body;
+    n += (size_t)snprintf(t + n, cap - n, "\n[%lu ms, ended by %s]", (unsigned long)el, why);
+    text_in_place(&o, n, sizeof(tail_bad));
+    put(&o, tail_ok);
+    answer(r, 200, &o);
+    cpm.on = false;
+    return true;
+}
+
+// the tool cpm: the keys go to SAPI now; false: refused at once, the text at out says why
+static bool cpm_start(jv_t args, const char *id, char *out, size_t size, size_t *len) {
+    char w[32], text[200];
+    jv_t v;
+    if (cpm.on) {
+        *len = (size_t)snprintf(out, size, "another cpm call is waiting for SAPI");
+        return false;
+    }
+    arg_str(args, "line", w, sizeof(w));
+    serline_t *l = term_line(w);
+    const char *err = l ? serline_tap(l) : "no such line (show lines lists them)";
+    if (err) {
+        *len = (size_t)snprintf(out, size, "%s", err);
+        return false;
+    }
+    arg_str(args, "text", text, sizeof(text) - 1);
+    if (!member(args, "enter", &v) || arg_bool(args, "enter")) strcat(text, "\r");
+    cpm.from = serline_tap_count();
+    size_t n = strlen(text), chars = 0;
+    for (size_t i = 0; i < n; i++) chars += ((uint8_t)text[i] & 0xC0) != 0x80;
+    if (term_type(text, n) < chars) {
+        *len = (size_t)snprintf(out, size, "the keys do not fit: SAPI has not taken the last ones yet");
+        return false;
+    }
+    long wait = arg_num(args, "wait_ms", 3000), quiet = arg_num(args, "quiet_ms", 1000);
+    cpm.wait_ms = (uint32_t)(wait < 100 ? 100 : wait > 25000 ? 25000 : wait);
+    cpm.quiet_ms = (uint32_t)(quiet < 50 ? 50 : quiet);
+    arg_str(args, "until", cpm.until, sizeof(cpm.until));
+    snprintf(cpm.id, sizeof(cpm.id), "%s", id);
+    cpm.t0 = to_ms_since_boot(get_absolute_time());
+    cpm.on = true;
+    return true;
+}
+
 static const char instructions[] =
     "The DPI (" DPI_BOARD_NAME ") is a card on the bus of a SAPI-1, a Czechoslovak Z80 computer of the 1980s. It "
     "emulates cards of SAPI (disks, RAM disks, serial lines, clocks, floppy controllers) with images on its SD card, "
@@ -670,11 +765,19 @@ void mcp_handle(const web_req_t *q, web_resp_t *r, char *buf, size_t size) {
         }
         member(params, "arguments", &args);
         put(&o, "{\"content\":[{\"type\":\"text\",\"text\":");
-        static const char tail_ok[] = "}],\"isError\":false}}", tail_bad[] = "}],\"isError\":true}}";
         size_t len;
         // the text right after what is there, then made a JSON string in place
         size_t cap = size - o.n - sizeof(tail_bad) - 64;
-        bool ok = tool_call(name, args, buf + o.n, cap, &len);
+        bool ok;
+        if (!strcmp(name, "cpm")) {
+            ok = cpm_start(args, id, buf + o.n, cap, &len);
+            if (ok) {                   // the answer comes when SAPI has said its part
+                r->later = cpm_later;
+                return;
+            }
+        } else {
+            ok = tool_call(name, args, buf + o.n, cap, &len);
+        }
         text_in_place(&o, len, sizeof(tail_bad));
         put(&o, ok ? tail_ok : tail_bad);
     } else {

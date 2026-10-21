@@ -51,6 +51,11 @@ typedef struct web_resp {
     // the handler), resp is NULL when the client went away (only clean up)
     int (*put)(const void *buf, uint32_t n);
     void (*put_end)(bool ok, struct web_resp *resp, char *buf, size_t size);
+    // an answer that is not ready yet (2026-10-21, the MCP tool cpm waits for SAPI): the handler sets later and
+    // nothing else; web_poll calls it (main loop, buf/size as for the handler) until it returns true with the answer
+    // in resp. resp NULL: the client went away, only clean up. One at a time (a second one is answered 503), at
+    // most 30 s; the other requests go on meanwhile.
+    bool (*later)(struct web_resp *resp, char *buf, size_t size);
 } web_resp_t;
 
 // buf/size: WEB_RESP_MAX bytes for a dynamic body

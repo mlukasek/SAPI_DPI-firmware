@@ -12,8 +12,9 @@
 #include "lwip/tcp.h"
 #include "web.h"
 
-// C_HEAD: the headers of a PUT are here, the handler has not seen them yet; C_BODY: its body goes to put
-typedef enum { C_FREE, C_READ, C_READY, C_HEAD, C_BODY, C_SEND } cstate_t;
+// C_HEAD: the headers of a PUT are here, the handler has not seen them yet; C_BODY: its body goes to put;
+// C_WAIT: the handler answers later (web_resp_t later)
+typedef enum { C_FREE, C_READ, C_READY, C_HEAD, C_BODY, C_SEND, C_WAIT } cstate_t;
 
 typedef struct {
     struct tcp_pcb *pcb;
@@ -56,6 +57,11 @@ static bool u_failed, u_lost;
 static int (*u_put)(const void *buf, uint32_t n);
 static void (*u_end)(bool ok, web_resp_t *resp, char *buf, size_t size);
 static uint32_t u_crc;                  // CRC32 of the bytes put
+
+// the answer that comes later (one at a time)
+static int l_conn = -1;
+static uint32_t l_gen;
+static bool (*l_fn)(web_resp_t *resp, char *buf, size_t size);
 
 // CRC32 (IEEE, as zip and the page) with a table of 16: 2 steps per byte, 64 B instead of 1 KB of RAM
 uint32_t web_crc32(uint32_t crc, const void *buf, size_t n) {
@@ -391,6 +397,40 @@ static void serve(conn_t *c) {
         return;
     }
     if (up) upload_free();                                      // refused: the answer now, the body is dropped
+    if (resp.later) {
+        if (l_conn >= 0) {
+            resp.later(NULL, NULL, 0);                          // it has to forget what it started
+            resp = (web_resp_t){503, "text/plain; charset=utf-8", "another answer is being waited for\n", 35};
+        } else {
+            cyw43_arch_lwip_begin();
+            if (c->pcb && c->st == C_READY) {
+                l_conn = (int)(c - conns);
+                l_gen = c->gen;
+                l_fn = resp.later;
+                c->st = C_WAIT;
+                c->t0 = now_ms();
+            }
+            cyw43_arch_lwip_end();
+            if (l_conn < 0) resp.later(NULL, NULL, 0);          // the client went away meanwhile
+            return;
+        }
+    }
+    answer(c, resp);
+}
+
+// the answer that comes later: ready? (main loop, outside the lwIP lock); the client gone: the handler forgets it
+static void later_poll(void) {
+    if (l_conn < 0) return;
+    conn_t *c = &conns[l_conn];
+    if (c->gen != l_gen || c->st != C_WAIT) {
+        l_conn = -1;
+        l_fn(NULL, NULL, 0);
+        return;
+    }
+    if (resp_owner >= 0) return;                                // the buffer is another answer's still
+    web_resp_t resp = {500, "text/plain; charset=utf-8", "no answer\n", 10};
+    if (!l_fn(&resp, resp_buf, sizeof(resp_buf))) return;
+    l_conn = -1;
     answer(c, resp);
 }
 
@@ -409,7 +449,7 @@ static void answer(conn_t *c, web_resp_t resp) {
                      resp.gzip ? "Content-Encoding: gzip\r\n" : "", disp, resp.cache ? "max-age=300" : "no-store");
     bool streaming = false;
     cyw43_arch_lwip_begin();
-    if (c->pcb && (c->st == C_READY || c->st == C_HEAD || c->st == C_BODY)) {
+    if (c->pcb && (c->st == C_READY || c->st == C_HEAD || c->st == C_BODY || c->st == C_WAIT)) {
         c->hdr_len = (uint16_t)n;
         c->body = resp.read ? NULL : resp.body;
         if (resp.read) {
@@ -543,6 +583,7 @@ void web_poll(void) {
     if (!listener) return;
     stream_poll();
     upload_poll();
+    later_poll();
     uint32_t now = now_ms();
     for (int i = 0; i < WEB_CONNS; i++) {
         conn_t *c = &conns[i];
@@ -551,7 +592,8 @@ void web_poll(void) {
         // signed: the lwIP callbacks set t0 meanwhile, it may be later than now (2026-10-17: unsigned, that closed
         // a download in the middle, and maybe the 1 in 300 requests that got no answer)
         int32_t idle = (int32_t)(now - c->t0);
-        if ((st == C_READ && idle > 10000) || (st == C_BODY && idle > 30000)) {   // a client that stopped sending
+        if ((st == C_READ && idle > 10000) || ((st == C_BODY || st == C_WAIT) && idle > 30000)) {   // a client that
+                                                                // stopped sending, an answer that did not come
             close_conn(c);
             st = C_FREE;
         } else if (st == C_SEND) {
