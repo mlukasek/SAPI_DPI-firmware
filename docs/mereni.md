@@ -2294,6 +2294,30 @@ ním, linka B se ještě nepoužila. DPI nic neviděla: `disk` od startu 11:00 b
 - **Ověřit (malá změna kódu, později):** nejdelší `write_back` a `f_sync` v `ramdisk`, u `bus loop` i čas, kdy maximum
   padlo. Opravovat asi není co: dlouhý busy karty zdrží i následující čtení, hře to nevadí (1× za ~6 h).
 
+## 2026-10-21 odpoledne: CP/M se zasekávala v přístupu na D:, příčina reset karet po jednom vzorku monitoru
+
+**Celodenní test linek (11:05–15:16, 49 kol, kolo každých 5 min):** `DIR` 14/14, `TYPE D:` 12/12, XMODEM 21/24.
+Každý přenos, který se rozběhl, prošel celý bez opakování (4 KB tam 14–16 s, zpět ~5 s). Tři kola (12:17, 13:37,
+14:57, po 80 min) skončila zaseknutím CP/M hned po spuštění DOCPM/DOCPM10, ještě před linkou: dvakrát USB 10h,
+jednou telnet 14h. Virtuální COM za to nemohl.
+
+**Kde Z80 stál** (skript po zaseknutí napřed `debug stop`): pokaždé F484h–F4DDh = `IsPresent`/`IsIntraD` ECMONu
+(`SAPI-karty/ZRMD-1/SRC/ECMONM.MAC`): před příkazem pro PMD32-SD čte port A a čeká na prezentační AAh, dostává FFh
+a INTRA (port C 2Eh bit 3) je pořád 1. Smyčka nemá konec ani „R/W err!“.
+
+**Hledání:** 100× DOCPM10 přes USB po 10 s: 0 zaseknutí (program sám to není). Celodenní pořadí kol zrychlené na
+40 s: zaseknutí po 55 min v kole `TYPE D:` přes telnet, stav: **oba 8255 na DPP-1 CW 9B** (mód 0 po resetu), INTE2
+0. V módu 0 čte BIOS port A FFh a port C s bitem 3 v jedničce, přesně jako v zachyceném stavu. Skutečný /RES jádro 1
+nevidělo (počítadlo resetů jen ty od testu). 8255 resetuje jen `cards_reset()` z hlavní smyčky, když
+`dpi_bus_sapi_running()` přejde z ano na ne, a to stačil **jeden vzorek monitoru** (1 ms) s „strobe signály všechny
+v nule“ nebo „/RES v nule v U6“. Stejný vzorek nastavoval i `dpi1_alive`, bez něhož jádro 1 na 1 ms nepouštělo
+odpovědi našich portů (Z80 by četl FFh).
+
+**Oprava (commit `7adde97`):** monitor věří stavu „neběží“ až po 3 vzorcích (3 ms) v řadě; krátký /RES po /RTL hlásí
+jádro 1 dál hned. Jednotlivé chybné vzorky se počítají podle důvodu (`bus pins`, řádek `monitor:`), reset karet
+z hlavní smyčky jde do `LOG.TXT`. Ověřuje se zvlášť: firmware z DPI (`c7bb5ed`) jen s touto změnou (větev
+`diag-monitor`, nahráno 16:43), zrychlený test 1,5 h a počítadla každé 2 min.
+
 ## 2026-10-20 22:45: `bench test` na DPI-1 s firmwarem 0.4.0 (s Martinem)
 
 V rámu JPR-1V, RAM-1V, AND-1V, CGA-1V, MPH-1V, DSM-1V; ZRMD-1 venku (emulovaná ZRD-1V na 60h), karta po kartě:
