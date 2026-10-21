@@ -29,7 +29,7 @@ Kazeta je v souborech `.DTP` (formát „bajty s mezerami“, rozhodl Martin 202
   terminál port otevřený (DTR). Bajty mezi TinyUSB a kartou přesouvá callback SOF každou 1 ms (`common/usb.c`),
   protože TinyUSB běží v přerušení `pico_stdio_usb` a jeho zámek je soukromý. Rychlost portu v terminálu nehraje roli.
   Reset do BOOTSEL přes 1200 Bd zůstal jen na konzoli (rozhraní 0).
-- **`telnet:port`, `raw:port`:** TCP server na adrese DPI v Wi-Fi, jeden klient. DCD je aktivní, dokud je připojený.
+- **`telnet:port`, `raw:port`:** TCP server na adrese DPI v Wi-Fi, jeden klient. Nový klient linku převezme a staré spojení DPI ukončí (jako přepojený kabel); nečinného klienta se po 20 s zeptá (TCP keepalive, 4× po 5 s) a mrtvé spojení uvolní (od 2026-10-21: mrtvé spojení po ztrátě paketů ve Wi-Fi drželo linku 16 min a nová spojení DPI odmítala). DCD je aktivní, dokud je připojený.
   Telnet pošle `IAC WILL ECHO` a `IAC WILL SGA` (znakový režim, bez místní ozvěny), z příchozích dat vyřadí příkazy
   IAC, `IAC IAC` je FFh, `CR NUL` i `CR LF` jsou CR (`common/tcpser.c`). Raw posílá bajty, jak jsou.
 - **`usb,telnet:port`** (nebo `usb,raw:port`, 2026-10-17): obojí naráz (`common/serline.c`). Co SAPI pošle, jde

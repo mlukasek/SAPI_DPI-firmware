@@ -501,6 +501,11 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
     8a. **LED D3 a tlačítko SW2 (21. 10. odpoledne, `docs/funkce/led_tlacitko.md`):** LED podle `[bus] led` (výchozí
        stav Wi-Fi a problémů), krátký stisk = IP adresa na obrazovce SAPI (AND-1V, připraveno na další karty), dlouhý =
        SD karta do PC a zpět. Napsáno a přeloženo, na DPI neověřeno.
+    8b. **Večer 21. 10.:** zaseknutí CP/M v `IsPresent` = reset karet monitorem (`docs/mereni.md`), oprava monitoru
+       a záznam událostí (`bus monitor`); hotové také: telnet „nové spojení vyhrává“ a TCP keepalive (mrtvé spojení
+       drželo linku 16 min). **Nápady:** volba vysílače Wi-Fi (BSSID) nebo kanálu v `SECRET.INI` (DPI se drží
+       nejsilnějšího, i na přeplněném kanálu 1); web: dřívější uvolnění visících spojení (4 sloty) a tiché opakování
+       odmítnutého spojení na stránce („Network error“).
     9. Otevřené z dřívějška (potřebují restart DPI nebo Martina u rámu): regrese okna C000h po rychlé cestě jádra 1,
        Z80 ve WAIT po `dpi restart` v emulaci RAM-1V (bod 10), regrese DPI-1L s novým `devio.c` / `ramdisk.c`, pád
        `ZRDT S` na 049Bh, Martinovo `DPI.INI` zpět (`/DPI/DPI_1021_ORIG.INI`, s fyzickou DSM-1V), tlačítko K4

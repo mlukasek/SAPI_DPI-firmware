@@ -104,7 +104,7 @@ Fungují dál, jen je `help` neukazuje (vývojářská jen v režimu expert):
 
 ## Telnet a web
 
-- Telnet: stejné příkazy, nápověda, Tab, historie a barvy; svůj režim (`DPI>`/`DPI#`) a historie, jeden klient.
+- Telnet: stejné příkazy, nápověda, Tab, historie a barvy; svůj režim (`DPI>`/`DPI#`) a historie, jeden klient. Nový klient konzoli převezme (staré spojení skončí, jeho relace taky: expert pryč, heslo znovu), mrtvé spojení uvolní TCP keepalive (od 2026-10-21).
   Hlášky na pozadí jdou do USB i do telnetu. Heslo `[web] password` v `/DPI/SECRET.INI`, když je nastavené.
 - Web zobrazuje výpisy příkazů jako karty: `sh_head` a `sh_line` se tam posílají jako JSON. **Výpis, který má být
   na webu, proto nesmí psát přes `printf`**, jen přes `sh_head`/`sh_line` (obyčejný `printf` se do JSON nedostane).
