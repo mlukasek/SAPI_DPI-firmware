@@ -14,6 +14,16 @@ Stav 2026-10-14. Karty v rámu se mění, před měřením ověřit.
   (`funkce/benchtest.md`).
 - **2026-10-20 odpoledne:** v `DPI.INI` **MFC-1A zapnutá, FDC-1 vypnutá** (Martin; stejné porty 04h–0Fh, obě sekce
   zůstaly). MCP DPI-1 v Claude Code jako `dpi1`.
+- **Konec 21. 10. (~23 h):** Martin vrací do rámu **DPI-1** na noční test (COM8, 192.168.1.173; firmware z `main`
+  19:56–21:13 se vším z 21. 10.). Na DPI-1 je `DPI.INI` z odpoledne (emulovaná DSM-1V: 10h `usb,telnet:2323`
+  115200, 14h `telnet:2324` 38400, `charset=none`), v rámu JPR-1V, RAM-1V, CGA-1V, AND-1V, ZRMD-1, MPH-1V.
+  **CP/M bootovat s připojeným telnetem nebo otevřenou stránkou Terminal** (BIOS BI-3K jinak klávesy z DSM nebere):
+  telnet 2323 připojit, `sapi reset`, poslat „3“, po ~9 s `A>`.
+- **Testovací skripty z 21. 10.** jsou jen v dočasné složce sezení (`scratchpad`): `vcom/vcom_day.py <h> <s>` (celodenní
+  test linek, log `vcom/vcom_day.log`), `vcom/mon_sample.py <h>` (`bus monitor` a USB, `vcom/mon_sample.log`),
+  `vcom/xm_matrix.py` (XMODEM DOCPM/DOPC, `HOST` přepsat pro DPI-1L), `vcom/docpm_loop.py`, `vcom/dsp_xm.py`
+  (DSP-1), `evening_check.py` (terminál, MCP `cpm`, LED, tlačítko), `l_disks.py` (data přes disky DPI-1L),
+  `takeover_test.py` (převzetí telnetu), `mock_term.py` a `proxy_measure.py` (web na PC).
 - **2026-10-21 22:00: v rámu DPI-1L** (COM14, `http://dpi1l.local/`, 192.168.1.184) místo DPI-1, regrese prošla.
   V jejím `DPI.INI` teď emulovaná DSM-1V jako na DPI-1 (původní `/DPI/DPI_1L_1021_ORIG.INI`); bez DSM na 10h ECMON
   čte FFh jako znaky (binec na AND-1V).

@@ -88,6 +88,10 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
   v `IsPresent` (PMD32-SD)** = reset karet z hlavní smyčky po vzorku monitoru „SAPI neběží“ (8255 DPP-1 do módu 0):
   monitor věří až 3 ms, událost delší než 3 ms (17:56) se sleduje `bus monitor` (`docs/mereni.md`). BIOS BI-3K bere
   klávesy z DSM-1V jen s terminálem (DCD) připojeným při startu CP/M. Diagnostická větev `diag-monitor` jen lokálně.
+- **2026-10-21 22–23 h: regrese DPI-1L prošla** (disky, souběh, XMODEM DSM-1V i DSP-1, tiskárna, RMD-1 `RMDT`, terminál,
+  MCP `cpm`, telnet, 10× reset, nahrání za běhu; `docs/mereni.md`). V `DPI.INI` DPI-1L je teď emulovaná DSM-1V
+  (původní `/DPI/DPI_1L_1021_ORIG.INI`). RMDT na DPI-1 shodí CP/M: DPI-1 RMD-1 neemuluje. **Dál:** noční test
+  s DPI-1 (`docs/plan.md` bod 12, 9a), ráno `bus monitor` a `LOG.TXT`.
 - **Pojistka RAM-1V (2026-10-21, `firmware/sapimem.c`, `docs/funkce/ram1v.md`):** emulace a karta RAM-1V v rámu
   zároveň = Z80 čte AND obou pamětí; CP/M běží, ale bus master píše jen do obrazu, takže NMI, `bus run`, `debug stop`
   „nefungují“. Pojistka čte 0000h–BFFFh bus masterem (PIO stojí, `sapimem_ram_card`), při ≥ 8 z 12 vypne emulaci.
