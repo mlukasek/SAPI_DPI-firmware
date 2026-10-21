@@ -2220,6 +2220,29 @@ a 14h (kanál B `raw:2324`), `[card.ram1v] enable=1`; Martinovo ranní `DPI.INI`
   (medián 220)**. 18. 10.: M1 196–240 (216), čtení 204–236 (220). Z80 bere M1 ve 328 ns: rezerva **asi 90 ns**
   (s daty o ~8 ns později), beze změny proti 18. 10.
 
+## 2026-10-21 10:10: pojistka RAM-1V naostro, ZRDBENCH na fyzické ZRMD-1 s DPI-1 v rámu
+
+**Pojistka** (firmware `7597067`, emulace RAM-1V zapnutá, Martin vypnul SAPI, zasunul kartu RAM-1V, zapnul): log DPI
+1396 s „SAPI switched on: held in WAIT 488 ms; ECMON menu: signature cleared“, **1397 s** „RAM-1V emulation off: a
+memory answers in 0000h-BFFFh too (12 of 12 bytes …)“, `[card.ram1v] enable=0`, `stopped=12`, restart DPI. Po něm
+emulace vypnutá, SAPI běží z karty, hlášení na webu a v `status`. Karta a DPI budily sběrnici zároveň ~1 s.
+`bus ram1v off` hlášení smazal, `dpi restart`, `bench check` vše ok (MPH-1V ok, ZRMD-1 hodiny 10:14:50).
+
+**ZRDBENCH na fyzické ZRMD-1** (RAM-1V, MPH-1V, DPI-1 v rámu, emulovaná ZRD-1V vypnutá; `bus run`, výpis přes
+telnet; zároveň Saleae RDY, /IOR, /IOW, CLK):
+
+| T na bajt | ZRDBENCH | Saleae | bez DPI 8. 10. |
+|---|---|---|---|
+| `LDIR` paměť → paměť | 21,17 | | 21,18 |
+| `INIR` | 21,13 | 21,0 | 21,14 |
+| `OTIR` | **25,20** | 25,0 | 21,22 |
+| smyčka `LD A,(HL)` | 26,12 | | 26,13 |
+| smyčka `IN A,(C)` | 25,08 | 25,0 | 25,09 |
+| `LDIR` → CGA-1V / zpět | 23,61 / 22,75 | | 23,61 / 22,44 |
+
+Vše jako bez DPI kromě `OTIR`: **cizí `OUT` čeká na jádro 1 ~1 µs** (+4 T), jak ukázalo ráno Saleae. Ostatní `IN`
+v záznamu (29 T) je konzole CP/M (stav emulované DSM-1V, náš port).
+
 ## 2026-10-20 22:45: `bench test` na DPI-1 s firmwarem 0.4.0 (s Martinem)
 
 V rámu JPR-1V, RAM-1V, AND-1V, CGA-1V, MPH-1V, DSM-1V; ZRMD-1 venku (emulovaná ZRD-1V na 60h), karta po kartě:
