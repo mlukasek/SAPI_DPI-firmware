@@ -1184,6 +1184,9 @@ int commands_led(void) {
     return led_now;
 }
 
+#if defined(DPI_BOARD_DPI1)
+static void c_bus_monitor(int argc, char **argv, char *raw) { UNUSED; dpi1_monitor_print(); }
+#endif
 static void c_bus_led(int argc, char **argv, char *raw) {
     UNUSED;
     bool on = argc > 0 && !strcmp(argv[0], "on"), autom = argc > 0 && !strcmp(argv[0], "auto");
@@ -1939,6 +1942,10 @@ static const sh_cmd_t cmds[] = {
     {"fixture", NULL, "= repo fixture", E | A, c_repo_fixture, NULL},
 
     {"bus pins", NULL, "the bus pins now", E, c_bus_pins, NULL},
+#if defined(DPI_BOARD_DPI1)
+    {"bus monitor", "", "the monitor of SAPI: bad samples not believed, and the believed ones (reads only)", E,
+     c_bus_monitor, "bus monitor"},
+#endif
     {"bus led", "on|off|auto", "the LED of the card (DPI-1: D3, needs +5 V); auto: as [bus] led says", E, c_bus_led,
      "bus led on"},
     {"bus btn", "short|long", "as the button SW2: short = the IP address on the screen, long = the SD card to the PC "

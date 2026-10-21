@@ -177,10 +177,32 @@ static uint8_t bad_run, glitch_status;  // bad samples in a row; U6 at the first
 static bool bad_power;                  // ... and why: the strobes all low (else /RES low)
 static volatile uint32_t glitch_power, glitch_res;     // single bad samples, not believed
 
+// The bad states that were believed (MONITOR_BAD_MS or more in a row; 2026-10-21: one at 17:56 reset the cards
+// although SAPI ran on): when, how long, why, U6 and the strobes at the first sample, read fresh or not
+#define MON_EVENTS 8
+typedef struct {
+    uint32_t at_ms, ms;
+    uint8_t status, strobes;
+    bool power, fresh;
+} mon_event_t;
+static mon_event_t events[MON_EVENTS];
+static uint32_t n_events;
+static uint8_t first_strobes;
+static bool first_fresh;
+static uint32_t bad_ms_total;           // the length of the bad state being counted (bad_run stops at 255)
+
 void dpi1_monitor_print(void) {
     printf("monitor: bad samples not believed (fewer than %u ms in a row): %lu 'no power', %lu '/RES low' "
            "(the last U6 %02X)\n", MONITOR_BAD_MS, (unsigned long)glitch_power, (unsigned long)glitch_res,
            glitch_status);
+    uint32_t now = to_ms_since_boot(get_absolute_time());
+    printf("believed (%u ms or more): %lu\n", MONITOR_BAD_MS, (unsigned long)n_events);
+    for (uint32_t i = n_events > MON_EVENTS ? n_events - MON_EVENTS : 0; i < n_events; i++) {
+        const mon_event_t *e = &events[i % MON_EVENTS];
+        printf("  %lu s ago (up %lu s): %lu ms '%s', U6 %02X%s, strobes %X\n", (unsigned long)((now - e->at_ms) / 1000u),
+               (unsigned long)(e->at_ms / 1000u), (unsigned long)e->ms, e->power ? "no power" : "/RES low", e->status,
+               e->fresh ? "" : " (old: the bus was busy)", e->strobes);
+    }
 }
 
 static bool monitor_callback(repeating_timer_t *t) {
@@ -210,13 +232,30 @@ static bool monitor_callback(repeating_timer_t *t) {
             if (bad_power) glitch_power++;
             else glitch_res++;
         }
+        if (bad_run >= MONITOR_BAD_MS) {                // the end of a believed one: its length
+            events[(n_events - 1) % MON_EVENTS].ms = bad_ms_total;
+        }
         bad_run = 0;
     } else {
         if (!bad_run) {
             bad_power = strobes_all_low;
             if (!strobes_all_low) glitch_status = st;
+            first_strobes = (uint8_t)((gpio_get_all() & STROBES) >> DPI_PIN_MR);
+            first_fresh = strobes_all_low || time_us_32() - status_us < 50u;  // read now, not the last value
+            bad_ms_total = 0;
         }
+        bad_ms_total++;
         if (bad_run < 255) bad_run++;
+        if (bad_run == MONITOR_BAD_MS) {                // believed from now on: note it
+            mon_event_t *e = &events[n_events % MON_EVENTS];
+            e->at_ms = to_ms_since_boot(get_absolute_time());
+            e->ms = 0;
+            e->status = bad_power ? 0 : glitch_status;
+            e->strobes = first_strobes;
+            e->power = bad_power;
+            e->fresh = first_fresh;
+            n_events++;
+        }
     }
     bool res = good || (ok && bad_run < MONITOR_BAD_MS);
     if (dpi1_res_seen()) res = false;   // core 1 saw the short /RES pulse (reset through /RTL) since the last ms
