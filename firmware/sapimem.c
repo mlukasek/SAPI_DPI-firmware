@@ -340,6 +340,17 @@ const char *sapimem_probe(uint8_t map, uint16_t addr, uint16_t step, uint32_t n,
     return err;
 }
 
+// 0000h-BFFFh is never a hole of the RAM-1V; the graphics cards are not there. One byte may be the ROM of the JPR-1V
+// at 0000h right after a reset, so a card needs SAPIMEM_RAM_CARD of them (a RAM-1V answers all 12, 2026-10-21).
+const char *sapimem_ram_card(int *answers) {
+    uint8_t a[SAPIMEM_RAM_PROBES], b[SAPIMEM_RAM_PROBES], seen;
+    *answers = 0;
+    const char *err = sapimem_probe(0xFFu, 0x0000, 0x1000, SAPIMEM_RAM_PROBES, false, a, b, &seen);
+    if (err) return err;
+    for (int i = 0; i < SAPIMEM_RAM_PROBES; i++) *answers += a[i] == b[i];
+    return NULL;
+}
+
 static uint8_t say_saved[SAY_LEN], say_shown[SAY_LEN];
 static bool say_have;
 

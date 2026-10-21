@@ -9,6 +9,7 @@ void commands_init(bool sd_mounted);    // the table to the shell, DPI.INI [cons
 void commands_cycle(uint32_t pins);     // devio cycle hook (core 1): port counters, the BFh log
 bool commands_sd_mounted(void);         // the SD card mounted at the start
 void commands_poll(void);               // main loop: a 'dpi restart' that is due
+void commands_restart_soon(void);       // as 'dpi restart': in 1 s, from the main loop
 
 // main.c
 void sapi_reset_pulse(void);            // /RTL for 100 ms

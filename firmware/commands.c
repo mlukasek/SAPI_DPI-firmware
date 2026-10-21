@@ -809,6 +809,10 @@ static void c_dpi_restart(int argc, char **argv, char *raw) {
     // Later, from the main loop: the answer to the web goes out first. Restarting inside the request left the
     // browser without an answer, and Chrome sent the same POST again as soon as the DPI was back, over and over
     // for minutes (2026-10-17: a dozen restarts after 'Disable and restart' on the web).
+    commands_restart_soon();
+}
+
+void commands_restart_soon(void) {
     restart_at = make_timeout_time_ms(1000);
     restart_due = true;
 }
@@ -1550,6 +1554,16 @@ static void c_bus_ram1v(int argc, char **argv, char *raw) {
     if (argc < 1 || (!on && strcmp(argv[0], "off"))) {
         printf("bus ram1v on|off   (now %s)\n", memwin_ram() ? "on" : "off");
         return;
+    }
+    if (on && !memwin_ram() && dpi_bus_sapi_running()) {
+        int n;
+        const char *err = sapimem_ram_card(&n);
+        if (!err && n >= SAPIMEM_RAM_CARD) {
+            printf("a memory answers in 0000h-BFFFh (%d of %d bytes): the card RAM-1V is in the rack. Switch SAPI off,\n"
+                   "take the card out, then 'bus ram1v on' again\n", n, SAPIMEM_RAM_PROBES);
+            return;
+        }
+        if (err) printf("(the card RAM-1V not checked: %s; the DPI checks again when SAPI runs)\n", err);
     }
     if (repo_config_set("card.ram1v", "enable", on ? "1" : "0")) {
         printf("DPI.INI could not be written\n");

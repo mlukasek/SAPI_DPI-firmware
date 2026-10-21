@@ -41,6 +41,13 @@ const char *sapimem_mapped(uint8_t map, uint16_t addr, const uint8_t *w, uint8_t
 const char *sapimem_probe(uint8_t map, uint16_t addr, uint16_t step, uint32_t n, bool slow, uint8_t *a, uint8_t *b,
                           uint8_t *seen);
 
+// The RAM-1V emulated by the DPI (memwin.h), or about to be: does a memory card answer in 0000h-BFFFh as well (the card
+// RAM-1V left in the rack: both would drive D0-D7)? SAPIMEM_RAM_PROBES bytes as 'bench check' reads them, on the bus
+// (the PIO stands still meanwhile); *answers: how many of them answered. SAPIMEM_RAM_CARD or more: a card is there.
+#define SAPIMEM_RAM_PROBES 12
+#define SAPIMEM_RAM_CARD 8
+const char *sapimem_ram_card(int *answers);
+
 // A message bar on the top line of the AND-1V screen (F800h, 64 characters, text in UTF-8 -> KOI-8cs2). The line
 // under it is kept and put back by sapimem_say(NULL), unless the screen has changed it meanwhile (scrolled).
 const char *sapimem_say(const char *text);
