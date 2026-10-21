@@ -1,6 +1,7 @@
 # LED D3 a tlačítko SW2 na DPI-1, zprávy na obrazovce SAPI
 
-Od 2026-10-21. Přeloženo, na DPI zatím nenahrané (ověřit večer 21. 10.).
+Od 2026-10-21, **ověřené 21. 10. večer** (Martin: krátký i dlouhý stisk, LED; skript: `bus btn short`, zpráva na
+AND-1V a v logu, po 10 s pryč).
 
 ## LED D3 (`[bus] led`)
 

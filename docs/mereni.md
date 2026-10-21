@@ -2318,6 +2318,37 @@ jádro 1 dál hned. Jednotlivé chybné vzorky se počítají podle důvodu (`bu
 z hlavní smyčky jde do `LOG.TXT`. Ověřuje se zvlášť: firmware z DPI (`c7bb5ed`) jen s touto změnou (větev
 `diag-monitor`, nahráno 16:43), zrychlený test 1,5 h a počítadla každé 2 min.
 
+## 2026-10-21 večer: ověření opravy monitoru, Wi-Fi ve špatném stavu, nový firmware, terminál a tlačítko
+
+**Firmware z DPI s opravou monitoru (větev `diag-monitor`, 16:43–19:56), zrychlený test (kolo po 40 s):**
+- 16:44–17:27: 63 kol v pořádku. 17:29–18:21: 66 kol v pořádku, ale **v 17:58 zase zaseknutí** (8255 v módu 0,
+  Z80 v `IsPresent`). `LOG.TXT` (nový zápis z hlavní smyčky): reset karet asi v 17:56, přitom 0 jednotlivých
+  chybných vzorků a 0 pulsů /RES z jádra 1. Monitor tedy viděl „neběží“ aspoň 3 ms v kuse: oprava pokryla jednotlivé
+  vzorky, ne tuhle událost. Od 18:23 firmware se záznamem každé uvěřené události (čas, délka, důvod, U6, strobe
+  signály, čerstvost vzorku; `bus monitor`): **do 19:56 (93 min) žádná událost**, žádné zaseknutí. Sleduje se dál.
+- **Wi-Fi večer:** ztráty paketů na DPI 40–50 % (router 0 %), odezva až 300 ms, signál −50 dBm. Gateway UniFi:
+  kanál 1 přeplněný (tři zařízení Espressif `INK_…` −43 až −53 dBm a 40 MHz, KM2, O2, ilona, PACAL, VW), kanál 6
+  skoro volný. Velké pakety (odpověď webu ~1,5 KB) se ztrácely víc než ping, web chvílemi „Network error“, stav webu
+  v DPI přitom v pořádku (přečten sondou SWD za běhu: 4 sloty volné, buffer volný). Martin kanály nemění, router je
+  ladí sám v noci.
+- **Telnet 18:52–19:08:** DPI odmítala každé nové spojení (RST za 0,5 s): na lince pořád „připojený“ mrtvý klient
+  (test ukončený v 18:50, jeho zavírací paket se ztratil). Opraveno (`098ded1`): nové spojení převezme linku, TCP
+  keepalive (20 s, 4× po 5 s). Ověřeno: druhý klient na 2323 i 23 dostane linku, první skončí.
+
+**Firmware z `main` (19:56, vše dnešní):** večerní kontrola `evening_check.py` všech 20 bodů v pořádku: LED (svítí
+s Wi-Fi), webový terminál (`DIR` 2268 znaků, klávesy), MCP `cpm` (`DIR` za 1,2 s končí výzvou, dočtení, druhé volání
+odmítnuto, ostatní nástroje mezitím), terminál si půjčil 1 stránku, `bus btn short` (IP v konzoli, na AND-1V, v logu,
+po 10 s pryč), `bus loop` s časem. Martin: tlačítko BTN (krátký i dlouhý stisk se SD kartou do PC a zpět) a LED D3
+v pořádku, terminál s písmem AND-1V a historií kolečkem v pořádku.
+
+**RMDT z C: shodil CP/M:** ZRMD-1 se nepoškodila. Obsah uložen do `/ZRMD/PO_RMDT_1021.BIN`: CRC32 `D95B2600`, stejný jako
+ranní `/ZRMD/RANO1021.BIN`; ta pak nahrána (beze změny), SAPI reset. **BIOS BI-3K J. Bíby bere klávesy z DSM-1V jen
+tehdy, když je při startu CP/M na lince terminál (DCD)**; výstup tam posílá vždy. Po resetu bez připojeného terminálu
+CP/M linku neposlouchala (DR 1 visí), s telnetem připojeným před resetem ano. Otevřená stránka Terminal se počítá
+jako terminál.
+
+**Neověřeno:** tlačítko K4 joysticku MPH-1V v `bench test` (joystick není).
+
 ## 2026-10-20 22:45: `bench test` na DPI-1 s firmwarem 0.4.0 (s Martinem)
 
 V rámu JPR-1V, RAM-1V, AND-1V, CGA-1V, MPH-1V, DSM-1V; ZRMD-1 venku (emulovaná ZRD-1V na 60h), karta po kartě:

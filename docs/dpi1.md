@@ -219,5 +219,9 @@ zkontroluje (bod 8). Každý krok samostatně, chování DPI-1L se nesmí změni
     bez hledání, `DEVIO_WRITE_ORDER`. `INIR` 27,9 → 25,6 T, `OTIR` 29,0 → 24,9 T. Bez změny PIO. Emulace RAM-1V
     s novým kódem ověřená týž den (`RAMT`, `MEMIO`, NMI, rezerva M1 ~90 ns). Zbývá regrese okna a DPI-1L s novým
     `devio.c` / `ramdisk.c`.
+13. **Terminál, LED, tlačítko, monitor, 2026-10-21 odpoledne a večer** (`funkce/terminal.md`, `funkce/led_tlacitko.md`,
+    `mereni.md`): webový terminál a MCP `cpm` na emulované DSM-1V, LED D3 podle stavu, tlačítko BTN (IP adresa, SD do
+    PC), monitor sběrnice věří „SAPI neběží“ až po 3 ms (jinak reset karet a zaseknutí CP/M v PMD32-SD), záznam
+    událostí `bus monitor`, telnet převezme nový klient a keepalive. Ověřeno na DPI, K4 joysticku ne.
 12. **Pojistka emulace RAM-1V a RAM-1V ve vaně na webu, 2026-10-21** (`funkce/ram1v.md`): karta RAM-1V v rámu spolu
     s emulací se pozná bus masterem, emulace se vypne. Emulovaná DSM-1V přes telnet ověřená (virtuální COM).

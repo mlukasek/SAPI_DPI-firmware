@@ -159,7 +159,7 @@ konzole: web, telnet i USB tak říkají vždy totéž. Popis, API a poučení z
 
 | Stránka | Co na ní je |
 |---|---|
-| **Overview** | SAPI (reset), DPI (verze, restart), čas z NTP, Wi-Fi se signálem, SD karta, USB; **rám SAPI** jako čelní panely karet: zdroj ZDR s tlačítkem RESET, fyzické karty z `[bench]`, DPI-1L a karty, které emuluje (klik otevře detail), vypnuté karty zašedlé (klik je zapne), u linek DSM-1 a DSP-1 port a rychlost, u kazety KAZ, VSYS na dlaždici DPI |
+| **Overview** | SAPI (reset), DPI (verze, restart), čas z NTP, Wi-Fi se signálem, SD karta, USB; **rám SAPI** jako čelní panely karet: zdroj ZDR s tlačítkem RESET, fyzické karty z `[bench]`, DPI-1L a karty, které emuluje (klik otevře detail), vypnuté karty zašedlé (klik je zapne), u linek DSM-1 a DSP-1 port a rychlost, u kazety KAZ, VSYS na dlaždici DPI; vypnuté emulované karty jde přepínačem nad rámem skrýt; na panelu DPI-1 svítí LED D3 podle stavu |
 | **Cards** | stav emulovaných karet, po přepnutí *expert* i registry a čítače; **Disable / Enable** karty (nastavení zůstane v `DPI.INI`); kdo je na sériových linkách (DCD) |
 | **Memory** | jen DPI-1: paměť SAPI (RAM, obrazovka AND-1V, CGA-1V) jako hex a text (KOI-8), zápis bajtu kliknutím, stažení BIN/HEX, nahrání souboru (`.bin`, `.com`, Intel HEX) a spuštění; **obraz AND-1V a CGA-1V** z videopaměti, uložení jako PNG |
 | **Disks & tape** | diskety PMD32-SD a RPD-1, kazeta DSM-1: vložit (výběr ze souborů na SD), vysunout, ochrana proti zápisu, zápis změn; **RAM disk** stáhnout a nahrát (Intel HEX nebo BIN, emulovaný i fyzický), záloha, porovnání, výsledek úlohy zeleně nebo červeně a oznámení, když doběhne |
@@ -169,10 +169,12 @@ konzole: web, telnet i USB tak říkají vždy totéž. Popis, API a poučení z
 | **Network**, **SD card & USB** | Wi-Fi, síťová hra, SD karta, půjčení karty do PC |
 | **Configuration** | hodnoty v použití, **editor `DPI.INI`** (stará verze zůstane jako `DPI.BAK`), celý log |
 | **Console** | příkazová řádka v prohlížeči s barvami a historií |
+| **Terminal** | **terminál na emulované sériové lince**, hlavně konzole CP/M na DSM-1V bez PuTTY: písmo AND-1V (jeho znakový generátor, čeština z KOI-8, historie kolečkem) nebo text, barva jako propojky AND-1V, šipky jako WordStar ([docs/funkce/terminal.md](docs/funkce/terminal.md)) |
 
-<p align="center"><img src="docs/img/web_rack.png" alt="Rám SAPI na webu DPI-1L" width="820"></p>
-<p align="center"><sub>Rám podle skutečné sestavy autora: PMD32-SD na IDE-1, DPP-1, hodiny a RTC-1 vypnuté (DISABLED),
-linky DSM-1 a DSP-1 s portem a rychlostí, fyzické karty z <code>[bench]</code> vpravo.</sub></p>
+<p align="center"><img src="docs/img/web_rack.png" alt="Rám SAPI na webu DPI-1" width="820"></p>
+<p align="center"><sub>Rám podle skutečné sestavy autora (DPI-1, 2026-10-21): emulované karty s modrým rámečkem
+(IDE-1 s PMD32-SD, DPP-1, DSM-1V, MFC-1A), vypnuté šedě (DISABLED, přepínač vpravo nahoře je skryje), fyzické karty
+z <code>[bench]</code> vpravo, na panelu DPI-1 svítí LED D3 (Wi-Fi) a 3V3.</sub></p>
 
 <p align="center"><img src="docs/img/web_cards.png" alt="Karty a linky" width="620"></p>
 
@@ -181,6 +183,8 @@ linky DSM-1 a DSP-1 s portem a rychlostí, fyzické karty z <code>[bench]</code>
   <img src="docs/img/web_disks.png" alt="Diskety, kazeta a RAM disk" width="410">
 </p>
 <p align="center"><img src="docs/img/web_console.jpg" alt="Konzole v prohlížeči" width="620"></p>
+<p align="center"><img src="docs/img/web_terminal.png" alt="Terminál CP/M v prohlížeči písmem AND-1V" width="620"></p>
+<p align="center"><sub>Stránka Terminal: <code>DIR</code> v CP/M přes emulovanou DSM-1V, písmem AND-1V.</sub></p>
 
 - **Soubory bezpečně:** nahrávaný soubor jde do dočasného souboru a na své jméno se přejmenuje až celý, takže
   přerušený přenos starý soubor nepoškodí. Existující soubor se přepíše jen po potvrzení. Obraz, který má emulovaná
@@ -190,7 +194,8 @@ linky DSM-1 a DSP-1 s portem a rychlostí, fyzické karty z <code>[bench]</code>
   (CRC16) mají navíc vlastní kontroly ([docs/funkce/web.md](docs/funkce/web.md)).
 - **Jméno v síti** `[web] name` v `DPI.INI` (výchozí `dpi`). Když jsou v síti dvě DPI-1L se stejným jménem, druhé
   si samo vezme `dpi-2`, `dpi-3` …, zapíše to do logu a ukáže na webu.
-- **Telnet** `telnet dpi.local`: stejná konzole jako na USB, s nápovědou, Tabem, historií a barvami.
+- **Telnet** `telnet dpi.local`: stejná konzole jako na USB, s nápovědou, Tabem, historií a barvami. Na konzoli
+  i linkách SAPI je jeden klient; nový linku převezme (jako přepojený kabel) a mrtvé spojení uvolní TCP keepalive.
 - **Linky SAPI přes Wi-Fi:** linka DSM-1 nebo DSP-1 může jít na USB COM port i na telnet zároveň
   (`backend=usb,telnet:2323`), s převodem češtiny KOI-8čs2 ↔ UTF-8 pro terminál (`charset=utf-8`). CP/M tak jde
   ovládat z PC bez USB kabelu, třeba z Tera Termu nebo PuTTY ([docs/karty/dsm1.md](docs/karty/dsm1.md)).
@@ -201,7 +206,11 @@ linky DSM-1 a DSP-1 s portem a rychlostí, fyzické karty z <code>[bench]</code>
   nikdy neukáže, nestáhne ani nezmění. HTTP je bez šifrování: na domácí síť, ne do internetu.
 - **MCP server** `POST /mcp` pro AI asistenty (Claude Code): `claude mcp add --transport http dpi
   http://dpi.local/mcp --header "Authorization: Bearer <heslo>"`, nástroje pro stav, karty, log, soubory, obrazovku
-  AND-1V, paměť SAPI, reset a konzoli ([docs/funkce/mcp.md](docs/funkce/mcp.md)).
+  AND-1V, paměť SAPI, reset a konzoli ([docs/funkce/mcp.md](docs/funkce/mcp.md)). Nástroj **`cpm`** píše do CP/M
+  a vrací její odpověď (konzole CP/M pro AI asistenta přes emulovanou DSM-1V).
+- **DPI-1: LED a tlačítko** ([docs/funkce/led_tlacitko.md](docs/funkce/led_tlacitko.md)): LED D3 ukazuje stav
+  (`[bus] led`: svítí = Wi-Fi, bliká = připojuje se, rychle bliká = problém). Tlačítko BTN krátce = IP adresa na
+  obrazovce AND-1V, dlouze (2 s) = SD karta do PC jako disk a zpět.
 
 ### Další
 
@@ -466,6 +475,9 @@ pod tagem **`kroky-01-21`** (`git checkout kroky-01-21`), měření z nich v [do
 | 0.4.0 | 2026-10-20 | **Regrese DPI-1L** s firmwarem po 0.3.0: bus master ZRMD-1, data přes všechny disky, PMD32-SD souběžně se zálohou (bez „R/W err!“), RPD-1, RMD-1 1 MB, DSP-1, tiskárna, 10× reset, 2× nahrání za běhu, web, MCP a studený start (WAIT 1,2 s, pak reset): vše prošlo ([docs/mereni.md](docs/mereni.md)) |
 | po 0.4.0 | 2026-10-21 | **DPI-1: rychlejší emulovaný RAM disk.** Čekání na naše porty prodlužovala délka kódu jádra 1, ne sběrnice (~440 taktů na `IN`, měřeno čítačem cyklů a na Saleae). Rychlá cesta jádra 1 pro běžný případ, blok v cache bez hledání, nový příznak `DEVIO_WRITE_ORDER` (zápis na RAM disk: Z80 jede dál hned po přečtení bajtu, obsluha potom). `INIR` z emulované ZRD-1V 27,9 → 25,6 T na bajt, `OTIR` 29,0 → 24,9 T (DPI-1L 24,0, fyzická karta 21,1 / 21,2); data ověřená zápisem i součty celých 4 MB proti PC ([docs/mereni.md](docs/mereni.md), [docs/devio.md](docs/devio.md)). Na DPI-1 i `bench test` s 0.4.0 na všech kartách v rámu a `ZRDBENCH` |
 | po 0.4.0 | 2026-10-21 | **Pojistka emulace RAM-1V** (DPI-1): `bus ram1v on` ji odmítne, když v 0000h–BFFFh odpovídá karta; s emulací zapnutou to DPI zkusí 1 s po náběhu SAPI a při nálezu karty emulaci vypne (`[card.ram1v] stopped=`) a restartuje se. Ve vaně na webu je **emulovaná RAM-1V** vidět, po zásahu pojistky šedá s nápisem KARTA V RÁMU a červeným rámečkem; řádek RAM-1V i v `status` a `cards`. **Emulovaná DSM-1V** se ve vaně kreslí jako DSM-1V (dřív jako DSM-1). Ověřeno: virtuální DSM-1V přes telnet (boot CP/M i výpisy), emulace RAM-1V s novým kódem (`RAMT`, `MEMIO` 0 rozdílů, NMI, `bus run`, rezerva M1 ~90 ns), cizí `OUT` na DPI-1 čeká ~1 µs ([docs/mereni.md](docs/mereni.md)) |
+| po 0.4.0 | 2026-10-21 | **Terminál CP/M na webu a MCP `cpm`**: DPI je sama terminálem na emulované sériové lince (stránka Terminal, písmo AND-1V nebo text, barva; `/api/v1/term`), nástroj MCP `cpm` napíše příkaz do CP/M a vrátí odpověď (odložená odpověď webu, kruh 4 KB půjčený z poolu jen při použití) ([docs/funkce/terminal.md](docs/funkce/terminal.md)) |
+| po 0.4.0 | 2026-10-21 | **DPI-1: LED D3 a tlačítko BTN** (`[bus] led`, krátký stisk IP adresa na AND-1V, dlouhý SD karta do PC a zpět; tlačítko čte U6 z monitoru, Z80 nečeká), zprávy DPI na obrazovku SAPI (`notice`, připraveno na další karty). **Web:** přepínač vypnutých karet nad rámem, kolečko myši rámem nehýbe, vysvětlivky podle vzhledu karet |
+| po 0.4.0 | 2026-10-21 | **Oprava: CP/M se občas zasekla v přístupu na D: (PMD32-SD).** Monitor sběrnice po jednom chybném vzorku ohlásil „SAPI neběží“, hlavní smyčka resetovala karty a 8255 DPP-1 spadl do módu 0. Monitor teď věří až 3 ms v řadě, události zapisuje (`bus monitor`, `LOG.TXT`); jedna delší událost (17:56) se ještě sleduje ([docs/mereni.md](docs/mereni.md)). **Telnet:** nové spojení převezme linku, TCP keepalive uvolní mrtvé (mrtvé spojení drželo linku 16 min). Měření zápisu RAM disku na SD (`ramdisk`, `bus loop` s časem maxima) |
 
 Nápady do budoucna (odposlech obrazovky AND-1V, výkon her z fyzického a emulovaného RAM disku) jsou
 v [docs/plan.md](docs/plan.md), sekce „Nápady do budoucna“. Debugger a důkladnější test paměti karet už jsou hotové.

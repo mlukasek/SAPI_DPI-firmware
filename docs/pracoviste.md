@@ -14,6 +14,10 @@ Stav 2026-10-14. Karty v rámu se mění, před měřením ověřit.
   (`funkce/benchtest.md`).
 - **2026-10-20 odpoledne:** v `DPI.INI` **MFC-1A zapnutá, FDC-1 vypnutá** (Martin; stejné porty 04h–0Fh, obě sekce
   zůstaly). MCP DPI-1 v Claude Code jako `dpi1`.
+- **2026-10-21 večer:** v rámu JPR-1V, RAM-1V (fyzická), CGA-1V, AND-1V, ZRMD-1, MPH-1V (bez joysticku), DPI-1;
+  **DSM-1V venku**, emulovaná (10h `usb,telnet:2323` 115200, 14h `telnet:2324` 38400, `charset=none`; původní
+  hodnoty v `scratchpad/vcom/ini_before_xm.ini`, Martinovo ranní `DPI.INI` v `/DPI/DPI_1021_ORIG.INI`). Wi-Fi
+  `DomaciSit` je mesh UniFi, DPI na kanálu 1 (večer přeplněný). Debug Probe připojená (OpenOCD čte RAM za běhu).
 - **2026-10-21 dopoledne:** ZRMD-1 zpět, **DSM-1V a RAM-1V venku**, MPH-1V v rámu. DPI-1 emuluje DSM-1V (10h telnet
   2323 a USB, 14h raw 2324) a RAM-1V, konzole CP/M přes telnet; COM17 nikam nevede. Martinovo ranní `DPI.INI`
   v `/DPI/DPI_1021_ORIG.INI`. Saleae kanál 11 zase na J3 pin 14 (~OE_D). Potom zpět na fyzickou RAM-1V.

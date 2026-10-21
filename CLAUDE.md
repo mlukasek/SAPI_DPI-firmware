@@ -82,6 +82,12 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
   emuluje DSM-1V (10h `usb,telnet:2323`, 14h `raw:2324`) a RAM-1V; konzole CP/M přes telnet (`dpi1.local:2323`, COM17
   nikam nevede). Martinovo ranní `DPI.INI` v `/DPI/DPI_1021_ORIG.INI`. Pak zkouška pojistky s kartou RAM-1V a návrat
   na fyzickou RAM-1V (`bus ram1v off`, `dpi restart`, SAPI vypnout, karta zpět).
+- **2026-10-21 odpoledne a večer:** RAM-1V zase fyzická v rámu, DSM-1V venku (emulovaná, 10h `usb,telnet:2323`,
+  14h `telnet:2324`, `charset=none` kvůli XMODEM). Nové: terminál na webu a MCP `cpm` (`docs/funkce/terminal.md`), LED
+  D3 a tlačítko BTN (`docs/funkce/led_tlacitko.md`), telnet „nové spojení vyhrává“ + keepalive. **Zaseknutí CP/M
+  v `IsPresent` (PMD32-SD)** = reset karet z hlavní smyčky po vzorku monitoru „SAPI neběží“ (8255 DPP-1 do módu 0):
+  monitor věří až 3 ms, událost delší než 3 ms (17:56) se sleduje `bus monitor` (`docs/mereni.md`). BIOS BI-3K bere
+  klávesy z DSM-1V jen s terminálem (DCD) připojeným při startu CP/M. Diagnostická větev `diag-monitor` jen lokálně.
 - **Pojistka RAM-1V (2026-10-21, `firmware/sapimem.c`, `docs/funkce/ram1v.md`):** emulace a karta RAM-1V v rámu
   zároveň = Z80 čte AND obou pamětí; CP/M běží, ale bus master píše jen do obrazu, takže NMI, `bus run`, `debug stop`
   „nefungují“. Pojistka čte 0000h–BFFFh bus masterem (PIO stojí, `sapimem_ram_card`), při ≥ 8 z 12 vypne emulaci.

@@ -476,37 +476,40 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
 
 12. **Seznam práce od 21. 10. odpoledne** (Martin: „všechno si poznamenej a postupně to budeme řešit“). Pořadí
     podle Martina, napřed jen rozbory bez změny kódu:
-    1. **Zaseklý telnet 2324 (DSM-1V kanál B):** v celodenním testu 21. 10. ve 12:17 DOCPM čekal na data, ale PC na
+    1. ✔ **Zaseklý telnet 2324 (DSM-1V kanál B):** v celodenním testu 21. 10. ve 12:17 DOCPM čekal na data, ale PC na
        2324 nedostalo za 60 s ani NAK (předtím 35 min klid na 2324, kola předtím i potom ok). Rozbor příčiny.
        **Rozbor 13:00 (`docs/mereni.md`): telnet to není**, DOCPM uvízl v přístupu na D: (PMD32-SD) ještě před první
        zprávou na linku B; DPI nic neviděla. Skript testu teď při zaseknutí napřed zapíše `debug stop` a stav.
-    2. **Jádro 0 občas stojí přes 200 ms** (bod 10, noc 21. 10.: Z80 čekal na blok až 220 ms). Rozbor v kódu.
+    2. ◐ **Jádro 0 občas stojí přes 200 ms** (bod 10, noc 21. 10.: Z80 čekal na blok až 220 ms). Rozbor v kódu.
        **Rozbor 13:00 (`docs/mereni.md`):** web, `warm`, `vsys`, NTP ne; nejspíš busy SD karty při zápisu bloku
        RAM disku (`write_back` nemá měřený čas). Ověřit malou změnou (čas `write_back`/`f_sync`, kdy padlo maximum).
        **Měření napsáno 21. 10. odpoledne** (`ramdisk` v expert: nejdelší zápis bloku a `f_sync`, kdy, kolik přes
        50 ms; `bus loop` s časem maxima), na DPI zatím nenahrané.
-    3. **Cizí `OUT` na DPI-1 čeká ~1 µs** (bod 10): rozbor změny PIO `devio1` (D0–D7 číst v PIO a WAIT pustit hned),
+    3. ✔ **Cizí `OUT` na DPI-1 čeká ~1 µs** (bod 10): rozbor změny PIO `devio1` (D0–D7 číst v PIO a WAIT pustit hned),
        přínos, rizika, co všechno se dotkne. Jen návrh pro Martina. **Rozbor 13:00 v `docs/devio.md`:** doporučení
        zatím nedělat (přínos jen zápisy RAM disku, program plný); kdyby, tak varianta A s tabulkou i pro zápisy.
-    4. **MCP nástroj pro konzoli CP/M:** psát příkazy a číst výstup CP/M přes emulovanou DSM-1V (bod 3 to odkládal
+    4. ✔ **MCP nástroj pro konzoli CP/M:** psát příkazy a číst výstup CP/M přes emulovanou DSM-1V (bod 3 to odkládal
        „až bude emulovaná DSM“). **Napsáno 21. 10. odpoledne** (nástroj `cpm`, odložená odpověď webu), přeloženo,
-       na DPI neověřeno (`docs/funkce/terminal.md`).
-    5. **Terminál CP/M v prohlížeči** na webu DPI (bez PuTTY), linka A nebo B emulované DSM-1V. **Napsáno 21. 10.
-       odpoledne** (stránka Terminal, `/api/v1/term`), stránka ověřená na PC proti napodobenému API, na DPI ne.
-    6. **Měření paměti:** nejvyšší využití haldy a zásobníků při plné zátěži (bod 4, „Změřit“).
-    7. **MCP server `dpi1` se 21. 10. nepřipojil do Claude Code** (časový limit 5 s při startu, web a COM8 šly):
-       zjistit proč.
-    8. **Joystick z Bluetooth gamepadu (Xbox)** jako registr JOY karty MPH-1V nebo vstup JPR-1S (README, Plány):
+       na DPI neověřeno (`docs/funkce/terminal.md`). **Ověřeno na DPI 21. 10. večer** (`DIR` za 1,2 s).
+    5. ✔ **Terminál CP/M v prohlížeči** na webu DPI (bez PuTTY), linka A nebo B emulované DSM-1V. **Napsáno 21. 10.
+       odpoledne** (stránka Terminal, `/api/v1/term`), stránka ověřená na PC proti napodobenému API. **Ověřeno na DPI
+       21. 10. večer** s Martinem, k tomu písmo AND-1V (znakový generátor, historie kolečkem) a barva.
+    6. ☐ **Měření paměti:** nejvyšší využití haldy a zásobníků při plné zátěži (bod 4, „Změřit“).
+    7. ✔ **MCP server `dpi1` se 21. 10. nepřipojil do Claude Code** (časový limit 5 s při startu, web a COM8 šly):
+       zjistit proč. **Večer:** DPI odpovídá na `initialize` za 5–30 ms, `dpi1.local` se najde; při startu sezení byla
+       DPI chvilku nedostupná (restart). Stačí `/mcp` znovu připojit.
+    8. ☐ **Joystick z Bluetooth gamepadu (Xbox)** jako registr JOY karty MPH-1V nebo vstup JPR-1S (README, Plány):
        napřed rozbor zdrojů (RAM a flash BT zásobníku, souběh s Wi-Fi v CYW43, který gamepad).
-    8a. **LED D3 a tlačítko SW2 (21. 10. odpoledne, `docs/funkce/led_tlacitko.md`):** LED podle `[bus] led` (výchozí
+    8a. ✔ **LED D3 a tlačítko SW2 (21. 10. odpoledne, `docs/funkce/led_tlacitko.md`):** LED podle `[bus] led` (výchozí
        stav Wi-Fi a problémů), krátký stisk = IP adresa na obrazovce SAPI (AND-1V, připraveno na další karty), dlouhý =
-       SD karta do PC a zpět. Napsáno a přeloženo, na DPI neověřeno.
-    8b. **Večer 21. 10.:** zaseknutí CP/M v `IsPresent` = reset karet monitorem (`docs/mereni.md`), oprava monitoru
+       SD karta do PC a zpět. **Ověřeno 21. 10. večer** (Martin: tlačítko i LED v pořádku).
+    8b. ◐ **Večer 21. 10.:** zaseknutí CP/M v `IsPresent` = reset karet monitorem (`docs/mereni.md`), oprava monitoru
        a záznam událostí (`bus monitor`); hotové také: telnet „nové spojení vyhrává“ a TCP keepalive (mrtvé spojení
        drželo linku 16 min). **Nápady:** volba vysílače Wi-Fi (BSSID) nebo kanálu v `SECRET.INI` (DPI se drží
        nejsilnějšího, i na přeplněném kanálu 1); web: dřívější uvolnění visících spojení (4 sloty) a tiché opakování
-       odmítnutého spojení na stránce („Network error“).
-    9. Otevřené z dřívějška (potřebují restart DPI nebo Martina u rámu): regrese okna C000h po rychlé cestě jádra 1,
+       odmítnutého spojení na stránce („Network error“). **Otevřené:** proč monitor jednou (17:56) viděl „SAPI
+       neběží“ aspoň 3 ms (záznam `bus monitor` čeká na další výskyt, `docs/mereni.md` 21. 10. večer).
+    9. ☐ Otevřené z dřívějška (potřebují restart DPI nebo Martina u rámu): regrese okna C000h po rychlé cestě jádra 1,
        Z80 ve WAIT po `dpi restart` v emulaci RAM-1V (bod 10), regrese DPI-1L s novým `devio.c` / `ramdisk.c`, pád
        `ZRDT S` na 049Bh, Martinovo `DPI.INI` zpět (`/DPI/DPI_1021_ORIG.INI`, s fyzickou DSM-1V), tlačítko K4
        joysticku v `bench test`, snímky za sekundu PoP a Bad Apple změřit (zatím jen spočítané).
