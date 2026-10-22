@@ -65,4 +65,11 @@ Skript na konci kontroluje, že na kartě není `SECRET.INI`, logy, osobní zál
   připojený při startu), `DIR A:` (MOR*, RSYS*, RTEST, SYSGEN, W*), `RTEST` „RAM DISK READY“, `SAVE 4 E:TEST.COM`,
   `DIR E:`. Peřina píše `A>` i uvnitř výpisu `DIR`, skript čekající na výzvu se tím splete. Pak `rom.py ecmon`
   a varianta A zpět.
-- **Zbývá:** varianty B (ZRMD-1 ven) a F (RAM-1V ven) s Martinem; DPI-1L.
+- **Varianta B** (s Martinem: SAPI vypnout, INI přepnout a `dpi restart`, ZRMD-1 ven, zapnout; tak na 60h nikdy
+  neodpovídají dva): `RD.BIN` vznikl prázdný, `ramdisk load /RAMDISK/HRY.HEX` se SAPI vypnutým 30,9 s, `verify`
+  „the same“; po zapnutí CP/M z emulovaného RAM disku (hry, `DPI.COM`, `CTIMNE.TXT` na A:), `DPI INFO`, D:, E:;
+  **Bad Apple** z emulovaného RAM disku: Martin „obraz a zvuk v pohodě“, Z80 čekal na disk 4× (nejdéle 5,7 ms).
+- **Varianta F** (SAPI vypnout, INI, ZRMD-1 zpět, RAM-1V ven, zapnout): CP/M ze ZRMD-1 s RAM-1V v DPI, `DIR A:`,
+  `D:DPI INFO`, `E:STAT D:*.*`; `RAMT` (TPA 4 vzory a díra pod CGA-1V) 0 rozdílů. Pak SAPI vypnout, varianta A,
+  RAM-1V zpět.
+- **Všechny varianty A–F ověřené na DPI-1.** Zbývá DPI-1L (jedna karta pro obě desky, bez D/MFC a F).

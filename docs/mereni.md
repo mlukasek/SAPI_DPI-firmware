@@ -2531,3 +2531,7 @@ ECMONu z PC: `bus poke F792 00 00 00` (podpis pryč, ECMON ukáže menu), reset 
 
 Varianty C (ECMON pro IDE-1 v PicoROM, PMD32-SD na 5Ch) a E (ZPS-4 Peřina, MOR62Z v PicoROM, RPD-1 + RMD-1
 256 KB) vzorové karty prošly (`sd/README.md`), PicoROM zpět `ECMON_2k_Martin.bin`, `DPI.INI` varianta A.
+
+Varianta B (emulovaný RAM disk s `HRY.HEX`, ZRMD-1 venku, Bad Apple naživo v pořádku) a F (emulace RAM-1V,
+karta RAM-1V venku, `RAMT` 0 rozdílů) s Martinem; pořadí kvůli kolizím: SAPI vypnout, INI přepnout, karty vyměnit,
+zapnout. Všechny varianty vzorové karty A–F prošly na DPI-1 (`sd/README.md`).
