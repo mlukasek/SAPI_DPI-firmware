@@ -97,7 +97,9 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
   Chyba je i v 0.4.0. Rozdíly `time_us_32()` neužívat pro „trvá aspoň“ u neomezeně dlouhých stavů.
   **Vydáno 0.4.1** (22. 10., `v0.4.1`). Den 22. 10. 9:10–17:00 test linek s opravou: XMODEM B 22/22, žádné zaseknutí,
   halda nejvýš 2160 B; regrese okna C000h v pořádku; rozbor Bluetooth gamepadu `docs/bt_gamepad.md` (v DPI teď
-  nedělat). Web: větev `web-retry` (jen lokálně) čeká na ověření na DPI.
+  nedělat). **Večer 22. 10.:** web s opakováním GET a uvolňováním slotů ověřený na DPI-1 a sloučený, reset SAPI
+  s namapovaným oknem C000h resetuje karty, SAPIemu hlásí 0.4.1, SD uklizená; na DPI-1 kód z `main` od 17:31.
+  Další nápad: vzorový demo obsah SD karty.
 - **Pojistka RAM-1V (2026-10-21, `firmware/sapimem.c`, `docs/funkce/ram1v.md`):** emulace a karta RAM-1V v rámu
   zároveň = Z80 čte AND obou pamětí; CP/M běží, ale bus master píše jen do obrazu, takže NMI, `bus run`, `debug stop`
   „nefungují“. Pojistka čte 0000h–BFFFh bus masterem (PIO stojí, `sapimem_ram_card`), při ≥ 8 z 12 vypne emulaci.
@@ -118,7 +120,8 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
   ze ZRMD-1 (ECMON volba 3), konzole CP/M na COM17 (rtl_watch / `load.py --reset serial --com COM17 --port COM8
   --boot 3`). DPI-1: USB COM8 (+COM19), sériové `DA5F6BF6147BD3F7`, web `http://dpi1.local/` (192.168.1.173),
   SD „DPI1PAT16GB“ (`[card.dsm] enable=0`, `[web] name=dpi1`). Debug Probe (COM15) je na DPI-1.
-  Na SD DPI-1 jsou testovací `/A1.COM`, `/A2.COM`, `/A3.COM`, `/B1.COM`–`/B8.COM` (smazat).
+  SD DPI-1 uklizená 2026-10-22: testovací zbytky v `/_KOS` (smaže Martin), testovací programy v `/DPITEST`
+  (`docs/pracoviste.md`).
 - **Překlad a nahrání DPI-1:** `cmake -S . -B build-dpi1 -G Ninja -DDPI_BOARD=DPI1 && cmake --build build-dpi1`,
   před nahráním `python tools/dpi_console.py --port COM8 "dpi keep"` (jinak emulovaný 8255 IDE-1 ztratí mód
   a CP/M visí: pak reset SAPI), pak `picotool load -x build-dpi1/dpi.elf --ser DA5F6BF6147BD3F7 -f`.

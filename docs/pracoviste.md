@@ -25,8 +25,15 @@ Stav 2026-10-14. Karty v rámu se mění, před měřením ověřit.
   `mon_sample.py` umí jednou za hodinu `mem`.
 - **2026-10-22 večer:** na DPI-1 od 17:31 kód z `main` (0.4.1 + web s opakováním GET a uvolňováním slotů + reset karet
   při resetu s namapovaným oknem), přes `dpi keep`, CP/M běží. Testovací programy okna jsou v kořeni SD
-  (`/WINT.COM` …); úklid SD (testovací zbytky do `/_KOS`, programy do `/DPITEST`) připravený ve scratchpadu
-  `sd_tidy.py` (nic nemaže, jen přesouvá), čeká na Martinův souhlas.
+  (`/WINT.COM` …).
+- **SD DPI-1 uklizená 22. 10. večer** (Martin: „ukliď, co myslíš“; nic smazáno, jen přesunuto, `sd_tidy.py` ve
+  scratchpadu): testovací zbytky do **`/_KOS`** (smaže Martin): `/A1–A4.COM`, `/B1–B9.COM`, `/D1–D2.COM`,
+  `/DPI_TEST.BIN`, `/SDSTRESS.BIN` (`sd stress` si ho založí znovu), z `/ZRMD` testovací výpisy a zálohy (DPIBM, HEX,
+  REG*, NSOAK*, GAPT*, PRED*, PO*, TT, BTEST, NOC1019, PRED1020, PO_RMDT_1021 …), staré úlohy `/PRINT`. Testovací
+  programy z kořene do **`/DPITEST`** (`ZRDT60.COM`, `ZRDT60P.COM`, `ZRDBENCH.COM`, `RAMT.COM`, `MEMIO.COM`, `CHB.COM`,
+  `WINT.COM`, `WINX.COM`, `WINLOOP.COM`, `WINXC.BIN`: `DPI GET /DPITEST/…`, `bus win load /DPITEST/WINXC.BIN`).
+  V `/ZRMD` zůstaly Martinovy zálohy, `ZRD000.BIN` a poslední `RANO1021.BIN`; vše z `DPI.INI` na místě. Další krok:
+  vzorový demo obsah karty.
 - **Konec 21. 10. (~23 h):** Martin vrací do rámu **DPI-1** na noční test (COM8, 192.168.1.173; firmware z `main`
   19:56–21:13 se vším z 21. 10.). Na DPI-1 je `DPI.INI` z odpoledne (emulovaná DSM-1V: 10h `usb,telnet:2323`
   115200, 14h `telnet:2324` 38400, `charset=none`), v rámu JPR-1V, RAM-1V, CGA-1V, AND-1V, ZRMD-1, MPH-1V.
