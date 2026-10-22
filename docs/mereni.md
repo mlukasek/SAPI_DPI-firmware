@@ -2558,3 +2558,21 @@ kopírování souborů z Windows podruhé neprošel (karta zůstala v PC), na dr
 **Kontrola přetečení času na DPI-1L** (`wrap_l.py`, 21:39–22:55, poslední reset SAPI 21:39): v `LOG.TXT` žádné nové
 „SAPI stopped“ (29 před i po), 8255 PMD32-SD dál C4, `DIR D:` 7/7. Oprava z 0.4.1 tedy platí i na DPI-1L.
 **Vydáno 0.4.2** (`v0.4.2`: `.uf2` pro obě desky, `DPI_SD_DEMO-0.4.2.zip`), DPI-1L pak nahraná na 0.4.2.
+
+## 2026-10-23 0:00: pád `ZRDT S` je vada karty RAM-1V; WAIT po `dpi restart` s emulací RAM-1V se neopakuje
+
+DPI-1 s 0.4.2, Martinův `DPI.INI`, fyzická ZRMD-1 na 60h, CP/M (ECMON 3) přes telnet, `zrdt_s.py` (scratchpad).
+`ZRDT S 64` jen čte RAM disk (16 384× stránka 256 B přes `INIR`, součet smyčkou `sumpage`, 64 součtů po 64 KB).
+
+| Paměť | `ZRDT60.COM` (`sumpage` na 049Bh) | `ZRDT60P.COM` (posunutý o 257 B) |
+|---|---|---|
+| karta RAM-1V | **5× z 5 pád** ještě v prvním bloku; Z80 pokaždé jinde (PC 836Ah, 00E7h, 0028h, 0009h, …), zásobník rozbitý | 2× z 2 v pořádku, 64 shodných součtů, 74 s |
+| RAM-1V emulovaná v DPI (karta venku) | **2× z 2 v pořádku**, součty shodné s `ZRDTP` | – |
+
+Závěr: **vada je v kartě RAM-1V**, závisí na místě kódu (21. 10. vykonán `DJNZ` na 049Bh jako jiná instrukce). DPI
+ani RAM disk to nejsou. March C- v `bench test` (20. 10., bus master) prošel, takže spíš čtení instrukcí (M1) nebo
+časování než trvale vadná buňka; dál hledat bus masterem kolem 049Bh a programem na Z80.
+
+**Z80 ve WAIT po `dpi restart` s emulací RAM-1V** (2× 18. 10., bod 10): `ram1v_restart.py` 10× `dpi restart` a 5× nahrání
+firmwaru (`dpi keep` + `picotool`), po každém reset SAPI, ECMON 3 a `DIR D:`: **15 z 15 v pořádku**, WAIT nikdy
+nedržený. S pokusy z 18. 10. 18 čistých od tehdejších oprav: uzavřeno jako neopakující se.

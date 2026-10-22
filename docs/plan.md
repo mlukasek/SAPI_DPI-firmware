@@ -524,10 +524,12 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
          taktů, reset uprostřed okna; `docs/mereni.md`);
        - ✔ reset SAPI s namapovaným oknem C000h teď resetuje emulované karty (ztráta mapy podle U6 = reset; 22. 10.
          17:31 ověřeno 3×, `docs/mereni.md`);
-       - ☐ Z80 ve WAIT po `dpi restart` v emulaci RAM-1V (bod 10; karta RAM-1V venku, Martin);
-       - ☐ pád `ZRDT S` na 049Bh (podezření na RAM-1V, bod 10);
-       - ☐ Martinovo `DPI.INI` na DPI-1 zpět (`/DPI/DPI_1021_ORIG.INI`), až bude fyzická DSM-1V zpět v rámu;
-       - ☐ tlačítko K4 joysticku v `bench test` (Martin nemá joystick);
+       - ✔ Z80 ve WAIT po `dpi restart` v emulaci RAM-1V: 23. 10. 15× restart a nahrání bez zaseknutí, neopakuje se;
+       - ◐ pád `ZRDT S` na 049Bh: **vada karty RAM-1V** (23. 10.: s kartou 5/5 pád, s emulací 2/2 v pořádku, posunutý
+         program na kartě 2/2 v pořádku; `docs/mereni.md`); zbývá najít místo nebo příčinu na kartě;
+       - ✗ Martinovo `DPI.INI` s fyzickou DSM-1V (`/DPI/DPI_1021_ORIG.INI`): netřeba, emulovaná DSM-1V stačí (Martin
+         23. 10. se nevyjádřil proti; fyzickou vrátit jen na přání);
+       - ☐ tlačítko K4 joysticku v `bench test` (Martin joystick nemá, odloženo);
        - ☐ snímky za sekundu PoP a Bad Apple změřit (zatím jen spočítané);
        - ☐ noc s PoP z emulované ZRD-1V: změřit zápisy na SD (`ramdisk` řádek „SD writes“, `bus loop` s časem;
          rozbor jádra 0 přes 200 ms, bod 12.2); chce ZRMD-1 venku nebo emulovanou ZRD-1V na 64h.
