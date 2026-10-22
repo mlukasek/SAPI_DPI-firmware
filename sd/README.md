@@ -59,4 +59,10 @@ Skript na konci kontroluje, že na kartě není `SECRET.INI`, logy, osobní zál
   `E:PIP C:=D:HELLO.COM[V]` a `C:HELLO` v pořádku. Volba systému z PC: smazat podpis ECMONu (`bus poke F792 00 00 00`,
   jako DPI-1 po zapnutí), reset a číslice přes telnet; s platným podpisem ECMON zavede poslední volbu hned.
   Pak zpět varianta A (volba 3), `PRAZDNA8.IMG` na kartě zase prázdná.
-- **Zbývá:** varianty B (ZRMD-1 ven), C (ECMON pro IDE-1), E (PicoROM), F (RAM-1V ven); DPI-1L.
+- **Varianta C** (`tools/rom.py ecmon-ide` do PicoROM): „PMD32-SD on IDE-1 5Ch“, DPP-1 vypnutá; boot volba 3,
+  `DIR B:`, `DIR D:`, `DIR E:`, `D:DPI INFO` v pořádku.
+- **Varianta E** (`tools/rom.py perina-rpd`): „SAPI-1 ZPS4-62K“, „CPM V2.2 V/P1“, konzole na DSM-1V (telnet
+  připojený při startu), `DIR A:` (MOR*, RSYS*, RTEST, SYSGEN, W*), `RTEST` „RAM DISK READY“, `SAVE 4 E:TEST.COM`,
+  `DIR E:`. Peřina píše `A>` i uvnitř výpisu `DIR`, skript čekající na výzvu se tím splete. Pak `rom.py ecmon`
+  a varianta A zpět.
+- **Zbývá:** varianty B (ZRMD-1 ven) a F (RAM-1V ven) s Martinem; DPI-1L.

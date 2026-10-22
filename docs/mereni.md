@@ -2528,3 +2528,6 @@ Martin u rámu: hry z D: (CGA-1V, MPH-1V, klávesnice), Bad Apple z `HRY.HEX` na
 `DC95B1AE`): vše v pořádku. Mezi tím vždy `ramdisk verify` zálohy `/ZRMD/MARTIN_1022.HEX` (0 rozdílů) před nahráním
 a `load` + `verify` po návratu (0 rozdílů). Varianta D (RPD-1 volba 1, MFC-1A volba 2) v `sd/README.md`; volba
 ECMONu z PC: `bus poke F792 00 00 00` (podpis pryč, ECMON ukáže menu), reset přes web a číslice telnetem.
+
+Varianty C (ECMON pro IDE-1 v PicoROM, PMD32-SD na 5Ch) a E (ZPS-4 Peřina, MOR62Z v PicoROM, RPD-1 + RMD-1
+256 KB) vzorové karty prošly (`sd/README.md`), PicoROM zpět `ECMON_2k_Martin.bin`, `DPI.INI` varianta A.
