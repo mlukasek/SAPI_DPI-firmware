@@ -95,6 +95,9 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
   2^32 µs (71,6 min) po resetu SAPI vrátilo na 200 ms „neběží“ → `cards_reset()` → 8255 PMD32-SD v módu 0 → CP/M
   visí v `IsPresent`. Oprava příznakem `stable` (DPI-1 i DPI-1L), na DPI-1 od 7:49 (`docs/mereni.md` 22. 10.).
   Chyba je i v 0.4.0. Rozdíly `time_us_32()` neužívat pro „trvá aspoň“ u neomezeně dlouhých stavů.
+  **Vydáno 0.4.1** (22. 10., `v0.4.1`). Den 22. 10. 9:10–17:00 test linek s opravou: XMODEM B 22/22, žádné zaseknutí,
+  halda nejvýš 2160 B; regrese okna C000h v pořádku; rozbor Bluetooth gamepadu `docs/bt_gamepad.md` (v DPI teď
+  nedělat). Web: větev `web-retry` (jen lokálně) čeká na ověření na DPI.
 - **Pojistka RAM-1V (2026-10-21, `firmware/sapimem.c`, `docs/funkce/ram1v.md`):** emulace a karta RAM-1V v rámu
   zároveň = Z80 čte AND obou pamětí; CP/M běží, ale bus master píše jen do obrazu, takže NMI, `bus run`, `debug stop`
   „nefungují“. Pojistka čte 0000h–BFFFh bus masterem (PIO stojí, `sapimem_ram_card`), při ≥ 8 z 12 vypne emulaci.
