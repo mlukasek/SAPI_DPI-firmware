@@ -2489,3 +2489,15 @@ Prohlížeč (Chrome) na stránkách Přehled, Soubory, Paměť, Terminál; z PC
 pruh „DPI neodpovídá“ šestkrát na chvíli ukázal (stránka se ptá často a každá dávka první 1 s sloty nepouští), po
 konci zahlcení zmizel a terminál fungoval. Takové zahlcení prohlížeč sám nedělá (je to umělý nejhorší případ);
 dřív by nové spojení dostalo RST hned a bez opakování. Sloučeno do `main`.
+
+## 2026-10-22 17:31: reset SAPI s namapovaným oknem C000h resetuje karty
+
+Ráno (9:07, `WINLOOP` a `sapi reset`) po resetu s namapovaným oknem v `LOG.TXT` chyběl reset karet: jádro 1 je
+ve smyčce okna a krátký pulz /RES po /RTL nehlídá (`poll_idle` neběží), monitor U6 za okna nečte čerstvé. Okno samo
+ztrátu mapy pozná (`lost by U6`). **Oprava (`common/sniffer_dpi1.c`):** v obou místech, kde okno ztratí mapu bez
+našeho `OUT 63h` (kontrola v M1 a cyklus I/O), jádro 1 nastaví `res_low` jako po /RES (`res_seen_now`), monitor pak
+jde stejnou cestou jako po resetu přes /RTL. `win_status` má ochranu proti zákmitu (dvě čtení U6 shodná).
+
+`win_reset.py` (scratchpad): `WINT 00` a `WINX` (program okno sám mapuje a ruší) 0 resetů karet; 3× `WINLOOP`
+a `sapi reset` vždy 1 reset karet, `lost by U6` +1, CP/M naběhla, `DIR D:`, 8255 PMD32-SD C4; obyčejný reset 1 reset
+karet. Monitor 0 událostí.

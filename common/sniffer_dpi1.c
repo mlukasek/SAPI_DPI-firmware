@@ -342,6 +342,12 @@ bool dpi1_bus_started(void) {
     return started;
 }
 
+// core 1: a reset of SAPI seen (the monitor resets the emulated cards, as after /RES low for 3 ms)
+static inline void __not_in_flash_func(res_seen_now)(void) {
+    if (!res_low) n_res++;
+    res_low = true;
+}
+
 bool dpi1_res_seen(void) {
     bool r = res_low;
     res_low = false;
@@ -670,6 +676,9 @@ static void __not_in_flash_func(win_check)(void) {
         pio_sm_exec(pio, sm, pio_encode_set(pio_pins, SET_WAIT) | IO_CLOSED);
         if (!win_status() && !ram) {
             n_win_lost++;
+            res_seen_now();             // the map went away without our OUT 63h: a reset (the /RES pulse is over by
+                                        // now, poll_idle does not run while mapped; 2026-10-22 the cards stayed as
+                                        // they were)
             win_swap_locked(false);     // releases WAIT once the strobes are high
             win_swapped = false;        // no cycle of devio.c is waiting for an answer
             dpi_unlock(&pio_lock);
@@ -767,7 +776,10 @@ static int __not_in_flash_func(win_io_take)(uint32_t *word) {
         }
         pio_sm_set_enabled(pio, sm, true);   // it stays at io_wait until the answer (win_io_answer stops it again)
     } else if (!mapped || (!in && port == WIN_PORT && (d & WIN_MASK) != WIN_VALUE)) {
-        if (!mapped) n_win_lost++;
+        if (!mapped) {
+            n_win_lost++;
+            res_seen_now();             // as in win_check
+        }
         win_swap_locked(false);         // unmapped: devio1 again, this cycle released (a foreign one after a reset)
     } else {
         pio_sm_set_enabled(pio, sm, true);   // it stays at io_wait until the answer (win_io_answer stops it again)
@@ -1115,10 +1127,7 @@ static int __not_in_flash_func(bus_poll)(uint32_t *word) {
 // nothing to do: watch /RES (the pulse after /RTL lasts a few us; the Z80 does nothing meanwhile)
 static void __noinline __not_in_flash_func(poll_idle)(void) {
     int st = dpi1_status_sample();
-    if (st >= 0 && !(st & DPI1_S_RES)) {
-        if (!res_low) n_res++;
-        res_low = true;
-    }
+    if (st >= 0 && !(st & DPI1_S_RES)) res_seen_now();
 }
 
 // a write: the PIO holds it at write_wait, U3 open: D0-D7 on PB

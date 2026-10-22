@@ -69,6 +69,8 @@ volání podprogramu v okně, kód `tests/z80/winx_c000.bin` přes `bus win load
 - **Pojistka proti přetahování s RAM-1V:** jádro 1 čte MAP1, MAP2 a /RES v U6 při každém I/O a navíc nejméně jednou
   za 1 ms (`win_check`). Kontrola začíná hned po sestupné hraně /M1: automat stojí, WAIT je zapnutý a Z80 tak počká
   v M1, ve kterém se nic nezapisuje. Když okno namapované není (reset SAPI vynuluje registr 63h), vrátí se `devio1`.
+  Mapa zmizelá bez našeho `OUT 63h` je reset: jádro 1 nastaví totéž co po pulzu /RES (`res_seen_now`), monitor pak
+  resetuje emulované karty (od 22. 10.; dřív za namapovaného okna reset karet chyběl, pulz /RES jádro 1 nehlídá).
   Po resetu tedy DPI může budit nejvýš asi 1 ms. Při zkouškách to bylo bez potíží, CP/M naběhlo normálně.
 - **Za oknem nefunguje** režim „vše“ snifferu (`bus trace`, `bus cycles all`) ani bus master (`bus peek`, …).
   Stavový registr čte za okna jen jádro 1.

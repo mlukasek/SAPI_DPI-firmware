@@ -522,8 +522,8 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
          (`docs/mereni.md`), všechno v pořádku, i studený start bez USB (WAIT 1305 ms, pak reset).
        - ✔ regrese okna C000h po rychlé cestě jádra 1: **22. 10. 9:05 v pořádku** (WINT, WINX, WINLOOP 0 čekacích
          taktů, reset uprostřed okna; `docs/mereni.md`);
-       - ☐ reset SAPI s namapovaným oknem C000h nespustí reset emulovaných karet (monitor ho za okna nevidí; okno
-         samo mapu pustí). Nízká priorita: ECMON si 8255 nastaví sám; možná oprava: ztráta mapy podle U6 = reset;
+       - ✔ reset SAPI s namapovaným oknem C000h teď resetuje emulované karty (ztráta mapy podle U6 = reset; 22. 10.
+         17:31 ověřeno 3×, `docs/mereni.md`);
        - ☐ Z80 ve WAIT po `dpi restart` v emulaci RAM-1V (bod 10; karta RAM-1V venku, Martin);
        - ☐ pád `ZRDT S` na 049Bh (podezření na RAM-1V, bod 10);
        - ☐ Martinovo `DPI.INI` na DPI-1 zpět (`/DPI/DPI_1021_ORIG.INI`), až bude fyzická DSM-1V zpět v rámu;
