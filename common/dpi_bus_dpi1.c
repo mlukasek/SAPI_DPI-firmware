@@ -165,6 +165,7 @@ static volatile bool monitor_on;
 volatile bool dpi1_alive;
 static volatile bool ok;                // the condition held at the last sample ...
 static volatile uint32_t ok_since_us;   // ... continuously since then
+static volatile bool stable;            // ... for RUNNING_STABLE_US: latched, the 32-bit difference wraps after 71 min
 static volatile dpi_res_listener_t res_listener;
 static bool res_was;
 
@@ -261,6 +262,8 @@ static bool monitor_callback(repeating_timer_t *t) {
     if (dpi1_res_seen()) res = false;   // core 1 saw the short /RES pulse (reset through /RTL) since the last ms
     bool now_ok = res;
     if (now_ok && !ok) ok_since_us = time_us_32();
+    if (!now_ok) stable = false;
+    else if (!stable && time_us_32() - ok_since_us >= RUNNING_STABLE_US) stable = true;
     ok = now_ok;
     dpi1_alive = now_ok;
     if (res != res_was) {
@@ -282,7 +285,7 @@ void dpi_bus_set_res_listener(dpi_res_listener_t listener) {
 }
 
 bool dpi_bus_sapi_running(void) {
-    return monitor_on && ok && (time_us_32() - ok_since_us) >= RUNNING_STABLE_US;
+    return monitor_on && ok && stable;
 }
 
 // ---- outputs through the latch ----

@@ -507,8 +507,9 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
        a záznam událostí (`bus monitor`); hotové také: telnet „nové spojení vyhrává“ a TCP keepalive (mrtvé spojení
        drželo linku 16 min). **Nápady:** volba vysílače Wi-Fi (BSSID) nebo kanálu v `SECRET.INI` (DPI se drží
        nejsilnějšího, i na přeplněném kanálu 1); web: dřívější uvolnění visících spojení (4 sloty) a tiché opakování
-       odmítnutého spojení na stránce („Network error“). **Otevřené:** proč monitor jednou (17:56) viděl „SAPI
-       neběží“ aspoň 3 ms (záznam `bus monitor` čeká na další výskyt, `docs/mereni.md` 21. 10. večer).
+       odmítnutého spojení na stránce („Network error“). ✔ **Vyřešené 22. 10. ráno:** zaseknutí po 80 min nebyla
+       sběrnice, ale přetečení `time_us_32()` v `dpi_bus_sapi_running()` přesně 2^32 µs po resetu SAPI → reset karet
+       (`docs/mereni.md` 22. 10.); oprava příznakem `stable`, i na DPI-1L.
     9. Otevřené z dřívějška:
        - ✔ **regrese DPI-1L** s firmwarem z 21. 10. (i `devio.c`, `ramdisk.c` přes RMD-1): **hotová 21. 10. 22:00–23:00**
          (`docs/mereni.md`), všechno v pořádku, i studený start bez USB (WAIT 1305 ms, pak reset).
@@ -520,10 +521,9 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
        - ☐ snímky za sekundu PoP a Bad Apple změřit (zatím jen spočítané);
        - ☐ noc s PoP z emulované ZRD-1V: změřit zápisy na SD (`ramdisk` řádek „SD writes“, `bus loop` s časem;
          rozbor jádra 0 přes 200 ms, bod 12.2); chce ZRMD-1 venku nebo emulovanou ZRD-1V na 64h.
-    9a. **Další krok (noc 21./22. 10.):** DPI-1 zpět v rámu, celodenní test linek (`vcom_day.py 9 300`: střídavě
-       telnet a USB, `DIR`, `TYPE D:`, XMODEM A a B) a `mon_sample.py` (každé 2 min `bus monitor` a počítadla USB).
-       Hledá se, proč monitor jednou viděl „SAPI neběží“ aspoň 3 ms (17:56): ráno `bus monitor` a `LOG.TXT`
-       („SAPI stopped … cards reset“), při zaseknutí CP/M skript zapíše `cards` (CW 8255), `debug stop`, `disk`.
+    9a. ✔ **Noc 21./22. 10.:** test linek 23:13–7:43 (`docs/mereni.md` 22. 10.), selhání po 80 min = přetečení času
+       v `dpi_bus_sapi_running()`, opraveno a nahráno na DPI-1 7:49. **Dál:** noc nebo den testu linek s opravou
+       (čeká se 0 selhání XMODEM B), pak vydání 0.4.1 (chyba je i v 0.4.0); DPI-1L nahrát při další výměně.
     10. Ležet (malý přínos nebo Martin zatím ne): odposlech a emulace AND-1V (bod 6, PIO), další karty (RKD-1, Z-136,
         RMP-1, DPS-1, ROM-1), další okna paměti (ROM), debugger dál (podmíněné body, krok přes smyčku), ImageDisk
         (bod 11; levně jen dvě velikosti 8" FM obrazů).

@@ -40,6 +40,7 @@ uint32_t dpi_bus_read(void) {
 static repeating_timer_t monitor_timer;
 static volatile bool monitor_on;
 static volatile uint32_t ok_since_us;       // 0 = condition not met at the last check
+static volatile bool stable;                // met for RUNNING_STABLE_US: latched, the 32-bit difference wraps after 71 min
 
 static inline bool __not_in_flash_func(running_now)(void) {
     uint32_t pins = gpio_get_all();
@@ -52,11 +53,16 @@ static inline bool __not_in_flash_func(running_now)(void) {
 static bool monitor_callback(repeating_timer_t *t) {
     (void)t;
     if (running_now()) {
-        if (ok_since_us == 0) {
+        uint32_t since = ok_since_us;
+        if (since == 0) {
             ok_since_us = time_us_32() | 1u;    // never 0 while valid
+        } else if (!stable && time_us_32() - since >= RUNNING_STABLE_US) {
+            stable = true;
+            if (ok_since_us != since) stable = false;   // a /RES edge came in between
         }
     } else {
         ok_since_us = 0;
+        stable = false;
     }
     return true;                            // keep repeating
 }
@@ -70,6 +76,7 @@ static void res_irq_callback(uint gpio, uint32_t events) {
     }
     if (events & GPIO_IRQ_EDGE_FALL) {
         ok_since_us = 0;
+        stable = false;
     }
     dpi_res_listener_t l = res_listener;
     if (l) {
@@ -90,8 +97,7 @@ void dpi_bus_set_res_listener(dpi_res_listener_t listener) {
 }
 
 bool __not_in_flash_func(dpi_bus_sapi_running)(void) {
-    uint32_t since = ok_since_us;
-    return monitor_on && running_now() && since != 0 && (time_us_32() - since) >= RUNNING_STABLE_US;
+    return monitor_on && running_now() && ok_since_us != 0 && stable;
 }
 
 void dpi_bus_init_board(void) {

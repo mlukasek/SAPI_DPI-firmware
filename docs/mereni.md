@@ -2396,3 +2396,40 @@ V rámu JPR-1V, RAM-1V, AND-1V, CGA-1V, MPH-1V, DSM-1V; ZRMD-1 venku (emulovaná
 | MPH-1V | ok: 82C54 55 851 Hz, YM3812 časovač 1 a IRQ, melodie zní (Martin); tlačítko K4 neotestované (joystick není) |
 | JPR-1V | ok: klávesa 70h („p“) |
 | DSM-1V | ok: A 86 µs na znak (~116 kBd), smyčka přes PC (COM17 vracel) ok; B 1043 µs (~9600 Bd), smyčka přeskočená (propojka TX–RX venku) |
+
+## 2026-10-22 ráno: noční test linek, reset karet přesně 2^32 µs po resetu SAPI (oprava)
+
+DPI-1 v rámu, firmware z `main` (`943ec4c`), `DPI.INI` s emulovanou DSM-1V (10h `usb,telnet:2323` 115200, 14h
+`telnet:2324` 38400). Skripty `vcom_day.py 8.5 300` (kolo každých 5 min, střídavě telnet a USB: `DIR`, `TYPE D:`,
+XMODEM A na 10h a B na 14h) a `mon_sample.py` (každé 2 min `bus monitor` a počítadla USB), 23:13–7:43.
+
+| Zkouška | Výsledek |
+|---|---|
+| `DIR`, `TYPE D:` (telnet i USB) | 52/52 |
+| XMODEM A (10h, 115200) | USB 13/13, telnet 12/13 (23:33 jednou „no prompt“, další kolo bez zásahu v pořádku) |
+| XMODEM B (14h, 38400) | USB 10/12, telnet 7/12 |
+| monitor (`bus monitor`) | za celou noc jen 2 události při zapnutí SAPI (4238 ms „no power“, 239 ms „/RES low“), 0 krátkých chyb |
+| USB | 0 uspání (suspend) za noc |
+
+**Selhání přišla v pravidelném rytmu:** 00:24, 01:44, 03:04, 04:24, 05:43, 07:09 (po 80 min, stejně jako ve dne
+12:17 a 13:37). DOCPM na D: nedostal od CP/M NAK/C, CP/M pak visela, skript zapsal stav a resetoval SAPI. Ve všech
+šesti záznamech totéž: **8255 DPP-1 kanál 2 v CW 9B** (mód 0 místo C4), Z80 v ECMONu na F487h–F4D6h a čte port
+(56 500 IN/s), tedy smyčka `IsPresent` z 21. 10. odpoledne. Monitor přitom žádnou novou událost neviděl
+a počítadlo /RES rostlo jen o reset ze skriptu.
+
+**Příčina v `LOG.TXT`:** řádek „SAPI stopped (reset or switched off): the emulated cards reset“ přišel v 4330 s,
+9152 s, 13 952 s, 18 760 s, 23 554 s a 28 664 s, vždy **přesně 4295 s po předchozím resetu SAPI** (35 s, 4857 s,
+9657 s, …). 4295 s = 2^32 µs. `dpi_bus_sapi_running()` počítalo `time_us_32() - ok_since_us >= 200 ms`: po 71,6 min
+od posledního resetu rozdíl přeteče na malé číslo, funkce na 200 ms vrátí „neběží“, hlavní smyčka zavolá
+`cards_reset()` a 8255 PMD32-SD spadne do módu 0. Při další práci s D: CP/M uvízne. 80 min = 71,6 min a čekání
+na další kolo testu s přenosem na D:. Stejně se dne 21. 10. chovaly i `bench check` (SAPI „zapnuto“) a NET.
+Chyba je i ve vydání 0.4.0 a na DPI-1L (`dpi_bus_dpi1l.c` má tentýž výpočet).
+
+**Oprava (`common/dpi_bus_dpi1.c`, `dpi_bus_dpi1l.c`):** příznak `stable` se nastaví v obsluze monitoru, jakmile
+podmínka trvá 200 ms, a drží se, dokud podmínka neselže (na DPI-1L i hrana /RES). `dpi_bus_sapi_running()` už rozdíl
+času nepočítá. Ostatní 32bitové rozdíly µs ve firmwaru jsou časové limity rozběhnuté akce nebo „před chvílí“
+(nejhůř jednou za 71 min krátce „zaneprázdněno“), nic neresetují.
+
+**Ověření:** firmware s opravou nahrán na DPI-1 v 7:49 (`dpi keep`, CP/M běží dál, 8255 zůstal v C4). Přetečení by
+starý kód udělal v ~9:01; `wrap_check.py` (scratchpad) do 9:04 každých 10 min `DIR D:`, pak `LOG.TXT`, `cards`,
+`bus monitor`.

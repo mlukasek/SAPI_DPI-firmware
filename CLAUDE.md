@@ -90,8 +90,11 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
   klávesy z DSM-1V jen s terminálem (DCD) připojeným při startu CP/M. Diagnostická větev `diag-monitor` jen lokálně.
 - **2026-10-21 22–23 h: regrese DPI-1L prošla** (disky, souběh, XMODEM DSM-1V i DSP-1, tiskárna, RMD-1 `RMDT`, terminál,
   MCP `cpm`, telnet, 10× reset, nahrání za běhu; `docs/mereni.md`). V `DPI.INI` DPI-1L je teď emulovaná DSM-1V
-  (původní `/DPI/DPI_1L_1021_ORIG.INI`). RMDT na DPI-1 shodí CP/M: DPI-1 RMD-1 neemuluje. **Dál:** noční test
-  s DPI-1 (`docs/plan.md` bod 12, 9a), ráno `bus monitor` a `LOG.TXT`.
+  (původní `/DPI/DPI_1L_1021_ORIG.INI`). RMDT na DPI-1 shodí CP/M: DPI-1 RMD-1 neemuluje.
+- **2026-10-22 ráno: zaseknutí CP/M po 80 min vyřešené.** `dpi_bus_sapi_running()` počítalo 32bitový rozdíl µs,
+  2^32 µs (71,6 min) po resetu SAPI vrátilo na 200 ms „neběží“ → `cards_reset()` → 8255 PMD32-SD v módu 0 → CP/M
+  visí v `IsPresent`. Oprava příznakem `stable` (DPI-1 i DPI-1L), na DPI-1 od 7:49 (`docs/mereni.md` 22. 10.).
+  Chyba je i v 0.4.0. Rozdíly `time_us_32()` neužívat pro „trvá aspoň“ u neomezeně dlouhých stavů.
 - **Pojistka RAM-1V (2026-10-21, `firmware/sapimem.c`, `docs/funkce/ram1v.md`):** emulace a karta RAM-1V v rámu
   zároveň = Z80 čte AND obou pamětí; CP/M běží, ale bus master píše jen do obrazu, takže NMI, `bus run`, `debug stop`
   „nefungují“. Pojistka čte 0000h–BFFFh bus masterem (PIO stojí, `sapimem_ram_card`), při ≥ 8 z 12 vypne emulaci.
