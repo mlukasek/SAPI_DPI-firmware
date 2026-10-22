@@ -511,7 +511,10 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
        a záznam událostí (`bus monitor`); hotové také: telnet „nové spojení vyhrává“ a TCP keepalive (mrtvé spojení
        drželo linku 16 min). **Nápady:** volba vysílače Wi-Fi (BSSID) nebo kanálu v `SECRET.INI` (DPI se drží
        nejsilnějšího, i na přeplněném kanálu 1); web: dřívější uvolnění visících spojení (4 sloty) a tiché opakování
-       odmítnutého spojení na stránce („Network error“). ✔ **Vyřešené 22. 10. ráno:** zaseknutí po 80 min nebyla
+       odmítnutého spojení na stránce („Network error“); ◐ **22. 10. na větvi `web-retry`** (na DPI zatím neověřené):
+       GET se při chybě sítě nebo 503 tiše zeptá znovu po 0,3 a 1 s (POST, PUT, DELETE ne), stav jen jeden naráz
+       (limit 10 s), nepřišlý požadavek drží slot 5 s místo 10 s a při plných slotech ustoupí nejstarší spojení,
+       které 1 s mlčí. ✔ **Vyřešené 22. 10. ráno:** zaseknutí po 80 min nebyla
        sběrnice, ale přetečení `time_us_32()` v `dpi_bus_sapi_running()` přesně 2^32 µs po resetu SAPI → reset karet
        (`docs/mereni.md` 22. 10.); oprava příznakem `stable`, i na DPI-1L.
     9. Otevřené z dřívějška:
