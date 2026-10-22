@@ -28,6 +28,7 @@ firmwaru). `sd/out/` není v gitu.
 | `HRY/*.COM` | programy jako soubory (`DPI GET`, na DPI-1 `bus run`) | jako `DEMO.2MB` |
 | `FDC/` | Peřina 48AF, 62AF, 62ZF, prázdné diskety 8", 3,5" HD, 5,25" HD (FDC-1, MFC-1A, jen DPI-1) | `SAPIemu\media\fdc-1` |
 | `SAPIMAN/` | diskety a systémy J. Bíby, knihovna (monitory v PicoROM) | `SAPIemu\media\sapiman` |
+| `ROM/` | monitory pro varianty (Martin: „součástí vzorové karty mají být i potřebné ROM“): `ECMON_DPP.BIN` (A, B, D, F), `ECMON_IDE.BIN` (C), `JPR1V_EE.BIN` (EEPROM 28C64 JPR-1V: MikroBIOS 3.0 + ECMON IDE-1), `MOR62Z.BIN` (E), `MOR62ZF.BIN`, `ELIS701.BIN`, `JB_RPD/FDC/MFC.BIN` (J. Bíba) | `SAPIemuoms` (`ROMS` ve skriptu) |
 | `IDE/`, `ZRMD/`, `PRINT/`, `RMD/` | prázdné, obrazy a zálohy vzniknou samy | |
 
 Skript na konci kontroluje, že na kartě není `SECRET.INI`, logy, osobní zálohy ani Prince of Persia
@@ -73,3 +74,6 @@ Skript na konci kontroluje, že na kartě není `SECRET.INI`, logy, osobní zál
   `D:DPI INFO`, `E:STAT D:*.*`; `RAMT` (TPA 4 vzory a díra pod CGA-1V) 0 rozdílů. Pak SAPI vypnout, varianta A,
   RAM-1V zpět.
 - **Všechny varianty A–F ověřené na DPI-1.** Zbývá DPI-1L (jedna karta pro obě desky, bez D/MFC a F).
+- **`/ROM`** (večer): obrazy shodné s těmi, které jely v PicoROM (`ECMON_DPP.BIN` = `ECMON_2k_Martin.bin`,
+  `ECMON_IDE.BIN` = obraz ze zipu JPR-1ZI, `MOR62Z.BIN` = SAPIemu); `/ROM/ECMON_DPP.BIN` stažený z karty DPI
+  a nahraný `tools/rom.py` do PicoROM: CP/M naběhla na AND-1V s klávesnicí.

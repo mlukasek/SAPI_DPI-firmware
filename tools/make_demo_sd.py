@@ -14,6 +14,8 @@ sources and consents, ..\\SAPIemu\\docs\\vydani\\souhlasy.md; never Prince of Pe
                      'ramdisk load' into the physical card or the emulated one, and for the tools of the real hardware)
   /PMD32/DEMO.2MB    an empty PMD32-SD 2 MB disk with DPI.COM, HELLO.COM, CTIMNE.TXT and the games and demos
   /HRY/*.COM         the programs as files (DPI GET, bus run)
+  /ROM/*.BIN         the monitors the variants need (PicoROM, EPROM 2716, EEPROM 28C64 of the JPR-1V), from
+                     SAPIemu roms/ (ROMS below)
 CTIMNE.TXT goes without the Czech accents (the BIOS sends the console to the DSM with 7 bits, so KOI-8 letters
 lose theirs; ECMON writes so too), the other texts in UTF-8; all with CR LF. --check only reports
 the sources. The zip must not hold SECRET.INI, logs or personal backups (checked at the end).
@@ -48,21 +50,28 @@ RPD = {'CPM22P_48A_Perina.img': 'PERINA48.8SD', 'CPM22P_62A_Perina.img': 'PERINA
        'CPM48K_IMA_004.img': 'IMA48_4.8SD', 'CPM64K_IMA_01.img': 'IMA64_1.8SD', 'CPM64K_IMA_02.img': 'IMA64_2.8SD',
        'CPM64K_IMA_03.img': 'IMA64_3.8SD', 'MIKOS_D_V5.0_system.img': 'MIKOSD5.8SD'}
 
+# /ROM: name on the card -> SAPIemu roms/ (README.TXT says which variant needs which)
+ROMS = {'ECMON_DPP.BIN': 'jpr-1zi/JPR-1ZI_ECMON_2k_Martin.bin', 'ECMON_IDE.BIN': 'jpr-1zi/JPR-1ZI_ECMON_2k_IDE-1_Martin.bin',
+        'JPR1V_EE.BIN': 'jpr-1v/JPR-1V_28C64_MikroBIOS_ECMON.bin', 'MOR62Z.BIN': 'jpr-1z/MOR62Z.bin',
+        'MOR62ZF.BIN': 'jpr-1z/MOR62ZF.bin', 'ELIS701.BIN': 'jpr-1z/ELIS_V7.01.bin',
+        'JB_RPD.BIN': 'jpr-1zi/JPR-1ZI_MON271111_JB_RPD.bin', 'JB_FDC.BIN': 'jpr-1zi/JPR-1ZI_MON130711_JB_FDC.bin',
+        'JB_MFC.BIN': 'jpr-1zi/JPR-1ZI_MON281211_JB_MFC.bin'}
+
 # /DPI/VARIANTY: (file, first comment line, [(section, key, value)]); value None = the key goes away
 VARIANTS = [
     ('B_RAMDISK_EMUL.INI', 'variant B: the RAM disk is emulated (/RAMDISK/RD.BIN, created empty; then in the console '
      '"ramdisk load /RAMDISK/HRY.HEX" and a reset of SAPI), take the physical ZRD-1V/ZRMD-1 out of the rack',
      [('card.zrd', 'enable', '1'), ('card.rtc', 'enable', '1'),
       ('bench', 'ports', 'JPR-1V:00-02')]),
-    ('C_ECMON_IDE.INI', 'variant C: ECMON for the IDE-1 (PMD32-SD on 5Ch), the DPP-1 off',
+    ('C_ECMON_IDE.INI', 'variant C: ECMON for the IDE-1 (/ROM/ECMON_IDE.BIN; PMD32-SD on 5Ch), the DPP-1 off',
      [('card.dpp', 'enable', '0'), ('card.ide', 'pmd', '1')]),
     ('D_DISKETY.INI', 'variant D: 8" floppies, RPD-1 (ECMON choice 1: B:, C:); on the DPI-1 MFC-1A too (choice 2, '
      'needs the system of _fixMFC on A:, /RAMDISK/CPM.HEX or HRY.HEX)',
      [('card.rpd', 'enable', '1'), ('card.mfc', 'type', 'MFC-1A'), ('card.mfc', 'folder', '/FDC'),
       ('card.mfc', 'drive_a', 'CPM48AF.IMG'), ('card.mfc', 'wp_a', '1'), ('card.mfc', 'drive_b', 'PRAZDNA8.IMG'),
       ('card.mfc', 'enable', '1')]),
-    ('E_ZPS4_PERINA.INI', 'variant E: ZPS-4 of R. Perina from the RPD-1 with an RMD-1 (python tools/rom.py perina-rpd: '
-     'the monitor MOR62Z in PicoROM or an EPROM)',
+    ('E_ZPS4_PERINA.INI', 'variant E: ZPS-4 of R. Perina from the RPD-1 with an RMD-1 (the monitor /ROM/MOR62Z.BIN in '
+     'PicoROM or an EPROM 2716; python tools/rom.py perina-rpd)',
      [('card.rpd', 'drive_a', 'PERINA62.8SD'), ('card.rpd', 'wp_a', '0'), ('card.rpd', 'drive_b', None),
       ('card.rpd', 'wp_b', None), ('card.rpd', 'enable', '1'),
       ('card.rmd', 'size', '256'), ('card.rmd', 'image', '/RMD/RMDZPS.BIN'), ('card.rmd', 'enable', '1')]),
@@ -199,6 +208,7 @@ def main():
     sources = [src for _, src in CPM_COMS] + [src for _, src, _ in make_hry_disk.FILES]
     sources += [os.path.join(ZRMD, n) for n in ('hry-a-dema.bin', 'SAPI_CPM_Martin_2019-10-07_fixMFC.bin')]
     sources += [os.path.join(MEDIA, 'rpd-1', n) for n in RPD]
+    sources += [os.path.join(EMU, 'roms', p) for p in ROMS.values()]
     missing = [s for s in sources if not os.path.exists(s)]
     for s in missing:
         print('MISSING', s)
@@ -257,6 +267,8 @@ def main():
         for n in files:
             rel = os.path.relpath(os.path.join(base, n), os.path.join(MEDIA, 'sapiman')).replace(os.sep, '/')
             copy('SAPIMAN/' + rel, os.path.join(base, n))
+    for dst, src in ROMS.items():
+        copy('ROM/' + dst, os.path.join(EMU, 'roms', src))
     for d in ('IDE', 'ZRMD', 'PRINT', 'RMD'):
         os.makedirs(os.path.join(CARD, d), exist_ok=True)
 

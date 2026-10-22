@@ -52,7 +52,19 @@ C_ECMON_IDE.INI      ECMON pro IDE-1: PMD32-SD na 5Ch, DPP-1 vypnutá
 D_DISKETY.INI        8" diskety: RPD-1 (ECMON volba 1), na DPI-1 i MFC-1A (volba 2)
 E_ZPS4_PERINA.INI    systém ZPS-4 R. Peřiny z RPD-1 s RMD-1 (monitor MOR62Z v PicoROM nebo EPROM)
 F_RAM1V_DPI1.INI     jen DPI-1: DPI emuluje i RAM-1V (kartu RAM-1V vyndat)
-Po zkopírování: v konzoli dpi restart, nebo SAPI vypnout a zapnout.
+Po zkopírování: v konzoli dpi restart, nebo SAPI vypnout a zapnout. Když se mění karty v rámu: SAPI vypnout,
+INI zkopírovat a dpi restart, karty vyměnit, SAPI zapnout (na jednom portu nesmí odpovídat dvě karty).
+
+ROM /ROM (do PicoROM v patici JPR-1V, do EPROM 2716, nebo celá EEPROM 28C64 JPR-1V)
+-------------------------------------------------------------------------------
+ECMON_DPP.BIN  ECMON 2k pro DPP-1 (PMD32-SD na 2Ch): varianty A, B, D, F
+ECMON_IDE.BIN  ECMON 2k pro IDE-1 (PMD32-SD na 5Ch): varianta C
+JPR1V_EE.BIN   EEPROM 28C64 JPR-1V: banka 0 MikroBIOS 3.0 (L. Lasota), banka 1 ECMON pro IDE-1
+MOR62Z.BIN     ZPS-4 R. Peřiny, CP/M z RPD-1 (/PMD32/PERINA62.8SD): varianta E
+MOR62ZF.BIN    totéž z FDC-1 (/FDC/PERIN62F.IMG, jen DPI-1)
+ELIS701.BIN    ELIS 61k, CP/M z RPD-1 (/PMD32/ELIS61K.8SD), RMD-1 jako C:
+JB_RPD.BIN, JB_FDC.BIN, JB_MFC.BIN   monitory J. Bíby: CP/M z 8" diskety (/SAPIMAN) na RPD-1, FDC-1, MFC-1A
+S PicoROM a PC: python tools/rom.py <obraz> (repo SAPI_DPI-firmware), pak reset SAPI.
 
 Co je kde
 ---------
@@ -61,7 +73,8 @@ Co je kde
 /RAMDISK    RAM disky (4 MB) v Intel HEX: HRY.HEX (CP/M + hry a dema), CPM.HEX (čistý systém)
 /HRY        hry a dema jako soubory .COM (DPI GET /HRY/FLAPPY.COM, na DPI-1 i bus run /HRY/FLAPPY.COM)
 /FDC        8" a 3,5" diskety pro FDC-1 a MFC-1A (jen DPI-1)
-/SAPIMAN    diskety a systémy J. Bíby (monitory v PicoROM nebo EPROM, pro pokročilé)
+/SAPIMAN    diskety a systémy J. Bíby (monitory /ROM/JB_*.BIN v PicoROM nebo EPROM, pro pokročilé)
+/ROM        monitory a EEPROM JPR-1V (výše)
 /IDE        disk IDE-1 (vznikne sám)
 /ZRMD       zálohy fyzického RAM disku (ramdisk save)
 /PRINT      tiskové úlohy
