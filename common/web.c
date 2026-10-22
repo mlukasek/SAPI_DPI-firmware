@@ -218,6 +218,15 @@ static err_t on_accept(void *arg, struct tcp_pcb *pcb, err_t err) {
     for (int i = 0; i < WEB_CONNS && !c; i++) {
         if (conns[i].st == C_FREE) c = &conns[i];
     }
+    if (!c) {                           // all busy: the oldest one silent for 1 s gives way, not the new one (a
+        uint32_t now = now_ms();        // browser may keep one open in reserve and opens another when it is closed)
+        for (int i = 0; i < WEB_CONNS; i++) {
+            conn_t *o = &conns[i];
+            if (o->st != C_READ || o->rx_n || (int32_t)(now - o->t0) <= 1000) continue;
+            if (!c || (int32_t)(o->t0 - c->t0) < 0) c = o;
+        }
+        if (c) close_conn(c);
+    }
     if (!c) {
         tcp_abort(pcb);
         return ERR_ABRT;
@@ -592,7 +601,10 @@ void web_poll(void) {
         // signed: the lwIP callbacks set t0 meanwhile, it may be later than now (2026-10-17: unsigned, that closed
         // a download in the middle, and maybe the 1 in 300 requests that got no answer)
         int32_t idle = (int32_t)(now - c->t0);
-        if ((st == C_READ && idle > 10000) || ((st == C_BODY || st == C_WAIT) && idle > 30000)) {   // a client that
+        // C_READ: the request is short (WEB_REQ_MAX), 5 s from the connection is enough even with a resend or two
+        // over a bad Wi-Fi, and the slot is free again for the others (4 of them); the body of an upload (since its
+        // last bytes) and the answer that comes later keep 30 s, as the sending (C_SEND) below
+        if ((st == C_READ && idle > 5000) || ((st == C_BODY || st == C_WAIT) && idle > 30000)) {    // a client that
                                                                 // stopped sending, an answer that did not come
             close_conn(c);
             st = C_FREE;
