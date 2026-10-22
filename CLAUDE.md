@@ -105,7 +105,8 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
   vzorová karta, původní obsah v `/_PUVODNI`, web `dpi.local`** (`docs/pracoviste.md`, `sd/README.md`).
   Volba ECMONu z PC: `bus poke F792 00 00 00`, reset, číslice telnetem. DPI-1L s firmwarem z `main` prošla (regrese,
   web, varianty A, C, E, 76 min bez resetu karet). **Vydáno 0.4.2** (22. 10. ~23 h, `v0.4.2` s `.uf2` a
-  `DPI_SD_DEMO-0.4.2.zip`); v rámu DPI-1L s 0.4.2 a vzorovou kartou (původní obsah SD v `/_PUVODNI`, web `dpi.local`).
+  `DPI_SD_DEMO-0.4.2.zip`). **Od ~23:30 zase DPI-1 v rámu s 0.4.2 a Martinovým původním obsahem SD** (vzorový
+  v `/_DEMO`, `dpi1.local`); DPI-1L venku s 0.4.2 a vzorovou kartou (původní v `/_PUVODNI`). Dál `docs/plan.md` bod 12/9.
 - **Pojistka RAM-1V (2026-10-21, `firmware/sapimem.c`, `docs/funkce/ram1v.md`):** emulace a karta RAM-1V v rámu
   zároveň = Z80 čte AND obou pamětí; CP/M běží, ale bus master píše jen do obrazu, takže NMI, `bus run`, `debug stop`
   „nefungují“. Pojistka čte 0000h–BFFFh bus masterem (PIO stojí, `sapimem_ram_card`), při ≥ 8 z 12 vypne emulaci.
