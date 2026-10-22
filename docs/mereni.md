@@ -2520,3 +2520,11 @@ se rozběhl; záloha vrácená, `verify` 0 rozdílů. **Pasti:** `sd sapi` hned 
 (karta zůstala v PC, CP/M „R/W err!“ na E:, FatFs 12): po `sd sapi` vždy zkontrolovat `sd`. `ramdisk load` za běhu
 Bad Apple DPI zastaví („the Z80 has been using the RAM disk for a minute“): napřed reset SAPI. Paměť přes web
 (`/api/v1/mem`) za běhu Bad Apple jednou skončila RST.
+
+## 2026-10-22 večer: vzorová karta s Martinem, varianta D
+
+Martin u rámu: hry z D: (CGA-1V, MPH-1V, klávesnice), Bad Apple z `HRY.HEX` nahraného do fyzické ZRMD-1, PoP
+(`SAPI-Prince-of-Persia/build/ramdisk.hex`, na SD `/RAMDISK/POP1022.HEX`, CRC32 souboru `6DC3837D`, RAM disku
+`DC95B1AE`): vše v pořádku. Mezi tím vždy `ramdisk verify` zálohy `/ZRMD/MARTIN_1022.HEX` (0 rozdílů) před nahráním
+a `load` + `verify` po návratu (0 rozdílů). Varianta D (RPD-1 volba 1, MFC-1A volba 2) v `sd/README.md`; volba
+ECMONu z PC: `bus poke F792 00 00 00` (podpis pryč, ECMON ukáže menu), reset přes web a číslice telnetem.

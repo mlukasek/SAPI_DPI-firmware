@@ -539,8 +539,8 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
     9b. ◐ **Vzorová SD karta (22. 10. večer, `sd/README.md`):** Martin rozhodl ECMON pro DPP-1, fyzický RAM disk
        v rámu a emulovanou DSM-1V, licence jako SAPIemu bez PoP, `sd/` + zip ve vydání. Hotové: `tools/make_demo_sd.py`
        (zip 16,8 MB, RAM disky v Intel HEX podle Martina), **karta naostro na DPI-1 ověřená** (výchozí `DPI.INI`,
-       D:, E: 8" `SLUZEB_A.8SD`, `HRY.HEX` do fyzické ZRMD-1 a zpět; `sd/README.md`). **Zbývá s Martinem:** hry
-       a zvuk naživo, Bad Apple, varianty B–F, DPI-1L; zip k vydání (0.4.2?).
+       D:, E: 8" `SLUZEB_A.8SD`, `HRY.HEX` do fyzické ZRMD-1 a zpět; `sd/README.md`), s Martinem naživo hry, Bad Apple
+       a PoP, varianta D. **Zbývá:** varianty B, C, E, F, DPI-1L, pak vydání 0.4.2 se zipem karty.
     10. Ležet (malý přínos nebo Martin zatím ne): odposlech a emulace AND-1V (bod 6, PIO), další karty (RKD-1, Z-136,
         RMP-1, DPS-1, ROM-1), další okna paměti (ROM), debugger dál (podmíněné body, krok přes smyčku), ImageDisk
         (bod 11; levně jen dvě velikosti 8" FM obrazů).

@@ -51,4 +51,12 @@ Skript na konci kontroluje, že na kartě není `SECRET.INI`, logy, osobní zál
   `DIR A:` hry, `DPI.COM`, `CTIMNE.TXT`; `BADAPPLE` se rozběhl (čte RAM disk pořád, takže `ramdisk load` zálohy za
   běhu DPI po minutě zastavila u 008000h). Po resetu SAPI a bootu záloha zpět, `verify` 0 rozdílů, `DIR A:` Martinovy
   soubory. Poučení v `README.TXT`: před nahráním zálohy reset (program, který RAM disk čte, musí stát).
-- **Zbývá s Martinem:** hry a zvuk na CGA-1V a MPH-1V naživo (joystick K4), Bad Apple celý, varianty B–F, DPI-1L.
+- **Martin naživo (večer):** hry z D: na CGA-1V a MPH-1V z klávesnice, Bad Apple z `HRY.HEX` v ZRMD-1, „chodilo to
+  všechno skvěle“; PoP (`build/ramdisk.hex` repa PoP) stejnou cestou. Pokaždé záloha `/ZRMD/MARTIN_1022.HEX`
+  ověřená před nahráním a po návratu (0 rozdílů, CRC32 `3AD67FE0`).
+- **Varianta D** (`D_DISKETY.INI` jako `DPI.INI`, `dpi restart`): volba 1 „B,C: RPD1; 8" SS,SD“, `DIR B:`
+  (`uzivat_prog.8sd`) a `DIR C:` (`b_rtc_zdp_zrmd.8sd`); volba 2 „B,C: MFC1“, `DIR B:` (Peřina 48AF), C: prázdná,
+  `E:PIP C:=D:HELLO.COM[V]` a `C:HELLO` v pořádku. Volba systému z PC: smazat podpis ECMONu (`bus poke F792 00 00 00`,
+  jako DPI-1 po zapnutí), reset a číslice přes telnet; s platným podpisem ECMON zavede poslední volbu hned.
+  Pak zpět varianta A (volba 3), `PRAZDNA8.IMG` na kartě zase prázdná.
+- **Zbývá:** varianty B (ZRMD-1 ven), C (ECMON pro IDE-1), E (PicoROM), F (RAM-1V ven); DPI-1L.
