@@ -100,7 +100,8 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
   nedělat). **Večer 22. 10.:** web s opakováním GET a uvolňováním slotů ověřený na DPI-1 a sloučený, reset SAPI
   s namapovaným oknem C000h resetuje karty, SAPIemu hlásí 0.4.1, SD uklizená; na DPI-1 kód z `main` od 17:31.
   **Vzorová SD karta** (`sd/`, `tools/make_demo_sd.py`, zip 14,6 MB): ECMON pro DPP-1, fyzický RAM disk, emulovaná
-  DSM-1V, licence jako SAPIemu bez PoP; `DEMO.2MB` ověřený na DPI-1, zbytek naostro (`docs/plan.md` 9b).
+  DSM-1V, licence jako SAPIemu bez PoP; RAM disky v Intel HEX; E: musí být 8" disk. **Od ~19 h je na SD DPI-1
+  vzorová karta, původní obsah v `/_PUVODNI`, web `dpi.local`** (`docs/pracoviste.md`, `sd/README.md`).
 - **Pojistka RAM-1V (2026-10-21, `firmware/sapimem.c`, `docs/funkce/ram1v.md`):** emulace a karta RAM-1V v rámu
   zároveň = Z80 čte AND obou pamětí; CP/M běží, ale bus master píše jen do obrazu, takže NMI, `bus run`, `debug stop`
   „nefungují“. Pojistka čte 0000h–BFFFh bus masterem (PIO stojí, `sapimem_ram_card`), při ≥ 8 z 12 vypne emulaci.

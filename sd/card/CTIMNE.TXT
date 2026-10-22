@@ -1,7 +1,7 @@
 DPI - vzorová karta (podrobně README.TXT na kartě, v PC)
 
 A:  RAM disk ZRD-1V / ZRMD-1      B:, C:  IDE-1 (DPI)
-D:  PMD32-SD DEMO.2MB (hry)       E:  PMD32-SD VZOR_2M.2MB (PIP, STAT, M80 ...)
+D:  PMD32-SD DEMO.2MB (hry)       E:  PMD32-SD SLUZEB_A.8SD (PIP, STAT, ED, M80 ...)
 
 DPI INFO          co je DPI, verze, volné místo na SD
 DPI DIR /HRY      soubory na SD kartě DPI
@@ -12,6 +12,6 @@ Hry a dema na D: (CGA-1V, MPH-1V, joystick v K4 nebo klávesnice):
   SPLAY BUBBLE.VGM  (TYRIAN, MONKISLA, SUPAPLEX ...)
   RAT HUBBARD.RAD   (ZAP, ORK, ERGOS ...)
   CGATEST  MPHTEST  testy karet
-Bad Apple!! je na obrazu RAM disku /RAMDISK/HRY.BIN (README.TXT).
+Bad Apple!! je na RAM disku /RAMDISK/HRY.HEX (README.TXT).
 
 Web: http://dpi.local/  (Wi-Fi v /DPI/SECRET.INI)

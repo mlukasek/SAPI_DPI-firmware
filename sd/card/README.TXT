@@ -9,7 +9,8 @@ Co je v rámu (výchozí /DPI/DPI.INI, varianta A)
 - JPR-1V s ECMONem pro DPP-1, RAM-1V, AND-1V s klávesnicí; pro hry CGA-1V a MPH-1V.
 - Fyzický RAM disk ZRD-1V nebo ZRMD-1 na 60h zůstává v rámu: z něj ECMON (volba 3) zavede CP/M jako A:.
 - Kartu DSM-1V z rámu vyndejte: DPI ji emuluje (10h a 14h). Konzole CP/M je pak i na PC.
-- DPI emuluje: DPP-1 s PMD32-SD (D:, E:), IDE-1 (B:, C:, obraz se vytvoří při prvním startu),
+- DPI emuluje: DPP-1 s PMD32-SD (D: demo disk 2 MB, E: 8" disk s PIP, STAT, ED, M80 ...),
+  IDE-1 (B:, C:, obraz se vytvoří při prvním startu),
   DSM-1V, Repository API (DPI.COM), tiskárnu (LST: do /PRINT).
 - Jiná sestava: /DPI/VARIANTY, soubor zkopírujte přes /DPI/DPI.INI (popis níže).
 
@@ -20,11 +21,14 @@ První start
 3. Hry a dema na D: (potřebují CGA-1V a MPH-1V, joystick v K4 na MPH-1V nebo klávesnici):
    FLAPPY, BOMBER, FXS4 (hudba), BKP (textová hra, stačí AND-1V), Y1STDEMO, SNDDEMON,
    SPLAY BUBBLE.VGM (a další .VGM), RAT HUBBARD.RAD (a další .RAD), CASTLE, REMBRAN1, CGATEST, MPHTEST.
-4. Bad Apple!! a všechny hry najednou jsou na obrazu RAM disku /RAMDISK/HRY.BIN: buď ho DPI emuluje
-   (varianta B), nebo ho DPI nahraje do fyzické karty. Nejdřív zálohu, v konzoli DPI:
-       ramdisk save /ZRMD/MOJE.BIN
-       ramdisk load /RAMDISK/HRY.BIN
-   pak reset SAPI a volba 3; BADAPPLE spustí video. Zpět: ramdisk load /ZRMD/MOJE.BIN.
+4. Bad Apple!! a všechny hry najednou jsou na RAM disku /RAMDISK/HRY.HEX (Intel HEX se součty, jako zálohy
+   RAM disku). DPI ho nahraje do fyzické karty, nejdřív zálohu, v konzoli DPI:
+       ramdisk save /ZRMD/MOJE.HEX
+       ramdisk load /RAMDISK/HRY.HEX
+   pak reset SAPI a volba 3; BADAPPLE spustí video. Zpět: reset SAPI a volba 3 (program, který RAM disk
+   pořád čte, jako Bad Apple, musí stát, jinak DPI nahrávání zastaví), pak ramdisk load /ZRMD/MOJE.HEX,
+   ramdisk verify /ZRMD/MOJE.HEX (0 differ) a reset.
+   S emulovaným RAM diskem (varianta B) stejně: ramdisk load /RAMDISK/HRY.HEX a reset.
 
 Wi-Fi a web
 -----------
@@ -43,7 +47,7 @@ Konzole DPI: USB (sériový port), telnet dpi.local, web Console. Příkaz help.
 
 Varianty /DPI/VARIANTY
 ----------------------
-B_RAMDISK_EMUL.INI   RAM disk emuluje DPI (/RAMDISK/HRY.BIN: CP/M, hry, Bad Apple), fyzickou ZRD-1V vyndat
+B_RAMDISK_EMUL.INI   RAM disk emuluje DPI (/RAMDISK/RD.BIN, nahrát HRY.HEX), fyzickou ZRD-1V vyndat
 C_ECMON_IDE.INI      ECMON pro IDE-1: PMD32-SD na 5Ch, DPP-1 vypnutá
 D_DISKETY.INI        8" diskety: RPD-1 (ECMON volba 1), na DPI-1 i MFC-1A (volba 2)
 E_ZPS4_PERINA.INI    systém ZPS-4 R. Peřiny z RPD-1 s RMD-1 (monitor MOR62Z v PicoROM nebo EPROM)
@@ -53,8 +57,8 @@ Po zkopírování: v konzoli dpi restart, nebo SAPI vypnout a zapnout.
 Co je kde
 ---------
 /DPI        DPI.INI, varianty; LOG.TXT a další si DPI zakládá sama
-/PMD32      obrazy PMD32-SD (D:, E:; .2MB 2 MB, .8SD 8" diskety), images.cfg
-/RAMDISK    obrazy RAM disku ZRD-1V (4 MB): HRY.BIN (CP/M + hry a dema), CPM.BIN (čistý systém)
+/PMD32      obrazy PMD32-SD: D: jen .2MB (2 MB), E: jen .8SD (8" disketa), images.cfg
+/RAMDISK    RAM disky (4 MB) v Intel HEX: HRY.HEX (CP/M + hry a dema), CPM.HEX (čistý systém)
 /HRY        hry a dema jako soubory .COM (DPI GET /HRY/FLAPPY.COM, na DPI-1 i bus run /HRY/FLAPPY.COM)
 /FDC        8" a 3,5" diskety pro FDC-1 a MFC-1A (jen DPI-1)
 /SAPIMAN    diskety a systémy J. Bíby (monitory v PicoROM nebo EPROM, pro pokročilé)

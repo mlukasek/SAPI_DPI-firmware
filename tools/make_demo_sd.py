@@ -7,9 +7,11 @@ The text files are in sd/card/ (README.TXT, CTIMNE.TXT, DPI/DPI.INI = variant A)
 DPI.INI with the changes in VARIANTS below. The binaries come from next to this repo: the media of SAPIemu (the same
 sources and consents, ..\\SAPIemu\\docs\\vydani\\souhlasy.md; never Prince of Persia), the game list of SAPIemu
 (tools/make_hry_disk.py), DPI.COM and HELLO.COM from cpm/. Made here:
-  /RAMDISK/HRY.BIN   hry-a-dema.bin of SAPIemu (CP/M, the games, Bad Apple!!) with the system of _fixMFC (MFC8 needs
+  /RAMDISK/HRY.HEX   hry-a-dema.bin of SAPIemu (CP/M, the games, Bad Apple!!) with the system of _fixMFC (MFC8 needs
                      it), DPI.COM, HELLO.COM, CTIMNE.TXT
-  /RAMDISK/CPM.BIN   CP/M of Martin 2019 (_fixMFC) with DPI.COM, HELLO.COM, CTIMNE.TXT
+  /RAMDISK/CPM.HEX   CP/M of Martin 2019 (_fixMFC) with DPI.COM, HELLO.COM, CTIMNE.TXT
+                     (Intel HEX as 'ramdisk save' writes it, docs/funkce/ramdisk_hex.md: with checksums, for
+                     'ramdisk load' into the physical card or the emulated one, and for the tools of the real hardware)
   /PMD32/DEMO.2MB    an empty PMD32-SD 2 MB disk with DPI.COM, HELLO.COM, CTIMNE.TXT and the games and demos
   /HRY/*.COM         the programs as files (DPI GET, bus run)
 CTIMNE.TXT goes without the Czech accents (the BIOS sends the console to the DSM with 7 bits, so KOI-8 letters
@@ -48,14 +50,14 @@ RPD = {'CPM22P_48A_Perina.img': 'PERINA48.8SD', 'CPM22P_62A_Perina.img': 'PERINA
 
 # /DPI/VARIANTY: (file, first comment line, [(section, key, value)]); value None = the key goes away
 VARIANTS = [
-    ('B_RAMDISK_EMUL.INI', 'variant B: the RAM disk is emulated (/RAMDISK/HRY.BIN), take the physical ZRD-1V/ZRMD-1 '
-     'out of the rack',
+    ('B_RAMDISK_EMUL.INI', 'variant B: the RAM disk is emulated (/RAMDISK/RD.BIN, created empty; then in the console '
+     '"ramdisk load /RAMDISK/HRY.HEX" and a reset of SAPI), take the physical ZRD-1V/ZRMD-1 out of the rack',
      [('card.zrd', 'enable', '1'), ('card.rtc', 'enable', '1'),
       ('bench', 'ports', 'JPR-1V:00-02')]),
     ('C_ECMON_IDE.INI', 'variant C: ECMON for the IDE-1 (PMD32-SD on 5Ch), the DPP-1 off',
      [('card.dpp', 'enable', '0'), ('card.ide', 'pmd', '1')]),
     ('D_DISKETY.INI', 'variant D: 8" floppies, RPD-1 (ECMON choice 1: B:, C:); on the DPI-1 MFC-1A too (choice 2, '
-     'needs the system of _fixMFC on A:, /RAMDISK/CPM.BIN)',
+     'needs the system of _fixMFC on A:, /RAMDISK/CPM.HEX or HRY.HEX)',
      [('card.rpd', 'enable', '1'), ('card.mfc', 'type', 'MFC-1A'), ('card.mfc', 'folder', '/FDC'),
       ('card.mfc', 'drive_a', 'CPM48AF.IMG'), ('card.mfc', 'wp_a', '1'), ('card.mfc', 'drive_b', 'PRAZDNA8.IMG'),
       ('card.mfc', 'enable', '1')]),
@@ -160,6 +162,19 @@ def ini_variant(base, title, changes):
     return '\n'.join(lines).rstrip('\n') + '\n'
 
 
+def intel_hex(img):
+    """The RAM disk as Intel HEX like 'ramdisk save' (common/rdhex.c): 32 B a line, 04 every 64 KB, CR LF."""
+    out = []
+    for a in range(0, len(img), 32):
+        if a % 0x10000 == 0:
+            r = bytes([2, 0, 0, 4, a >> 24 & 0xFF, a >> 16 & 0xFF])
+            out.append(':%s%02X' % (r.hex().upper(), -sum(r) & 0xFF))
+        r = bytes([32, a >> 8 & 0xFF, a & 0xFF, 0]) + img[a:a + 32]
+        out.append(':%s%02X' % (r.hex().upper(), -sum(r) & 0xFF))
+    out.append(':00000001FF')
+    return ('\r\n'.join(out) + '\r\n').encode('ascii')
+
+
 def put(rel, data):
     p = os.path.join(CARD, rel.replace('/', os.sep))
     os.makedirs(os.path.dirname(p), exist_ok=True)
@@ -212,11 +227,11 @@ def main():
     hry[:0x8000] = fix[:0x8000]            # the same systems, only the RET of MFC8 fixed
     for n, d in extra:
         cpmdisk.add(hry, d, n)
-    put('RAMDISK/HRY.BIN', bytes(hry))
+    put('RAMDISK/HRY.HEX', intel_hex(bytes(hry)))
     cpm = bytearray(fix)
     for n, d in extra:
         cpmdisk.add(cpm, d, n)
-    put('RAMDISK/CPM.BIN', bytes(cpm))
+    put('RAMDISK/CPM.HEX', intel_hex(bytes(cpm)))
 
     demo = bytearray(b'\xe5' * (255 * 64 * 128))
     for n, d in extra + games:
@@ -226,8 +241,8 @@ def main():
         if n == 'images.cfg':
             cfg = open(os.path.join(PMD, n), encoding='ascii').read().replace('*VZOR_2M.2MB', '*DEMO.2MB')
             put('PMD32/images.cfg', crlf(cfg).encode('ascii'))
-        else:
-            copy('PMD32/' + n, os.path.join(PMD, n))
+        else:                           # E: of ECMON is an 8" disk: the tools under a name without a space
+            copy('PMD32/' + {'a_sluzebni CPM.8sd': 'SLUZEB_A.8SD'}.get(n, n), os.path.join(PMD, n))
     for src, dst in RPD.items():
         copy('PMD32/' + dst, os.path.join(MEDIA, 'rpd-1', src))
     for n, d in games:
@@ -264,7 +279,7 @@ def main():
     size = sum(os.path.getsize(os.path.join(CARD, n)) for n in names)
     print('%d files, %.1f MB on the card, %s %.1f MB' % (len(names), size / 1e6, os.path.relpath(z, ROOT),
                                                          os.path.getsize(z) / 1e6))
-    print('HRY.BIN free %d KB, CPM.BIN free %d KB, DEMO.2MB free %d KB' % (
+    print('HRY.HEX free %d KB, CPM.HEX free %d KB, DEMO.2MB free %d KB' % (
         (cpmdisk.DSM + 1 - len(cpmdisk.used_blocks(hry))) * 4, (cpmdisk.DSM + 1 - len(cpmdisk.used_blocks(cpm))) * 4,
         (P_DSM + 1 - len(pmd_used(demo))) * 2))
 

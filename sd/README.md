@@ -22,9 +22,9 @@ firmwaru). `sd/out/` není v gitu.
 | `DPI/DPI.INI` | varianta A (výše) | `sd/card/DPI/DPI.INI` |
 | `DPI/VARIANTY/` | B emulovaný RAM disk, C ECMON pro IDE-1, D diskety (RPD-1, na DPI-1 MFC-1A), E ZPS-4 Peřina (PicoROM), F DPI-1 s emulací RAM-1V | `DPI.INI` + změny `VARIANTS` ve skriptu |
 | `PMD32/DEMO.2MB` | **nový** disk D:: `DPI.COM`, `HELLO.COM`, `CTIMNE.TXT`, hry a dema (bez Bad Apple) | skript, seznam her z `SAPIemu\tools\make_hry_disk.py` |
-| `PMD32/*.2MB`, `*.8SD`, `*.sap`, `images.cfg` | disky PMD32-SD ze SAPIemu (E: `VZOR_2M`), 8" diskety RPD-1 přejmenované na `.8SD` (Peřina, ELIS, IMA, MIKOS/D) | `SAPIemu\media\pmd32sd`, `rpd-1` |
-| `RAMDISK/HRY.BIN` | RAM disk: CP/M, hry, Bad Apple!!, `DPI.COM` (systém ze `_fixMFC`, jinak `hry-a-dema.bin`) | `SAPIemu\media\zrmd-1` |
-| `RAMDISK/CPM.BIN` | čistý CP/M Martin 2019 (`_fixMFC`) s `DPI.COM` | totéž |
+| `PMD32/*.2MB`, `*.8SD`, `*.sap`, `images.cfg` | disky PMD32-SD ze SAPIemu; **E: musí být 8" disk** (BIOS ECMONu má pro D: DPB 2 MB, pro E: 8"): `SLUZEB_A.8SD` (= `a_sluzebni CPM.8sd`: PIP, STAT, ED, M80 …); 8" diskety RPD-1 přejmenované na `.8SD` (Peřina, ELIS, IMA, MIKOS/D) | `SAPIemu\media\pmd32sd`, `rpd-1` |
+| `RAMDISK/HRY.HEX` | RAM disk v Intel HEX (Martin: na skutečný hardware se nahrává lépe a má součty): CP/M, hry, Bad Apple!!, `DPI.COM` (systém ze `_fixMFC`, jinak `hry-a-dema.bin`); `ramdisk load` do fyzické karty nebo do emulované (`RD.BIN` vznikne prázdný) | `SAPIemu\media\zrmd-1` |
+| `RAMDISK/CPM.HEX` | čistý CP/M Martin 2019 (`_fixMFC`) s `DPI.COM`, Intel HEX | totéž |
 | `HRY/*.COM` | programy jako soubory (`DPI GET`, na DPI-1 `bus run`) | jako `DEMO.2MB` |
 | `FDC/` | Peřina 48AF, 62AF, 62ZF, prázdné diskety 8", 3,5" HD, 5,25" HD (FDC-1, MFC-1A, jen DPI-1) | `SAPIemu\media\fdc-1` |
 | `SAPIMAN/` | diskety a systémy J. Bíby, knihovna (monitory v PicoROM) | `SAPIemu\media\sapiman` |
@@ -36,7 +36,19 @@ Skript na konci kontroluje, že na kartě není `SECRET.INI`, logy, osobní zál
 
 ## Ověřeno (2026-10-22, DPI-1 v rámu s fyzickou ZRMD-1)
 
-`DEMO.2MB` jako D: (`disk mount pmd A DEMO.2MB`): `DIR D:` všech 61 položek, `TYPE D:CTIMNE.TXT`,
-`D:DPI INFO` („DPI-1 v0.4.1“), `D:HELLO`; `FLAPPY.COM` (3 extenty) a `BKP.COM` přečtené CP/M z D: a vrácené na SD
-(`DPI PUT`) shodné bajt po bajtu. **Zbývá:** celá karta naostro (výchozí `DPI.INI` po zapnutí, IDE obraz vznikne,
-hry na CGA-1V a MPH-1V), `HRY.BIN` (emulovaný nebo `ramdisk load` do fyzické karty po záloze), varianty, DPI-1L.
+- `DEMO.2MB` jako D: (`disk mount pmd A DEMO.2MB`): `DIR D:` všech 61 položek, `TYPE D:CTIMNE.TXT`,
+  `D:DPI INFO` („DPI-1 v0.4.1“), `D:HELLO`; `FLAPPY.COM` (3 extenty) a `BKP.COM` přečtené CP/M z D: a vrácené na SD
+  (`DPI PUT`) shodné bajt po bajtu.
+- **Celá karta naostro na DPI-1** (večer, původní obsah karty v `/_PUVODNI`): výchozí `DPI.INI` bez chyb v konfiguraci,
+  karty podle něj (DSM-1V UTF-8, DPP-1 + PMD32-SD, IDE-1 s novým prázdným obrazem, Repository), Wi-Fi z `SECRET.INI`,
+  web `dpi.local`; CP/M (ECMON 3) z fyzické ZRMD-1, `DIR B:` prázdný, `D:DPI GET /HRY/BOMBER.COM B:BOMBER.COM`,
+  `DIR D:`, `TYPE D:CTIMNE.TXT`, `D:DPI DIR /HRY`, `D:HELLO`; `D:CASTLE` a `D:FLAPPY` kreslí na CGA-1V (stránka CGA
+  plná dat).
+- **E: musí být 8" disk:** s `VZOR_2M.2MB` na E: byl `DIR E:` nesmyslný (BIOS ECMONu má pro E: DPB 8"), proto
+  `SLUZEB_A.8SD`; `DIR E:` a `E:STAT D:*.*` (1378 KB volných) v pořádku.
+- **`HRY.HEX` ve fyzické ZRMD-1:** záloha Martinových dat `ramdisk save /ZRMD/MARTIN_1022.HEX` (15 s, CRC32
+  `3AD67FE0`) a `verify` 0 rozdílů, `ramdisk load /RAMDISK/HRY.HEX` 24,6 s, `verify` 0 rozdílů; CP/M z něj naběhla,
+  `DIR A:` hry, `DPI.COM`, `CTIMNE.TXT`; `BADAPPLE` se rozběhl (čte RAM disk pořád, takže `ramdisk load` zálohy za
+  běhu DPI po minutě zastavila u 008000h). Po resetu SAPI a bootu záloha zpět, `verify` 0 rozdílů, `DIR A:` Martinovy
+  soubory. Poučení v `README.TXT`: před nahráním zálohy reset (program, který RAM disk čte, musí stát).
+- **Zbývá s Martinem:** hry a zvuk na CGA-1V a MPH-1V naživo (joystick K4), Bad Apple celý, varianty B–F, DPI-1L.

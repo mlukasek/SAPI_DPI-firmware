@@ -2509,3 +2509,14 @@ DEMO.2MB`, CP/M přes telnet 2323 (`demo_test.py` ve scratchpadu): `DIR D:` 61 p
 `D:DPI INFO` („Card: DPI-1 v0.4.1“), `D:HELLO`; `D:DPI PUT D:FLAPPY.COM` (48 128 B, 3 extenty) a `BKP.COM` (38 144 B)
 zpět na SD shodné s originálem, `TYRIAN.VGM` 45 824 B. Česká písmena v KOI-8 přišla přes telnet bez 8. bitu
 („podrobnE“): BIOS posílá konzoli na DSM se 7 bity, proto je `CTIMNE.TXT` bez diakritiky. D: zpět `1614.2MB`.
+
+## 2026-10-22 večer: vzorová SD karta naostro na DPI-1
+
+Původní obsah SD DPI-1 přesunutý do `/_PUVODNI` (`sd pc`, nic nesmazáno; v `/DPI` zůstaly `SECRET.INI`, logy,
+`SDWEAR.TXT`, `WARM.BIN`), na kartu obsah `sd/out/card` (`tools/make_demo_sd.py`). Výsledky v `sd/README.md`:
+výchozí `DPI.INI` funguje, D: `DEMO.2MB`, B: nové IDE, programy z `/HRY`, CASTLE a FLAPPY na CGA-1V. **E: musí být
+8" disk** (`SLUZEB_A.8SD`). `HRY.HEX` nahraný do fyzické ZRMD-1 po ověřené záloze `/ZRMD/MARTIN_1022.HEX`, Bad Apple
+se rozběhl; záloha vrácená, `verify` 0 rozdílů. **Pasti:** `sd sapi` hned po kopírování ve Windows jednou neprošel
+(karta zůstala v PC, CP/M „R/W err!“ na E:, FatFs 12): po `sd sapi` vždy zkontrolovat `sd`. `ramdisk load` za běhu
+Bad Apple DPI zastaví („the Z80 has been using the RAM disk for a minute“): napřed reset SAPI. Paměť přes web
+(`/api/v1/mem`) za běhu Bad Apple jednou skončila RST.
