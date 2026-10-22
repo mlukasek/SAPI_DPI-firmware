@@ -2435,3 +2435,17 @@ starý kód udělal v 8:59 (4295 s po nahrání); `wrap_check.py` (scratchpad) d
 `LOG.TXT`, `cards`, `bus monitor`. **Výsledek: oprava platí.** `DIR D:` 9/9, v `LOG.TXT` po nahrání žádné „SAPI
 stopped“ (4475 s běhu), 8255 PMD32-SD dál v C4, `bus monitor` 0 událostí. Vydáno jako **0.4.1** (DPI-1 v rámu zůstává
 na binárce ze 7:49: tentýž kód, hlásí se 0.4.0).
+
+## 2026-10-22 9:05: regrese okna C000h na DPI-1 po rychlé cestě jádra 1
+
+Firmware s opravou přetečení času (kód 0.4.1), karta RAM-1V v rámu, CP/M ze ZRMD-1, `win_regr.py` (scratchpad,
+konzole CP/M přes telnet 2323, `bus win on`, programy `tests/z80/` přes `DPI GET`).
+
+| Zkouška | Výsledek |
+|---|---|
+| `WINT 00` | „C000h said: Ahoj z DPI-1, tohle cte Z80 z okna C000h.“, 16 KB zapsáno a přečteno, rozdílů 0000h; `bus win`: přepnutí 2, čtení 16 448, zápisy 16 384; `peek` C000h = C0 C1 …, FFF0h = 0F 0E … 00 |
+| `WINX` (kód v okně, `bus win load /WINXC.BIN`) | 2710h volání (10 000), čtení z okna celkem 96 448 |
+| `WINLOOP` | 210 247 čtení z okna za s = 0 čekacích taktů (18. 10.: 210 274) |
+| `sapi reset` uprostřed `WINLOOP` | U6 ztrátu mapy poznal (1×), zpět `devio1`, CP/M naběhlo, `DIR D:` a znovu `WINT 00` (0 rozdílů) |
+
+Rychlá cesta jádra 1 (21. 10.) okno nerozbila, jádro 1 nejvýš 81 taktů ve smyčce devio. `bus win off` na konci.
