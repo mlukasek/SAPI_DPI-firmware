@@ -540,7 +540,8 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
        v rámu a emulovanou DSM-1V, licence jako SAPIemu bez PoP, `sd/` + zip ve vydání. Hotové: `tools/make_demo_sd.py`
        (zip 16,8 MB, RAM disky v Intel HEX podle Martina), **karta naostro na DPI-1 ověřená** (výchozí `DPI.INI`,
        D:, E: 8" `SLUZEB_A.8SD`, `HRY.HEX` do fyzické ZRMD-1 a zpět; `sd/README.md`), s Martinem naživo hry, Bad Apple
-       a PoP, **všechny varianty A–F**. **Zbývá:** DPI-1L, pak vydání 0.4.2 se zipem karty.
+       a PoP, **všechny varianty A–F**; DPI-1L 22. 10. 21:30 firmware z `main`, regrese a varianty A, C, E v pořádku.
+       **Zbývá:** kontrola přetečení času na DPI-1L (72 min), pak vydání 0.4.2 se zipem karty.
     10. Ležet (malý přínos nebo Martin zatím ne): odposlech a emulace AND-1V (bod 6, PIO), další karty (RKD-1, Z-136,
         RMP-1, DPS-1, ROM-1), další okna paměti (ROM), debugger dál (podmíněné body, krok přes smyčku), ImageDisk
         (bod 11; levně jen dvě velikosti 8" FM obrazů).

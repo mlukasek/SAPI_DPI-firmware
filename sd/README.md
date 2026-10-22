@@ -73,7 +73,9 @@ Skript na konci kontroluje, že na kartě není `SECRET.INI`, logy, osobní zál
 - **Varianta F** (SAPI vypnout, INI, ZRMD-1 zpět, RAM-1V ven, zapnout): CP/M ze ZRMD-1 s RAM-1V v DPI, `DIR A:`,
   `D:DPI INFO`, `E:STAT D:*.*`; `RAMT` (TPA 4 vzory a díra pod CGA-1V) 0 rozdílů. Pak SAPI vypnout, varianta A,
   RAM-1V zpět.
-- **Všechny varianty A–F ověřené na DPI-1.** Zbývá DPI-1L (jedna karta pro obě desky, bez D/MFC a F).
+- **Všechny varianty A–F ověřené na DPI-1.**
+- **DPI-1L** (21:30, firmware z `main`): výchozí `DPI.INI` beze změny, varianty A, C, E v pořádku (D s MFC-1A a F jsou
+  jen pro DPI-1, B vyžaduje vytáhnout ZRMD-1). Jedna karta pro obě desky tedy platí.
 - **`/ROM`** (večer): obrazy shodné s těmi, které jely v PicoROM (`ECMON_DPP.BIN` = `ECMON_2k_Martin.bin`,
   `ECMON_IDE.BIN` = obraz ze zipu JPR-1ZI, `MOR62Z.BIN` = SAPIemu); `/ROM/ECMON_DPP.BIN` stažený z karty DPI
   a nahraný `tools/rom.py` do PicoROM: CP/M naběhla na AND-1V s klávesnicí.

@@ -2535,3 +2535,24 @@ Varianty C (ECMON pro IDE-1 v PicoROM, PMD32-SD na 5Ch) a E (ZPS-4 Peřina, MOR6
 Varianta B (emulovaný RAM disk s `HRY.HEX`, ZRMD-1 venku, Bad Apple naživo v pořádku) a F (emulace RAM-1V,
 karta RAM-1V venku, `RAMT` 0 rozdílů) s Martinem; pořadí kvůli kolizím: SAPI vypnout, INI přepnout, karty vyměnit,
 zapnout. Všechny varianty vzorové karty A–F prošly na DPI-1 (`sd/README.md`).
+
+## 2026-10-22 21:28: DPI-1L s firmwarem z `main` (0.4.1 + web + oprava resetu s oknem), vzorová karta
+
+DPI-1L v rámu místo DPI-1 (Martin), firmware z `main` (`build/dpi.elf` 17:30) přes `dpi keep` a `picotool`, CP/M
+běžela dál. Dosud měla DPI-1L 0.4.0 bez opravy přetečení času.
+
+| Zkouška | Výsledek |
+|---|---|
+| `dpi` | „DPI-1L firmware v0.4.1“ |
+| CP/M (reset s telnetem, ECMON volba 3) | `DIR A:`, `B:`, `D:`, `E:`, `DPI INFO` „DPI-1L v0.4.1 (board 01)“ |
+| 40 KB SD → A: → B: (`PIP [V]`) → SD | shodné |
+| 5× reset SAPI | 5/5 `A>` |
+| `mem` | halda nejvýš 1996 B z 34 764 B, cache 46 stránek |
+| web: sloty (`web_slots.py` proti 192.168.1.184) | mlčící spojení ustoupí po 1 s, nedokončený požadavek 5,0 s, 4 MB za 13,4 s při obsazených slotech, 20/20 GET |
+
+**Vzorová karta na DPI-1L** (původní obsah SD DPI-1L v `/_PUVODNI`, `SECRET.INI` a logy na místě): výchozí
+`DPI.INI` beze změny platí (web `dpi.local`, D: `DEMO.2MB`, E: `SLUZEB_A.8SD`, IDE nové), varianta A (`DIR`, `DPI GET
+/HRY/BKP.COM B:`, `TYPE D:CTIMNE.TXT`, `D:HELLO`), C (ECMON pro IDE-1) a E (Peřina) prošly. Na DPI-1L se ECMON volí
+bez smazání podpisu (bus master do paměti nemá): po resetu zavede poslední volbu. **Past:** `sd sapi` hned po
+kopírování souborů z Windows podruhé neprošel (karta zůstala v PC), na druhý pokus ano; po `sd sapi` vždy `sd`.
+Kontrola přetečení času (žádný reset karet 71,6 min po posledním resetu SAPI) běží (`wrap_l.py`).
