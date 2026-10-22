@@ -219,6 +219,9 @@ zkontroluje (bod 8). Každý krok samostatně, chování DPI-1L se nesmí změni
     bez hledání, `DEVIO_WRITE_ORDER`. `INIR` 27,9 → 25,6 T, `OTIR` 29,0 → 24,9 T. Bez změny PIO. Emulace RAM-1V
     s novým kódem ověřená týž den (`RAMT`, `MEMIO`, NMI, rezerva M1 ~90 ns). Zbývá regrese okna a DPI-1L s novým
     `devio.c` / `ramdisk.c`.
+14. **Noční test linek a oprava přetečení času, 2026-10-22 ráno** (`mereni.md`): CP/M se zasekávala po 80 min, protože
+    `dpi_bus_sapi_running()` počítalo 32bitový rozdíl µs a 2^32 µs (71,6 min) po resetu SAPI na 200 ms hlásilo
+    „SAPI neběží“ (reset karet, 8255 PMD32-SD v módu 0). Oprava příznakem `stable` (i DPI-1L), na DPI-1 od 22. 10. 7:49.
 13. **Terminál, LED, tlačítko, monitor, 2026-10-21 odpoledne a večer** (`funkce/terminal.md`, `funkce/led_tlacitko.md`,
     `mereni.md`): webový terminál a MCP `cpm` na emulované DSM-1V, LED D3 podle stavu, tlačítko BTN (IP adresa, SD do
     PC), monitor sběrnice věří „SAPI neběží“ až po 3 ms (jinak reset karet a zaseknutí CP/M v PMD32-SD), záznam
