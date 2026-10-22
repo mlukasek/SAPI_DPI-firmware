@@ -2469,3 +2469,23 @@ Po testu `sapi reset` (bez okna): konzole vypíše „SAPI stopped … the emula
 poznává dál. **Okrajový případ (není nový):** reset SAPI ve chvíli, kdy je namapované okno C000h (`WINLOOP` v regresi
 9:07), reset karet nespustí; okno samo mapu ztratí (U6) a vrátí `devio1`, CP/M naběhla (ECMON si 8255 nastaví sám).
 Zapsáno v `plan.md`.
+
+## 2026-10-22 17:23: web s opakováním GET a uvolňováním slotů na DPI-1 (větev `web-retry`)
+
+Nahráno přes `dpi keep` (CP/M běží dál, `DIR D:` v pořádku). `web_slots.py` (scratchpad) z PC:
+
+| Zkouška | Výsledek |
+|---|---|
+| GET sám | 0,03 s |
+| 4 mlčící spojení (všechny sloty), po 1,5 s GET | GET 0,01 s, nejstarší mlčící zavřeno, ostatní dál otevřená |
+| 4 mlčící spojení, GET hned | RST (žádné nemlčí 1 s, podle návrhu; stránka zkusí znovu po 0,3 a 1 s) |
+| půl požadavku / mlčící spojení samo | slot uvolněn po 5,0 s / 5,0 s |
+| stažení 4 MB, mezitím pořád 3 mlčící spojení a GET | 4 194 304 B za 5,5 s, GET mezitím v pořádku |
+| 20 GET po 4 souběžně | 20/20 |
+
+Prohlížeč (Chrome) na stránkách Přehled, Soubory, Paměť, Terminál; z PC 90 s po dávkách 4 mlčících spojení
+(2,5 s drží, 0,5 s pauza): na Přehledu 12 dotazů, 3 selhání uvnitř opakování, **žádné hlášení chyby**. Terminál:
+`DIR B:`, `DIR D:` v pořádku, v konzoli prohlížeče žádné chyby. **Na Terminálu při stejném zahlcení (40 s)** se
+pruh „DPI neodpovídá“ šestkrát na chvíli ukázal (stránka se ptá často a každá dávka první 1 s sloty nepouští), po
+konci zahlcení zmizel a terminál fungoval. Takové zahlcení prohlížeč sám nedělá (je to umělý nejhorší případ);
+dřív by nové spojení dostalo RST hned a bez opakování. Sloučeno do `main`.

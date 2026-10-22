@@ -135,6 +135,11 @@ i při startu, po skončení skriptu a restartu zpět na `dpi.local`; Windows si
 - `common/web.c`: HTTP/1.0 nad lwIP raw API. Callbacky lwIP (přerušení s nízkou prioritou, jádro 0) jen sbírají
   požadavek (do 2 KB). Hlavní smyčka (`web_poll`) ho obslouží a pošle odpověď po kouscích bez kopírování
   (statická stránka z flash, dynamická z bufferu 16 KB, jedna naráz). 4 spojení, `Connection: close`.
+  **Sloty (od 22. 10.):** spojení, které nepošle celý požadavek, slot uvolní po 5 s (dřív 10 s); při plných slotech
+  dostane místo nové spojení a zavře se nejstarší, které víc než 1 s neposlalo ani bajt (rezervní spojení prohlížeče);
+  RST jen když takové není. Upload (od posledních bajtů), odložená odpověď a odesílání (od posledního potvrzení)
+  mají dál 30 s. **Stránka:** GET a HEAD se při chybě sítě nebo 503 tiše zopakují po 0,3 s a 1 s, POST, PUT
+  a DELETE nikdy (nejde poznat, jestli došly); stav se ptá jen jednou naráz s limitem 10 s.
   Stažení souboru jde kruhem 8 KB (`WEB_STREAM_BUF`): hlavní smyčka čte ze SD po 2 KB mimo zámek lwIP, kus se
   přepíše až po potvrzení od klienta; lwIP heap (16 KB, sdílí ho telnet a NET) se nepoužije. Rychlost asi
   870 KB/s (4 MB za 4,8 s), obsah ověřený proti kartě v PC. Jedno stažení naráz.

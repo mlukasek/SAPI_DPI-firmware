@@ -511,7 +511,7 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
        a záznam událostí (`bus monitor`); hotové také: telnet „nové spojení vyhrává“ a TCP keepalive (mrtvé spojení
        drželo linku 16 min). **Nápady:** volba vysílače Wi-Fi (BSSID) nebo kanálu v `SECRET.INI` (DPI se drží
        nejsilnějšího, i na přeplněném kanálu 1); web: dřívější uvolnění visících spojení (4 sloty) a tiché opakování
-       odmítnutého spojení na stránce („Network error“); ◐ **22. 10. na větvi `web-retry`** (na DPI zatím neověřené):
+       odmítnutého spojení na stránce („Network error“); ✔ **22. 10. hotové a ověřené na DPI-1** (`docs/mereni.md`):
        GET se při chybě sítě nebo 503 tiše zeptá znovu po 0,3 a 1 s (POST, PUT, DELETE ne), stav jen jeden naráz
        (limit 10 s), nepřišlý požadavek drží slot 5 s místo 10 s a při plných slotech ustoupí nejstarší spojení,
        které 1 s mlčí. ✔ **Vyřešené 22. 10. ráno:** zaseknutí po 80 min nebyla
@@ -535,8 +535,7 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
        v `dpi_bus_sapi_running()`, opraveno a nahráno na DPI-1 7:49. **Dál:** noc nebo den testu linek s opravou
        (čeká se 0 selhání XMODEM B); oprava ověřená 22. 10. 9:04 (72 min po nahrání bez resetu karet), **vydáno 0.4.1**;
        **den 22. 10. 9:10–17:00: XMODEM B 22/22, žádné zaseknutí** (`docs/mereni.md`). DPI-1L nahrát při další výměně.
-       Web: tiché opakování GET a dřívější uvolnění slotů hotové na větvi `web-retry` (jen na PC, čeká na ověření
-       na DPI s Martinem, pak sloučit).
+       Web: tiché opakování GET a dřívější uvolnění slotů ověřené na DPI-1 22. 10. 17:23, sloučené do `main`.
     10. Ležet (malý přínos nebo Martin zatím ne): odposlech a emulace AND-1V (bod 6, PIO), další karty (RKD-1, Z-136,
         RMP-1, DPS-1, ROM-1), další okna paměti (ROM), debugger dál (podmíněné body, krok přes smyčku), ImageDisk
         (bod 11; levně jen dvě velikosti 8" FM obrazů).
