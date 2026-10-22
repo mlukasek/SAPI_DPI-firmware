@@ -451,16 +451,26 @@ function busy(d) {
   if (pending && !busyTimer) busyTimer = setTimeout(() => $('#title').classList.add('busy'), 350);
   if (!pending) { clearTimeout(busyTimer); busyTimer = null; $('#title').classList.remove('busy'); }
 }
+// A GET that gets no answer (a bad Wi-Fi, the 4 connections of the DPI busy) or 503 asks again 0.3 s and 1 s later,
+// quietly. Not the others: the DPI may have done it already (a command, a file written, SAPI reset).
+const AGAIN = [300, 1000];
 async function api(path, opts = {}) {
+  const get = /^(GET|HEAD)$/i.test(opts.method || 'GET');
   busy(1);
   let r;
-  try { r = await fetch(path, { ...opts, headers: { 'X-DPI': '1', 'X-Password': password, ...(opts.headers || {}) } }); }
-  finally { busy(-1); }
+  try {
+    for (let i = 0; ; i++) {
+      try { r = await fetch(path, { ...opts, headers: { 'X-DPI': '1', 'X-Password': password, ...(opts.headers || {}) } }); }
+      catch (e) { if (!get || i >= AGAIN.length || (opts.signal && opts.signal.aborted)) throw e; r = null; }
+      if (r && (r.status !== 503 || !get || i >= AGAIN.length)) break;
+      await new Promise(res => setTimeout(res, AGAIN[i]));
+    }
+  } finally { busy(-1); }
   if (r.status === 401) { await askPassword(); return api(path, opts); }
   return r;
 }
-async function getJSON(p) {
-  const r = await api(p);
+async function getJSON(p, opts) {
+  const r = await api(p, opts);
   if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'HTTP ' + r.status);
   return r.json();
 }
@@ -581,16 +591,20 @@ function drawProblems() {
       h('span', { class: 'sub' }, 'After a change: Restart DPI.'))));
 }
 
+let statusAsked = false;
 async function refreshStatus() {
+  if (statusAsked) return;                         // one at a time: no pile of them when the DPI is slow to answer
+  statusAsked = true;
   try {
-    S = await getJSON('/api/v1/status');
+    // 10 s for all of it (api asks again): a request that hangs counts as a miss, not as a status that never comes
+    S = await getJSON('/api/v1/status', { signal: AbortSignal.timeout ? AbortSignal.timeout(10000) : undefined });
     misses = 0;
     if (offline) { offline = false; const o = $('.offline'); if (o) o.remove(); toast('the DPI is back', 'ok'); }
   } catch (e) {
     // one lost answer happens (about 1 in 300 over Wi-Fi): the banner only after two in a row
     if (++misses >= 2 && !offline) { offline = true; document.body.append(h('div', { class: 'offline' }, 'The DPI does not answer … trying again')); }
     return;
-  }
+  } finally { statusAsked = false; }
   const pill = (id, cls, val) => { $(id + ' .dot').className = 'dot ' + cls; $(id + ' b').textContent = val; };
   pill('#p-sapi', S.sapi ? 'ok' : 'bad', !S.board_ok ? 'wrong board' : S.sapi ? 'running' : 'off');
   if ($('#board').textContent !== S.board) {
