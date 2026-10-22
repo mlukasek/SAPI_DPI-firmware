@@ -16,8 +16,8 @@ Stav 2026-10-14. Karty v rámu se mění, před měřením ověřit.
   zůstaly). MCP DPI-1 v Claude Code jako `dpi1`.
 - **2026-10-22 ráno:** v rámu dál **DPI-1**, od 7:49 firmware s opravou přetečení času (`d8c307b`, nahráno přes
   `dpi keep`, CP/M běží dál). Noční test linek 23:13–7:43 v `docs/mereni.md` (22. 10.); `vcom/wrap_check.py`
-  (scratchpad) ověřuje, že po 71,6 min od nahrání (~9:01) žádný reset karet nepřijde. DPI-1L má opravu zatím jen
-  v kódu, nahrát při další výměně.
+  (scratchpad) ověřil, že po 71,6 min od nahrání (8:59) žádný reset karet nepřišel. Vydání **0.4.1** (22. 10.);
+  DPI-1 v rámu má tentýž kód s číslem 0.4.0, DPI-1L ještě 0.4.0 bez opravy, nahrát při další výměně.
 - **Konec 21. 10. (~23 h):** Martin vrací do rámu **DPI-1** na noční test (COM8, 192.168.1.173; firmware z `main`
   19:56–21:13 se vším z 21. 10.). Na DPI-1 je `DPI.INI` z odpoledne (emulovaná DSM-1V: 10h `usb,telnet:2323`
   115200, 14h `telnet:2324` 38400, `charset=none`), v rámu JPR-1V, RAM-1V, CGA-1V, AND-1V, ZRMD-1, MPH-1V.

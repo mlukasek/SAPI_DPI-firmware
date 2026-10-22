@@ -523,7 +523,8 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
          rozbor jádra 0 přes 200 ms, bod 12.2); chce ZRMD-1 venku nebo emulovanou ZRD-1V na 64h.
     9a. ✔ **Noc 21./22. 10.:** test linek 23:13–7:43 (`docs/mereni.md` 22. 10.), selhání po 80 min = přetečení času
        v `dpi_bus_sapi_running()`, opraveno a nahráno na DPI-1 7:49. **Dál:** noc nebo den testu linek s opravou
-       (čeká se 0 selhání XMODEM B), pak vydání 0.4.1 (chyba je i v 0.4.0); DPI-1L nahrát při další výměně.
+       (čeká se 0 selhání XMODEM B); oprava ověřená 22. 10. 9:04 (72 min po nahrání bez resetu karet), **vydáno 0.4.1**;
+       DPI-1L nahrát při další výměně.
     10. Ležet (malý přínos nebo Martin zatím ne): odposlech a emulace AND-1V (bod 6, PIO), další karty (RKD-1, Z-136,
         RMP-1, DPS-1, ROM-1), další okna paměti (ROM), debugger dál (podmíněné body, krok přes smyčku), ImageDisk
         (bod 11; levně jen dvě velikosti 8" FM obrazů).

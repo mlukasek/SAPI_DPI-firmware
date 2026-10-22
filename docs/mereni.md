@@ -2431,5 +2431,7 @@ podmínka trvá 200 ms, a drží se, dokud podmínka neselže (na DPI-1L i hrana
 (nejhůř jednou za 71 min krátce „zaneprázdněno“), nic neresetují.
 
 **Ověření:** firmware s opravou nahrán na DPI-1 v 7:49 (`dpi keep`, CP/M běží dál, 8255 zůstal v C4). Přetečení by
-starý kód udělal v ~9:01; `wrap_check.py` (scratchpad) do 9:04 každých 10 min `DIR D:`, pak `LOG.TXT`, `cards`,
-`bus monitor`.
+starý kód udělal v 8:59 (4295 s po nahrání); `wrap_check.py` (scratchpad) do 9:04 každých 10 min `DIR D:`, pak
+`LOG.TXT`, `cards`, `bus monitor`. **Výsledek: oprava platí.** `DIR D:` 9/9, v `LOG.TXT` po nahrání žádné „SAPI
+stopped“ (4475 s běhu), 8255 PMD32-SD dál v C4, `bus monitor` 0 událostí. Vydáno jako **0.4.1** (DPI-1 v rámu zůstává
+na binárce ze 7:49: tentýž kód, hlásí se 0.4.0).
