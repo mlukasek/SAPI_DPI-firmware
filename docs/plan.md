@@ -494,12 +494,16 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
     5. ✔ **Terminál CP/M v prohlížeči** na webu DPI (bez PuTTY), linka A nebo B emulované DSM-1V. **Napsáno 21. 10.
        odpoledne** (stránka Terminal, `/api/v1/term`), stránka ověřená na PC proti napodobenému API. **Ověřeno na DPI
        21. 10. večer** s Martinem, k tomu písmo AND-1V (znakový generátor, historie kolečkem) a barva.
-    6. ☐ **Měření paměti:** nejvyšší využití haldy a zásobníků při plné zátěži (bod 4, „Změřit“).
+    6. ◐ **Měření paměti:** nejvyšší využití haldy a zásobníků při plné zátěži (bod 4, „Změřit“). 22. 10. den testu
+       linek (web, telnet, USB, XMODEM, okno): halda nejvýš 2160 B z 34 928 B, celý den stejně; zásobníky a PoP ještě ne.
     7. ✔ **MCP server `dpi1` se 21. 10. nepřipojil do Claude Code** (časový limit 5 s při startu, web a COM8 šly):
        zjistit proč. **Večer:** DPI odpovídá na `initialize` za 5–30 ms, `dpi1.local` se najde; při startu sezení byla
        DPI chvilku nedostupná (restart). Stačí `/mcp` znovu připojit.
-    8. ☐ **Joystick z Bluetooth gamepadu (Xbox)** jako registr JOY karty MPH-1V nebo vstup JPR-1S (README, Plány):
-       napřed rozbor zdrojů (RAM a flash BT zásobníku, souběh s Wi-Fi v CYW43, který gamepad).
+    8. ◐ **Joystick z Bluetooth gamepadu (Xbox)** jako registr JOY karty MPH-1V nebo vstup JPR-1S (README, Plány):
+       **rozbor hotový 22. 10. (`docs/bt_gamepad.md`), doporučení: v DPI teď nedělat.** PoP čte JOY na 54h a potřebuje
+       fyzickou MPH-1V (zvuk), tam DPI budit nesmí; JPR-1S sběrnicí nejde, volné GPIO nejsou. Pro hraní samostatný
+       převodník Bluetooth → DB9 do K4 (Unijoysticle 2 / Pico W + Bluepad32). V DPI případně jen krok 0 (překlad s BT,
+       změřit RAM; klíče párování ne do flash, `flash_safe_execute` by zastavil jádro 1).
     8a. ✔ **LED D3 a tlačítko SW2 (21. 10. odpoledne, `docs/funkce/led_tlacitko.md`):** LED podle `[bus] led` (výchozí
        stav Wi-Fi a problémů), krátký stisk = IP adresa na obrazovce SAPI (AND-1V, připraveno na další karty), dlouhý =
        SD karta do PC a zpět. **Ověřeno 21. 10. večer** (Martin: tlačítko i LED v pořádku).
@@ -515,6 +519,8 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
          (`docs/mereni.md`), všechno v pořádku, i studený start bez USB (WAIT 1305 ms, pak reset).
        - ✔ regrese okna C000h po rychlé cestě jádra 1: **22. 10. 9:05 v pořádku** (WINT, WINX, WINLOOP 0 čekacích
          taktů, reset uprostřed okna; `docs/mereni.md`);
+       - ☐ reset SAPI s namapovaným oknem C000h nespustí reset emulovaných karet (monitor ho za okna nevidí; okno
+         samo mapu pustí). Nízká priorita: ECMON si 8255 nastaví sám; možná oprava: ztráta mapy podle U6 = reset;
        - ☐ Z80 ve WAIT po `dpi restart` v emulaci RAM-1V (bod 10; karta RAM-1V venku, Martin);
        - ☐ pád `ZRDT S` na 049Bh (podezření na RAM-1V, bod 10);
        - ☐ Martinovo `DPI.INI` na DPI-1 zpět (`/DPI/DPI_1021_ORIG.INI`), až bude fyzická DSM-1V zpět v rámu;
@@ -525,7 +531,9 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
     9a. ✔ **Noc 21./22. 10.:** test linek 23:13–7:43 (`docs/mereni.md` 22. 10.), selhání po 80 min = přetečení času
        v `dpi_bus_sapi_running()`, opraveno a nahráno na DPI-1 7:49. **Dál:** noc nebo den testu linek s opravou
        (čeká se 0 selhání XMODEM B); oprava ověřená 22. 10. 9:04 (72 min po nahrání bez resetu karet), **vydáno 0.4.1**;
-       DPI-1L nahrát při další výměně.
+       **den 22. 10. 9:10–17:00: XMODEM B 22/22, žádné zaseknutí** (`docs/mereni.md`). DPI-1L nahrát při další výměně.
+       Web: tiché opakování GET a dřívější uvolnění slotů hotové na větvi `web-retry` (jen na PC, čeká na ověření
+       na DPI s Martinem, pak sloučit).
     10. Ležet (malý přínos nebo Martin zatím ne): odposlech a emulace AND-1V (bod 6, PIO), další karty (RKD-1, Z-136,
         RMP-1, DPS-1, ROM-1), další okna paměti (ROM), debugger dál (podmíněné body, krok přes smyčku), ImageDisk
         (bod 11; levně jen dvě velikosti 8" FM obrazů).

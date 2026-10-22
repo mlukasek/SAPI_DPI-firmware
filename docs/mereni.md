@@ -2449,3 +2449,23 @@ konzole CP/M přes telnet 2323, `bus win on`, programy `tests/z80/` přes `DPI G
 | `sapi reset` uprostřed `WINLOOP` | U6 ztrátu mapy poznal (1×), zpět `devio1`, CP/M naběhlo, `DIR D:` a znovu `WINT 00` (0 rozdílů) |
 
 Rychlá cesta jádra 1 (21. 10.) okno nerozbila, jádro 1 nejvýš 81 taktů ve smyčce devio. `bus win off` na konci.
+
+## 2026-10-22 9:10–17:00: denní test linek s opravou přetečení času
+
+DPI-1, kód 0.4.1 (nahráno 7:49), `vcom_day.py 7.8 300` a `mon_sample.py` (navíc jednou za hodinu `mem`). Bez Martina
+(syn doma pro případ nouze, nebylo potřeba).
+
+| Zkouška | Výsledek |
+|---|---|
+| `DIR`, `TYPE D:` (telnet i USB) | 48/48 |
+| XMODEM A (10h, 115200) | USB 12/12, telnet 11/12 (11:30 jednou „no prompt“ po 7,5 s, další kolo bez zásahu v pořádku, jako v noci 23:33) |
+| **XMODEM B (14h, 38400)** | **USB 11/11, telnet 11/11** (v noci se starým kódem 17/24, selhání po 80 min) |
+| reset SAPI ze skriptu | žádný nebyl potřeba, CP/M se ani jednou nezasekla; v `LOG.TXT` žádný reset karet |
+| monitor (`bus monitor`) | 235 vzorků, 0 událostí, 0 krátkých chyb |
+| USB | 0 uspání |
+| `mem` (9–17 h, každou hodinu) | halda teď 88 B, nejvýš 2160 B z 34 928 B, beze změny celý den; cache 39 stránek (okno C000h zůstalo zapnuté po regresi, 16 KB; v 17:00 `bus win off`) |
+
+Po testu `sapi reset` (bez okna): konzole vypíše „SAPI stopped … the emulated cards reset“, oprava tedy skutečný reset
+poznává dál. **Okrajový případ (není nový):** reset SAPI ve chvíli, kdy je namapované okno C000h (`WINLOOP` v regresi
+9:07), reset karet nespustí; okno samo mapu ztratí (U6) a vrátí `devio1`, CP/M naběhla (ECMON si 8255 nastaví sám).
+Zapsáno v `plan.md`.
