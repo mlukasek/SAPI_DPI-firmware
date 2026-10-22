@@ -306,6 +306,10 @@ na SD kartu (nahrání firmwaru přijde bez varování), a program může spolé
 
 ## První spuštění
 
+**Vzorová karta:** obsah `DPI_SD_DEMO-<verze>.zip` (příloha vydání, skládá ho `tools/make_demo_sd.py`,
+[sd/README.md](sd/README.md)) zkopírujte do kořene karty: `DPI.INI` pro rám s ECMONem, fyzickým RAM diskem
+a emulovanou DSM-1V, demo disk D: s hrami a dema, varianty pro jiné sestavy, návod `README.TXT`.
+
 1. Do DPI vložte microSD kartu (FAT32 nebo exFAT).
 2. Firmware při startu vytvoří `/DPI/DPI.INI` s výchozími hodnotami a komentáři.
 3. Pro Wi-Fi vytvořte na kartě `/DPI/SECRET.INI` (v PC, ve čtečce nebo přes `sd pc`):
@@ -401,6 +405,7 @@ nápověda neukazuje.
 | `common/` | moduly: sběrnice (`dpi_bus`, `devio`, PIO), Repository API (`repo`, `repo_fs`), síť (`wifi`, `net`, `netgame`, `ntp`), karty (`cards`, `dpp1`, `pmd32`, `ide1`, `dsm1`, `dsp1`, `tape`, `ramdisk`, `rdhex`, `rtc72421`, `rtc1`, `rpd1`, `printer`), `config`, `usb`, `systime`, bus master `bm`, `zrd`, `zrdhw`, konzole `shell`, `telnet`, web server `web`, hloubka zásobníků `stackmon` |
 | `lib/no-OS-FatFS/` | knihovna FatFs pro SD kartu (git submodul) |
 | `cpm/` | `DPI.COM` pro CP/M (z88dk) |
+| `sd/` | vzorová SD karta: `DPI.INI`, `README.TXT`, `CTIMNE.TXT`; skládá ji `tools/make_demo_sd.py` do `sd/out/` ([sd/README.md](sd/README.md)) |
 | `tests/z80/` | testy emulace pro CP/M (z88dk) |
 | `z80/` | testovací ROM pro oživení desky (pasmo, PicoROM) |
 | `tools/` | skripty na PC (Python): nahrání, konzole, CP/M přes sériovou linku, XMODEM, kazety, Saleae |
@@ -483,6 +488,7 @@ pod tagem **`kroky-01-21`** (`git checkout kroky-01-21`), měření z nich v [do
 | 0.4.1 | 2026-10-22 | **Oprava: CP/M se zasekla v přístupu na D: vždy 71,6 min po resetu SAPI.** `dpi_bus_sapi_running()` počítalo 32bitový rozdíl `time_us_32()`; po 2^32 µs na 200 ms hlásilo „SAPI neběží“ a hlavní smyčka resetovala emulované karty (8255 PMD32-SD do módu 0). Teď příznak v obsluze monitoru (DPI-1 i DPI-1L). Chyba je i ve vydání 0.4.0 ([docs/mereni.md](docs/mereni.md)) |
 | po 0.4.1 | 2026-10-22 | **Web odolnější proti špatné Wi-Fi:** stránka se při chybě sítě nebo 503 tiše zeptá znovu (jen GET, po 0,3 s a 1 s), stav jen jednou naráz; server uvolní slot nepřišlého požadavku po 5 s a při plných slotech ustoupí nejstarší mlčící spojení ([docs/funkce/web.md](docs/funkce/web.md)) |
 | po 0.4.1 | 2026-10-22 | DPI-1: **reset SAPI s namapovaným oknem C000h** resetuje emulované karty jako každý jiný reset (dřív zůstaly, jak byly; [docs/funkce/okno.md](docs/funkce/okno.md)) |
+| po 0.4.1 | 2026-10-22 | **Vzorová SD karta** (`sd/`, `tools/make_demo_sd.py`): výchozí `DPI.INI` (ECMON pro DPP-1, fyzický RAM disk, emulovaná DSM-1V) a varianty B–F, demo disk `DEMO.2MB` (D:) s `DPI.COM`, hrami a dema, RAM disky `HRY.BIN` (s Bad Apple!!) a `CPM.BIN`, média SAPIemu; `DEMO.2MB` ověřený na DPI-1 ([sd/README.md](sd/README.md)) |
 
 Nápady do budoucna (odposlech obrazovky AND-1V, výkon her z fyzického a emulovaného RAM disku) jsou
 v [docs/plan.md](docs/plan.md), sekce „Nápady do budoucna“. Debugger a důkladnější test paměti karet už jsou hotové.

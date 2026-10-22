@@ -32,8 +32,8 @@ Stav 2026-10-14. Karty v rámu se mění, před měřením ověřit.
   REG*, NSOAK*, GAPT*, PRED*, PO*, TT, BTEST, NOC1019, PRED1020, PO_RMDT_1021 …), staré úlohy `/PRINT`. Testovací
   programy z kořene do **`/DPITEST`** (`ZRDT60.COM`, `ZRDT60P.COM`, `ZRDBENCH.COM`, `RAMT.COM`, `MEMIO.COM`, `CHB.COM`,
   `WINT.COM`, `WINX.COM`, `WINLOOP.COM`, `WINXC.BIN`: `DPI GET /DPITEST/…`, `bus win load /DPITEST/WINXC.BIN`).
-  V `/ZRMD` zůstaly Martinovy zálohy, `ZRD000.BIN` a poslední `RANO1021.BIN`; vše z `DPI.INI` na místě. Další krok:
-  vzorový demo obsah karty.
+  V `/ZRMD` zůstaly Martinovy zálohy, `ZRD000.BIN` a poslední `RANO1021.BIN`; vše z `DPI.INI` na místě.
+  Na SD DPI-1 navíc `/PMD32/DEMO.2MB` (demo disk vzorové karty, `sd/README.md`), D: zůstává `1614.2MB`.
 - **Konec 21. 10. (~23 h):** Martin vrací do rámu **DPI-1** na noční test (COM8, 192.168.1.173; firmware z `main`
   19:56–21:13 se vším z 21. 10.). Na DPI-1 je `DPI.INI` z odpoledne (emulovaná DSM-1V: 10h `usb,telnet:2323`
   115200, 14h `telnet:2324` 38400, `charset=none`), v rámu JPR-1V, RAM-1V, CGA-1V, AND-1V, ZRMD-1, MPH-1V.

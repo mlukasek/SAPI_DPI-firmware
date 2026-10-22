@@ -536,6 +536,10 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
        (čeká se 0 selhání XMODEM B); oprava ověřená 22. 10. 9:04 (72 min po nahrání bez resetu karet), **vydáno 0.4.1**;
        **den 22. 10. 9:10–17:00: XMODEM B 22/22, žádné zaseknutí** (`docs/mereni.md`). DPI-1L nahrát při další výměně.
        Web: tiché opakování GET a dřívější uvolnění slotů ověřené na DPI-1 22. 10. 17:23, sloučené do `main`.
+    9b. ◐ **Vzorová SD karta (22. 10. večer, `sd/README.md`):** Martin rozhodl ECMON pro DPP-1, fyzický RAM disk
+       v rámu a emulovanou DSM-1V, licence jako SAPIemu bez PoP, `sd/` + zip ve vydání. Hotové: `tools/make_demo_sd.py`
+       (zip 14,6 MB), `DEMO.2MB` ověřený na DPI-1 jako D:. **Zbývá:** karta naostro s výchozím `DPI.INI` (zapnutí,
+       hry na CGA-1V a MPH-1V), `HRY.BIN`, varianty B–F, DPI-1L; zip k vydání (0.4.2?).
     10. Ležet (malý přínos nebo Martin zatím ne): odposlech a emulace AND-1V (bod 6, PIO), další karty (RKD-1, Z-136,
         RMP-1, DPS-1, ROM-1), další okna paměti (ROM), debugger dál (podmíněné body, krok přes smyčku), ImageDisk
         (bod 11; levně jen dvě velikosti 8" FM obrazů).

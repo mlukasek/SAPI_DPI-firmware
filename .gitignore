@@ -15,3 +15,6 @@ wifi.local
 *.COM
 # development steps 01-21: only locally (git tag kroky-01-21 has them)
 archiv/
+
+# the demo SD card (tools/make_demo_sd.py)
+sd/out/

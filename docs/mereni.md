@@ -2501,3 +2501,11 @@ jde stejnou cestou jako po resetu přes /RTL. `win_status` má ochranu proti zá
 `win_reset.py` (scratchpad): `WINT 00` a `WINX` (program okno sám mapuje a ruší) 0 resetů karet; 3× `WINLOOP`
 a `sapi reset` vždy 1 reset karet, `lost by U6` +1, CP/M naběhla, `DIR D:`, 8255 PMD32-SD C4; obyčejný reset 1 reset
 karet. Monitor 0 událostí.
+
+## 2026-10-22 večer: demo disk `DEMO.2MB` jako D: na DPI-1
+
+`tools/make_demo_sd.py` (vzorová karta, `sd/README.md`), `DEMO.2MB` nahraný do `/PMD32` DPI-1, `disk mount pmd A
+DEMO.2MB`, CP/M přes telnet 2323 (`demo_test.py` ve scratchpadu): `DIR D:` 61 položek, `TYPE D:CTIMNE.TXT`,
+`D:DPI INFO` („Card: DPI-1 v0.4.1“), `D:HELLO`; `D:DPI PUT D:FLAPPY.COM` (48 128 B, 3 extenty) a `BKP.COM` (38 144 B)
+zpět na SD shodné s originálem, `TYRIAN.VGM` 45 824 B. Česká písmena v KOI-8 přišla přes telnet bez 8. bitu
+(„podrobnE“): BIOS posílá konzoli na DSM se 7 bity, proto je `CTIMNE.TXT` bez diakritiky. D: zpět `1614.2MB`.
