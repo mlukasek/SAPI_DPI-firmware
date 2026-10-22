@@ -39,6 +39,10 @@ Stav 2026-10-14. Karty v rámu se mění, před měřením ověřit.
   a přesunout). `DPI.INI` = varianta A: web **`dpi.local`** (ne `dpi1.local`, MCP `dpi1` do návratu INI nedosáhne;
   IP 192.168.1.173), D: `DEMO.2MB`, E: `SLUZEB_A.8SD`, B:/C: nové prázdné IDE, DSM-1V 10h `usb,telnet:2323` UTF-8.
   Martinova ZRMD-1 má zase jeho data (záloha `/ZRMD/MARTIN_1022.HEX`, CRC32 `3AD67FE0`).
+- **22. 10. ~23 h: v rámu DPI-1L** (COM14, 192.168.1.184, web teď **`dpi.local`**) s **0.4.2** a vzorovou kartou na své
+  SD (původní obsah SD DPI-1L v `/_PUVODNI`, `SECRET.INI` a logy na místě). DPI-1 je venku, na její SD také vzorová
+  karta (původní v `/_PUVODNI`), firmware z `main` před 0.4.2 (hlásí 0.4.1). Karty v rámu: JPR-1V (PicoROM s ECMONem
+  pro DPP-1), RAM-1V, CGA-1V, AND-1V, ZRMD-1 (Martinova data), MPH-1V.
 - **22. 10. pozdě večer:** všechny varianty A–F vzorové karty prošly (karty v rámu zase původní: ZRMD-1, RAM-1V),
   `DPI.INI` varianta A, v PicoROM ECMON (`/ROM/ECMON_DPP.BIN` z karty = `ECMON_2k_Martin.bin`). Na SD navíc
   `/ROM`, `/RAMDISK/POP1022.HEX` (PoP pro Martina), `/RMD/RMDZPS.BIN` (varianta E), `/_PUVODNI/_DEMO_OLD`.

@@ -28,7 +28,7 @@ include(pico_sdk_import.cmake)
 project(dpi C CXX ASM)
 
 # also in common/repo.h (DPI_VERSION_MAJOR/MINOR/PATCH: REV, REVD and INFO of the Repository API, console, web)
-set(DPI_VERSION 0.4.1)
+set(DPI_VERSION 0.4.2)
 
 pico_sdk_init()
 

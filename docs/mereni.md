@@ -2555,4 +2555,6 @@ běžela dál. Dosud měla DPI-1L 0.4.0 bez opravy přetečení času.
 /HRY/BKP.COM B:`, `TYPE D:CTIMNE.TXT`, `D:HELLO`), C (ECMON pro IDE-1) a E (Peřina) prošly. Na DPI-1L se ECMON volí
 bez smazání podpisu (bus master do paměti nemá): po resetu zavede poslední volbu. **Past:** `sd sapi` hned po
 kopírování souborů z Windows podruhé neprošel (karta zůstala v PC), na druhý pokus ano; po `sd sapi` vždy `sd`.
-Kontrola přetečení času (žádný reset karet 71,6 min po posledním resetu SAPI) běží (`wrap_l.py`).
+**Kontrola přetečení času na DPI-1L** (`wrap_l.py`, 21:39–22:55, poslední reset SAPI 21:39): v `LOG.TXT` žádné nové
+„SAPI stopped“ (29 před i po), 8255 PMD32-SD dál C4, `DIR D:` 7/7. Oprava z 0.4.1 tedy platí i na DPI-1L.
+**Vydáno 0.4.2** (`v0.4.2`: `.uf2` pro obě desky, `DPI_SD_DEMO-0.4.2.zip`), DPI-1L pak nahraná na 0.4.2.

@@ -103,8 +103,9 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
   DSM-1V, licence jako SAPIemu bez PoP; RAM disky v Intel HEX; E: musí být 8" disk; monitory v `/ROM`. **Všechny
   varianty A–F ověřené na DPI-1** (B a F s výměnou karet: SAPI vypnout, INI, karty, zapnout). **Na SD DPI-1 je
   vzorová karta, původní obsah v `/_PUVODNI`, web `dpi.local`** (`docs/pracoviste.md`, `sd/README.md`).
-  Volba ECMONu z PC: `bus poke F792 00 00 00`, reset, číslice telnetem. **Dál:** DPI-1L (firmware z `main`, regrese,
-  vzorová karta), pak vydání 0.4.2 se zipem karty.
+  Volba ECMONu z PC: `bus poke F792 00 00 00`, reset, číslice telnetem. DPI-1L s firmwarem z `main` prošla (regrese,
+  web, varianty A, C, E, 76 min bez resetu karet). **Vydáno 0.4.2** (22. 10. ~23 h, `v0.4.2` s `.uf2` a
+  `DPI_SD_DEMO-0.4.2.zip`); v rámu DPI-1L s 0.4.2 a vzorovou kartou (původní obsah SD v `/_PUVODNI`, web `dpi.local`).
 - **Pojistka RAM-1V (2026-10-21, `firmware/sapimem.c`, `docs/funkce/ram1v.md`):** emulace a karta RAM-1V v rámu
   zároveň = Z80 čte AND obou pamětí; CP/M běží, ale bus master píše jen do obrazu, takže NMI, `bus run`, `debug stop`
   „nefungují“. Pojistka čte 0000h–BFFFh bus masterem (PIO stojí, `sapimem_ram_card`), při ≥ 8 z 12 vypne emulaci.
@@ -345,7 +346,7 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
 ## Kde co je
 
 - `firmware/`: jediný firmware, CMake projekt `dpi` (Pico SDK 2.3.1, `PICO_BOARD pico2_w`), výstup
-  `firmware/build/dpi.elf`. Verze (0.4.1 od 2026-10-22, 0.4.0 od 2026-10-20, 0.3.0 od 2026-10-18) v `firmware/CMakeLists.txt` (`DPI_VERSION`) a `common/repo.h`
+  `firmware/build/dpi.elf`. Verze (0.4.2 od 2026-10-22 večer, 0.4.1 od 2026-10-22, 0.4.0 od 2026-10-20, 0.3.0 od 2026-10-18) v `firmware/CMakeLists.txt` (`DPI_VERSION`) a `common/repo.h`
   (`DPI_VERSION_MAJOR/MINOR/PATCH`, text `DPI_VERSION_TEXT` pro REV, konzoli a web; REVD nese jen major a minor).
   Historie verzí v README (Verze).
   `.vscode/` pro rozšíření Pico. Moduly v `common/` (knihovny CMake v `common/CMakeLists.txt`):
