@@ -2719,3 +2719,26 @@ k IC15, napájení u IC10) a tento čip je na několika buňkách pomalejší, d
 se Martin bál („tolerance na hraně“). **Další krok:** Saleae na /CS a /OE obou čipů (IC10 a IC6, piny 20 a 22) proti
 /MR, /M1 a CLK na sběrnici, čtení instrukcí z obou patic (`CHIPT5`, `CHIPT6`), porovnat zpoždění /MR → /CS, /OE
 a vůči okamžiku, kdy Z80 data bere.
+
+## 2026-10-23 ~22 h: časování čtení instrukcí z patic A a B (podezřelý čip v B)
+
+Ze schématu (`SAPI-karty/RAM-1V/RAM-1V.pdf`, list 2): /CS IC10 (A) = IC7 74LS138 Y0, /CS IC6 (B) = IC7 Y2, /CS IC2
+(C) = Y1, bez dalších hradel. **/OE je společné všem čipům** = /READ z IC3B (74LS10, pin 6), totéž jde na DIR IC15.
+Datové vývody všech čipů jsou jedna sběrnice DI0–DI7. Logicky jsou patice rovnocenné. Pozor: refresh (I = 0, adresy
+00xxh) vybírá /CS patice A, /MR přitom neběží.
+
+Saleae 250 MS/s (0 /CS A, 1 /CS B, 4 /OE, 6 /MR, 8 D3 na IC10, 10 D3 na sběrnici, 12 CLK, 13 /M1; analogově VCC
+IC10). `bus run` CHIPT5 (smyčka v A) a CHIPT6 (smyčka v B), MPH-1V kvůli sondám venku:
+
+| Čtení instrukce | /OE po /MR | D3 ustálená, čip | D3 ustálená, sběrnice | Z80 bere (CLK T3) |
+|---|---|---|---|---|
+| z patice A (105 tisíc) | 20–24 ns | 36–40 ns | 48–56 ns | 328–332 ns |
+| z patice B (94 tisíc) | 20–24 ns | 36–40 ns | 44–56 ns | 328–332 ns |
+
+- Rezerva dat je asi 280 ns v obou paticích. **O čas přístupu nejde.**
+- /CS bez zákmitů: nejkratší puls 484 ns a v žádném ze 140 tisíc čtení se /CS během /MR nepohnulo.
+- VCC u IC10: 5,055–5,115 V (vzorkováno 50 MS/s, rychlé špičky by tím ušly).
+- Rozdíl v provozu: se smyčkou v A je /CS A dole souvisle ~10 µs (čtení i refresh), /CS B při smyčce v B
+  přepíná každých ~1,8 µs. Při I = 80h (refresh do B) ale čip v A chyboval taky.
+- Chybné čtení dává FF místo F7. Totéž by dal čip, který nebudí D3 (vstupy LS „visí“ v 1). **Další krok:** podezřelý
+  čip zpět do A a D3 na IC10 pin 15 analogově: buzená 1 (~4 V) = čip čte buňku špatně, ~1,5 V = čip D3 nebudí.
