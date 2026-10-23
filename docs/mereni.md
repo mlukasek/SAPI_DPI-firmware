@@ -2636,7 +2636,22 @@ součty, „Bdos Err“). Testy po krocích (`tests/z80/chipt*.asm`):
 
 **Výklad:** čip, který byl a je v patici A, občas při čtení vrátí D3 = 1 místo 0; v kódu smyčky to většinou jen
 změní výsledek (83h `ADD A,E` → 8Bh `ADC A,E`, 23h `INC HL` → 2Bh `DEC HL`, 30h `JR NC` → 38h `JR C`), občas pošle
-program pryč (posun F7 → FF). Projeví se jen **s I/O provozem mezi smyčkami** (`INIR` ze ZRMD-1, i bez `OUT 63h`);
-samotná smyčka 0 chyb. Druhý čip v patici A tím netrpí (24 běhů), patice A je tedy v pořádku a citlivý je čip.
+program pryč (posun F7 → FF). ~~Projeví se jen s I/O provozem~~ **Oprava (`CHIPT4`, níže): I/O potřeba není**;
+`CHIPT` součet nevypisoval, tiché chyby tedy neviděl. Druhý čip v patici A netrpí (24 běhů), patice A je tedy
+v pořádku a citlivý je čip.
 DPI to není. **Mechanismus zatím neznámý** (Martin: když je někde něco na hraně, projeví se to příště jinde):
 dál měřit přímo signály čipu na kartě (/CE, /OE, /WE, dekodér, budič dat) se Saleae.
+
+**`CHIPT4` (bez jakéhokoli I/O, `tests/z80/chipt4.asm`):** smyčka sčítá stránky paměti 0000h–CFFFh, které se pořád
+mění (S), nebo je napřed zkopíruje `LDIR` do bufferu (C). Součet má být pokaždé stejný.
+
+| Program | Kód smyčky | Součty |
+|---|---|---|
+| `CHIPT4 84 S` | čip v patici B | 7800 (první běh po startu, jiný obsah paměti), 9123, 9123 |
+| `CHIPT4 04 S` | čip v patici A | 9FCE, 31CA, 200F, FA46, 07BF, 325B (pokaždé jiný) |
+| `CHIPT4 04 C` | čip v patici A | 7ACE, 5AF9, A60E, A0B0 |
+
+**I/O k chybě potřeba není:** čip v patici A při čtení (kód smyčky) občas vrátí D3 = 1 místo 0, s I/O i bez něj.
+Výměna ZRMD-1 za ZRD-1V proto méně zajímavá; večer Saleae na signály čipu IC10 (/CS 20, /OE 22, /WE 27, I/O3 15)
+a IC15 DIR (/READ). Podle schématu RAM-1V je datový budič IC15 (74LS245) trvale povolený (G na zemi), směr dává
+/READ: když čip nebudí, vstupy LS plavou na 1 a na sběrnici jde FF (přesně hodnota zachyceného vadného čtení).
