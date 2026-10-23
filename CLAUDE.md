@@ -481,6 +481,10 @@ cmake -S . -B build -G Ninja && cmake --build build
   zapíše EI/NOP na EIOP podle IFF2. Zkoušení bez resetu SAPI: `tests/z80/dbgcond.asm` jako `DBGCOND.COM` pod CP/M
   (`bus run`), zpět `debug set PC 0000` + `debug go`. Pozor: `bus nmi` je při zastavení odmítnuté, test vnořeného
   NMI chtěl dočasný příkaz.
+- **`bus run` proti dvojitému NMI (2026-10-23, `sapimem_cpm_start`):** můstek pod CCP 46 B (`SAPIMEM_CPM_STUB`) s HERE/GO,
+  DPI drží /INT1 do HERE, RETN na 0066h, pustí /INT1, za 200 µs GO; přerušení CCP z `LD A,I` (EI podle P/V). `bus go`
+  a `bench test` zůstávají s pulsem (`docs/funkce/sapimem.md`). Při zastavení debuggerem ukazuje `bus peek` v 0066h–00D1h
+  obsluhu, bajty programu dává `/api/v1/mem`.
 - **MCP server (2026-10-20, `firmware/mcp.c`, `docs/funkce/mcp.md`):** `POST /mcp` na webu, JSON-RPC 2.0 jen
   s odpověďmi JSON (bez SSE a relace), nástroje obalují `shell_capture` a pomocné funkce `web_api.c`
   (`web_api_read/files/delete/is_view`), text se na místě převede na řetězec JSON v bufferu webu (16 KB), halda
