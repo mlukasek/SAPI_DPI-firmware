@@ -26,8 +26,10 @@ const char *sapimem_go(uint16_t addr);
 const char *sapimem_cpm_tpa(uint16_t *top);
 
 // CP/M: start the program that is already at 0100h (up to 'end') as the CCP would: the FCBs 005Ch and 006Ch and the
-// command tail 0080h from args, a stub under the CCP (SP = (0006h), return address 0000h, RETN to 0100h), NMI.
-// Only while the CCP waits for a command (the NMI breaks off whatever the Z80 does).
+// command tail 0080h from args, a stub under the CCP (SP = (0006h), return address 0000h, RETN to 0100h), NMI held
+// until the stub waits (a second NMI goes back by RETN at 0066h). Only while the CCP waits for a command (the NMI
+// breaks off whatever the Z80 does).
+#define SAPIMEM_CPM_STUB 46u                // bytes of the stub just under the CCP
 const char *sapimem_cpm_start(int argc, char **argv, uint32_t end);
 
 // With MAP1/MAP2 switched for a moment, within ONE bus hold (the Z80 never sees the other map): port 63h (RAM-1V,

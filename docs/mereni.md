@@ -2690,3 +2690,13 @@ místa 8494h, 9194h …) s dobrým čipem v patici B: 20 míst, samé 0. Večer:
   program pokračoval správně, přerušení s `DBGCOND E` zůstala zapnutá.
 - Kdyby se zákmit /INT1 měl zkoumat: Saleae na /INT1 (JPR-1V nebo sběrnice) a `debug stop` ve smyčce. Otevřený bod
   v `docs/plan.md` 10a a v repu DPI-1 `docs/navrh.md` (Martin: později).
+
+## 2026-10-23 odpoledne: `bus run` odolný proti dvojitému NMI
+
+- Můstek `bus run` pod CCP vracel FCB 1 na 0066h asi 12 µs po NMI; druhé NMI od náběžné hrany /INT1 (jako u
+  debuggeru) by po té chvíli skočilo do dat FCB. Teď můstek čeká (HERE/GO), DPI mezitím drží /INT1 dole, pak RETN na
+  0066h a /INT1 nahoru; přerušení CCP z `LD A,I`.
+- Dočasný firmware se 3 NMI navíc v čekání můstku: `DBGCOND` s `A:X.Y`, `FOO.TXT B:BAR`, `D` a bez parametru:
+  FCB 1, FCB 2, ocas i 0066h–0068h správně (přes `/api/v1/mem`; `bus peek` při zastavení ukazuje obsluhu debuggeru),
+  IFF2 programu = IFF2 CCP (0 i 1). Čistý firmware: `HELLO.COM` (BDOS 9, `RET`) 10× text a návrat do CCP.
+- `bus go` zůstává s pulsem (druhé NMI jen skočí znovu na začátek), viz [funkce/sapimem.md](funkce/sapimem.md).

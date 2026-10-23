@@ -42,12 +42,23 @@ sapimem say                                řádek pod zprávou zpět
 - **`go`:** na 0066h se na chvíli zapíše `JP addr`, puls NMI, za 2 ms se tři původní bajty vrátí (pokud je program
   mezitím sám nepřepsal). Program dostane zásobník přerušeného programu (o návratovou adresu víc) a **vypnutá
   přerušení** (NMI nuluje IFF1). Když skončí `RETN`, vrátí se do přerušeného programu (test `tests/z80/nmihi.asm`).
+  NMI je tu krátký puls: kdyby se vzalo dvakrát (2026-10-23, [debug.md](debug.md) „Dvojité NMI“), skočí podruhé na
+  `addr` za pár µs, dřív než program cokoli udělá. Programům, které se nevracejí (`bench test`, `bus go` vlastních
+  programů), to nevadí. Program končící `RETN` by v tom případě proběhl dvakrát a vrátil se s vypnutým přerušením.
+  Ošetření jako u `run` by chtělo čekací smyčku v půjčené RAM a její vrácení se může potkat s testem paměti
+  0000h–7FFFh z `bench test`, proto ne.
 - **`run` (CP/M):** jen když **CCP čeká na příkaz**. NMI přeruší cokoli, co Z80 právě dělá, třeba i zápis na disk.
   - Kontrola, že na 0000h a 0005h je `JP`; CCP začíná na `(0006h) − 6 − 800h` (CP/M 2.2, tady CE00h).
   - Program na 0100h, nejvýš po začátek CCP (CCP během nahrávání pořád běží).
   - FCB 1 (005Ch), FCB 2 (006Ch) a ocas příkazu (0080h) jako od CCP: velká písmena, `d:`, `*` → `?`.
-  - Těsně pod CCP můstek 25 B: vrátí 3 bajty FCB 1 pod skokem na 0066h, `LD SP,(0006h)`, na zásobník 0000h (konec
-    programu = teplý start), `RETN` na 0100h (přerušení jako před NMI).
+  - Těsně pod CCP můstek 46 B (`SAPIMEM_CPM_STUB`): `LD SP,(0006h)`, `LD A,I` a `PUSH AF` (P/V = přerušení CCP),
+    HERE = 1 a čeká na GO; pak vrátí 3 bajty FCB 1 pod skokem na 0066h, na zásobník 0000h (konec programu = teplý
+    start) a 0100h, `EI` jen když CCP měl přerušení zapnutá, `RETN` na 0100h.
+  - **Proti dvojitému NMI** (2026-10-23): DPI drží /INT1 dole, dokud můstek nehlásí HERE (do 300 ms, jinak chyba
+    a FCB zpět), zapíše na 0066h `RETN`, pustí /INT1, po 200 µs zapíše GO. Druhé NMI od náběžné hrany se tak vrátí
+    do čekání můstku; dřív by po vrácení FCB skočilo do dat FCB. Ověřeno s 3 NMI navíc v čekání (dočasný firmware):
+    FCB, FCB 2, ocas i 0066h–0068h správně, přerušení CCP zachovaná (s `DBGCOND`, vypnutá i zapnutá); `HELLO.COM`
+    (BDOS 9 a `RET`) 10× vypsal text a vrátil se do CCP.
 - Na DPI-1L nic z toho není (jen I/O cykly, žádné /INT1).
 
 ## Přepnuté mapování (MAP1/MAP2)

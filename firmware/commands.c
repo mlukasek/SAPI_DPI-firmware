@@ -1479,12 +1479,12 @@ static void c_bus_run(int argc, char **argv, char *raw) {
     uint16_t top;
     const char *err = sapimem_cpm_tpa(&top);
     uint16_t lo = 0x100;
-    uint32_t hi = top - 25u, start;                 // '-': whatever is there, up to the stub
+    uint32_t hi = top - SAPIMEM_CPM_STUB, start;    // '-': whatever is there, up to the stub
     if (!err && strcmp(argv[0], "-")) {
         FILINFO fi;
         FRESULT fr = f_stat(argv[0], &fi);
         if (fr != FR_OK) err = FRESULT_str(fr);
-        else if (0x100u + fi.fsize + 25u > top) err = "does not fit under the CCP";
+        else if (0x100u + fi.fsize + SAPIMEM_CPM_STUB > top) err = "does not fit under the CCP";
         else err = sapimem_load(argv[0], 0x100, &lo, &hi, &start);
     }
     if (!err) err = sapimem_cpm_start(argc - 1, argv + 1, hi);

@@ -555,9 +555,9 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
         RMP-1, DPS-1, ROM-1), další okna paměti (ROM), ImageDisk
         (bod 11; levně jen dvě velikosti 8" FM obrazů).
     10a. ☐ **Možný zákmit na /INT1 (Martin 23. 10.: „třeba na to později mrkneme“):** jednou z ~40 zastavení
-        debuggeru dvojité NMI (druhé jednotky µs po prvním, asi v náběžné hraně pulsu). Debugger je odolný
-        (`docs/funkce/debug.md`, „Dvojité NMI“), `bus nmi`, `bus go`, `bus run` a `bench test` dávají pořád puls 2 µs
-        bez ošetření. Změřit Saleae na /INT1 (analogově) a `debug stop` ve smyčce; HW stránka v repu DPI-1
+        debuggeru dvojité NMI (druhé jednotky µs po prvním, asi v náběžné hraně pulsu). Debugger i `bus run` jsou
+        odolné (`docs/funkce/debug.md`, „Dvojité NMI“; `docs/funkce/sapimem.md`), `bus go` a `bench test` dávají puls
+        (druhé NMI jen restartuje program, vadí jen programu končícímu `RETN`), `bus nmi` holý puls. Změřit Saleae na /INT1 (analogově) a `debug stop` ve smyčce; HW stránka v repu DPI-1
         `docs/navrh.md`.
 
 ## Ověření fáze 1 jako celku

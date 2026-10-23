@@ -172,6 +172,8 @@ const char *sapimem_go(uint16_t addr) {
         sapimem_write(0x66, old, 3);
         return err;
     }
+    // a plain pulse: an NMI taken twice (2026-10-23, docs/funkce/debug.md "Dvojité NMI": a second edge some us
+    // later) jumps to addr again before the program has done anything, nothing returns to the interrupted code
     if (!dpi_bus_nmi()) {
         sapimem_write(0x66, old, 3);
         return "no NMI on this card (or the wrong board)";
@@ -214,7 +216,9 @@ static void fcb_fill(uint8_t *fcb, const char *w) {
     }
 }
 
-#define STUB_LEN 25
+#define STUB_LEN SAPIMEM_CPM_STUB
+#define STUB_HERE 44                    // the stub took the NMI (1)
+#define STUB_GO 45                      // the DPI: on (1)
 
 const char *sapimem_cpm_start(int argc, char **argv, uint32_t end) {
     uint16_t top;
@@ -236,18 +240,34 @@ const char *sapimem_cpm_start(int argc, char **argv, uint32_t end) {
     }
     tail[0] = (uint8_t)n;
 
+    // An NMI taken twice (2026-10-23, docs/funkce/debug.md "Dvojité NMI"): after the stub has put FCB 1 back at
+    // 0066h a second NMI would run the FCB. So /INT1 stays low until the stub says HERE and waits; then RETN at
+    // 0066h, /INT1 high (an NMI from the rising edge goes straight back into the wait), and GO. The interrupts of the
+    // CCP come from LD A,I before any second NMI could clear IFF2.
     const uint8_t *fcb66 = page + (0x66 - 0x5C);
+    const uint16_t here = (uint16_t)(s + STUB_HERE), go = (uint16_t)(s + STUB_GO), reti = (uint16_t)(s + 42);
     const uint8_t stub[] = {
         0xED, 0x7B, 0x06, 0x00,                 // ld sp,(0006h)
+        0xED, 0x57,                             // ld a,i           P/V = IFF2: the interrupts of the CCP
+        0xF5,                                   // push af
+        0x3E, 0x01,                             // ld a,1
+        0x32, (uint8_t)here, (uint8_t)(here >> 8),      // ld (HERE),a
+        0x3A, (uint8_t)go, (uint8_t)(go >> 8),  // wait: ld a,(GO)
+        0xB7,                                   // or a
+        0x28, 0xFA,                             // jr z,wait
         0x21, fcb66[0], fcb66[1],               // ld hl,FCB 1 bytes 10, 11
         0x22, 0x66, 0x00,                       // ld (0066h),hl
         0x3E, fcb66[2],                         // ld a,FCB 1 byte 12
         0x32, 0x68, 0x00,                       // ld (0068h),a
+        0xF1,                                   // pop af
         0x21, 0x00, 0x00,                       // ld hl,0
         0xE5,                                   // push hl          return to the warm boot
         0x21, 0x00, 0x01,                       // ld hl,0100h
         0xE5,                                   // push hl
-        0xED, 0x45,                             // retn             to 0100h, the interrupts as before the NMI
+        0xE2, (uint8_t)reti, (uint8_t)(reti >> 8),      // jp po,RET        the interrupts were off
+        0xFB,                                   // ei
+        0xED, 0x45,                             // RET: retn        to 0100h
+        0x00, 0x00,                             // HERE, GO
     };
     _Static_assert(sizeof(stub) == STUB_LEN, "STUB_LEN");
     const uint8_t jp[3] = {0xC3, (uint8_t)s, (uint8_t)(s >> 8)};
@@ -255,7 +275,25 @@ const char *sapimem_cpm_start(int argc, char **argv, uint32_t end) {
     if (!err) err = sapimem_write(0x5C, page, sizeof(page));
     if (!err) err = sapimem_write(0x66, jp, 3);    // jp stub, over FCB 1 until the stub puts it back
     if (err) return err;
-    return dpi_bus_nmi() ? NULL : "no NMI on this card (or the wrong board)";
+    if (!dpi_bus_nmi_hold(true)) {
+        sapimem_write(0x66, fcb66, 3);
+        return "no NMI on this card (or the wrong board)";
+    }
+    uint8_t st = 0;
+    for (int i = 0; i < 60 && st != 1; i++) {      // the stub is there within microseconds; up to 300 ms
+        sleep_ms(5);
+        if (sapimem_read(here, &st, 1)) st = 0;
+    }
+    static const uint8_t retn[2] = {0xED, 0x45}, one = 1;
+    if (st == 1) err = sapimem_write(0x66, retn, 2);
+    dpi_bus_nmi_hold(false);
+    if (st != 1) {
+        sapimem_write(0x66, fcb66, 3);
+        return "the Z80 did not take the NMI (no RAM at 0066h? the stack of the CCP gone?)";
+    }
+    busy_wait_us(200);                              // an NMI from the rising edge of /INT1 is back in the wait
+    if (!err) err = sapimem_write(go, &one, 1);     // the stub puts FCB 1 back over RETN and goes to 0100h
+    return err;
 }
 
 #define MAP_PORT   0x63u                // RAM-1V (and ZRMD-1 with JP2): b6 MAP1, b7 MAP2; ZRMD-1: b0-5 = A16-A21

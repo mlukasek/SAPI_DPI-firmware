@@ -97,6 +97,9 @@ ve `firmware/web/index.html`.
   `wait`), proměnné o 2 B níž, `EI` na EIOP podle IFF2. Ověřeno: 30 NMI během zastavení (dočasný příkaz `debug nmi`,
   zase odstraněný) změnilo jen 00BAh (návratová adresa 008Ah smyčky `wait`), registry v půjčené RAM beze změny,
   program po `go` pokračoval správně a s `DBGCOND E` zůstala přerušení zapnutá (IFF2 = 1 po deseti cyklech).
+- **Jiná NMI:** `bus run` má stejné ošetření (můstek pod CCP čeká, RETN na 0066h, EI podle přerušení CCP;
+  [sapimem.md](sapimem.md)). `bus go` a `bench test` dávají dál krátký puls (druhé NMI jen znovu skočí na začátek
+  programu), `bus nmi` je holý puls pro zkoušky.
 
 ## Omezení
 
@@ -179,7 +182,7 @@ DPI# debug go
   `tests/host/z80next_lens.js`) a 32 případů skoků (podmínky, DJNZ, RET, JP (IX), CALL a RST s `over`).
 - `tests/z80/dbgstep.asm`: program na 9000h s CALL / RET NZ / RET, DJNZ, JP (HL), JR Z a čítačem na 9025h.
 - `tests/z80/dbgcond.asm` (etapa 3): program CP/M `DBGCOND.COM` na 0100h, čítač na 0132h, A = dolní 4 bity čítače
-  na 010Dh, DJNZ smyčka (0112h–0116h) s CALL. `bus run …/DBGCOND.COM` (s parametrem `E` IM 1 a EI, bez něj DI),
+  na 010Dh, DJNZ smyčka (0112h–0116h) s CALL. `bus run …/DBGCOND.COM` (`D` DI, `E` IM 1 a EI, bez parametru přerušení beze změny),
   zpět do CP/M `debug set PC 0000` a `debug go` (teplý start), bez resetu SAPI.
 
 ## Ověřeno 2026-10-20
