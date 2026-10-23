@@ -2688,4 +2688,5 @@ místa 8494h, 9194h …) s dobrým čipem v patici B: 20 míst, samé 0. Večer:
 - **Oprava:** /INT1 dole až do STATE = 1, RETN na 0066h, pak /INT1 nahoru; proměnné o 2 B níž; EI před RETN podle
   IFF2. 30 NMI během zastavení: v půjčené RAM se změnil jen bajt 00BAh (návratová adresa 008Ah smyčky `wait`),
   program pokračoval správně, přerušení s `DBGCOND E` zůstala zapnutá.
-- Kdyby se zákmit /INT1 měl zkoumat: Saleae na /INT1 (JPR-1V nebo sběrnice) a `debug stop` ve smyčce.
+- Kdyby se zákmit /INT1 měl zkoumat: Saleae na /INT1 (JPR-1V nebo sběrnice) a `debug stop` ve smyčce. Otevřený bod
+  v `docs/plan.md` 10a a v repu DPI-1 `docs/navrh.md` (Martin: později).
