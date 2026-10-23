@@ -2655,3 +2655,22 @@ mění (S), nebo je napřed zkopíruje `LDIR` do bufferu (C). Součet má být p
 Výměna ZRMD-1 za ZRD-1V proto méně zajímavá; večer Saleae na signály čipu IC10 (/CS 20, /OE 22, /WE 27, I/O3 15)
 a IC15 DIR (/READ). Podle schématu RAM-1V je datový budič IC15 (74LS245) trvale povolený (G na zemi), směr dává
 /READ: když čip nebudí, vstupy LS plavou na 1 a na sběrnici jde FF (přesně hodnota zachyceného vadného čtení).
+
+**Refresh to není (`CHIPT4 04 S ii`):** registr I dává při obnovovacím cyklu po každém M1 horní bajt adresy (CP/M
+00h, refresh tedy do čipu A). S I = 80h (refresh do čipu B) součty pořád pokaždé jiné (3F7D, 7507, 946D, 5491, 6641),
+s 00h také (0F90, 7C23, 8A54).
+
+**Mapa čipu A (`CHIPT5`):** smyčka `sumpage` na pevném bufferu (A000h, čip B), referenční součet z kopie v čipu B,
+pak kopie na hh94h pro hh = 05h, 09h … 7Dh, na každém místě 4096 běhů:
+
+| Místo smyčky | Chybných součtů ze 4096 (běh 1 / 2) |
+|---|---|
+| **1194h–119Dh** | **16 / 10** |
+| **6594h–659Dh** | **2 / 2** |
+| ostatních 29 míst | 0 / 0 |
+
+Spolu s **049Ch** (`ZRDT`) chybuje čip jen na několika konkrétních adresách a tam opakovaně: **slabé buňky** (uložená
+0 v D3 se při rychlém čtení Z80 občas přečte jako 1, pomalé čtení bus masterem 1,8 milionu bez chyby). Dekódování nebo
+rušení na sběrnici by chyby rozložilo po celém čipu. **Kontrola k důkazu:** `CHIPT6` (totéž pro čip v patici B,
+místa 8494h, 9194h …) s dobrým čipem v patici B: 20 míst, samé 0. Večer: tento čip do patice B a `CHIPT6`; chyby na
+9194h (a 8494h) = vadný čip s jistotou.

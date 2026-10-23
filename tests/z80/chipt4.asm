@@ -1,8 +1,10 @@
-; CHIPT4.COM hi M: like CHIPT2 but without any I/O (2026-10-23, RAM-1V): is it the I/O traffic of INIR or the changing
+; CHIPT4.COM hi M [ii]: like CHIPT2 but without any I/O (2026-10-23, RAM-1V): is it the I/O traffic of INIR or the changing
 ; data that makes the chip in socket A read D3 = 1? For 16384 "pages" the loop of ZRDT (sumpage, at hi*256 + 94h)
 ; sums 256 bytes of a page of memory that changes every time (0000h-CFFFh, page = n mod D0h):
 ;   M = S: the loop sums the page itself (reads only)
 ;   M = C: LDIR copies the page into BUF (2000h) first, the loop sums BUF (memory writes as INIR makes, no I/O)
+; ii: the register I during the run (the Z80 puts I on A8-A15 in the refresh after every opcode fetch; CP/M has 00h,
+; so the refresh hits the chip in socket A; 80h moves it to socket B), back to 00h at the end.
 ; Prints "CHIPT4: 16384 pages, sum xxxx"; the sum must be the same every run (a bad read changes it or crashes).
 ; Build: E:\SAPI_GIT\Tools\pasmo-0.5.3\pasmo.exe tests\z80\chipt4.asm tests\z80\chipt4.com
 
@@ -17,6 +19,13 @@ BUF     equ 2000h
         ld (call1+2),a
         ld a,(0085h)
         ld (mode),a
+        ld a,(0080h)            ; the length of the tail: " hi M ii" = 7
+        cp 7
+        jr c,no_i
+        ld hl,0087h
+        call gethex
+        ld i,a                  ; the refresh address high byte from now on
+no_i:
         ld de,(dest)
         ld hl,loop
         ld bc,loop_end-loop
@@ -63,6 +72,8 @@ pg_ok:  ld (src+1),a
         ld de,crlf
         ld c,9
         call BDOS
+        xor a
+        ld i,a                  ; as CP/M had it
         rst 0
 
 gethex: call nib

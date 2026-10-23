@@ -52,7 +52,8 @@ Překlad pasmo 0.5.3 (`E:\SAPI_GIT\Tools\pasmo-0.5.3\pasmo.exe tests\z80\memst.a
 | `memst.asm` | emulovaná RAM-1V: LDIR, PUSH/POP, rekurze CALL (čtení hned po zápisu), INIR, dokola | `load memst.bin --addr 8000`, `go 8000`, `dump --addr 8000 --len 20` |
 | `chipt.asm` | karta RAM-1V: smyčka `sumpage` z `ZRDT` na hi*256+94h, 16384× 256 čtení, bez I/O (2026-10-23) | `CHIPT 04` / `CHIPT 84` (čip v patici A / B) |
 | `chipt2.asm`, `chipt3.asm` | karta RAM-1V: `ZRDT S` po krocích, stránka ze ZRMD-1 na 60h (`OUT 62h/63h/61h`, `INIR`) do bufferu 2000h (`chipt3`: A000h) a součet smyčkou na hi*256+94h; `N` bez `OUT 63h`. Součet má být pokaždé stejný | `CHIPT2 04`, `CHIPT3 84 N` ([mereni.md](../../docs/mereni.md) 2026-10-23) |
-| `chipt4.asm` | karta RAM-1V bez jakéhokoli I/O: smyčka sčítá měnící se stránky paměti 0000h–CFFFh (`S`), nebo je napřed kopíruje `LDIR` do bufferu (`C`); součet má být pokaždé stejný | `CHIPT4 04 S`, `CHIPT4 84 C` |
+| `chipt4.asm` | karta RAM-1V bez jakéhokoli I/O: smyčka sčítá měnící se stránky paměti 0000h–CFFFh (`S`), nebo je napřed kopíruje `LDIR` do bufferu (`C`); součet má být pokaždé stejný | `CHIPT4 04 S`, `CHIPT4 84 C`; `CHIPT4 04 S 80` = registr I 80h (refresh do čipu B) |
+| `chipt5.asm`, `chipt6.asm` | karta RAM-1V: mapa chyb čipu, smyčka `sumpage` na pevném bufferu, reference z druhého čipu, 4096 běhů na místo; `chipt5` místa hh94h v čipu A (05h–7Dh), `chipt6` stejná místa čipu v patici B (8494h, 9194h, 85h–CDh) | `CHIPT5`, `CHIPT6` (vypíše „hh:nnnn“ chybných součtů) |
 
 Testy bez CP/M (`iordt`, `ioout`, `memst`) přepíšou paměť CP/M a nastaví 8255 IDE-1 jinak: potom `sapi reset`
 (nebo `tools/load.py --reset serial`). Před každým spuštěním přes NMI SAPI resetovat, jinak spadlý předchozí běh
