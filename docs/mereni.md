@@ -2700,3 +2700,22 @@ místa 8494h, 9194h …) s dobrým čipem v patici B: 20 míst, samé 0. Večer:
   FCB 1, FCB 2, ocas i 0066h–0068h správně (přes `/api/v1/mem`; `bus peek` při zastavení ukazuje obsluhu debuggeru),
   IFF2 programu = IFF2 CCP (0 i 1). Čistý firmware: `HELLO.COM` (BDOS 9, `RET`) 10× text a návrat do CCP.
 - `bus go` zůstává s pulsem (druhé NMI jen skočí znovu na začátek), viz [funkce/sapimem.md](funkce/sapimem.md).
+
+## 2026-10-23 večer: podezřelý čip v patici B nechybuje; chyba = tento čip **a** patice A
+
+Martin prohodil čipy 62256 (podezřelý z patice A do B, dobrý do A). `CHIPT6` (smyčka na 8494h, 9194h … CDh94h, tedy
+tytéž buňky čipu jako 0494h, 1194h v patici A) a `CHIPT5` (patice A, teď dobrý čip), každý dvakrát po 4096 bězích
+na místo:
+
+| Test | Patice | Čip | Chybných součtů |
+|---|---|---|---|
+| `CHIPT6` 2× | B | podezřelý | **0 na všech 20 místech** (i 9194h a 8494h) |
+| `CHIPT5` 2× | A | dobrý | 0 na všech 31 místech |
+
+Odpoledne s podezřelým čipem v patici A: 1194h 16/10, 6594h 2/2, 049Ch v `ZRDT`. S dobrým čipem v A nic, s
+podezřelým v B nic. **Chyba tedy není jen v čipu: potřebuje tento čip v patici A.** Nejspíš časová rezerva: čtení
+instrukce (M1, nejtěsnější čtení Z80) z patice A má menší rezervu než z B (pozdější /CS nebo /OE, delší cesta dat
+k IC15, napájení u IC10) a tento čip je na několika buňkách pomalejší, dobrý čip se do rezervy vejde. Přesně to, čeho
+se Martin bál („tolerance na hraně“). **Další krok:** Saleae na /CS a /OE obou čipů (IC10 a IC6, piny 20 a 22) proti
+/MR, /M1 a CLK na sběrnici, čtení instrukcí z obou patic (`CHIPT5`, `CHIPT6`), porovnat zpoždění /MR → /CS, /OE
+a vůči okamžiku, kdy Z80 data bere.
