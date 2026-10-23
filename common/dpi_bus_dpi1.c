@@ -341,6 +341,12 @@ bool dpi_bus_nmi(void) {
     return true;
 }
 
+bool dpi_bus_nmi_hold(bool low) {
+    if (!board_ok()) return false;
+    latch_bit(DPI1_L_INT1, low);
+    return true;
+}
+
 int dpi_bus_int0(uint32_t timeout_us) {
     if (!board_ok()) return -2;
     latch_bit(DPI1_L_INT0, true);       // /INT0 low: level triggered, the Z80 takes it after an instruction (EI)

@@ -473,6 +473,14 @@ cmake -S . -B build -G Ninja && cmake --build build
   `cmd /c "\"C:\Program Files\Microsoft Visual Studio\18\Professional\VC\Auxiliary\Build\vcvars64.bat\" && cl /nologo
   /I firmware tests\host\z80next_test.c firmware\z80next.c"` ve složce scratchpadu, exe spouštět plnou cestou
   (z PowerShellu `Set-Location` pro `cmd /c` neplatí). Psaní do CP/M na COM17: po znacích s ~50 ms mezerou.
+- **Debugger etapa 3 (2026-10-23):** podmíněné body (`cond_t` v `bp_t`, `parse_cond`, `bp_stops`; `after_stop` vrací
+  STOP_REAL / SKIP / INTERNAL a SKIP znamená hned `debug_go`), `every n` s počtem splnění, F_RUN body pro krok
+  uživatele a `debug to` (padají jen při skutečném zastavení), `over` na skoku zpět s druhou cestou = celá smyčka.
+  **Obsluha NMI odolná proti druhému NMI:** `halt()` drží /INT1 dole (`dpi_bus_nmi_hold`) až do STATE = 1, pak
+  zapíše RETN na 0066h a /INT1 pustí; proměnné obsluhy o 2 B níž (00B4h–00B8h, mezera 00BAh–00BBh), `resume()`
+  zapíše EI/NOP na EIOP podle IFF2. Zkoušení bez resetu SAPI: `tests/z80/dbgcond.asm` jako `DBGCOND.COM` pod CP/M
+  (`bus run`), zpět `debug set PC 0000` + `debug go`. Pozor: `bus nmi` je při zastavení odmítnuté, test vnořeného
+  NMI chtěl dočasný příkaz.
 - **MCP server (2026-10-20, `firmware/mcp.c`, `docs/funkce/mcp.md`):** `POST /mcp` na webu, JSON-RPC 2.0 jen
   s odpověďmi JSON (bez SSE a relace), nástroje obalují `shell_capture` a pomocné funkce `web_api.c`
   (`web_api_read/files/delete/is_view`), text se na místě převede na řetězec JSON v bufferu webu (16 KB), halda

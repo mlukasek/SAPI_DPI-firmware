@@ -360,8 +360,10 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
      KOI-8 ve výpisu hotové. **Debugger etapa 1 i 2 hotové 2026-10-20** (`docs/funkce/debug.md`): `debug stop|go|set`,
      stránka Debug (registry, změna kliknutím, kód Zilog / Intel 8080, zásobník), API `/api/v1/debug`, MCP `debug`.
      Etapa 2: body přerušení RST 30h (`debug break/clear`, klik na řádek kódu), `debug step/over`.
-     **Zbývá:** přesná paleta CGA-1V (bod 6, spíš vůbec). Debugger případně dál: podmíněné body, krok přes celé
-     smyčky, stopa posledních instrukcí (ta by chtěla PIO, tedy spíš ne).
+     **Etapa 3 hotová 2026-10-23:** podmíněné body (`if A=03`, `(HL)<>FF`, `every n`), `over` přes celou smyčku,
+     `debug to`, web (pole podmínky, Run to) a MCP; obsluha odolná proti dvojitému NMI.
+     **Zbývá:** přesná paleta CGA-1V (bod 6, spíš vůbec). Debugger případně dál: stopa posledních instrukcí (ta by
+     chtěla PIO, tedy spíš ne).
    - **Dnes už je:** `bus peek`/`bus poke` (hex), `bus load` (soubor .HEX nebo binární ze SD do paměti), `bus run`
      a `bus go` (start přes NMI), `bus map` (CGA-1V při MAP1 = MAP2 = H), `sapimem.py dump/load` na PC. Chybí
      pohodlné rozhraní a web.
@@ -550,7 +552,7 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
        a PoP, **všechny varianty A–F**; DPI-1L 22. 10. 21:30 firmware z `main`, regrese a varianty A, C, E v pořádku.
        Přetečení času na DPI-1L ověřené (76 min bez resetu karet). ✔ **Vydáno 0.4.2** (22. 10. ~23 h) se zipem karty.
     10. Ležet (malý přínos nebo Martin zatím ne): odposlech a emulace AND-1V (bod 6, PIO), další karty (RKD-1, Z-136,
-        RMP-1, DPS-1, ROM-1), další okna paměti (ROM), debugger dál (podmíněné body, krok přes smyčku), ImageDisk
+        RMP-1, DPS-1, ROM-1), další okna paměti (ROM), ImageDisk
         (bod 11; levně jen dvě velikosti 8" FM obrazů).
 
 ## Ověření fáze 1 jako celku

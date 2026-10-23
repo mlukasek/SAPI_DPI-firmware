@@ -1,6 +1,7 @@
 // The light debugger, see debug.h
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <strings.h>
 
@@ -31,16 +32,33 @@
 #define VEC 0x0030
 #define VEC_N 8
 #define MARK 0x0036
-#define NBP 8                                   // set by the user; and one more for a step
+#define NBP 8                                   // set by the user; and two more for steps
 #define F_USER 1
-#define F_TEMP 2
+#define F_TEMP 2                                // the instruction of a breakpoint alone, before the program goes on
+#define F_RUN 4                                 // where a step, 'over' or 'to' ends: kept over the passes that do not stop
 #define STEP_MS 300                             // a step waits this long, then debug_poll takes it over
+
+// what a stop was (after_stop): a real one, a breakpoint whose condition did not hold (go on), a F_TEMP step
+enum { STOP_REAL, STOP_SKIP, STOP_INTERNAL };
+
+// the condition of a breakpoint (stage 3): a register or a byte of memory against a value
+enum { C_NONE, C_REG16, C_REG8, C_I, C_SP, C_MEM, C_MEMREG };
+enum { OP_EQ, OP_NE, OP_LT, OP_GT, OP_LE, OP_GE };
+
+typedef struct {
+    uint8_t what, idx, op;
+    bool hi;                                    // C_REG8: the high byte of the pair idx
+    uint16_t addr, value;                       // C_MEM: the address
+    char text[24];                              // as given, for the lists
+} cond_t;
 
 typedef struct {
     uint16_t addr;
     uint8_t orig;                               // the byte of the program
     uint8_t flags;
     bool in;                                    // F7h is in the memory
+    cond_t cond;
+    uint32_t every, hits;                       // every n-th pass with the condition true; passes so far
 } bp_t;
 
 static const uint8_t spinner[VEC_N] = {0xED, 0x73, 0x36, 0x00, 0x18, 0xFE, 0x00, 0x00};
@@ -58,6 +76,8 @@ static bool armed;                              // the spinner is at 0030h
 static uint8_t vec_saved[VEC_N];                // what the program had there
 static bool lifted, stepping;                   // the breakpoint at PC out while its instruction runs; a step runs
 static uint16_t lifted_at;
+static const char *run_why = "step";            // what the F_RUN breakpoint is: "step", "over", "loop", "run to"
+static int last_stop = STOP_REAL;
 static bool orphan, stub_left;                  // SAPI reset or off: ours goes back once it runs again (debug_poll)
 static absolute_time_t orphan_at;
 
@@ -165,6 +185,87 @@ static uint8_t *reg_at(int i) {                 // register i in the block (as p
     return block + (DBG_STK - 2 * (i + 1) - VARS);
 }
 
+// ---- conditions of breakpoints (stage 3) ----
+
+static int find(const char *r, bool *hi, bool *lo);
+
+// "A=03", "HL>=2000", "(HL)<>FF", "(9000)=00", "SP<9000": NULL or why not
+static const char *parse_cond(const char *s, cond_t *c) {
+    static const char *const ops[] = {"==", "!=", "<>", "<=", ">=", "=", "<", ">"};
+    static const uint8_t opv[] = {OP_EQ, OP_NE, OP_NE, OP_LE, OP_GE, OP_EQ, OP_LT, OP_GT};
+    char lhs[12];
+    size_t n = strcspn(s, "=!<>");
+    if (!n || n >= sizeof(lhs) || !s[n]) return "a condition is like A=03, HL>=2000, (HL)<>FF, (9000)=00";
+    memcpy(lhs, s, n);
+    lhs[n] = 0;
+    const char *v = NULL;
+    for (unsigned k = 0; k < sizeof(ops) / sizeof(ops[0]) && !v; k++) {
+        size_t m = strlen(ops[k]);
+        if (!strncmp(s + n, ops[k], m)) {
+            c->op = opv[k];
+            v = s + n + m;
+        }
+    }
+    char *end;
+    unsigned long val = v ? strtoul(v, &end, 16) : 0;
+    if (!v || !*v || *end || val > 0xFFFF) return "the value after the comparison is hex (up to FFFF)";
+    c->value = (uint16_t)val;
+    bool hi, lo;
+    if (lhs[0] == '(' && lhs[n - 1] == ')') {
+        lhs[n - 1] = 0;
+        const char *in = lhs + 1;
+        if (!strcasecmp(in, "HL") || !strcasecmp(in, "IX") || !strcasecmp(in, "IY")) {
+            c->what = C_MEMREG;
+            c->idx = (uint8_t)find(in, &hi, &lo);
+        } else {
+            unsigned long a = strtoul(in, &end, 16);
+            if (!*in || *end || a > 0xFFFF) return "in brackets: HL, IX, IY or a hex address";
+            c->what = C_MEM;
+            c->addr = (uint16_t)a;
+        }
+    } else if (!strcasecmp(lhs, "SP")) {
+        c->what = C_SP;
+    } else {
+        int i = find(lhs, &hi, &lo);
+        if (i < 0) return "registers: AF BC DE HL IX IY AF' BC' DE' HL' A F B C D E H L I SP";
+        c->idx = (uint8_t)i;
+        c->hi = hi;
+        c->what = i == NREG - 1 ? C_I : (hi || lo) ? C_REG8 : C_REG16;
+    }
+    snprintf(c->text, sizeof(c->text), "%s", s);
+    return NULL;
+}
+
+// the condition with the registers of the stopped program
+static bool cond_true(const cond_t *c) {
+    uint8_t b = 0;
+    uint32_t v;
+    switch (c->what) {
+    case C_NONE: return true;
+    case C_REG16: v = word(reg_at(c->idx)); break;
+    case C_REG8: v = reg_at(c->idx)[c->hi ? 1 : 0]; break;
+    case C_I: v = reg_at(NREG - 1)[1]; break;
+    case C_SP: v = prog_sp(); break;
+    case C_MEM: read_prog(c->addr, &b, 1); v = b; break;
+    default: read_prog(word(reg_at(c->idx)), &b, 1); v = b; break;
+    }
+    switch (c->op) {
+    case OP_EQ: return v == c->value;
+    case OP_NE: return v != c->value;
+    case OP_LT: return v < c->value;
+    case OP_GT: return v > c->value;
+    case OP_LE: return v <= c->value;
+    default: return v >= c->value;
+    }
+}
+
+// a user breakpoint reached: does it stop (its condition, every n-th)?
+static bool bp_stops(int k) {
+    if (!cond_true(&bp[k].cond)) return false;
+    bp[k].hits++;
+    return bp[k].every < 2 || bp[k].hits % bp[k].every == 0;
+}
+
 // ---- breakpoints in the memory ----
 
 static const char *put(int i) {                 // F7h in
@@ -262,7 +363,9 @@ static const char *halt(void) {
         return e;
     }
     stopped = true;                             // from here the borrowed bytes are the handler's
-    if (!dpi_bus_nmi()) {
+    // /INT1 low until the handler waits, then RETN at 0066h and /INT1 back high: an NMI from the rising edge (or any
+    // later one) goes straight back into its WAIT (tests/z80/dbgstub.asm; 2026-10-23 one came at 006Ah)
+    if (!dpi_bus_nmi_hold(true)) {
         stopped = false;
         sapimem_write(DBG_AT, saved, BORROW);
         return "no NMI on this card";
@@ -272,6 +375,9 @@ static const char *halt(void) {
         sleep_ms(5);
         if (sapimem_read(DBG_STATE, &st, 1)) st = 0;
     }
+    static const uint8_t retn[2] = {0xED, 0x45};
+    if (st == 1) sapimem_write(DBG_AT, retn, 2);
+    dpi_bus_nmi_hold(false);
     if (st != 1) {
         stopped = false;
         sapimem_write(DBG_AT, saved, BORROW);
@@ -279,14 +385,16 @@ static const char *halt(void) {
     }
     warn = NULL;
     if ((e = read_state()) != NULL) return e;
+    if (pc >= DBG_AT && pc < DBG_AT + sizeof(dbgstub)) warn = "PC in the handler (an NMI twice?): the registers may be wrong";
     if (ssp() >= DBG_AT && ssp() < DBG_STK + 2) warn = "the stack of the program is in 0066h-00D3h: going on may fail";
     return NULL;
 }
 
 // the handler goes on (RETN), page 0 back to the program
 static const char *resume(void) {
-    uint8_t one = 1, st = 0;
-    const char *e = sapimem_write(DBG_CMD, &one, 1);
+    uint8_t one = 1, st = 0, ei = (reg_at(NREG - 1)[0] & 0x04) ? 0xFB : 0x00;    // P/V of LD A,I: IFF2
+    const char *e = sapimem_write(DBG_EIOP, &ei, 1);
+    if (!e) e = sapimem_write(DBG_CMD, &one, 1);
     if (e) return e;
     for (int i = 0; i < 40 && st != 2; i++) {
         sleep_ms(2);
@@ -299,8 +407,11 @@ static const char *resume(void) {
 }
 
 // after the NMI: was the Z80 at a breakpoint (in the spinner)? Then PC is the breakpoint and the return address of
-// RST 30h goes off the stack (the one of the NMI takes its place). The temporary breakpoints out, the lifted one in.
-static void after_stop(void) {
+// RST 30h goes off the stack (the one of the NMI takes its place). The F_TEMP breakpoints out, the lifted one in;
+// the F_RUN ones out on a real stop only. STOP_SKIP: a breakpoint whose condition did not hold (the caller goes on),
+// STOP_INTERNAL: the instruction of a breakpoint stepped alone (debug_go goes on).
+static int after_stop(void) {
+    int kind = STOP_REAL;
     why = "stop";
     if (armed && (pc == VEC || pc == VEC + 4)) {
         uint8_t p[2], z[2] = {0, 0};
@@ -311,13 +422,24 @@ static void after_stop(void) {
                 memcpy(block, sw, 2);
                 pc = a;
                 int k = find_bp(a);
-                why = k < 0 ? "RST 30h, not a breakpoint" : (bp[k].flags & F_USER) ? "breakpoint" : "step";
+                if (k < 0) {
+                    why = "RST 30h, not a breakpoint";
+                } else if (bp[k].flags & F_RUN) {
+                    why = (bp[k].flags & F_USER) ? "breakpoint" : run_why;
+                } else if (bp[k].flags & F_USER) {
+                    why = "breakpoint";
+                    if (!bp_stops(k)) kind = STOP_SKIP;
+                } else {
+                    why = "step";
+                    kind = STOP_INTERNAL;
+                }
             }
         }
         sapimem_write(MARK, z, 2);
     }
     for (int i = nbp - 1; i >= 0; i--) {
         if (bp[i].flags & F_TEMP) bp_drop(i, F_TEMP);
+        else if (kind == STOP_REAL && (bp[i].flags & F_RUN)) bp_drop(i, F_RUN);
     }
     if (lifted) {
         lifted = false;
@@ -325,7 +447,10 @@ static void after_stop(void) {
         if (i >= 0 && !bp[i].in) put(i);
     }
     stepping = false;
+    for (int i = 0; i < nbp; i++) stepping |= (bp[i].flags & F_RUN) != 0;
     arm(nbp > 0);
+    last_stop = kind;
+    return kind;
 }
 
 static bool marked(void) {                      // the spinner wrote SP: a breakpoint
@@ -345,9 +470,11 @@ const char *debug_stop(void) {
     return e;
 }
 
-// one instruction: a temporary breakpoint where it goes, the one at PC out; caught within wait_ms, or later by
-// debug_poll
-static const char *step_from_pc(bool over, uint32_t wait_ms) {
+// one instruction: a breakpoint (flag) where it goes, the one at PC out; caught within wait_ms, or later by
+// debug_poll. F_TEMP: the instruction of a breakpoint alone (debug_go); it comes back at the first stop. F_RUN: a step
+// of the user; breakpoints whose condition does not hold let it go on. over: a CALL or RST as one, and a jump back
+// with a way out (DJNZ, JR cc, JP cc) as the whole loop
+static const char *step_from_pc(bool over, uint32_t wait_ms, uint8_t flag) {
     static char err[96];
     uint8_t code[4], sw[2];
     const char *e = read_prog(pc, code, 4);
@@ -355,12 +482,16 @@ static const char *step_from_pc(bool over, uint32_t wait_ms) {
     if (e) return e;
     z80next_regs_t r = {word(reg_at(0)), word(reg_at(1)), word(reg_at(3)), word(reg_at(4)), word(reg_at(5)), word(sw)};
     z80next_t n = z80next(code, pc, &r, over);
-    uint16_t to = n.to;
-    if ((uint16_t)(to - pc) < (uint16_t)n.len) {        // into its own bytes (JR $, DJNZ $): the other way
+    uint16_t to = n.to, next = (uint16_t)(pc + n.len);
+    if (flag == F_RUN) run_why = over ? (n.call ? "over" : "step") : "step";
+    if (over && n.has_alt && (n.to == next || n.alt == next) && (n.to == next ? n.alt : n.to) < pc) {
+        to = next;                              // a loop: on to the instruction after it
+        run_why = "loop";
+    } else if ((uint16_t)(to - pc) < (uint16_t)n.len) {     // into its own bytes (JR $, DJNZ $): the other way
         if (!n.has_alt) return "the instruction jumps to itself: a step would not end ('debug go', then 'debug stop')";
         to = n.alt;
     }
-    if ((e = bp_add(to, F_TEMP)) != NULL) {
+    if ((e = bp_add(to, flag)) != NULL) {
         snprintf(err, sizeof(err), "the next instruction at %04Xh: %s", to, e);
         return err;
     }
@@ -374,49 +505,82 @@ static const char *step_from_pc(bool over, uint32_t wait_ms) {
     if ((e = resume()) != NULL) return e;
     for (uint32_t t = 0; t < wait_ms; t++) {
         sleep_ms(1);
-        if (marked()) {
-            e = halt();
-            if (!e) after_stop();
-            return e;
-        }
+        if (!marked()) continue;
+        if ((e = halt()) != NULL) return e;
+        int kind = after_stop();
+        if (flag == F_TEMP || kind == STOP_REAL) return NULL;
+        if ((e = debug_go()) != NULL) return e;  // a breakpoint whose condition did not hold: on to the step's end
+        if (stopped) return NULL;
     }
     return NULL;
 }
 
 const char *debug_step(bool over) {
     if (!stopped) return "not stopped ('debug stop' first)";
-    return step_from_pc(over, STEP_MS);
+    return step_from_pc(over, STEP_MS, F_RUN);
 }
 
 const char *debug_go(void) {
     if (!stopped) return "not stopped";
-    int i = find_bp(pc);
-    if (i < 0 || !bp[i].in) return resume();
-    // at a breakpoint: its instruction alone first, then the breakpoint back
-    uint16_t at = pc;
-    const char *e = step_from_pc(false, STEP_MS);
-    if (e && stopped) {                         // no step there (into ROM): out, go, in again a moment later
-        take(i);
-        if ((e = resume()) != NULL) return e;
-        sleep_ms(2);
-        if ((i = find_bp(at)) >= 0) put(i);
-        return NULL;
+    // at a breakpoint: its instruction alone first, then the breakpoint back; a breakpoint there whose condition does
+    // not hold: the same again (a loop over two breakpoints goes round here, without recursion)
+    for (int round = 0; round < 1000; round++) {
+        int i = find_bp(pc);
+        if (i < 0 || !bp[i].in) return resume();
+        uint16_t at = pc;
+        const char *e = step_from_pc(false, STEP_MS, F_TEMP);
+        if (e && stopped) {                     // no step there (into ROM): out, go, in again a moment later
+            take(i);
+            if ((e = resume()) != NULL) return e;
+            sleep_ms(2);
+            if ((i = find_bp(at)) >= 0) put(i);
+            return NULL;
+        }
+        if (e) return e;
+        if (!stopped) {                         // not there in time (HALT): stop, the breakpoint back
+            if ((e = halt()) != NULL) return e;
+            after_stop();
+        }
+        if (last_stop == STOP_REAL) return NULL;     // the instruction led to a breakpoint that stops
+        if (last_stop == STOP_INTERNAL) return resume();
     }
-    if (e) return e;
-    if (!stopped) {                             // not there in time (HALT): stop, the breakpoint back
-        if ((e = halt()) != NULL) return e;
-        after_stop();
-    }
-    return resume();
+    return "breakpoints whose conditions do not hold, 1000 times in a row: stopped here";
 }
 
-const char *debug_break(uint16_t addr) {
+// on to addr: a F_RUN breakpoint there (a breakpoint on the way stops first)
+const char *debug_to(uint16_t addr) {
+    if (orphan) return ORPHAN;
+    if (!dpi_bus_sapi_running()) return "SAPI is off";
+    const char *e = bp_add(addr, F_RUN);
+    if (e) return e;
+    run_why = "run to";
+    stepping = true;
+    return stopped ? debug_go() : NULL;
+}
+
+const char *debug_break_if(uint16_t addr, const char *cond, uint32_t every) {
     if (orphan) return ORPHAN;
     if (!dpi_bus_sapi_running()) return "SAPI is off";
     if (benchtest_running()) return "a bench test runs";
+    cond_t c = {0};
+    if (cond && *cond) {
+        const char *e = parse_cond(cond, &c);
+        if (e) return e;
+    }
     int i = find_bp(addr);
-    if (i >= 0 && (bp[i].flags & F_USER)) return NULL;
-    return bp_add(addr, F_USER);
+    if (i < 0 || !(bp[i].flags & F_USER)) {
+        const char *e = bp_add(addr, F_USER);
+        if (e) return e;
+        i = find_bp(addr);
+    }
+    bp[i].cond = c;
+    bp[i].every = every;
+    bp[i].hits = 0;
+    return NULL;
+}
+
+const char *debug_break(uint16_t addr) {
+    return debug_break_if(addr, NULL, 0);
 }
 
 const char *debug_clear(int32_t addr) {
@@ -428,6 +592,10 @@ const char *debug_clear(int32_t addr) {
             any = true;
         }
     }
+    for (int i = nbp - 1; i >= 0 && addr < 0; i--) {        // all: a pending 'to' or step too
+        if (bp[i].flags & F_RUN) bp_drop(i, F_RUN);
+    }
+    if (addr < 0) stepping = false;
     arm(nbp > 0);
     return any || addr < 0 ? NULL : "no breakpoint there";
 }
@@ -478,7 +646,11 @@ void debug_poll(void) {
         next = make_timeout_time_ms(1000);
         return;
     }
-    after_stop();
+    if (after_stop() != STOP_REAL) {            // a breakpoint whose condition did not hold: on at once
+        const char *e = debug_go();
+        if (e) printf("\n[debug] %s\n", e);
+        if (!stopped) return;
+    }
     printf("\n[debug] stopped at %04Xh (%s)\n", pc, why);
 }
 
@@ -539,14 +711,30 @@ static void flags(char *out, uint8_t f) {
     out[8] = 0;
 }
 
+// "if A=03, every 5th, 2 passes" (empty: none)
+static void cond_text(const bp_t *b, char *out, size_t size) {
+    int k = 0;
+    out[0] = 0;
+    if (b->cond.what != C_NONE) k += snprintf(out, size, "if %s", b->cond.text);
+    if (b->every > 1) k += snprintf(out + k, size - (size_t)k, "%severy %lu", k ? ", " : "", (unsigned long)b->every);
+    if (k) snprintf(out + k, size - (size_t)k, ", %lu hit%s", (unsigned long)b->hits, b->hits == 1 ? "" : "s");
+}
+
 static void print_bps(void) {
     if (orphan) return;
-    char s[NBP * 5 + 1] = "";
+    char s[NBP * 5 + 1] = "", c[64];
     int k = 0;
     for (int i = 0; i < nbp; i++) {
         if (bp[i].flags & F_USER) k += snprintf(s + k, sizeof(s) - (size_t)k, "%s%04X", k ? " " : "", bp[i].addr);
     }
     if (k) sh_line("breakpoints", "%s", s);
+    for (int i = 0; i < nbp; i++) {
+        cond_text(&bp[i], c, sizeof(c));
+        if ((bp[i].flags & F_USER) && c[0]) sh_line("", "%04X %s", bp[i].addr, c);
+    }
+    for (int i = 0; i < nbp; i++) {
+        if ((bp[i].flags & F_RUN) && !stopped) sh_line("on to", "%04X (%s)", bp[i].addr, run_why);
+    }
 }
 
 void debug_print(void) {
@@ -591,7 +779,15 @@ size_t debug_json(char *buf, size_t size) {
     for (int i = 0, k = 0; i < nbp && !orphan; i++) {
         if (bp[i].flags & F_USER) n += snprintf(buf + n, size - (size_t)n, "%s\"%04X\"", k++ ? "," : "", bp[i].addr);
     }
-    n += snprintf(buf + n, size - (size_t)n, "]");
+    n += snprintf(buf + n, size - (size_t)n, "],\"conds\":{");      // conditions and passes, by address
+    for (int i = 0, k = 0; i < nbp && !orphan; i++) {
+        char c[64];
+        cond_text(&bp[i], c, sizeof(c));
+        if ((bp[i].flags & F_USER) && c[0]) {
+            n += snprintf(buf + n, size - (size_t)n, "%s\"%04X\":\"%s\"", k++ ? "," : "", bp[i].addr, c);
+        }
+    }
+    n += snprintf(buf + n, size - (size_t)n, "}");
     if (stopped) {
         n += snprintf(buf + n, size - (size_t)n, ",\"pc\":\"%04X\",\"sp\":\"%04X\",\"iff2\":%d,\"r\":\"%02X\","
                       "\"i\":\"%02X\",\"regs\":{", pc, prog_sp(), reg_at(NREG - 1)[0] & 0x04 ? 1 : 0,
@@ -613,6 +809,8 @@ const char *debug_stop(void) { return "only on the DPI-1"; }
 const char *debug_go(void) { return "only on the DPI-1"; }
 const char *debug_step(bool over) { (void)over; return "only on the DPI-1"; }
 const char *debug_break(uint16_t addr) { (void)addr; return "only on the DPI-1"; }
+const char *debug_break_if(uint16_t addr, const char *cond, uint32_t every) { (void)addr, (void)cond, (void)every; return "only on the DPI-1"; }
+const char *debug_to(uint16_t addr) { (void)addr; return "only on the DPI-1"; }
 const char *debug_clear(int32_t addr) { (void)addr; return "only on the DPI-1"; }
 void debug_release(void) {}
 void debug_poll(void) {}

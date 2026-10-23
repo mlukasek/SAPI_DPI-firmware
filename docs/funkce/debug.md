@@ -1,9 +1,11 @@
 # Lehký debugger: zastavení přes NMI, registry, body přerušení, krokování (jen DPI-1)
 
-Plán bod 7, obě etapy 2026-10-20. Program SAPI se zastaví přes **NMI**, DPI ukáže všechny registry, dají se změnit
-a program pokračuje (etapa 1). **Body přerušení** jsou instrukce `RST 30h` na místě instrukce, **krok** je dočasný
-bod přerušení tam, kam instrukce půjde (etapa 2). Disassembler Z80 je v prohlížeči, mnemoniky **Zilog nebo Intel
-8080**. Bez zásahu do PIO (`devio1` zůstává, jak je): jen bus master a NMI.
+Plán bod 7, etapy 1 a 2 2026-10-20, etapa 3 2026-10-23. Program SAPI se zastaví přes **NMI**, DPI ukáže všechny
+registry, dají se změnit a program pokračuje (etapa 1). **Body přerušení** jsou instrukce `RST 30h` na místě
+instrukce, **krok** je dočasný bod přerušení tam, kam instrukce půjde (etapa 2). **Podmíněné body** (registr nebo
+bajt paměti proti hodnotě, „každý n-tý“), **krok přes celou smyčku** a **běh na adresu** (etapa 3). Disassembler Z80
+je v prohlížeči, mnemoniky **Zilog nebo Intel 8080**. Bez zásahu do PIO (`devio1` zůstává, jak je): jen bus master
+a NMI.
 
 Kód: `firmware/debug.c`, kam instrukce jde `firmware/z80next.c`, obsluha NMI `tests/z80/dbgstub.asm`
 (→ `firmware/dbgstub.h` přes `tools/gen_dbgstub.py`), stránka Debug a disassembler `z80dis()`
@@ -12,18 +14,24 @@ ve `firmware/web/index.html`.
 ## Zastavení a registry (etapa 1)
 
 - **Půjčená RAM 0066h–00D1h** (108 B na stránce 0): DPI ji bus masterem přečte a odloží, zapíše tam obsluhu
-  (72 B na 0066h) a nuly, pak puls NMI (bit INT1 latche U9, jako `bus go`).
-- **Obsluha** uloží SP do SSP (00B6h), vlastní zásobník pod 00D2h: `AF BC DE HL IX IY`, pak `AF' BC' DE' HL'`
-  a nakonec `I` s příznaky z `LD A,I` (P/V = IFF2, tedy jestli byla přerušení před NMI zapnutá). R uloží na 00B8h.
-  Nastaví STATE (00B9h) = 1 a čeká, až DPI zapíše CMD (00BAh) = 1.
-- DPI přečte proměnné a registry jedním čtením (00B6h–00D1h) a PC na adrese SSP (návratová adresa NMI).
-  SP programu = SSP + 2.
+  (73 B na 0066h) a nuly, pak stáhne /INT1 (bit INT1 latche U9; NMI bere sestupnou hranu).
+- **Obsluha** uloží SP do SSP (00B4h), vlastní zásobník pod 00D2h: `AF BC DE HL IX IY`, pak `AF' BC' DE' HL'`
+  a nakonec `I` s příznaky z `LD A,I` (P/V = IFF2, tedy jestli byla přerušení před NMI zapnutá). R uloží na 00B6h.
+  Nastaví STATE (00B7h) = 1 a čeká, až DPI zapíše CMD (00B8h) = 1.
+- **/INT1 drží DPI dole, dokud obsluha nehlásí STATE = 1.** Pak zapíše na 0066h `RETN` (ED 45) a teprve potom
+  /INT1 pustí. Další NMI (zákmit náběžné hrany, cizí puls) se tak hned vrátí do čekací smyčky; jeho návratová
+  adresa padne do volných 2 B pod registry (00BAh–00BBh). Proč: viz „Dvojité NMI“ níž.
+- DPI přečte proměnné a registry jedním čtením (00B4h–00D1h) a PC na adrese SSP (návratová adresa NMI).
+  SP programu = SSP + 2. Když je PC v obsluze samé, varuje „PC in the handler (an NMI twice?)“.
 - **Změna registru** = zápis do uložené kopie v půjčené RAM. PC se zapíše na SSP. SP posune návratovou adresu
   (PC jde na nové SP − 2, SSP = SP − 2).
-- **Pokračování:** CMD = 1, obsluha obnoví registry (i `LD I,A`), STATE = 2, `LD SP,(SSP)` a `RETN` (IFF1 zpět
-  z IFF2). DPI počká na STATE = 2, 200 µs a vrátí odložených 108 B.
-- Zastavený Z80 se točí ve smyčce obsluhy: přerušení (/INT0) nebere, NMI by obsluhu přepsalo. Proto při zastavení
-  odmítnou `bus nmi`, `bus go`/`bus run`. `dpi keep` a restart DPI napřed pokračují a body přerušení zruší.
+- **Pokračování:** DPI zapíše na EIOP (00ACh, bajt před `RETN`) `EI`, když měl program přerušení zapnutá (P/V
+  z `LD A,I`), jinak `NOP`, a CMD = 1. Obsluha obnoví registry (i `LD I,A`), STATE = 2, `LD SP,(SSP)`, EIOP
+  a `RETN`. `EI` je tam proto, že každé další NMI během zastavení vynuluje IFF2 a samotné `RETN` by přerušení
+  nevrátilo. DPI počká na STATE = 2, 200 µs a vrátí odložených 108 B.
+- Zastavený Z80 se točí ve smyčce obsluhy a přerušení (/INT0) nebere. Při zastavení odmítnou `bus nmi`,
+  `bus go`/`bus run` (NMI by už obsluze neublížilo, ale program by nespustilo). `dpi keep` a restart DPI napřed
+  pokračují a body přerušení zruší.
 
 ## Body přerušení a kroky (etapa 2)
 
@@ -56,6 +64,39 @@ ve `firmware/web/index.html`.
 - **Reset nebo vypnutí SAPI:** DPI body zapomene a do 300 ms od běhu SAPI vrátí své bajty (na bodech, 0030h,
   0066h), jen kde ještě jsou. Při samotném resetu zápis neprošel, proto až potom.
 - `bench test` při zastavení i s body přerušení odmítne (přepisuje paměť).
+
+## Podmínky, smyčky, běh na adresu (etapa 3)
+
+- **Podmíněný bod:** `debug break <adresa> if <podmínka> [every <n>]`. Podmínka je registr nebo bajt paměti,
+  porovnání a hodnota hex: `A=03`, `HL>=2000`, `B<>0`, `SP<9000`, `I=00`, `(HL)=FF`, `(IX)<80`, `(9000)!=00`
+  (operátory `= == != <> < > <= >=`; registry jako u `debug set`, závorky jen HL, IX, IY nebo adresa). Bez mezer.
+- Bod je pořád `RST 30h`: Z80 se na něm zastaví vždy, DPI vyhodnotí podmínku na registrech v obsluze (bajt paměti
+  čte bus masterem) a když neplatí, **hned pokračuje** (krok přes instrukci bodu a bod zpět, jako u `go`).
+  Každý průchod tak stojí asi 10 ms (čtení 0036h každých 10 ms, NMI, krok); smyčka s bodem uvnitř běží pomalu.
+- **`every n`** (i `count n`): zastaví jen při každém n-tém průchodu se splněnou podmínkou (bez podmínky každý
+  n-tý průchod). DPI počítá splnění („hits“), ukazuje je konzole i web; nové `break` na stejné adrese podmínku,
+  `every` i počet přepíše.
+- **Over na smyčce:** když `over` stojí na skoku zpět, který má i druhou cestu na další instrukci (`DJNZ`,
+  `JR cc`, `JP cc` dozadu), dá dočasný bod jen za něj a smyčka doběhne celá (důvod zastavení „loop“). Bod přerušení
+  uvnitř smyčky zastaví dřív (podmíněný jen když platí; neplatný DPI přeskočí a krok pokračuje).
+- **Běh na adresu:** `debug to <adresa>` dá na adresu bod (důvod zastavení „run to“), který po zastavení zmizí;
+  při zastavení program rovnou pokračuje. Bod přerušení po cestě zastaví dřív, „to“ pak zůstává čekat
+  (`debug` ukáže `on to 0118 (run to)`), `debug clear all` ho zruší.
+- Smyčka bodů s neplatnou podmínkou, které na sebe ukazují: DPI je objede bez rekurze, po 1000 kolech v řadě
+  zastaví s hlášením.
+
+## Dvojité NMI (2026-10-23)
+
+- Při testu etapy 3 se jednou (z asi 40 zastavení) Z80 zastavil s PC 006Ah v obsluze: NMI přišlo podruhé hned po
+  první instrukci obsluhy (`LD (SSP),SP`), na zásobníku pod sebou 006Ah, 0034h (smyčka bodu) a 010Bh (RST 30h).
+  Obsluha tím přepsala SSP a druhé vstoupení by bralo registry obsluhy. Debugger pak ukazoval nesmysly.
+- DPI tehdy dávalo puls 2 µs přes latch U9. Do latche za tohoto stavu (emulace RAM-1V vypnutá) zapisuje jen jádro 0
+  s vypnutým přerušením, softwarový souběh to tedy není. Nejpravděpodobnější je zákmit při náběžné hraně /INT1
+  (otevřený kolektor a pull-up, pomalý náběh), neměřeno.
+- **Oprava:** /INT1 dole až do STATE = 1, pak `RETN` na 0066h, pak /INT1 nahoru (náběžná hrana už jen do smyčky
+  `wait`), proměnné o 2 B níž, `EI` na EIOP podle IFF2. Ověřeno: 30 NMI během zastavení (dočasný příkaz `debug nmi`,
+  zase odstraněný) změnilo jen 00BAh (návratová adresa 008Ah smyčky `wait`), registry v půjčené RAM beze změny,
+  program po `go` pokračoval správně a s `DBGCOND E` zůstala přerušení zapnutá (IFF2 = 1 po deseti cyklech).
 
 ## Omezení
 
@@ -91,22 +132,42 @@ DPI# debug clear all
 DPI# debug go
 ```
 
-- `debug` bez parametru vypíše stav; `debug stop`, `go`, `step`, `over`; `debug set <reg> <hex>`:
-  `AF BC DE HL IX IY AF' BC' DE' HL'`, 8bitové `A F B C D E H L`, `I`, `PC`, `SP`; `debug break <adresa>`,
-  `debug clear <adresa>|all`. Je to příkaz pro vývojáře (`expert`).
+- `debug` bez parametru vypíše stav; `debug stop`, `go`, `step`, `over`, `to <adresa>`; `debug set <reg> <hex>`:
+  `AF BC DE HL IX IY AF' BC' DE' HL'`, 8bitové `A F B C D E H L`, `I`, `PC`, `SP`; `debug break <adresa>
+  [if <podmínka>] [every <n>]`, `debug clear <adresa>|all`. Je to příkaz pro vývojáře (`expert`).
+- Etapa 3 v konzoli:
+
+  ```text
+  DPI# debug break 010D if A=05
+    debug      the program runs with breakpoints ('debug stop' stops it by NMI)
+    breakpoints 010D
+               010D if A=05, 0 hits
+  DPI# debug
+    stopped    at PC 010Dh (breakpoint), SP 0132h; interrupts off
+    ...
+    breakpoints 010D
+               010D if A=05, 1 hit
+  DPI# debug over                        (na DJNZ 0116h)
+    stopped    at PC 0118h (loop), SP 0132h; interrupts off
+  DPI# debug to 011F
+    debug      the program runs, a step not ended yet ('debug stop' stops it by NMI)
+    on to      011F (run to)
+  ```
 - Na CP/M na `A>` je PC F33Fh smyčka BIOSu `IN A,(11h)` (čeká na klávesu). CP/M SAPI přerušení nepoužívá ani pro
   klávesnici (Martin), proto „interrupts off“ (IFF2 = 0).
 
 ## Web a MCP
 
-- **Stránka Debug:** Stop, Go on, Step, Over, Read again; registry jako tlačítka (kliknutím nová hodnota), příznaky
-  a IFF2; stav „stopped at 901Fh (breakpoint)“; body přerušení jako tlačítka (× zruší) a Clear all; kód od PC (nebo
+- **Stránka Debug:** Stop, Go on, Step, Over, **Run to** s polem adresy, Read again; registry jako tlačítka
+  (kliknutím nová hodnota), příznaky a IFF2; stav „stopped at 901Fh (breakpoint)“; body přerušení jako tlačítka
+  (× zruší) s podmínkou a počtem splnění („010D když A=05, každý 2., splněno 2×“) a Clear all; pole **Podmínka
+  nového bodu** (`A=03 every 5`): klik na řádek kódu nastaví bod s ní (prázdné pole: bez podmínky); kód od PC (nebo
   od zadané adresy, i když program běží) 24 řádků, šipka na PC, **klik na řádek nastaví nebo zruší bod** (● vlevo);
   přepínač Zilog / Intel 8080 (pamatuje si ho prohlížeč); zásobník 8 slov od SP.
-- **API:** `GET /api/v1/debug` → `{stopped, stepping, why, bps[], pc, sp, iff2, r, i, regs{AF..HL'}, warn}`
-  (registry jen při zastavení), příkazy přes `/api/v1/cmd`.
-- **MCP:** nástroj `debug` (`action` stop | regs | set | go | step | over | break | clear, `reg`, `value`; clear
-  i `all`), viz [mcp.md](mcp.md).
+- **API:** `GET /api/v1/debug` → `{stopped, stepping, why, bps[], conds{adresa: text}, pc, sp, iff2, r, i,
+  regs{AF..HL'}, warn}` (registry jen při zastavení), příkazy přes `/api/v1/cmd`.
+- **MCP:** nástroj `debug` (`action` stop | regs | set | go | step | over | to | break | clear, `reg`, `value`;
+  clear i `all`; u break `cond` a `every`), viz [mcp.md](mcp.md).
 - **Disassembler** `z80dis(get, addr, intel)`: celá sada Z80 včetně DD/FD/CB/ED, IXH/IXL a DD CB d op.
   V režimu Intel mají 8080 instrukce jména Intel (`MOV M,A`, `LXI H`, `JNZ`), rozšíření Z80 zůstávají Zilog
   (`DJNZ`, `JR`, `LDIR`, `EX AF,AF'`). Čísla hex s `H` a nulou napřed (`0F33FH`), jak je píše pasmo i M80.
@@ -117,6 +178,9 @@ DPI# debug go
 - `tests/host/z80next_test.c` (MSVC na PC, návod v souboru): délky z `z80next` proti `z80dis` (1782 kombinací,
   `tests/host/z80next_lens.js`) a 32 případů skoků (podmínky, DJNZ, RET, JP (IX), CALL a RST s `over`).
 - `tests/z80/dbgstep.asm`: program na 9000h s CALL / RET NZ / RET, DJNZ, JP (HL), JR Z a čítačem na 9025h.
+- `tests/z80/dbgcond.asm` (etapa 3): program CP/M `DBGCOND.COM` na 0100h, čítač na 0132h, A = dolní 4 bity čítače
+  na 010Dh, DJNZ smyčka (0112h–0116h) s CALL. `bus run …/DBGCOND.COM` (s parametrem `E` IM 1 a EI, bez něj DI),
+  zpět do CP/M `debug set PC 0000` a `debug go` (teplý start), bez resetu SAPI.
 
 ## Ověřeno 2026-10-20
 
@@ -132,3 +196,17 @@ DPI# debug go
   hned při resetu a zápis neprošel; opraveno).
 - Web s CP/M: klik na řádek F33Fh nastavil bod, CP/M se zastavil ve smyčce klávesnice, tři kroky
   (`IN`, `RLA`, `JP NC` zpět na bod), Clear all, Go on, CP/M odpovídá (`DIR`), 0030h a F33Fh původní.
+
+## Ověřeno 2026-10-23 (etapa 3, `DBGCOND.COM` pod CP/M, DPI-1)
+
+- `break 010D if A=05`: zastavení s A = 05 do 0,3 s, další `go` o 16 průchodů dál (HL +16), „1 hit“, „2 hits“.
+- `break 010A if (0135)=07 every 3`: zastavení při třetím splnění (HL 1C38, 1C48, 1C58 → stop na 1C58).
+- `over` na DJNZ 0116h (B = 0Ah): zastavení na 0118h s B = 0, důvod „loop“; `over` na CALL 0113h → 0116h.
+- `over` na DJNZ s bodem `0113 if B=03` uvnitř: zastavení na 0113h s B = 03; s `B=FF` (nikdy) průchody
+  přeskočené a zastavení na 0118h.
+- `to 011F` (nedosažitelná): program běží, `on to 011F`; `stop`, `to 0118` → zastavení „run to“.
+- Chybná podmínka (`Q=1`) odmítnutá s výčtem registrů; `set PC 0000` a `go`: CP/M zpět na `A>`.
+- Web (česky): pole podmínky `B=03 every 3` a klik na řádek 0113h, tlačítko bodu „0113 když B=03, každý 3.,
+  splněno 0×“; Běž na 0118 cestou přes bod 0113h (1. splnění) → zastaveno na 0118h (běh na adresu), „splněno 1×“.
+- MCP přes HTTP: `tools/list` s akcí `to` a parametry `cond`, `every`; `break` 0100 s `cond (HL)<>FF`, `every 4`.
+- Dvojité NMI: viz výše (30 NMI během zastavení bez následků, IFF2 zachované).

@@ -1504,6 +1504,11 @@ function pageDebug(root) {
   const mnem = h('select', { class: 'f' }, h('option', { value: 'z' }, 'Zilog'), h('option', { value: 'i' }, 'Intel 8080'));
   mnem.value = store.get('mnem', 'z');
   const from = h('input', { class: 'f', style: 'width:6em', title: 'hex; empty: PC' });
+  // stage 3: the condition for a breakpoint set by a click ("A=03", "(HL)<>FF", and "every 5"), on to an address
+  const cond = h('input', { class: 'f', style: 'width:13em', placeholder: 'e.g. A=03 every 5',
+    title: 'A breakpoint set by a click stops only when this holds: a register or (HL), (IX), (IY), (address) ' +
+      '= <> < > <= >= a hex value; "every n": only at every n-th such pass' });
+  const toAddr = h('input', { class: 'f', style: 'width:5em', placeholder: 'hex', title: 'the address to run to' });
   const state = h('span', { class: 'chip' }, '…'), regsBox = h('div', { class: 'regs' }), code = h('div', { class: 'hexv' });
   const stackBox = h('div', { class: 'hexv' }), note = h('p', { class: 'sub' }), bpsBox = h('div', { class: 'row' });
   let dbg = { stopped: false, bps: [] }, lastStart = null;     // the code stays where it was while the program runs
@@ -1525,19 +1530,31 @@ function pageDebug(root) {
     for (let a = start, k = 0; k < 24 && a - start < n - 4; k++) {
       const d = z80dis(get, a, mnem.value === 'i'), at = hex4(a), on = (dbg.bps || []).includes(at);
       code.append(h('div', { class: 'hr dl' + (a === pc ? ' pc' : ''), title: on ? 'Clear the breakpoint' : 'Set a breakpoint',
-        onclick: () => act('debug ' + (on ? 'clear ' : 'break ') + at) },
+        onclick: () => act('debug ' + (on ? 'clear ' + at : 'break ' + at + condArgs())) },
         h('span', { class: 'ha' }, h('span', { class: 'bp' }, on ? '● ' : '  '), (a === pc ? '► ' : '  ') + at),
         h('span', { class: 'hc', style: 'min-width:9em' }, d.bytes.map(hex2).join(' ')), h('span', {}, d.text)));
       a += d.len;
     }
   }
 
+  // " if A=03 every 5" from the field (an empty field: no condition)
+  function condArgs() {
+    const m = cond.value.trim().match(/^(.*?)\s*(?:every\s+(\d+))?$/i) || [];
+    const c = (m[1] || '').replace(/\s+/g, '');
+    return (c ? ' if ' + c : '') + (m[2] ? ' every ' + m[2] : '');
+  }
+
+  // "if A=03, every 5, 12 hits" (passes with the condition true) from the DPI in Czech
+  const condCs = t => LANG !== 'cs' ? t : t.replace(/^if /, 'když ').replace(/every (\d+)/, 'každý $1.')
+    .replace(/(\d+) hits?$/, 'splněno $1×');
+
   function bps() {
     bpsBox.innerHTML = '';
-    const list = dbg.bps || [];
+    const list = dbg.bps || [], conds = dbg.conds || {};
     if (!list.length) { bpsBox.append(h('span', { class: 'sub' }, 'No breakpoints: a click on a line of the code sets one.')); return; }
     bpsBox.append(h('span', { class: 'sub' }, 'Breakpoints'), ...list.map(a =>
-      h('button', { class: 'reg', title: 'Clear it', onclick: () => act('debug clear ' + a) }, a, h('b', {}, ' ×'))),
+      h('button', { class: 'reg', title: 'Clear it', onclick: () => act('debug clear ' + a) }, a,
+        conds[a] ? h('span', { class: 'sub' }, ' ' + condCs(conds[a])) : '', h('b', {}, ' ×'))),
       h('button', { class: 'btn sm', onclick: () => act('debug clear all') }, 'Clear all'));
   }
 
@@ -1600,14 +1617,20 @@ function pageDebug(root) {
         h('button', { class: 'btn sm primary', onclick: () => act('debug stop') }, 'Stop'),
         h('button', { class: 'btn sm', onclick: () => act('debug go') }, 'Go on'),
         h('button', { class: 'btn sm', title: 'One instruction (into a CALL)', onclick: () => act('debug step') }, 'Step'),
-        h('button', { class: 'btn sm', title: 'One instruction, a CALL or RST as one', onclick: () => act('debug over') }, 'Over'),
+        h('button', { class: 'btn sm', title: 'One instruction, a CALL or RST as one; on a jump back with a way out ' +
+          '(DJNZ, JR cc, JP cc) the whole loop', onclick: () => act('debug over') }, 'Over'),
+        h('button', { class: 'btn sm', title: 'On to the address (a breakpoint on the way stops first)',
+          onclick: () => toAddr.value.trim() && act('debug to ' + toAddr.value.trim()) }, 'Run to'), toAddr,
         h('button', { class: 'btn sm', onclick: () => refresh(true) }, 'Read again')),
       h('div', { style: 'margin-top:12px' }, regsBox), note,
       h('div', { style: 'margin-top:8px;align-items:center' }, bpsBox),
+      h('div', { class: 'row', style: 'margin-top:6px;align-items:center' },
+        h('span', { class: 'sub' }, 'Condition for a new breakpoint'), cond),
       h('p', { class: 'note' }, 'Stop: an NMI takes the program into a handler the DPI puts at 0066h-00D1h (what was there ' +
         'is kept and comes back on Go on; the Memory page shows the program\'s bytes there). Registers change by a click. ' +
         'A breakpoint is RST 30h in place of the instruction (RAM only; 0030h-0037h is the debugger\'s while any is set); ' +
-        'Step and Over put one where the instruction goes.')),
+        'Step and Over put one where the instruction goes. A breakpoint with a condition lets the program go on at once ' +
+        'when it does not hold (each pass costs about 10 ms) and counts the passes.')),
     h('section', { class: 'card', style: 'margin-top:16px' },
       h('header', {}, h('h3', {}, 'Code'), h('span', { class: 'row', style: 'align-items:center' }, 'from', from, 'h', mnem)),
       code),
@@ -2465,9 +2488,16 @@ const CS = {
   'stopped at {}h ({t})': 'zastaveno na {}h ({t})', 'breakpoint': 'bod přerušení', 'step': 'krok', 'stop': 'zastavení',
   'RST 30h, not a breakpoint': 'RST 30h, ne bod přerušení', 'running, the step not ended yet': 'běží, krok ještě neskončil',
   'Stop': 'Zastavit', 'Go on': 'Pokračovat', 'Step': 'Krok', 'Over': 'Přes', 'Read again': 'Načíst znovu',
+  'Run to': 'Běž na', 'the address to run to': 'adresa, kam program poběží', 'loop': 'smyčka', 'run to': 'běh na adresu',
+  'On to the address (a breakpoint on the way stops first)': 'Běh na adresu (bod přerušení po cestě zastaví dřív)',
+  'One instruction, a CALL or RST as one; on a jump back with a way out (DJNZ, JR cc, JP cc) the whole loop':
+    'Jedna instrukce, CALL nebo RST jako jedna; na skoku zpět s možností výstupu (DJNZ, JR cc, JP cc) celá smyčka',
+  'Condition for a new breakpoint': 'Podmínka nového bodu přerušení', 'e.g. A=03 every 5': 'např. A=03 every 5',
+  'A breakpoint set by a click stops only when this holds: a register or (HL), (IX), (IY), (address) = <> < > <= >= a hex value; "every n": only at every n-th such pass':
+    'Bod přerušení nastavený kliknutím zastaví, jen když tohle platí: registr nebo (HL), (IX), (IY), (adresa) = <> < > <= >= hodnota hex; „every n“: jen při každém n-tém takovém průchodu',
   'One instruction (into a CALL)': 'Jedna instrukce (dovnitř CALL)', 'One instruction, a CALL or RST as one': 'Jedna instrukce, CALL nebo RST jako jedna',
-  'Stop: an NMI takes the program into a handler the DPI puts at 0066h-00D1h (what was there is kept and comes back on Go on; the Memory page shows the program\'s bytes there). Registers change by a click. A breakpoint is RST 30h in place of the instruction (RAM only; 0030h-0037h is the debugger\'s while any is set); Step and Over put one where the instruction goes.':
-    'Zastavit: NMI převede program do obsluhy, kterou DPI dá na 0066h-00D1h (co tam bylo, se odloží a při Pokračovat vrátí; stránka Paměť tam ukazuje bajty programu). Registry se mění kliknutím. Bod přerušení je RST 30h místo instrukce (jen v RAM; 0030h-0037h patří debuggeru, dokud je nějaký nastavený); Krok a Přes ho dají tam, kam instrukce půjde.',
+  'Stop: an NMI takes the program into a handler the DPI puts at 0066h-00D1h (what was there is kept and comes back on Go on; the Memory page shows the program\'s bytes there). Registers change by a click. A breakpoint is RST 30h in place of the instruction (RAM only; 0030h-0037h is the debugger\'s while any is set); Step and Over put one where the instruction goes. A breakpoint with a condition lets the program go on at once when it does not hold (each pass costs about 10 ms) and counts the passes.':
+    'Zastavit: NMI převede program do obsluhy, kterou DPI dá na 0066h-00D1h (co tam bylo, se odloží a při Pokračovat vrátí; stránka Paměť tam ukazuje bajty programu). Registry se mění kliknutím. Bod přerušení je RST 30h místo instrukce (jen v RAM; 0030h-0037h patří debuggeru, dokud je nějaký nastavený); Krok a Přes ho dají tam, kam instrukce půjde. Bod přerušení s podmínkou nechá program, když podmínka neplatí, hned pokračovat (každý průchod stojí asi 10 ms) a průchody počítá.',
   'Code': 'Kód', 'Stack': 'Zásobník',
   // ports
   'point at a port': 'najeďte na port', 'emulated': 'emulovaná', 'emulated, writes only': 'emulovaná, jen zápis',

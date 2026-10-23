@@ -51,7 +51,7 @@ Každý má v `annotations` `readOnlyHint` a `destructiveHint`. Claude Code se p
 | `screen` | text obrazovky AND-1V (F800h, 64 sloupců, KOI-8čs2), bus master po řádcích (DPI-1) | ne |
 | `peek` | paměť SAPI hex, do 256 B (DPI-1) | ne |
 | `poke`, `load`, `go`, `run` | zápis do paměti, soubor do paměti, start přes NMI, program CP/M jako z `A>` (DPI-1) | ano |
-| `debug` | lehký debugger (DPI-1): `stop` (NMI, registry), `regs`, `set` (`reg`, `value` hex), `go`, `step`, `over`, `break` a `clear` (`value` adresa, u clear i `all`) ([debug.md](debug.md)) | ano |
+| `debug` | lehký debugger (DPI-1): `stop` (NMI, registry), `regs`, `set` (`reg`, `value` hex), `go`, `step`, `over` (CALL, RST i celá smyčka), `to` (běh na adresu `value`), `break` (`value` adresa, `cond` např. `A=03`, `(HL)<>FF`, `every` n-tý průchod) a `clear` (`value` adresa nebo `all`) ([debug.md](debug.md)) | ano |
 | `port_in` | jedno čtení portu bus masterem (čtení může kartu změnit, např. UART) | ano |
 | `reset_sapi` | reset přes /RTL | ano |
 | `card` | `list`, `on`, `off`, `add` (s `base`), `remove` | ano |

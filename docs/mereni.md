@@ -2674,3 +2674,18 @@ Spolu s **049Ch** (`ZRDT`) chybuje čip jen na několika konkrétních adresách
 rušení na sběrnici by chyby rozložilo po celém čipu. **Kontrola k důkazu:** `CHIPT6` (totéž pro čip v patici B,
 místa 8494h, 9194h …) s dobrým čipem v patici B: 20 míst, samé 0. Večer: tento čip do patice B a `CHIPT6`; chyby na
 9194h (a 8494h) = vadný čip s jistotou.
+
+## 2026-10-23 odpoledne: debugger etapa 3 na DPI-1, dvojité NMI
+
+- Etapa 3 (podmíněné body, `every`, `over` přes smyčku, `debug to`) ověřená na `DBGCOND.COM` pod CP/M, na webu
+  i přes MCP; výsledky v [funkce/debug.md](funkce/debug.md) („Ověřeno 2026-10-23“).
+- **Jednou se NMI vzalo dvakrát:** po `go` s bodem `010A if (0135)=07 every 3` se Z80 zastavil s PC 006Ah v obsluze
+  (zásobník 006Ah, 0034h, 010Bh): druhé NMI přišlo hned po první instrukci obsluhy `LD (SSP),SP`. Puls byl 2 µs přes
+  latch U9; do latche za tohoto stavu píše jen jádro 0 s vypnutým přerušením. Nejspíš zákmit při náběžné hraně
+  /INT1, neměřeno (sonda na /INT1 nebyla).
+- Pokus s druhým pulsem z DPI za 5–40 µs (dočasný firmware) okno 0066h/006Ah netrefil: druhé NMI přišlo vždy až po
+  `LD SP,STK` a obsluha se rozbila úplně (PC 0000h, SP v obsluze). Proto oprava v obsluze, ne zahazováním rámce.
+- **Oprava:** /INT1 dole až do STATE = 1, RETN na 0066h, pak /INT1 nahoru; proměnné o 2 B níž; EI před RETN podle
+  IFF2. 30 NMI během zastavení: v půjčené RAM se změnil jen bajt 00BAh (návratová adresa 008Ah smyčky `wait`),
+  program pokračoval správně, přerušení s `DBGCOND E` zůstala zapnutá.
+- Kdyby se zákmit /INT1 měl zkoumat: Saleae na /INT1 (JPR-1V nebo sběrnice) a `debug stop` ve smyčce.

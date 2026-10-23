@@ -330,13 +330,17 @@ static const tool_t tools[] = {
      DESTRUCTIVE},
     {"debug", "The light debugger: stop (the program of SAPI stops by NMI, its registers are shown), regs (show them), "
               "set (a register: AF BC DE HL IX IY AF' BC' DE' HL' A F B C D E H L I PC SP, value hex), go (it goes on), "
-              "step (one instruction), over (a CALL or RST as one), break (a breakpoint at value), clear (the one at "
-              "value, or 'all'). A breakpoint is RST 30h: RAM only, 0030h-0037h is the debugger's while any is set; "
-              "a reached one shows in regs. While stopped, peek and the web show the memory of the program; page 0 at "
-              "0066h-00D1h is borrowed.",
+              "step (one instruction), over (a CALL or RST, or a loop that jumps back with a way out, as one), to "
+              "(on to the address in value), break (a breakpoint at value; cond: stop only when e.g. A=03, HL>=2000, "
+              "(HL)<>FF, (9000)=00 holds; every: only at every n-th such pass), clear (the one at value, or 'all'). "
+              "A breakpoint is RST 30h: RAM only, 0030h-0037h is the debugger's while any is set; a reached one shows "
+              "in regs; one whose condition does not hold lets the program go on at once (each pass costs ~10 ms). "
+              "While stopped, peek and the web show the memory of the program; page 0 at 0066h-00D1h is borrowed.",
      "{\"type\":\"object\",\"properties\":{\"action\":{\"type\":\"string\",\"enum\":[\"stop\",\"regs\","
-     "\"set\",\"go\",\"step\",\"over\",\"break\",\"clear\"]},\"reg\":{\"type\":\"string\"},"
-     "\"value\":{\"type\":\"string\",\"description\":\"hex (clear: also all)\"}},"
+     "\"set\",\"go\",\"step\",\"over\",\"to\",\"break\",\"clear\"]},\"reg\":{\"type\":\"string\"},"
+     "\"value\":{\"type\":\"string\",\"description\":\"hex (clear: also all)\"},"
+     "\"cond\":{\"type\":\"string\",\"description\":\"break: e.g. A=03, HL>=2000, (HL)<>FF\"},"
+     "\"every\":{\"type\":\"integer\",\"description\":\"break: stop at every n-th pass\"}},"
      "\"required\":[\"action\"]}",
      DESTRUCTIVE},
 #endif
@@ -536,13 +540,20 @@ static bool tool_call(const char *name, jv_t args, char *out, size_t size, size_
             char v[16];
             if (!arg_str(args, "reg", b, sizeof(b)) || !arg_hex(args, "value", v, sizeof(v))) goto bad_args;
             snprintf(line, sizeof(line), "debug set %s %s", b, v);
-        } else if (!strcmp(a, "break") || !strcmp(a, "clear")) {
-            char v[16];
+        } else if (!strcmp(a, "break") || !strcmp(a, "clear") || !strcmp(a, "to")) {
+            char v[16], cond[24] = "";
+            long every = 0;
             if (!strcmp(a, "clear") && arg_str(args, "value", v, sizeof(v)) && !strcmp(v, "all")) {
                 snprintf(line, sizeof(line), "debug clear all");
             } else {
                 if (!arg_hex(args, "value", v, sizeof(v))) goto bad_args;
-                snprintf(line, sizeof(line), "debug %s %s", a, v);
+                int n = snprintf(line, sizeof(line), "debug %s %s", a, v);
+                if (!strcmp(a, "break") && arg_str(args, "cond", cond, sizeof(cond)) && cond[0] && !strchr(cond, ' ')) {
+                    n += snprintf(line + n, sizeof(line) - (size_t)n, " if %s", cond);
+                }
+                if (!strcmp(a, "break") && (every = arg_num(args, "every", 0)) > 1) {
+                    snprintf(line + n, sizeof(line) - (size_t)n, " every %ld", every);
+                }
             }
         } else if (!strcmp(a, "stop") || !strcmp(a, "go") || !strcmp(a, "step") || !strcmp(a, "over")) {
             snprintf(line, sizeof(line), "debug %s", a);

@@ -86,6 +86,7 @@ bool dpi_bus_led(bool on);
 // A pulse on /INT1 = Z80 /NMI (DPI-1: bit INT1 of the latch U9, on and off; the Z80 takes the falling edge and
 // jumps to 0066h). Returns false on a board without it (DPI-1L) or before the board check.
 bool dpi_bus_nmi(void);
+bool dpi_bus_nmi_hold(bool low);                // /INT1 low (an NMI on its falling edge) or back high (DPI-1)
 
 // One interrupt on /INT0 = Z80 /INT (DPI-1: bit INT0 of the latch U9): /INT0 low until the Z80 answers with /INTA
 // (GP17), at most timeout_us, then released (the level would interrupt again after EI). Returns the microseconds

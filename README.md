@@ -125,7 +125,8 @@ DPI-1 vidí i paměťové cykly a umí sběrnici převzít (/HOLD), proto má na
   registry včetně alternativních se dají změnit, pak pokračuje. Na webu stránka Debug s disassemblerem
   (mnemoniky Zilog nebo Intel 8080), v konzoli `debug`, v MCP nástroj `debug`
   ([docs/funkce/debug.md](docs/funkce/debug.md)). **Body přerušení** (RST 30h, klik na řádek kódu, nejvýš 8)
-  a **krokování** (Step, Over: dočasný bod tam, kam instrukce půjde).
+  a **krokování** (Step, Over: dočasný bod tam, kam instrukce půjde). **Podmíněné body** (`A=03`, `(HL)<>FF`,
+  každý n-tý průchod), **Over přes celou smyčku** (DJNZ, JR cc, JP cc dozadu) a **běh na adresu** (Run to).
 - **Přerušení /INT0** (`bus int0`, IM 1, s vektorem i **IM 2**: DPI-1 dá vektor na sběrnici v cyklu INTA) a **NMI**
   přes /INT1 (`bus nmi`).
 - **Okno paměti:** 16 KB paměti DPI na C000h–FFFFh po `OUT 63h,40h`, čtení i kód **bez čekacích taktů** (PIO + DMA,
@@ -387,7 +388,7 @@ Po `expert`:
 | `bus pins\|stats\|counters\|loop\|log\|in\|out` | piny sběrnice, porty za 1 s, čítače rámce, časy hlavní smyčky, zápisy na port BFh (`bus log port 03` jiný port), jeden cyklus bus masteru |
 | `bus dump\|peek\|poke\|load\|go\|run\|nmi\|int0\|map\|say` | DPI-1: paměť SAPI jako bus master, spuštění programu přes NMI, přerušení /INT0, zpráva na AND-1V |
 | `bus win\|ram1v\|trace\|cycles` | DPI-1: okno paměti, emulace RAM-1V, odposlech cyklů od adresy, počty cyklů |
-| `debug [stop\|go\|step\|over\|set\|break\|clear]` | DPI-1: lehký debugger, program SAPI zastavený přes NMI, registry, pokračování, kroky, body přerušení ([docs/funkce/debug.md](docs/funkce/debug.md)) |
+| `debug [stop\|go\|step\|over\|to\|set\|break\|clear]` | DPI-1: lehký debugger, program SAPI zastavený přes NMI, registry, pokračování, kroky, body přerušení (i s podmínkou `if A=03`, `every n`), krok přes smyčku, běh na adresu ([docs/funkce/debug.md](docs/funkce/debug.md)) |
 | `sd spi\|reinit\|test\|probe\|stress` | SD karta: takt SPI, zotavení, zkoušky |
 | `usb`, `usb reconnect` | navíc čítače druhého COM portu (SOF, uspání, DTR, bajty), nové vyjmenování |
 | `wifi drop <s>`, `net relay …`, `net get <host>` | zkouška ztráty Wi-Fi, jiná relay, HTTP GET přes TCP Repository |
@@ -492,6 +493,7 @@ pod tagem **`kroky-01-21`** (`git checkout kroky-01-21`), měření z nich v [do
 | 0.4.2 | 2026-10-22 | DPI-1: **reset SAPI s namapovaným oknem C000h** resetuje emulované karty jako každý jiný reset (dřív zůstaly, jak byly; [docs/funkce/okno.md](docs/funkce/okno.md)) |
 | 0.4.2 | 2026-10-22 | **Vzorová SD karta** (`sd/`, `tools/make_demo_sd.py`): výchozí `DPI.INI` (ECMON pro DPP-1, fyzický RAM disk, emulovaná DSM-1V) a varianty B–F, demo disk `DEMO.2MB` (D:) s `DPI.COM`, hrami a dema, E: 8" disk s nástroji, RAM disky `HRY.HEX` (s Bad Apple!!) a `CPM.HEX` v Intel HEX, monitory v `/ROM`, média SAPIemu; **všechny varianty A–F ověřené na DPI-1** s Martinem (hry, Bad Apple, PoP; [sd/README.md](sd/README.md)) |
 | po 0.4.2 | 2026-10-23 | `bus trace <addr|any|low> [n] [s]`: čekání až 120 s a spouštěč `low` (čtení instrukce z 0008h–00FFh); s ním chycena vada karty RAM-1V (čtení 049Ch občas D3 = 1, [docs/mereni.md](docs/mereni.md)) |
+| po 0.4.2 | 2026-10-23 | **Lehký debugger, etapa 3** (DPI-1): podmíněné body `debug break <adr> if A=03 every 5` (registr, `(HL)`/`(IX)`/`(IY)`/`(adresa)`, porovnání hex; neplatná podmínka = program hned pokračuje, ~10 ms na průchod), `over` přes celou smyčku (DJNZ, JR cc, JP cc dozadu), `debug to <adr>`; web pole podmínky a Run to, MCP `to`, `cond`, `every`. **Odolnost proti dvojitému NMI:** /INT1 dole až do zastavení obsluhy, pak `RETN` na 0066h a `EI` podle IFF2 před návratem (jednou se NMI vzalo dvakrát a debugger ukazoval nesmysly) ([docs/funkce/debug.md](docs/funkce/debug.md)) |
 
 Nápady do budoucna (odposlech obrazovky AND-1V, výkon her z fyzického a emulovaného RAM disku) jsou
 v [docs/plan.md](docs/plan.md), sekce „Nápady do budoucna“. Debugger a důkladnější test paměti karet už jsou hotové.

@@ -1336,8 +1336,9 @@ static void c_bus_peek(int argc, char **argv, char *raw) {
            (unsigned long)t.grant_ns, err ? ", " : "", err ? err : "");
 }
 
-// debug [stop|go|step|over|set <reg> <hex>|break <addr>|clear <addr>|all]: the light debugger (debug.h): stop the
-// program of SAPI by NMI, its registers, change one, go on; breakpoints and steps
+// debug [stop|go|step|over|to <addr>|set <reg> <hex>|break <addr> [if <cond>] [every <n>]|clear <addr>|all]: the
+// light debugger (debug.h): stop the program of SAPI by NMI, its registers, change one, go on; breakpoints (with a
+// condition, every n-th), steps, a loop as one, on to an address
 static void c_debug(int argc, char **argv, char *raw) {
     (void)raw;
     const char *e = NULL;
@@ -1345,12 +1346,22 @@ static void c_debug(int argc, char **argv, char *raw) {
     else if (argc && sh_is(argv[0], "go")) e = debug_go();
     else if (argc && sh_is(argv[0], "step")) e = debug_step(false);
     else if (argc && sh_is(argv[0], "over")) e = debug_step(true);
+    else if (argc >= 2 && sh_is(argv[0], "to")) e = debug_to((uint16_t)strtoul(argv[1], NULL, 16));
     else if (argc >= 3 && sh_is(argv[0], "set")) e = debug_set(argv[1], (uint32_t)strtoul(argv[2], NULL, 16));
-    else if (argc >= 2 && sh_is(argv[0], "break")) e = debug_break((uint16_t)strtoul(argv[1], NULL, 16));
-    else if (argc >= 2 && sh_is(argv[0], "clear")) {
+    else if (argc >= 2 && sh_is(argv[0], "break")) {
+        const char *cond = NULL;
+        uint32_t every = 0;
+        for (int i = 2; i + 1 < argc && !e; i += 2) {       // if <cond>, every <n> (count <n> as well)
+            if (sh_is(argv[i], "if")) cond = argv[i + 1];
+            else if (sh_is(argv[i], "every") || sh_is(argv[i], "count")) every = (uint32_t)strtoul(argv[i + 1], NULL, 10);
+            else e = "debug break <addr> [if <cond>] [every <n>]: cond like A=03, HL>=2000, (HL)<>FF, (9000)=00";
+        }
+        if (!e) e = debug_break_if((uint16_t)strtoul(argv[1], NULL, 16), cond, every);
+    } else if (argc >= 2 && sh_is(argv[0], "clear")) {
         e = debug_clear(sh_is(argv[1], "all") ? -1 : (int32_t)(strtoul(argv[1], NULL, 16) & 0xFFFF));
     } else if (argc) {
-        e = "debug [stop | go | step | over | set <reg> <hex> | break <addr> | clear <addr>|all]";
+        e = "debug [stop | go | step | over | to <addr> | set <reg> <hex> | break <addr> [if <cond>] [every <n>] | "
+            "clear <addr>|all]";
     }
     if (e) printf("%s\n", e);
     debug_print();
@@ -1966,9 +1977,9 @@ static const sh_cmd_t cmds[] = {
     {"bus peek", "<addr> [n]", "the memory of SAPI as bus master (hex)", E, c_bus_peek, "bus peek 0100 32"},
     {"bus dump", "<addr> [n] [map]", "the memory of SAPI, hex and ASCII, up to 4 KB (map C0: CGA-1V)", E, c_bus_dump,
      "bus dump F800 128"},
-    {"debug", "[stop|go|step|over|set <reg> <hex>|break <addr>|clear <addr>|all]",
-     "stop the program of SAPI by NMI, its registers, change, go on; breakpoints, steps (DPI-1)", E, c_debug,
-     "debug break 0100"},
+    {"debug", "[stop|go|step|over|to <addr>|set <reg> <hex>|break <addr> [if <cond>] [every <n>]|clear <addr>|all]",
+     "stop the program of SAPI by NMI, its registers, change, go on; breakpoints (a condition, every n-th), steps, "
+     "over a CALL or a loop, on to an address (DPI-1)", E, c_debug, "debug break 0100 if A=03"},
     {"bus poke", "<addr> <byte ...>", "write the memory of SAPI as bus master", E, c_bus_poke, "bus poke 8000 55 AA"},
     {"bus load", "<file> [addr]", "a file from the SD card into the memory of SAPI (.HEX or binary)", E, c_bus_load,
      "bus load /DPITEST/PROG.HEX"},

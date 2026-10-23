@@ -33,7 +33,7 @@ def main():
     rows = ['    ' + ', '.join('0x%02X' % b for b in code[i:i + 16]) + ',' for i in range(0, len(code), 16)]
     text = ('// The NMI handler of the light debugger (tests/z80/dbgstub.asm), made by tools/gen_dbgstub.py: do not edit.\n\n'
             '#pragma once\n\n#include <stdint.h>\n\n'
-            + ''.join('#define DBG_%s 0x%04X\n' % (k, syms[k]) for k in ('SSP', 'RREG', 'STATE', 'CMD', 'STK'))
+            + ''.join('#define DBG_%s 0x%04X\n' % (k, syms[k]) for k in ('SSP', 'RREG', 'STATE', 'CMD', 'STK', 'EIOP'))
             + '#define DBG_AT 0x0066                   // the code from here; the DPI borrows DBG_AT..DBG_STK-1\n\n'
             + 'static const uint8_t dbgstub[%d] = {\n%s\n};\n' % (len(code), '\n'.join(rows)))
     open(OUT, 'w', encoding='utf-8', newline='\n').write(text)
