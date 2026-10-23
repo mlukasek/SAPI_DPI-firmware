@@ -93,13 +93,15 @@ const volatile uint32_t *sniffer_broken_kinds(void); // [12]: broken cycles by k
 
 // Trace: the 'n' cycles (all kinds) from the next /M1 fetch at 'addr' on (SNIFFER_TRACE_ANY: at any address;
 // n up to SNIFFER_TRACE_MAX). sniffer_trace_arm() switches to the 'all' mode; back to the I/O mode when the trace
-// is full or after 1 s (dpi1_bus_watchdog).
+// is full or after max_ms (0: 1 s, at most 120 s; dpi1_bus_watchdog). A long wait is for a rare event, e.g. a fetch
+// at 0030h after a bad read (2026-10-23, RAM-1V); the emulated ports do not answer meanwhile.
 // SNIFFER_TRACE_OUT | port: from an OUT to that port. The trace starts with up to 32 cycles from before the trigger
 // (sniffer_trace_pre() says how many).
 #define SNIFFER_TRACE_MAX 256
 #define SNIFFER_TRACE_ANY 0x10000u
 #define SNIFFER_TRACE_OUT 0x20000u
-void sniffer_trace_arm(uint32_t addr, int n);
+#define SNIFFER_TRACE_LOW 0x40000u          // an /M1 fetch at 0008h-00FFh: a program that ran away (RST, zeros)
+void sniffer_trace_arm(uint32_t addr, int n, uint32_t max_ms);
 int sniffer_trace_pre(void);
 void sniffer_start(void);           // the state machine runs from now on (devio_start, together with core 1)
 int dpi1_status_sample(void);       // U6 from the pins while devio1 waits for a cycle; -1: not now

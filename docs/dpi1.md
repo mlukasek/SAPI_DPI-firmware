@@ -141,7 +141,7 @@ zkontroluje (bod 8). Každý krok samostatně, chování DPI-1L se nesmí změni
    - **Sniffer** (2026-10-18, `common/sniff1.pio`, `sniffer_dpi1.c`): jeden automat, cykly v pořadí, brány
      ~OE_AL/AH/D side-setem (48 ns před čtením, 16 ns bylo málo), DIR_D trvale 1. Slovo cyklu: bity 0–4
      /MR /MW /IOR /IOW /M1 ze začátku cyklu, 8–23 A0–A15, 24–31 D0–D7. Jádro 1 posílá I/O cykly do hooku
-     (`bus stats`, `bus log`, tiskárna, ZRD). `bus cycles [all]`, `bus trace <addr|any> [n]`. Ověřeno proti kódu
+     (`bus stats`, `bus log`, tiskárna, ZRD). `bus cycles [all]`, `bus trace <addr|any|low> [n] [s]` (s = jak dlouho čekat, 1–120 s; `low` od 23. 10.). Ověřeno proti kódu
      ECMON v RAM (`mereni.md`). ARM si PB půjčuje mezi cykly (`sniffer_pb_take`): asi 0,01 % cyklů se pak rozbije,
      v kroku 3 to převezme PIO.
 3. **PIO pro DPI-1.** Jeden automat vlastní PB.

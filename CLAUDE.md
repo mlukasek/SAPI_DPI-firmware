@@ -107,6 +107,9 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
   web, varianty A, C, E, 76 min bez resetu karet). **Vydáno 0.4.2** (22. 10. ~23 h, `v0.4.2` s `.uf2` a
   `DPI_SD_DEMO-0.4.2.zip`). **Od ~23:30 zase DPI-1 v rámu s 0.4.2 a Martinovým původním obsahem SD** (vzorový
   v `/_DEMO`, `dpi1.local`); DPI-1L venku s 0.4.2 a vzorovou kartou (původní v `/_PUVODNI`). Dál `docs/plan.md` bod 12/9.
+- **Noc 22./23. 10.:** pád `ZRDT S` = **vada karty RAM-1V**, chycená snifferem (`bus trace low 256 60`, nové čekání až
+  120 s): čtení 049Ch občas vrátí FF místo F7 (D3 = 1). S emulací RAM-1V chodí; WAIT po `dpi restart` s emulací se
+  neopakuje (15/15). Na DPI-1 firmware 0.4.2 + tato změna `bus trace` (nevydáno). ZRMD-1 vrácená ze zálohy.
 - **Pojistka RAM-1V (2026-10-21, `firmware/sapimem.c`, `docs/funkce/ram1v.md`):** emulace a karta RAM-1V v rámu
   zároveň = Z80 čte AND obou pamětí; CP/M běží, ale bus master píše jen do obrazu, takže NMI, `bus run`, `debug stop`
   „nefungují“. Pojistka čte 0000h–BFFFh bus masterem (PIO stojí, `sapimem_ram_card`), při ≥ 8 z 12 vypne emulaci.

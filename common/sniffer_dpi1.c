@@ -93,6 +93,7 @@ static uint32_t win_addr;               // the last address word: base | A, the 
 static bool win_have_addr;
 static volatile uint32_t n_win_swaps, n_win_lost, n_win_checks;
 static volatile uint32_t all_since;
+static volatile uint32_t all_max_us = ALL_MAX_US;   // this time: a trace may wait longer for a rare trigger
 static dpi_lock_t answer_lock;          // core 1 answers, or the watchdog on core 0: only one of them
 static volatile uint32_t n_m1, n_mem_r, n_mem_w, n_io_r, n_io_w, n_lost, n_broken, n_cut, n_watchdog, n_res;
 static volatile bool res_low;           // core 1 saw /RES low (a reset of SAPI) since dpi1_res_seen() asked
@@ -956,6 +957,10 @@ static inline bool __not_in_flash_func(trigger)(uint32_t w) {
         return dpi_cycle_is_write(w) && dpi_cycle_port(w) == (uint8_t)trace_addr;
     }
     if (w & (DPI1_CYC_MR | DPI1_CYC_M1)) return false;     // an /M1 fetch ...
+    if (trace_addr == SNIFFER_TRACE_LOW) {      // ... at 0008h-00FFh (0000h-0007h: warm boot and BDOS calls)
+        uint32_t a = dpi_cycle_addr(w);
+        return a >= 0x0008u && a < 0x0100u;
+    }
     return trace_addr == SNIFFER_TRACE_ANY || dpi_cycle_addr(w) == trace_addr;     // ... (at the address)
 }
 
@@ -1197,8 +1202,9 @@ static bool __noinline __not_in_flash_func(answer_slow)(uint32_t a) {
 
 bool dpi1_bus_watchdog(void) {
     if (!pio) return false;
-    if (all && (time_us_32() - all_since > ALL_MAX_US || (!trace_armed && trace_n >= trace_len))) {
+    if (all && (time_us_32() - all_since > all_max_us || (!trace_armed && trace_n >= trace_len))) {
         sniffer_mode_all(false);        // the trace is full, or the 'all' mode took too long: ports again
+        all_max_us = ALL_MAX_US;
     }
     static bool pending;
     static uint32_t since, seen;
@@ -1253,8 +1259,9 @@ sniffer_counts_t sniffer_counts(void) {
     return c;
 }
 
-void sniffer_trace_arm(uint32_t addr, int n) {
+void sniffer_trace_arm(uint32_t addr, int n, uint32_t max_ms) {
     trace_armed = false;
+    all_max_us = max_ms ? (max_ms > 120000u ? 120000u : max_ms) * 1000u : ALL_MAX_US;
     trace_n = -1;
     trace_pre = 0;
     pre_i = 0;

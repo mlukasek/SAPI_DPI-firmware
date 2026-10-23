@@ -526,7 +526,9 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
          17:31 ověřeno 3×, `docs/mereni.md`);
        - ✔ Z80 ve WAIT po `dpi restart` v emulaci RAM-1V: 23. 10. 15× restart a nahrání bez zaseknutí, neopakuje se;
        - ◐ pád `ZRDT S` na 049Bh: **vada karty RAM-1V** (23. 10.: s kartou 5/5 pád, s emulací 2/2 v pořádku, posunutý
-         program na kartě 2/2 v pořádku; `docs/mereni.md`); zbývá najít místo nebo příčinu na kartě;
+         program na kartě 2/2 v pořádku; `docs/mereni.md`). **Noc 22./23. 10.: chyceno snifferem** (`bus trace low 256 60`):
+         čtení 049Ch občas vrátí FF místo F7 (D3 = 1), 3× stejně; bus master a Saleae (časová rezerva ~400 ns) čisté.
+         Zbývá na kartě: vyměnit nebo prohodit SRAM, jiný slot, bez ostatních karet;
        - ✗ Martinovo `DPI.INI` s fyzickou DSM-1V (`/DPI/DPI_1021_ORIG.INI`): netřeba, emulovaná DSM-1V stačí (Martin
          23. 10. se nevyjádřil proti; fyzickou vrátit jen na přání);
        - ☐ tlačítko K4 joysticku v `bench test` (Martin joystick nemá, odloženo);

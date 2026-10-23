@@ -1731,29 +1731,35 @@ static void c_memdump(int argc, char **argv, char *raw) {
     printf("END\n");
 }
 
-// bus trace <addr> [n]: arm a trace from the next /M1 fetch at addr; bus trace: show it
+// bus trace <addr> [n] [s]: arm a trace from the next /M1 fetch at addr, waiting up to s seconds (1, at most 120);
+// bus trace: show it
 static void c_bus_trace(int argc, char **argv, char *raw) {
     UNUSED;
     if (argc > 0) {
         bool out = !strcmp(argv[0], "out") && argc > 1;
         int n = argc > (out ? 2 : 1) ? atoi(argv[out ? 2 : 1]) : 64;
-        bool any = !strcmp(argv[0], "any");
+        bool any = !strcmp(argv[0], "any"), low = !strcmp(argv[0], "low");
         uint32_t addr = out ? SNIFFER_TRACE_OUT | (strtoul(argv[1], NULL, 16) & 0xFFu)
-                      : any ? SNIFFER_TRACE_ANY : strtoul(argv[0], NULL, 16) & 0xFFFFu;
-        sniffer_trace_arm(addr, n);
+                      : any ? SNIFFER_TRACE_ANY : low ? SNIFFER_TRACE_LOW : strtoul(argv[0], NULL, 16) & 0xFFFFu;
+        int secs = argc > (out ? 3 : 2) ? atoi(argv[out ? 3 : 2]) : 1;
+        if (secs < 1) secs = 1;
+        if (secs > 120) secs = 120;
+        sniffer_trace_arm(addr, n, (uint32_t)secs * 1000u);
         if (out) printf("armed: %d cycles around the next OUT to %02lXh ('bus trace' shows them)\n", n,
                         (unsigned long)(addr & 0xFFu));
         else if (any) printf("armed: %d cycles from the next /M1 fetch ('bus trace' shows them)\n", n);
+        else if (low) printf("armed: %d cycles around the next /M1 fetch at 0008h-00FFh ('bus trace' shows them)\n",
+                             n);
         else printf("armed: %d cycles from the next /M1 fetch at %04lXh ('bus trace' shows them)\n", n,
                     (unsigned long)addr);
-        printf("for at most 1 s the emulated ports do not answer\n");
+        printf("for at most %d s the emulated ports do not answer\n", secs);
         return;
     }
     const uint32_t *w;
     int n = sniffer_trace_get(&w);
     if (n < 0) {
         printf(sniffer_mode_is_all() ? "armed, the trigger has not come yet\n"
-                                     : "the trigger did not come within 1 s (or nothing armed)\n");
+                                     : "the trigger did not come in time (or nothing armed)\n");
         return;
     }
     int pre = sniffer_trace_pre();
@@ -1955,7 +1961,8 @@ static const sh_cmd_t cmds[] = {
      "bus int0 100"},
 #if defined(DPI_BOARD_DPI1)
     {"bus cycles", "[all]", "cycles per second by kind (all: memory too)", E, c_bus_cycles, "bus cycles all"},
-    {"bus trace", "[addr|any [n]]", "cycles from the next /M1 fetch at addr", E, c_bus_trace, "bus trace 0000 64"},
+    {"bus trace", "[addr|any|low [n [s]]]", "cycles from the next /M1 fetch at addr (wait s seconds, 1-120)", E,
+     c_bus_trace, "bus trace 0030 256 60"},
     {"bus peek", "<addr> [n]", "the memory of SAPI as bus master (hex)", E, c_bus_peek, "bus peek 0100 32"},
     {"bus dump", "<addr> [n] [map]", "the memory of SAPI, hex and ASCII, up to 4 KB (map C0: CGA-1V)", E, c_bus_dump,
      "bus dump F800 128"},

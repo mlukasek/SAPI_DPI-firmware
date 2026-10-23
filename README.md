@@ -135,8 +135,9 @@ DPI-1 vidí i paměťové cykly a umí sběrnici převzít (/HOLD), proto má na
   pomalejší), proto je volitelná (`bus ram1v on`) ([docs/funkce/ram1v.md](docs/funkce/ram1v.md)). **Pojistka:** když
   v rámu zůstane i karta RAM-1V (obě by budily sběrnici), DPI to pozná bus masterem, emulaci vypne a restartuje se;
   ve vaně na webu je pak RAM-1V červeně orámovaná.
-- **Odposlech celé sběrnice:** `bus trace` zachytí cykly od zvolené adresy instrukce (M1, čtení, zápisy, I/O),
-  `bus cycles all` počítá cykly všech druhů.
+- **Odposlech celé sběrnice:** `bus trace` zachytí cykly od zvolené adresy instrukce (M1, čtení, zápisy, I/O)
+  i 32 cyklů před ní, `low` = program, který uletěl do 0008h–00FFh, a umí čekat až 120 s (tak se 23. 10. chytila
+  vada karty RAM-1V); `bus cycles all` počítá cykly všech druhů.
 - **Emulované porty bez čekacího taktu:** rozhodnutí „náš, nebo cizí port“ dělá PIO a DMA, takže cizí IN Z80 nebrzdí.
 
 Rozdíly desek a stav po krocích: [docs/dpi1.md](docs/dpi1.md), časování a měření v [docs/mereni.md](docs/mereni.md).
@@ -490,6 +491,7 @@ pod tagem **`kroky-01-21`** (`git checkout kroky-01-21`), měření z nich v [do
 | 0.4.2 | 2026-10-22 | **Web odolnější proti špatné Wi-Fi:** stránka se při chybě sítě nebo 503 tiše zeptá znovu (jen GET, po 0,3 s a 1 s), stav jen jednou naráz; server uvolní slot nepřišlého požadavku po 5 s a při plných slotech ustoupí nejstarší mlčící spojení ([docs/funkce/web.md](docs/funkce/web.md)) |
 | 0.4.2 | 2026-10-22 | DPI-1: **reset SAPI s namapovaným oknem C000h** resetuje emulované karty jako každý jiný reset (dřív zůstaly, jak byly; [docs/funkce/okno.md](docs/funkce/okno.md)) |
 | 0.4.2 | 2026-10-22 | **Vzorová SD karta** (`sd/`, `tools/make_demo_sd.py`): výchozí `DPI.INI` (ECMON pro DPP-1, fyzický RAM disk, emulovaná DSM-1V) a varianty B–F, demo disk `DEMO.2MB` (D:) s `DPI.COM`, hrami a dema, E: 8" disk s nástroji, RAM disky `HRY.HEX` (s Bad Apple!!) a `CPM.HEX` v Intel HEX, monitory v `/ROM`, média SAPIemu; **všechny varianty A–F ověřené na DPI-1** s Martinem (hry, Bad Apple, PoP; [sd/README.md](sd/README.md)) |
+| po 0.4.2 | 2026-10-23 | `bus trace <addr|any|low> [n] [s]`: čekání až 120 s a spouštěč `low` (čtení instrukce z 0008h–00FFh); s ním chycena vada karty RAM-1V (čtení 049Ch občas D3 = 1, [docs/mereni.md](docs/mereni.md)) |
 
 Nápady do budoucna (odposlech obrazovky AND-1V, výkon her z fyzického a emulovaného RAM disku) jsou
 v [docs/plan.md](docs/plan.md), sekce „Nápady do budoucna“. Debugger a důkladnější test paměti karet už jsou hotové.

@@ -2576,3 +2576,38 @@ ani RAM disk to nejsou. March C- v `bench test` (20. 10., bus master) prošel, t
 **Z80 ve WAIT po `dpi restart` s emulací RAM-1V** (2× 18. 10., bod 10): `ram1v_restart.py` 10× `dpi restart` a 5× nahrání
 firmwaru (`dpi keep` + `picotool`), po každém reset SAPI, ECMON 3 a `DIR D:`: **15 z 15 v pořádku**, WAIT nikdy
 nedržený. S pokusy z 18. 10. 18 čistých od tehdejších oprav: uzavřeno jako neopakující se.
+
+## Noc 22./23. 10.: vada karty RAM-1V chycená snifferem: čtení 049Ch občas vrátí D3 = 1 (FF místo F7)
+
+Martin před spaním vyndal RAM-1V, promačkal čipy a vrátil ji. **Nepomohlo:** `B:ZRDT S 64` (z IDE, ne z Martinovy A:)
+padl 20× z 20.
+
+**Nástroj:** `bus trace` umí nově čekat déle (`bus trace <addr|any|low> [n] [s]`, s = 1–120 s; dřív jen 1 s)
+a spouštěč `low` = první čtení instrukce (M1) z 0008h–00FFh, kam uletěný program skončí (0000h–0007h vynechané:
+warm boot a volání BDOS). Záznam má i 32 cyklů před spouštěčem. Po dobu záznamu emulované porty neodpovídají,
+proto `ZRDT` z A: (fyzická ZRMD-1) a sniffer zapnutý 0,3 s po spuštění (`zrdt_trace.py` ve scratchpadu).
+
+**Zachyceno 3×** (u čtvrtého pádu sniffer vynechal cykly a záznam nic neříká):
+
+```
+ -5 M1  049B 10    DJNZ, operační kód správně
+ -4 MR  049C FF    posun: karta vrátila FF, v paměti je F7 (bit D3 = 1 místo 0)
+ -3 M1  049C FF    DJNZ s posunem FF skočí na 049Ch, FF = RST 38h
+ -2 MW  D5AA 04    návratová adresa 049Dh na zásobník
+  0 M1  0038 F9    program uletěl
+```
+
+Předchozí průchody smyčkou četly z 049Ch správně F7. Posunutý `ZRDTP` (stejné `10 F7` na 058Ch) chodí, takže jde
+o **adresu 049Ch**, ne o datový vzor; 21. 10. totéž (`DJNZ` vykonaný jako jiná instrukce).
+
+- **Bus master** (pomalý cyklus ~900 ns): F7 v 0400h–05FFh přečteno 3 591× (1,8 milionu čtení), **0 chyb**.
+- **Saleae** (8 kanálů, 250 MS/s, 151 ms za běhu `ZRDT`): 8 884 čtení F7 po fetchi 10h; data platná 48–52 ns po
+  /MR, **D3 se po /MR už nehne**, Z80 bere data 452–460 ns po /MR (sestupná hrana CLK v T3). Žádné z nich D3 = 1.
+  Časová rezerva je tedy obrovská; chyba je vzácný zákmit (zhruba 1 z milionu čtení 049Ch), ne pomalá karta.
+- **S RAM-1V emulovanou v DPI** (karta venku) `ZRDT` chodí (2/2).
+- Uletěné programy Martinovu ZRMD-1 nepoškodily (rozdíl proti `/ZRMD/MARTIN_1022.HEX` jen soubory `R42.BIN`,
+  `ZRDT.COM`, `ZRDTP.COM`, které jsem na A: dal já); ráno ZRMD-1 vrácená ze zálohy, `verify` 0 rozdílů.
+
+**Další kroky (Martin, karta v ruce):** vyměnit SRAM na RAM-1V (nebo prohodit čipy a sledovat, jestli chyba
+půjde s čipem na jinou adresu), zkusit kartu v jiném slotu, vyndat postupně ostatní karty (CGA-1V, AND-1V, MPH-1V)
+a `ZRDT` znovu; Saleae analogově na D3 se spouštěčem by chtěl adresu (na DKS-1 nejsou adresní vodiče).
