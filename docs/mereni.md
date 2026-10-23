@@ -2611,3 +2611,32 @@ o **adresu 049Ch**, ne o datový vzor; 21. 10. totéž (`DJNZ` vykonaný jako ji
 **Další kroky (Martin, karta v ruce):** vyměnit SRAM na RAM-1V (nebo prohodit čipy a sledovat, jestli chyba
 půjde s čipem na jinou adresu), zkusit kartu v jiném slotu, vyndat postupně ostatní karty (CGA-1V, AND-1V, MPH-1V)
 a `ZRDT` znovu; Saleae analogově na D3 se spouštěčem by chtěl adresu (na DKS-1 nejsou adresní vodiče).
+
+## 2026-10-23 dopoledne: chyba RAM-1V jde s čipem v patici A a potřebuje I/O na sběrnici
+
+**Kdy se chyba projeví (Martinova otázka):** zapsané je správně, buňka 049Ch má i hned po pádu F7 (přečteno bus
+masterem po `debug stop`); chyba je čtení za běhu programu. Saleae (8 kanálů, 125 MS/s, posledních 3 s před
+zastavením, pád poznaný podle toho, že `ZRDT` přestal vypisovat součty, **bez snifferu**): vadné čtení 11 µs po
+posledním správném průchodu smyčkou; **D3 jde na 1 za 56 ns po /MR spolu s D0 a D7 (48 ns) a drží celý cyklus**,
+~OE_D DPI-1 nahoře (U3 zavřený, DPI nebudí), RDY nahoře. Karta tedy čistě vydala jiný bajt. Na adresách lišících
+se od 049Ch jedním bitem FF není, ROM JPR-1V to není (vidí ji jen JPR-1V, při čtení 049Ch v ní je 2Eh).
+
+V normálním režimu DPI otevírá U3 jen při čtení vlastních I/O portů (21 637 z 21 637 pulsů ~OE_D při IN), v režimu
+„vše“ snifferu při každém čtení paměti (jako vstup).
+
+**Čipy 62256 prohozené (A ↔ B):** `ZRDT` **24× z 24 v pořádku** (správné součty); zpět: **5× z 5 pád** (i chybné
+součty, „Bdos Err“). Testy po krocích (`tests/z80/chipt*.asm`):
+
+| Program | Kód smyčky | Buffer | Výsledek (čipy v původních paticích) |
+|---|---|---|---|
+| `CHIPT 04` / `84` (jen smyčka, bez I/O) | A / B | 2000h | 0 chyb, nikdy pád |
+| `CHIPT2 04` (stránka ze ZRMD-1 `INIR`, pak smyčka) | A | 2000h (A) | součty pokaždé jiné (30FB, 514C, C510, 3FB0), bez pádu |
+| `CHIPT3 04` | A | A000h (B) | pokaždé jiné (7C18, 6B52, FBB8) |
+| `CHIPT3 84` | B | A000h (B) | **3× stejný B3F6**, `N` (bez `OUT 63h`) 2× 17C0 |
+
+**Výklad:** čip, který byl a je v patici A, občas při čtení vrátí D3 = 1 místo 0; v kódu smyčky to většinou jen
+změní výsledek (83h `ADD A,E` → 8Bh `ADC A,E`, 23h `INC HL` → 2Bh `DEC HL`, 30h `JR NC` → 38h `JR C`), občas pošle
+program pryč (posun F7 → FF). Projeví se jen **s I/O provozem mezi smyčkami** (`INIR` ze ZRMD-1, i bez `OUT 63h`);
+samotná smyčka 0 chyb. Druhý čip v patici A tím netrpí (24 běhů), patice A je tedy v pořádku a citlivý je čip.
+DPI to není. **Mechanismus zatím neznámý** (Martin: když je někde něco na hraně, projeví se to příště jinde):
+dál měřit přímo signály čipu na kartě (/CE, /OE, /WE, dekodér, budič dat) se Saleae.

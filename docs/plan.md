@@ -528,7 +528,9 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
        - ◐ pád `ZRDT S` na 049Bh: **vada karty RAM-1V** (23. 10.: s kartou 5/5 pád, s emulací 2/2 v pořádku, posunutý
          program na kartě 2/2 v pořádku; `docs/mereni.md`). **Noc 22./23. 10.: chyceno snifferem** (`bus trace low 256 60`):
          čtení 049Ch občas vrátí FF místo F7 (D3 = 1), 3× stejně; bus master a Saleae (časová rezerva ~400 ns) čisté.
-         Zbývá na kartě: vyměnit nebo prohodit SRAM, jiný slot, bez ostatních karet;
+         **23. 10. dopoledne:** chyba jde s čipem 62256 z patice A (prohozené čipy 24/24 v pořádku, zpět 5/5 pád) a jen
+         s I/O provozem (`INIR` ze ZRMD-1, `tests/z80/chipt*.asm`); zbývá najít mechanismus (Saleae na /CE, /OE, /WE
+         čipu a budič karty), pak vyměnit čip;
        - ✗ Martinovo `DPI.INI` s fyzickou DSM-1V (`/DPI/DPI_1021_ORIG.INI`): netřeba, emulovaná DSM-1V stačí (Martin
          23. 10. se nevyjádřil proti; fyzickou vrátit jen na přání);
        - ☐ tlačítko K4 joysticku v `bench test` (Martin joystick nemá, odloženo);
