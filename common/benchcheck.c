@@ -18,6 +18,10 @@
 #include "dpi_bus.h"
 #include "shell.h"
 #include "benchcheck.h"
+#include "config.h"
+#include "devio.h"
+#include "repo_fs.h"
+#include "commands.h"
 
 #define MAX_CARDS 16
 #define MAX_READS 16
@@ -44,6 +48,7 @@ static uint32_t running_since;
 static bool busy_retry;                 // a memory check met the Z80 on the RAM disk (63h is shared): again in 1 s
 static uint32_t retry_at;
 static int retries;
+static char emu_text[96];               // the emulated cards against the rack (DPI-1): "" = not checked
 
 void bench_check_request(void) {
     pending = true;
@@ -255,6 +260,66 @@ static const char *read_ports(rd_t *rd, int n) {
     return bm_end();
 }
 
+#if defined(DPI_BOARD_DPI1)
+// Is a physical card on the ports of an emulated card (2026-10-24: a DSM-1V put into the rack for a while, not in
+// [bench])? Both would drive D0-D7 on every read. The DPI-1 can read its own ports by bus master: the state machine
+// stands still then (dpi1_bus_lend) and the emulation does not answer. The registers of 'plan' (no side effects),
+// for the floppy controllers the main status of the 8272 (base + 0); with the bus charged to 00h and FFh: an empty
+// port reads the charge back. A card found there: the emulated card off (DPI.INI enable=0, clash=port), the DPI
+// restarts without it.
+static void emu_check(void) {
+    const char *names[16];
+    uint8_t first[16];
+    int nc = devio_cards(names, first, 16), checked = 0;
+    snprintf(emu_text, sizeof(emu_text), "no physical card on the ports of the emulated cards");
+    for (int c = 0; c < nc; c++) {
+        const char *name = names[c];
+        uint8_t lo[8], hi[8], ports[MAX_READS];
+        int nr = devio_card_reads(name, lo, hi, 8), np = 0;
+        kind_t k = kind_of(name);
+        if (strstr(name, "72421")) k = K_ZRMD;  // the clock: its 16 registers (no side effects)
+        if (k == K_DSM || k == K_8255 || k == K_RPD || k == K_DSP || k == K_RTC1 || k == K_ZRMD) {
+            np = plan(k, lo, hi, nr, ports);
+        }
+        else if (nr && (!strncasecmp(name, "MFC-", 4) || !strncasecmp(name, "FDC-", 4))) ports[np++] = lo[0];
+        if (!np) continue;
+        rd_t rd[MAX_READS];
+        for (int r = 0; r < np; r++) rd[r] = (rd_t){ports[r], 0, 0};
+        if (!dpi_bus_sapi_running()) return;
+        const char *err = bm_begin_retry(2000);
+        if (err) {
+            snprintf(emu_text, sizeof(emu_text), "not checked (bus master: %s)", err);
+            return;
+        }
+        for (int r = 0; r < np; r++) {      // not bm_port_emulated: the DPI-1 does not answer itself (above)
+            rd[r].a = bm_in_charged(rd[r].port, 0x00);
+            rd[r].b = bm_in_charged(rd[r].port, 0xFF);
+        }
+        bm_end();
+        checked++;
+        int hit = -1;
+        for (int r = 0; r < np && hit < 0; r++) {
+            if (rd[r].a != 0x00 || rd[r].b != 0xFF) hit = r;
+        }
+        if (hit < 0) continue;
+        snprintf(emu_text, sizeof(emu_text), "%s: a physical card answers on %02Xh too (%02X / %02X)", name,
+                 rd[hit].port, rd[hit].a, rd[hit].b);
+        config_problem("%s off: a physical card answers on %02Xh too (read %02X / %02X with the bus charged to 00 / FF), "
+                       "both drove the bus; the DPI restarts without it ('card on' when the card is out of the rack)",
+                       name, rd[hit].port, rd[hit].a, rd[hit].b);
+        const char *sec = NULL;
+    if (cards_enable(name, false, &sec) == NULL) {
+        char v[8];
+        snprintf(v, sizeof(v), "%02X", rd[hit].port);
+        repo_config_set(sec, "clash", v);     // why it is off, for the next start ('card on' clears it)
+        commands_restart_soon();
+    }
+        return;
+    }
+    if (!checked) snprintf(emu_text, sizeof(emu_text), "no emulated card with ports to check");
+}
+#endif
+
 void bench_check_run(void) {
     bench_card_t c[MAX_CARDS];          // on the stack, see res
     int n = cards_bench_read(c, MAX_CARDS);
@@ -304,6 +369,9 @@ void bench_check_run(void) {
         }
         }
     }
+#if defined(DPI_BOARD_DPI1)
+    emu_check();
+#endif
     uint32_t now = to_ms_since_boot(get_absolute_time());
     checked_ms = now ? now : 1u;         // 0 = never (not now | 1: that may be 1 ms ahead of the clock)
     pending = busy_retry && retries++ < 30;
@@ -335,4 +403,5 @@ void bench_check_print(void) {
         const char *on = res[i].r == R_OK ? sh_green() : res[i].r == R_MISSING || res[i].r == R_ERROR ? sh_red() : "";
         sh_line(res[i].name, "%s%s%s: %s", on, word[res[i].r], on[0] ? sh_off() : "", res[i].text);
     }
+    if (emu_text[0]) sh_line("emulated", "%s", emu_text);
 }

@@ -432,7 +432,13 @@ static void card(int i, int n) {
         off[n_off].port = p;
         off[n_off].section = sec;
         n_off++;
-        config_log("%s %02Xh: off (DPI.INI [%s] enable=0)", v, (unsigned)p, sec);
+        char cl[8];
+        if (config_get(sec, "clash", cl, sizeof(cl)) && cl[0] && strcmp(cl, "0")) {    // off by bench_check (emu_check)
+            config_problem("%s %02Xh off: a physical card answered on %sh too at the last start ('card on %s' when the "
+                           "card is out of the rack)", v, (unsigned)p, cl, card_list[i].alias);
+        } else {
+            config_log("%s %02Xh: off (DPI.INI [%s] enable=0)", v, (unsigned)p, sec);
+        }
         return;
     }
     devio_card(name_of(i, n));
@@ -527,6 +533,8 @@ const char *cards_enable(const char *which, bool on, const char **section) {
     if (!in_ini(i, n)) return "this card is not in DPI.INI (no type=)";
     // enable=1 is the default: written as 1 so that the line stays where the user sees it
     if (repo_config_set(sec, "enable", on ? "1" : "0")) return "DPI.INI could not be written";
+    char cl[8];
+    if (on && config_get(sec, "clash", cl, sizeof(cl)) && cl[0] && strcmp(cl, "0")) repo_config_set(sec, "clash", "0");
     return NULL;
 }
 

@@ -51,6 +51,8 @@ void devio_print_ports(void);           // console 'ports': the map of all 256 p
 size_t devio_ports_json(char *buf, size_t size);   // the same for the web (JSON)
 // the emulated cards in the order of their first port, each once; returns how many (at most max)
 int devio_cards(const char **name, uint8_t *first_port, int max);
+// the ranges of ports where the card 'name' answers reads: lo[i]..hi[i], returns how many (at most max)
+int devio_card_reads(const char *name, uint8_t *lo, uint8_t *hi, int max);
 
 // Every cycle of the bus, ours or not, is also passed here (on core 1), e.g. for statistics. NULL = none.
 void devio_set_cycle_hook(devio_cycle_fn hook);

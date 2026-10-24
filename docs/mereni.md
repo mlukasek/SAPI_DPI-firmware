@@ -2895,3 +2895,15 @@ projeví jen ve smyčce s DJNZ a čtením dat z druhé patice, a dnes na mnoha p
 byla venku z rámu) probudil v nedefinovaném stavu. Nastaveno bus masterem (`bus out`) podle místního času PC (NTP):
 CF 7 (TEST 0, 24 h, STOP, RESET), číslice S1…Y10, W (0 = neděle, sobota 6), CD 0, uvolnění CF 4 přesně na začátku
 sekundy. 5 s poté karta ukazovala 24.10.2026 20:52:35, PC totéž; CF 4 (běží, 24 h).
+
+## 2026-10-24 21:10: kontrola fyzických karet na portech emulovaných karet (DPI-1)
+
+Martin dal na chvíli do rámu fyzickou DSM-1V, emulovaná DSM-1 běžela na 10h–17h dál a DPI nic nehlásilo (zná jen
+`[bench]`). Nově `bench check` (2 s po rozběhnutí SAPI) čte registry emulovaných karet bus masterem s nabitou
+sběrnicí ([konfigurace.md](konfigurace.md)). Ověřeno:
+- Bez fyzických karet na jejich portech (MFC-1A 04h, DSM-1 11h/15h, DPP-1 2Ah/2Eh, IDE-1 5Ah/5Eh) se vrací přesně
+  náboj 00h / FFh: **DPI-1 si při bus masteru sám neodpovídá**, falešný poplach nehrozí.
+- Zkouška s kolizí bez zásahu do rámu: ZRMD-1:70-7F dočasně z `[bench]`, emulovaná RTC 72421 zapnutá na 70h, kde
+  jsou fyzické hodiny ZRMD-1. Nejdřív jen hlášení: „RTC 72421: a physical card answers on 70h too (F1 / F1)“. Pak
+  ostře: karta vypnutá (`enable=0`, `clash=70`), DPI se restartovalo, po startu problém s radou `card on rtc`;
+  `card on rtc` zapsal `enable=1`, `clash=0`. Původní `DPI.INI` vrácené (shodné se zálohou), start bez problémů.

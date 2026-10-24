@@ -370,6 +370,19 @@ int devio_cards(const char **name, uint8_t *first_port, int max) {
     return n;
 }
 
+int devio_card_reads(const char *name, uint8_t *lo, uint8_t *hi, int max) {
+    int n = 0;
+    for (uint p = 0; p < 256 && n < max; p++) {
+        if (!owner_r[p] || strcmp(owner_r[p], name)) continue;
+        uint q = p;
+        while (q + 1 < 256 && owner_r[q + 1] && !strcmp(owner_r[q + 1], name)) q++;
+        lo[n] = (uint8_t)p;
+        hi[n++] = (uint8_t)q;
+        p = q;
+    }
+    return n;
+}
+
 void devio_set_cycle_hook(devio_cycle_fn hook) {
     cycle_hook = hook;
 }

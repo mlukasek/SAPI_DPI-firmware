@@ -226,6 +226,16 @@ Paměťové karty (DPI-1, `sapimem_probe`): mapu přepne jen na tu chvíli přes
   - Dvě karty, které na stejném portu odpovídají na čtení, jsou chyba.
   - Kolize s `[bench]` je chyba, pokud jde o čtení.
   - Překryv zápisů je jen varování, například 63h u RAM-1V a RAM disku.
+- **Fyzická karta na portech emulované karty, i když není v `[bench]`** (2026-10-24, jen DPI-1): `bench check`
+  (sám 2 s po každém rozběhnutí SAPI, nebo z konzole) přečte bus masterem registry emulovaných karet bez vedlejších
+  účinků (stav DSM-1, port C 8255 u IDE-1 a DPP-1, stav RPD-1, DSP-1, RTC-1, všech 16 registrů hodin 72421, hlavní
+  stav 8272 u MFC-1A a FDC-1), každý s nabitou sběrnicí na 00h a na FFh. DPI-1 si při bus masteru sám neodpovídá
+  (stavový automat stojí), prázdný port tedy vrátí náboj. Když vrátí něco jiného, odpovídá tam fyzická karta a obě
+  by budily data: emulovaná karta se vypne (`enable=0`, `clash=<port>` v její sekci), problém se zapíše a DPI se
+  restartuje bez ní. Po startu je v problémech „… off: a physical card answered on 70h too at the last start
+  ('card on rtc' when the card is out of the rack)“. `card on <karta>` záznam `clash` smaže. Trvá pod 2 ms, start
+  nezdrží. `bench check` ukazuje řádek `emulated`. DPI-1L své porty bus masterem číst nemůže (odpověděl by sám),
+  tam se nekontroluje.
 - Výchozí hodnoty jsou ve firmwaru (katalog karet podle SAPIemu). INI uvádí jen změny.
 - Změna za běhu: příkazy konzole a později web. Uložení zpět do `DPI.INI` přepíše soubor, komentáře zůstanou.
 
