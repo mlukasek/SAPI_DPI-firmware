@@ -2742,3 +2742,12 @@ IC10). `bus run` CHIPT5 (smyčka v A) a CHIPT6 (smyčka v B), MPH-1V kvůli sond
   přepíná každých ~1,8 µs. Při I = 80h (refresh do B) ale čip v A chyboval taky.
 - Chybné čtení dává FF místo F7. Totéž by dal čip, který nebudí D3 (vstupy LS „visí“ v 1). **Další krok:** podezřelý
   čip zpět do A a D3 na IC10 pin 15 analogově: buzená 1 (~4 V) = čip čte buňku špatně, ~1,5 V = čip D3 nebudí.
+
+## 2026-10-24 ráno: chyba zpět s čipem v patici A, i bez MPH-1V
+
+Martin večer při sundávání sond nevěděl, který čip je kde, ráno vrátil podezřelý čip „do A“ a MPH-1V do rámu:
+- `CHIPT5` (A): **pád** bez jediného vypsaného místa (Z80 na PC 2659h, kopie smyčky u 2594h, SP mimo program);
+  `CHIPT6` (B): 0 na všech 20 místech. Podezřelý čip je tedy v A a chyba je zpět.
+- Bez MPH-1V (kvůli sondám musí ven): `CHIPT5` 1. běh po místech 05h, 09h, 0Dh **odešel** s „Full ?“ do CCP
+  (na místě 11h, tedy 1194h, kde čip chyboval i 23. 10.), 2. běh 31× 0. MPH-1V s chybou nesouvisí; chyba je
+  přerušovaná (jeden běh spadne, další projde).
