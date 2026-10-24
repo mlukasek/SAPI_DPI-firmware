@@ -2781,3 +2781,23 @@ Martin večer při sundávání sond nevěděl, který čip je kde, ráno vráti
   určitém přechodu adresy. Dobrý čip má vstup /CS méně citlivý; Y2 (/CS B) takový zákmit nemá.
 - Další krok: Saleae na vstupy IC7 (G1, G2A, A, B), na IC10 nic, spouštěč /MW při A15 = 0 (`CHIPT7`); ověření opravy
   kondenzátorem 22–47 pF z IC10 pin 20 na zem.
+
+## 2026-10-24 poledne: vstupy dekodéru IC7, zvonění A15
+
+Saleae 250 MS/s na IC7 (74LS138): 0 G1 (pin 6), 1 G2A (pin 4), 2 A (pin 1, z IC4), 3 B = AI15 (pin 2), zem pin 8; na
+IC10 nic. CP/M čeká na klávesu:
+- G1 = 1, G2A = 0, A = 0 za celých 185 ms beze změny (komparátory děr IC8, IC18 a multiplexer IC4 v klidu).
+- **AI15 zvoní:** na sestupné hraně (1 → 0) po 20 ns vyskočí na ~4 ns zpět přes práh.
+
+| Práh Saleae | A15 sestupně se zákmitem | A15 náběžně se zákmitem | G1, G2A, A |
+|---|---|---|---|
+| 3,3 V | 0 | 0 | bez hran |
+| 1,8 V | 4 670 z 73 tisíc (6 %) | 0 | bez hran |
+| 1,2 V | velmi mnoho | velmi mnoho | bez hran |
+
+Vstup LS138 překlápí asi 1,3–1,5 V. **Hypotéza mechanismu:** při přechodu z horní půlky paměti do dolní (A15 1 → 0)
+dekodér přepne Y2 → Y0 a zákmit AI15 udělá na /CS A krátký puls zpět do 1: čip A se na začátku přístupu vybere,
+na okamžik odpojí a vybere znovu. Podezřelý čip to na několika slabých buňkách nevydrží (D3 přečtena jako 1), dobrý
+čip ano. Náběžná hrana A15 (přechod do patice B) je čistá, proto /CS B takový puls nemá. Sonda na /CS (~10 pF) puls
+utlumí, proto s háčkem na IC10 pin 20 chyba mizí. Ověření: záchyt chybného čtení s háčky na IC7, kondenzátor na AI15
+(IC7 pin 2) nebo na /CS A proti zemi.
