@@ -2816,3 +2816,26 @@ utlumí, proto s háčkem na IC10 pin 20 chyba mizí. Ověření: záchyt chybn�
   mnoha adresních vodičů (00xxh → 119Ch); dobrý čip ho snese, slabé buňky podezřelého čipu ne. Změřit by to chtělo
   osciloskop (≥ 200 MHz, krátká zem) na IC10 pin 20 proti pinu 14. Ověření opravy: 22–47 pF z IC10 pin 20 na pin 14.
 - Program se po ujetí sám vrátil do smyčky (PC 1194h, počítadlo chyb 0); RAM disk 0 differ.
+
+## 2026-10-24 13:54: D3 analogově přímo na čipu při chybném čtení: čip aktivně vydá 1
+
+Saleae: analog 50 MS/s (šířka pásma 5 MHz) 2 VCC IC10 pin 28, 4 /OE IC10 pin 22, 8 D3 IC10 pin 15; digitál 500 MS/s
+3 A15 (IC7 pin 2), 7 /MW; zem IC10 pin 14; **na /CS nic**. `CHIPT7` ujel po 3,7 s, spouštěč na PUSH do dolní půlky.
+Průchod smyčky před ujetím (z /OE: M1 ~340 ns, operand ~470 ns):
+
+| Čtení | Bajt | D3 na čipu |
+|---|---|---|
+| M1 1194h | 7E | 2,6 → 4,1 → 5,2 → 5,5 → 5,0 V |
+| data A0xxh | – | 5,0 V |
+| M1 83, 5F, 30 | | 0 / 5 / 0 V |
+| operand 01 | | 0 V |
+| M1 14, 23, 10 | | 0 V |
+| **operand 119Ch** | **F7** | **2,6 → 4,0 → 5,2 → 5,5 → 5,0 V** |
+
+- Při chybném čtení čip D3 **aktivně budí do 1** stejným průběhem jako správnou jedničku (nevisí kolem 1,5 V). Čip
+  uvnitř přečte buňku špatně, výstup není odpojený.
+- Háček na D3 (pin 15) chybu nemaskuje, VCC 5,04–5,09 V klidné (v pásmu 5 MHz). Masku dělá jen sonda na /CS A.
+- **Shrnutí mechanismu, jak ho teď známe:** podezřelý čip 62256 má slabé buňky D3 na 049Ch, 119Ch, 659Ch (posun DJNZ F7
+  ve smyčce `sumpage`). V patici A je čte občas jako 1 (aktivně), v patici B nikdy. Sonda ~10 pF na /CS A chybu
+  odstraní; vstupy dekodéru IC7 jsou při chybě v klidu. Nejpravděpodobněji rušení na /CS A (výstup Y0) rozhodí vnitřní
+  čtení slabé buňky. Přímé změření by chtělo osciloskop na IC10 pin 20 proti pinu 14.
