@@ -2887,3 +2887,11 @@ projeví jen ve smyčce s DJNZ a čtením dat z druhé patice, a dnes na mnoha p
   s ním žádné. Hlášky upravené na 64 sloupců AND-1V, klávesa ukončí test do 1–3 s (BIOS SAPI během výpisu
   nekontroluje Ctrl-S / Ctrl-C). Novou verzi na B: jsem nahrál bez psaní na klávesnici SAPI: `bus run
   /DPITEST/DPI.COM GET /DPITEST/RAMTEST.COM B:RAMTEST.COM` (DPI.COM ze SD karty s příkazovým řádkem).
+
+## 2026-10-24 20:52: hodiny 72421 na ZRMD-1 znovu nastavené
+
+`bench check` ukazoval hodiny ZRMD-1 ve stavu STOP, TEST s časem 20.10.2026 20:27:00. Registry (70h–7Fh, horní nibble
+čte F): CD 2, CE 1 (výstup zamaskovaný), **CF E = TEST, 24 h, STOP**: obvod se po vybití superkapacitoru (karta
+byla venku z rámu) probudil v nedefinovaném stavu. Nastaveno bus masterem (`bus out`) podle místního času PC (NTP):
+CF 7 (TEST 0, 24 h, STOP, RESET), číslice S1…Y10, W (0 = neděle, sobota 6), CD 0, uvolnění CF 4 přesně na začátku
+sekundy. 5 s poté karta ukazovala 24.10.2026 20:52:35, PC totéž; CF 4 (běží, 24 h).
