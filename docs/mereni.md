@@ -2772,3 +2772,12 @@ Martin večer při sundávání sond nevěděl, který čip je kde, ráno vráti
 - **Bez háčků na IC10/IC6** (sondy na sběrnici zůstaly): `CHIPT5` 3×: 1. běh spadl hned na místě 05h, 2. a 3. běh se
   po místě 11h (1194h) restartoval od začátku (ujetí na 0100h). **Háčky chybu maskují.** Podezření: zem (háček na
   IC10 pin 14 přidává čipu A cestu země) nebo kapacita sondy (~10 pF) na D3 / /CS. Další krok: jen zem na IC10 pin 14.
+- **Který háček maskuje:** jen zem na IC10 pin 14: `CHIPT5` 1. běh po místě 0Dh ujel až do zavaděče (SAPI samo
+  nastartovalo znovu, „B,C: FDC1“), 2. běh zaseknutý v BDOS/BIOS (E6D5h); RAM disk tentokrát beze změny. **Zem a háček
+  na IC10 pin 20 (/CS):** 3× `CHIPT5` celý, 31× 0. Sonda (~10 pF, 1 MΩ) na /CS čipu A chybu odstraní.
+- **Mechanismus (hypotéza):** krátký zákmit /CS A (výstup Y0 dekodéru IC7, kratší než jednotky ns, sonda ho utlumí,
+  proto ho Saleae 23. 10. neukázala) čip na okamžik odpojí, D3 visí v 1 (F7 → FF). Jen na některých adresách: zákmit
+  nejspíš z povolovacích vstupů IC7 (G1 pin 6 z IC18 P=Q, G2A pin 4 z IC8 A=B, komparátory děr podle A11–A15) při
+  určitém přechodu adresy. Dobrý čip má vstup /CS méně citlivý; Y2 (/CS B) takový zákmit nemá.
+- Další krok: Saleae na vstupy IC7 (G1, G2A, A, B), na IC10 nic, spouštěč /MW při A15 = 0 (`CHIPT7`); ověření opravy
+  kondenzátorem 22–47 pF z IC10 pin 20 na zem.
