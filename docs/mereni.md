@@ -2758,3 +2758,17 @@ Martin večer při sundávání sond nevěděl, který čip je kde, ráno vráti
 - **Chyba se projevuje hlavně za studena:** oba ranní pády `CHIPT5` přišly do minuty až dvou po zapnutí SAPI, na
   zahřáté sestavě (asi 30 min a déle) běží všechno čistě. Další krok: SAPI 10–15 min vypnuté, po zapnutí hned
   `CHIPT7` se Saleae čekající na první chybný součet.
+
+## 2026-10-24 dopoledne: háčky Saleae na IC10 chybu maskují; RAM disk A: poškozený pádem a obnovený
+
+- **Poškození A: (ZRMD-1):** po ranních pádech `CHIPT5` chyběla na A: polovina adresáře (`DPI?`). Proti záloze
+  `MARTIN_1022.HEX` 8 556 B jinak: adresář 008000h–008FFFh (v něm text `hh94h (of` z `CHIPT5`), blok 028000h, šest
+  záznamů po 128 B s kódem BDOS a ovladače ZRMD (`0E 63 ED 79`) a 1 B na 002F00h. Ujetý program prošel BIOSem a zapsal
+  paměť na RAM disk. Stav uložen (`/ZRMD/NOW_1024.BIN`, CRC32 A7DA40A0), Martin svolil obnovu: `sapi reset`,
+  `ramdisk load /ZRMD/MARTIN_1022.HEX`, `verify` 0 differ. **Po každém pádu testu porovnat ZRMD-1 se zálohou.**
+- S háčky Saleae přímo na IC10 (piny 14 zem, 15, 20, 22, 27, 28) a IC6: `CHIPT7` 143 tisíc + 200 tisíc běhů (konzole
+  AND-1V i telnet), `CHIPT8` 57 tisíc, `CHIPT5` celý, studený start po 15 min (10 min) – **nic**. Konzole ani studený
+  start rozhodující nejsou.
+- **Bez háčků na IC10/IC6** (sondy na sběrnici zůstaly): `CHIPT5` 3×: 1. běh spadl hned na místě 05h, 2. a 3. běh se
+  po místě 11h (1194h) restartoval od začátku (ujetí na 0100h). **Háčky chybu maskují.** Podezření: zem (háček na
+  IC10 pin 14 přidává čipu A cestu země) nebo kapacita sondy (~10 pF) na D3 / /CS. Další krok: jen zem na IC10 pin 14.
