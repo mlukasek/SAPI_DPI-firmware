@@ -39,6 +39,10 @@ Stav 2026-10-14. Karty v rámu se mění, před měřením ověřit.
   a přesunout). `DPI.INI` = varianta A: web **`dpi.local`** (ne `dpi1.local`, MCP `dpi1` do návratu INI nedosáhne;
   IP 192.168.1.173), D: `DEMO.2MB`, E: `SLUZEB_A.8SD`, B:/C: nové prázdné IDE, DSM-1V 10h `usb,telnet:2323` UTF-8.
   Martinova ZRMD-1 má zase jeho data (záloha `/ZRMD/MARTIN_1022.HEX`, CRC32 `3AD67FE0`).
+- **24. 10. ~22:45: v rámu zase DPI-1** (COM8, 192.168.1.173, `dpi1.local`, MCP `dpi1`) s **0.4.3** (nahráno přes
+  `dpi keep`), Martinův původní obsah SD. Po startu bez problémů, kontrola emulovaných karet: žádná fyzická na
+  jejich portech. Záloha ZRMD-1 `/ZRMD/NOW_1024.BIN` uložená i na SD DPI-1 (CRC32 `96E704AD`, shodná s
+  `NOW_1024B.BIN` na DPI-1L). DPI-1L venku s 0.4.3 a vzorovou kartou.
 - **24. 10. ~22 h: v rámu DPI-1L** (COM14, 192.168.1.184, `dpi.local`) s **0.4.3** a vzorovou kartou na SD (původní
   obsah v `/_PUVODNI`), USB připojené. Regrese prošla, vydáno 0.4.3. ECMON na DPI-1L bootuje poslední volbu (teď
   CP/M z ZRMD-1, `3`); po vypnutí a zapnutí SAPI ukáže menu. Na SD DPI-1L nová záloha ZRMD-1
