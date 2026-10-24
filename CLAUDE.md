@@ -485,6 +485,17 @@ cmake -S . -B build -G Ninja && cmake --build build
   DPI drží /INT1 do HERE, RETN na 0066h, pustí /INT1, za 200 µs GO; přerušení CCP z `LD A,I` (EI podle P/V). `bus go`
   a `bench test` zůstávají s pulsem (`docs/funkce/sapimem.md`). Při zastavení debuggerem ukazuje `bus peek` v 0066h–00D1h
   obsluhu, bajty programu dává `/api/v1/mem`.
+- **Fyzická karta na portech emulované karty (2026-10-24, `common/benchcheck.c` `emu_check`, jen DPI-1):** hned po
+  rozběhnutí SAPI (`emu_pending`, i po resetu) a v `bench check` bus master s nabitou sběrnicí (00h, FFh) na bezpečné
+  registry emulovaných karet. DPI-1 si při bus masteru sám neodpovídá (`dpi1_bus_lend` zastaví stavový automat),
+  proto tu neplatí `bm_port_emulated`. Nález: `devio_mute` (čtení té karty pryč, zápisy zůstanou), `config_problem`
+  „<karta> muted: …“, `muted` v `/api/v1/status` (vana na webu červeně); bez fyzické karty `devio_mute(…, false)`
+  a `config_problem_drop`. Nic do `DPI.INI` (první verze s `enable=0` + restartem se neosvědčila). Zkoušet bez
+  sahání do rámu: emulovaná RTC 72421 na 70h proti hodinám ZRMD-1 (ZRMD-1:70-7F dočasně z `[bench]`).
+- **Testy RAM (2026-10-24):** `tools/ramx.py` + `tests/z80/ramx.asm` (přes web DPI, přepíše paměť SAPI, běh
+  náhodného kódu ověřený emulátorem) a `tests/z80/RAMTEST.COM` (`tools/gen_ramtest.py`, pod CP/M bez DPI, režimy
+  běžný, H, L, rozsah, tečky, past `RST 38h`, `docs/funkce/ramtest.md`). Vadu čipu RAM-1V najde jen režim L.
+  Program na B: bez klávesnice SAPI: `bus run /DPITEST/DPI.COM GET /DPITEST/X.COM B:X.COM`.
 - **MCP server (2026-10-20, `firmware/mcp.c`, `docs/funkce/mcp.md`):** `POST /mcp` na webu, JSON-RPC 2.0 jen
   s odpověďmi JSON (bez SSE a relace), nástroje obalují `shell_capture` a pomocné funkce `web_api.c`
   (`web_api_read/files/delete/is_view`), text se na místě převede na řetězec JSON v bufferu webu (16 KB), halda
