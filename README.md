@@ -433,6 +433,7 @@ nápověda neukazuje.
 | `net_peer.py` | druhý hráč NET na PC (test síťové hry) |
 | `rom.py` | PicoROM: ECMON, monitor J. Bíby (`jb-rpd`) nebo testovací ROM do patice ROM na JPR-1V, pak reset SAPI přes /RTL |
 | `logic_capture.py`, `*_timing.py` | záznam a vyhodnocení analyzátoru Saleae Logic |
+| `gen_ramtest.py` | `tests/z80/RAMTEST.COM`: test paměti pod CP/M bez DPI ([docs/funkce/ramtest.md](docs/funkce/ramtest.md)) |
 | `ramx.py` | důkladné testy RAM SAPI na Z80 v plné rychlosti přes web DPI-1 (`tests/z80/ramx.asm`; paměť SAPI se přepíše) |
 | `power_on_capture.py` | zapnutí SAPI pod Saleae: power-on reset, /M1, WAIT od DPI, reset po startu (studený start i DPI na USB; najde zapnutí i v záznamu, který začal se zapnutým SAPI) |
 | `zrd.py` | fyzická ZRD-1V ↔ PC po konzoli (`.bin`, `.hex`), porovnání obrazů |
