@@ -2801,3 +2801,18 @@ na okamžik odpojí a vybere znovu. Podezřelý čip to na několika slabých bu
 čip ano. Náběžná hrana A15 (přechod do patice B) je čistá, proto /CS B takový puls nemá. Sonda na /CS (~10 pF) puls
 utlumí, proto s háčkem na IC10 pin 20 chyba mizí. Ověření: záchyt chybného čtení s háčky na IC7, kondenzátor na AI15
 (IC7 pin 2) nebo na /CS A proti zemi.
+
+## 2026-10-24 13:20: chybné čtení chycené s háčky na IC7 (na IC10 nic)
+
+`CHIPT7`, Saleae spouštěná zápisem do dolní půlky (/MW při A15 = 0): spustila se po 1,8 s zápisem ujetého programu
+(PUSH se zničeným SP), 8 ms před ním je chybné čtení:
+- Smyčka na 1194h: `7E 83 5F 30 01 14 23 10 F7`. Na 5,6908 ms se **posun DJNZ na 119Ch (F7) přečetl s D3 = 1**
+  (FF), DJNZ skočil o −1 a program ujel. **Je to tentýž bajt jako 049Ch v ZRDT** (smyčka `sumpage` na 0494h) a 659Ch
+  v `CHIPT5`: všechna chybová místa jsou posun F7 té smyčky; slabé jsou jen buňky D3 na 049Ch, 119Ch, 659Ch.
+- Čtení operandu hned po M1 instrukce DJNZ a jejím refreshi. A15 v 0 už několik cyklů, **G1, G2A a A v klidu**:
+  zvonění A15 (sestupná hrana) toto čtení nespustilo. I = 00h (refresh vybírá /CS A), ale 23. 10. chyboval čip i s
+  I = 80h, takže trvale vybraný čip podmínkou není.
+- Platí: sonda (~10 pF) na /CS A chybu odstraní, zem sama ne. **Hypotéza:** rušení / skákání země na /CS A při přepnutí
+  mnoha adresních vodičů (00xxh → 119Ch); dobrý čip ho snese, slabé buňky podezřelého čipu ne. Změřit by to chtělo
+  osciloskop (≥ 200 MHz, krátká zem) na IC10 pin 20 proti pinu 14. Ověření opravy: 22–47 pF z IC10 pin 20 na pin 14.
+- Program se po ujetí sám vrátil do smyčky (PC 1194h, počítadlo chyb 0); RAM disk 0 differ.
