@@ -2872,3 +2872,14 @@ zvážit malou kapacitu nebo sériový odpor ~33–47 Ω na výstupech Y0–Y2 d
 - **`bench test RAM-1V`**: 0000h–F7FFh, 4 průchody a March C- ×2 bus masterem i na Z80: ok. RAM disk 0 differ.
 - Pozor při psaní testů: program zastavený v HALT má zásobník ve své polovině; nahrát kód do té poloviny a pak
   `bus go` = NMI uloží návratovou adresu doprostřed kódu (`ramx.py` napřed spustí prázdný běh v druhé polovině).
+
+## 2026-10-24 večer: RAMTEST.COM (bez DPI) a jeho ověření na vadném čipu
+
+`tests/z80/RAMTEST.COM` ([funkce/ramtest.md](funkce/ramtest.md)): test celé TPA pod CP/M bez DPI pro kohokoli.
+Režimy: běžný (každý bajt jako operand po M1 + datové testy), `H` (řetězy operandů), `L` (smyčka ZRDT posouvaná
+po bajtu, FFh kolem, past `RST 38h`), rozsah `lo hi`, tečky jako známka běhu. Vadný čip v A **bez 22 pF**
+(`CHIPT5` 2× ujel): běžný 3 kola a `H` 2 kola + 41 kol na 1100h–11FFh **0 chyb**; `L 1100 11FF` **380 chyb** za
+2 kola (skoky mimo z poloh 1104h–1142h; první verze bez pasti zamrzla, ujetý program přepsal paměť vzorkem 00 2E,
+RAM disk 0 differ); `L 6500 657F` **25 chyb**; kontrola `L 9100 913F` na dobrém čipu v B **0**. Slabina se tedy
+projeví jen ve smyčce s DJNZ a čtením dat z druhé patice, a dnes na mnoha polohách (23. 10. mapa `CHIPT5` jen
+1194h a 6594h).

@@ -1,48 +1,78 @@
 # RAMTEST.COM: důkladný test paměti pod CP/M (bez DPI)
 
 Program `tests/z80/RAMTEST.COM` (zdroj `tests/z80/ramtest.asm`, sestavení `python tools/gen_ramtest.py`) otestuje
-celou paměť TPA na Z80 v plné rychlosti. DPI k tomu není potřeba, běží na SAPI-1 i na jiném počítači s CP/M a Z80.
-Vznikl 2026-10-24 po vadě karty RAM-1V ([mereni.md](../mereni.md)): slabá buňka čipu 62256 se četla špatně jen jako
-**operand hned po čtení instrukce (M1 a jeho refresh)**. Běžné testy paměti, které čtou jen data (March C-, `bench
-test`), ji nenašly.
+paměť TPA na Z80 v plné rychlosti. DPI k tomu není potřeba, běží na SAPI-1 i na jiném počítači s CP/M a Z80.
+Vznikl 2026-10-24 po vadě karty RAM-1V ([mereni.md](../mereni.md)): slabé buňky čipu 62256 se četly špatně jen při
+běhu programu (operand hned po čtení instrukce, smyčka s DJNZ a čtením dat z druhé patice). Běžné testy paměti,
+které čtou jen data (March C-, `bench test`), je nenašly.
 
 ## Spuštění
 
 ```text
-A>RAMTEST
+A>RAMTEST              běžný režim: každý bajt jako operand + datové testy (kolo ~6,5 min na SAPI-1)
+A>RAMTEST H            hloubkový režim: řetězy operandů, víc čtení každého bajtu (kolo ~25 min)
+A>RAMTEST L            režim smyčky: smyčka z ZRDT posouvaná po bajtu (kolo ~3,5 h přes celé TPA)
+A>RAMTEST L 1100 11FF  totéž jen na úseku 1100h-11FFh (hex; do 4 KB se každá poloha opakuje 1024x)
+```
+
+```text
 RAMTEST: test pameti TPA na Z80 v plne rychlosti, kazdy bajt i jako operand po M1
-Rozsah 1011-D5FF a misto programu 0100-..., kola dokola, klavesa = konec
+Rozsah 1CBF-D5FF a misto programu 0100-..., kola dokola, klavesa = konec
+Tecka = bezi; kdyz tecky prestanou, program zamrzl (i to je chyba).
+.................................................................
 kolo 1 (I=00h), chyb celkem 0
-kolo 2 (I=40h), chyb celkem 0
             (klávesa)
-RAMTEST konec, kol 2, chyb celkem 0
+RAMTEST konec, kol 1, chyb celkem 0
 Zadna chyba.
 ```
 
-- Kola běží dokola, dokud se nestiskne klávesa. Na SAPI-1 (62K CP/M) trvá kolo asi 6,5 min, přes noc tedy kolem 70 kol.
-  Klávesa se zkontroluje po každé půlce kola.
-- Chyba se hned vypíše (`chyba na 119C: precteno FF, ma byt F7 (bity 08)`, nejvýš 12 za kolo). Na konci přijde
-  tabulka slabých míst: adresa, vadné bity (OR všech chyb na té adrese) a počet chyb (až 23 různých adres).
-- **Pozor:** vadná paměť může rozhodit i samotný program (špatně přečtená instrukce) a ten pak může zapsat cokoli
-  kamkoli, i na RAM disk. **RAM disky a data předem zazálohovat.**
+- **Tečky:** aspoň jedna za 1–3 s. Když přestanou přibývat, program zamrzl. **I to je výsledek:** vadná paměť
+  rozhodila samotný program (špatně přečtená instrukce). Člověk nebo automat to pozná z obrazovky nebo konzole
+  během pár sekund.
+- Kola běží dokola s různým registrem I, dokud se nestiskne klávesa (kontroluje se po každé půlce kola).
+- Chyba se hned vypíše, nejvýš 12 za kolo:
+  - `chyba na 119C: precteno FF, ma byt F7 (bity 08)` (běžný režim a datové testy: přesná adresa),
+  - `chyba v bloku 1100: …` (hloubkový režim: blok 256 B, „bity“ jsou překlopené bity součtu XOR),
+  - `chyba smycky na 1194: …` (režim smyčky: poloha smyčky, slabá buňka je jeden z jejích 10 bajtů),
+  - `skok mimo (RST 38h) z 1104: …`: chybně přečtená instrukce poslala program na FFh, past na 0038h ho chytila
+    a test pokračuje.
+- Na konci přijde tabulka slabých míst: adresa, vadné bity (OR všech chyb) a počet (až 21 adres).
+- **Pozor:** vadná paměť může program rozhodit tak, že zapíše cokoli kamkoli, i na RAM disk (stalo se při vývoji).
+  **RAM disky a data předem zazálohovat.**
 
 ## Co testuje
 
 - **Rozsah:** od konce programu až pod BDOS (`(0006h) − 7`), pak místo programu samého. Program se do něj
   přesune jako kopie na 8000h, místo si uloží, otestuje ho a vrátí zpět. Netestuje se stránka 0 (0000h–00FFh,
   stav testu je v 0080h–00FFh) ani BDOS a BIOS. CCP se přepíše, CP/M ho na konci nahraje znovu (teplý start).
-- **Každý bajt jako operand po M1:** po celém rozsahu trojice `op n RET` (op = `XOR n`, `LD A,n`, `ADD A,n` nebo
-  `OR n`, A = 0). Každá trojice se spustí přes CALL a A musí být n. Při chybě je známá přesná adresa operandu
-  i vadné bity. 24 vzorů: 00, FF, 55, AA, putující jednička (01–80), putující nula (FE–7F), vzor podle adresy
-  (2×), směs z adresy (2×). Každý vzor ve 3 polohách, takže každý bajt je jednou operand, jednou operační kód a jednou
-  RET.
-- **Datové testy:** March C- na pozadí 00, 55, 33, 0F; vzor `H xor L xor klíč` a jeho inverze; LFSR data (2 semínka);
-  putující bit (8× jednička, 8× nula v celé paměti); střídání b, /b (všech 8 datových vodičů přepíná při každém
-  čtení); „kladivo“ (čtení X, zrcadlové adresy, X, zrcadla: přepíná většina adresních vodičů).
-- **Registr I** se každé kolo mění: 00h, 40h, 80h, C0h. Z80 ho dává na A8–A15 při refreshi po každém M1, takže
-  refresh postupně míří do různých míst paměti (na RAM-1V do patice A a B).
-- Přerušení jsou během testu vypnutá, na konci se vrátí registr I i stav přerušení.
+  Zadaný rozsah `lo hi` se ořízne na totéž.
+- **Běžný režim, každý bajt jako operand po M1:** po celém rozsahu trojice `op n RET` (op = `XOR n`, `LD A,n`,
+  `ADD A,n` nebo `OR n`, A = 0), každá spuštěná přes CALL, A musí být n: přesná adresa a vadné bity. 24 vzorů (00,
+  FF, 55, AA, putující jednička, putující nula, vzor a směs z adresy), každý ve 3 polohách.
+- **Hloubkový režim (`H`):** bloky po 256 B, každý 256× dokola, A porovnané s očekávaným:
+  - `XOR n XOR n …` (20 vzorů, operandy na liché i sudé adrese, bloky od začátku i posunuté o 128 B),
+  - `DJNZ 0, INC A …` (čtení instrukce 5 taktů a operand 00; bit přečtený jako 1 skočí jinam a počet nesedí),
+  - `XOR (HL), XOR n …` s HL ve druhé polovině paměti (mezi operandy se střídá patice paměti).
+- **Režim smyčky (`L`):** skutečná smyčka `sumpage` z programu ZRDT (`LD A,(HL); ADD A,E; LD E,A; JR NC; INC D;
+  INC HL; DJNZ; RET`, data ve druhé polovině paměti), posunutá postupně na každou adresu, takže každý bajt je jednou
+  každým z jejích 10 bajtů. Okolí smyčky (128 B před a za) je vyplněné FFh, takže chybný skok skončí v pasti.
+- **Datové testy** (běžný a hloubkový režim): March C- na pozadí 00, 55, 33, 0F; vzor `H xor L xor klíč` a jeho
+  inverze; LFSR data (2 semínka); putující bit; střídání b, /b (všech 8 datových vodičů přepíná při každém čtení);
+  „kladivo“ (čtení X, zrcadlové adresy, X, zrcadla: přepíná většina adresních vodičů).
+- **Registr I** se každé kolo mění: 00h, 40h, 80h, C0h (Z80 ho dává na A8–A15 při refreshi po každém M1).
+- Přerušení jsou během testu vypnutá. Na 0038h je během testu past `RST 38h`. Na konci se vrátí registr I, stav
+  přerušení i původní 0038h.
 
-## Ověření (DPI-1, SAPI-1 autora)
+## Ověření (DPI-1, SAPI-1 autora, 2026-10-24)
 
-- 2026-10-24: s kondenzátorem 22 pF na /CS patice A RAM-1V (vada potlačená) 2 kola bez chyby.
+| Stav karty RAM-1V | Test | Výsledek |
+|---|---|---|
+| vadný čip v A, 22 pF na /CS A | `RAMTEST` 2 kola | 0 chyb |
+| vadný čip v A, bez 22 pF (vada se projevuje: `CHIPT5` padá) | `RAMTEST` 3 kola, `RAMTEST H` 2 kola, `RAMTEST H 1100 11FF` 41 kol | 0 chyb: obecné čtení operandů ani řetězy vadu nevyvolají |
+| totéž | `RAMTEST L 1100 11FF` 2 kola | **380 chyb** (skoky mimo z poloh 1104h–1142h, nejprve bez pasti zamrzl) |
+| totéž | `RAMTEST L 6500 657F` 1 kolo | **25 chyb** (polohy 6506h–6567h) |
+| totéž, dobrý čip v B | `RAMTEST L 9100 913F` 1 kolo | 0 chyb (kontrola) |
+
+Slabina vadného čipu se tedy projeví jen ve smyčce, která chybu původně našla (DJNZ, čtení dat z druhé patice).
+Režim `L` ji najde spolehlivě, ostatní režimy hlídají běžnější vady. Doporučení: na noc `RAMTEST L` přes celé TPA
+(jedno kolo ~3,5 h), přes den `RAMTEST` a `RAMTEST H`.
