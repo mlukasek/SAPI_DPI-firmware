@@ -2856,3 +2856,19 @@ při chybě je čip uvnitř přečte jako 1 a aktivně vydá) a rušení na /CS 
 ukázal osciloskop (Martin má Siglent SDS2354X Plus a PicoScope 3206D, zatím ve skladu). Kondenzátor zpozdí /CS o pár
 ns, rezerva čtení je ~280 ns. Doporučení: podezřelý čip vyměnit (Martin objedná), kondenzátor lze nechat; pro RAM-1V
 zvážit malou kapacitu nebo sériový odpor ~33–47 Ω na výstupech Y0–Y2 dekodéru IC7.
+
+## 2026-10-24 odpoledne: důkladné testy RAM-1V (`RAMX`, `bench test`) s 22 pF na /CS A, podezřelý čip v A
+
+- Normální sestava (MPH-1V zpět v rámu): `CHIPT5` 31× 0.
+- **`RAMX`** (nový: `tests/z80/ramx.asm`, `tools/ramx.py`; samostatný program na Z80 v plné rychlosti, výsledky čte
+  DPI přes web): obě poloviny (0000h–7FFFh s programem na 8000h, 8000h–F7FFh s programem na 0100h), registr I = 00h,
+  80h, C0h (refresh do patice A / B), na každé kombinaci March C- na 4 pozadích (00, 55, 33, 0F), vzor podle adresy
+  (2 klíče, i s inverzí), LFSR data (2 semínka), putující bit (8× jednička, 8× nula), střídání b / /b (2 bajty: všech
+  8 datových vodičů přepíná při každém čtení), „kladivo“ (X, zrcadlo lo + hi − X, X, zrcadlo) a **běh kódu**: celá
+  polovina náhodnými instrukcemi ADD, SUB, XOR, CP s registry i konstantami a RLCA, RRCA, CPL, INC, DEC, CCF, NOP
+  (každý bajt čtený jako operační kód nebo operand hned po M1, jako u vady), výsledek A porovnaný s výpočtem v Pythonu
+  (generátor ověřený nezávislým emulátorem, D3 0 → 1 v operandu změní výsledek 60/60; se špatnou očekávanou hodnotou
+  test hlásí 20/20). 6 variant kódu × 200 průchodů na kombinaci, 2 kola: **228 testů, 0 chyb** (19 min).
+- **`bench test RAM-1V`**: 0000h–F7FFh, 4 průchody a March C- ×2 bus masterem i na Z80: ok. RAM disk 0 differ.
+- Pozor při psaní testů: program zastavený v HALT má zásobník ve své polovině; nahrát kód do té poloviny a pak
+  `bus go` = NMI uloží návratovou adresu doprostřed kódu (`ramx.py` napřed spustí prázdný běh v druhé polovině).
