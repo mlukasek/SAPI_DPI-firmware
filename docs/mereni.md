@@ -2751,3 +2751,10 @@ Martin večer při sundávání sond nevěděl, který čip je kde, ráno vráti
 - Bez MPH-1V (kvůli sondám musí ven): `CHIPT5` 1. běh po místech 05h, 09h, 0Dh **odešel** s „Full ?“ do CCP
   (na místě 11h, tedy 1194h, kde čip chyboval i 23. 10.), 2. běh 31× 0. MPH-1V s chybou nesouvisí; chyba je
   přerušovaná (jeden běh spadne, další projde).
+- Sondy přímo na IC10/IC6 ověřené (/CS A, /CS B, /OE, /WE, D3 na čipu analogově = D3 na sběrnici ve 168 797 čteních,
+  VCC 5,06–5,11 V). `CHIPT7` (nový, `tests/z80/chipt7.asm`: smyčka pořád na 1194h, zásobník a proměnné v B, chybný
+  součet zapíše 7F00h v A = spouštěč Saleae na /WE při /CS A dole): **143 tisíc běhů bez chyby**. `CHIPT8` (totéž se
+  zásobníkem v A jako `CHIPT5`) 57 tisíc běhů bez chyby. `CHIPT5` znovu (ráno dvakrát padal): **31× 0**.
+- **Chyba se projevuje hlavně za studena:** oba ranní pády `CHIPT5` přišly do minuty až dvou po zapnutí SAPI, na
+  zahřáté sestavě (asi 30 min a déle) běží všechno čistě. Další krok: SAPI 10–15 min vypnuté, po zapnutí hned
+  `CHIPT7` se Saleae čekající na první chybný součet.
