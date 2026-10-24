@@ -16,25 +16,29 @@ A>RAMTEST L 1100 11FF  totéž jen na úseku 1100h-11FFh (hex; do 4 KB se každ�
 ```
 
 ```text
-RAMTEST: test pameti TPA na Z80 v plne rychlosti, kazdy bajt i jako operand po M1
-Rozsah 1CBF-D5FF a misto programu 0100-..., kola dokola, klavesa = konec
-Tecka = bezi; kdyz tecky prestanou, program zamrzl (i to je chyba).
-.................................................................
+RAMTEST: test pameti TPA na Z80 v plne rychlosti
+Rozsah 1AC5-D5FF a misto programu. Klavesa = konec.
+Tecky = bezi. Kdyz prestanou, program zamrzl (chyba).
+Vadna pamet muze program rozhodit: zalohujte RAM disky.
+............................................................
 kolo 1 (I=00h), chyb celkem 0
             (klávesa)
 RAMTEST konec, kol 1, chyb celkem 0
 Zadna chyba.
 ```
 
-- **Tečky:** aspoň jedna za 1–3 s. Když přestanou přibývat, program zamrzl. **I to je výsledek:** vadná paměť
-  rozhodila samotný program (špatně přečtená instrukce). Člověk nebo automat to pozná z obrazovky nebo konzole
-  během pár sekund.
-- Kola běží dokola s různým registrem I, dokud se nestiskne klávesa (kontroluje se po každé půlce kola).
+- **Tečky:** aspoň jedna za 1–3 s, 60 na řádek (AND-1V má 64 sloupců, všechny hlášky se do nich vejdou). Když
+  přestanou přibývat, program zamrzl. **I to je výsledek:** vadná paměť rozhodila samotný program (špatně
+  přečtená instrukce). Člověk nebo automat to pozná z obrazovky nebo konzole během pár sekund (dva pohledy
+  s odstupem pár sekund, ne jeden).
+- Kola běží dokola s různým registrem I, dokud se nestiskne libovolná klávesa. Kontroluje se u každé tečky,
+  program tedy skončí do 1–3 s se souhrnem (i uprostřed kola; místo programu vrátí kopie zpět). Ctrl-S / Ctrl-C
+  BIOS SAPI během výpisu nekontroluje.
 - Chyba se hned vypíše, nejvýš 12 za kolo:
   - `chyba na 119C: precteno FF, ma byt F7 (bity 08)` (běžný režim a datové testy: přesná adresa),
   - `chyba v bloku 1100: …` (hloubkový režim: blok 256 B, „bity“ jsou překlopené bity součtu XOR),
   - `chyba smycky na 1194: …` (režim smyčky: poloha smyčky, slabá buňka je jeden z jejích 10 bajtů),
-  - `skok mimo (RST 38h) z 1104: …`: chybně přečtená instrukce poslala program na FFh, past na 0038h ho chytila
+  - `skok mimo z 1104: …`: chybně přečtená instrukce poslala program na FFh (`RST 38h`), past na 0038h ho chytila
     a test pokračuje.
 - Na konci přijde tabulka slabých míst: adresa, vadné bity (OR všech chyb) a počet (až 21 adres).
 - **Pozor:** vadná paměť může program rozhodit tak, že zapíše cokoli kamkoli, i na RAM disk (stalo se při vývoji).
