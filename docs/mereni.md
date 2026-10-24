@@ -2932,3 +2932,33 @@ takže start přes vypnutí a zapnutí SAPI (menu ECMONu) a `3` telnetem na 2323
   89A0h). Nový stav uložený jako `/ZRMD/NOW_1024B.BIN` (CRC32 `96E704AD`) na SD DPI-1L.
 
 Regrese prošla, **vydáno 0.4.3**.
+
+## 2026-10-24 23:00–00:30: /INT1 (NMI) analyzátorem, možný zákmit (bod 10a plánu)
+
+Saleae Logic Pro 16, zapojení ověřené po každé změně (CLK 250 ns, /M1 na Z80 shodné se sběrnicí, D0/D3/D7 podle
+`bus peek` známých bajtů, FI2 500 ns, /HLDA při `bus peek`, /INT1 u DPI shodné s /NMI u Z80):
+
+| Kanál | Signál | Kanál | Signál |
+|---|---|---|---|
+| 0 | FI2 (sběrnice pin 60) | 7 | /MW |
+| 1 | RDY (pin 3) | 10 | D3 |
+| 2 | /HLDA (pin 5) | 11 | Z80 pin 17 /NMI (zem pin 29) |
+| 3 | Z80 pin 27 /M1 (zem pin 29) | 12 | CLK CPU (zem Z80 pin 29) |
+| 4 | DPI-1 U10 pin 10 /INT1 (zem U10 pin 7) | 13 | /M1 sběrnice |
+| 6 | /MR | 14, 15 | D0, D7 |
+
+- Bez zemních drátků u Z80 měl kanál 3 (/M1 na Z80) špičky 10 ns při hranách CLK, sběrnice ne. Se zemí zmizely
+  (přeslech v sondě). Zemi u sond na čipech vždy připojit.
+- **Pull-up na /INT1 je:** v klidu 5,05 V na DPI i na Z80.
+- **Sestupná hrana** (analogově 50 MS/s): z 5 V na 0,3 V za ~60 ns, podkmit −0,16 V, pak 0,3 V. **Náběžná hrana**
+  (uvolnění po zastavení): RC, z 0,8 V na 4 V asi za 100 ns, monotónní.
+- **Špičky:** digitálně (250–500 MS/s, práh 1,8 V) jsou na /INT1 i se zemí krátké špičky 4–6 ns nahoru, na DPI
+  i na Z80 současně, většinou 8 ns po hraně CLK (FI2 má hrany 0–10 ns po CLK). Analogově je Saleae nezachytí
+  (vzorek 20 ns, šířka pásma), výška neznámá, přes 1,8 V. **Jsou jen tehdy, když DPI drží RDY dole** (16 ze 17;
+  `debug stop` dává WAIT asi 3,2 µs před stažením /INT1 a 3,2 µs po něm). Po uvolnění RDY přestanou, i když /INT1
+  zůstane dole ještě 5 ms. Samo RDY (týž 74LS05 U10) je v té době čisté. Mechanismus neznámý (přeslech na DPI-1
+  mezi WAIT/RDY a /INT1, zem U10, nebo JPR-1V ve WAIT).
+- **Z80 na ně nereaguje:** 100× `debug stop` / `go` v CP/M (skript `la/nmi_count.py` ve scratchpadu): PC nikdy
+  v obsluze (0066h–00D1h), SP podle adresy v CP/M (D935h, u F26Bh D937h, u E433h a E82Ch D933h), žádné dvojité
+  NMI. Dřív (23. 10.) 1 ze ~40, tehdy ještě s pulsem 2 µs; 0 ze 100 by náhodou při 1/40 vyšlo asi v 8 %.
+- Závěr zatím: hrany v pořádku, dvojité NMI se nepotvrdilo. Pro rev 1.1 případně zvážit (`SAPI_DPI-1/docs/navrh.md`).
