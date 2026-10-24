@@ -2883,3 +2883,7 @@ po bajtu, FFh kolem, past `RST 38h`), rozsah `lo hi`, tečky jako známka běhu.
 RAM disk 0 differ); `L 6500 657F` **25 chyb**; kontrola `L 9100 913F` na dobrém čipu v B **0**. Slabina se tedy
 projeví jen ve smyčce s DJNZ a čtením dat z druhé patice, a dnes na mnoha polohách (23. 10. mapa `CHIPT5` jen
 1194h a 6594h).
+- Martin vyzkoušel `RAMTEST` sám, i **bez karty DPI-1 v rámu**: bez kondenzátoru 22 pF na /CS A najde chyby,
+  s ním žádné. Hlášky upravené na 64 sloupců AND-1V, klávesa ukončí test do 1–3 s (BIOS SAPI během výpisu
+  nekontroluje Ctrl-S / Ctrl-C). Novou verzi na B: jsem nahrál bez psaní na klávesnici SAPI: `bus run
+  /DPITEST/DPI.COM GET /DPITEST/RAMTEST.COM B:RAMTEST.COM` (DPI.COM ze SD karty s příkazovým řádkem).

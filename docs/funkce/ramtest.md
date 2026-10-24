@@ -76,6 +76,7 @@ Zadna chyba.
 | totéž | `RAMTEST L 1100 11FF` 2 kola | **380 chyb** (skoky mimo z poloh 1104h–1142h, nejprve bez pasti zamrzl) |
 | totéž | `RAMTEST L 6500 657F` 1 kolo | **25 chyb** (polohy 6506h–6567h) |
 | totéž, dobrý čip v B | `RAMTEST L 9100 913F` 1 kolo | 0 chyb (kontrola) |
+| **bez DPI-1** (Martin, karta DPI-1 z rámu venku) | `RAMTEST` bez 22 pF / s 22 pF | **chyby najde / bez chyby** |
 
 Slabina vadného čipu se tedy projeví jen ve smyčce, která chybu původně našla (DJNZ, čtení dat z druhé patice).
 Režim `L` ji najde spolehlivě, ostatní režimy hlídají běžnější vady. Doporučení: na noc `RAMTEST L` přes celé TPA
