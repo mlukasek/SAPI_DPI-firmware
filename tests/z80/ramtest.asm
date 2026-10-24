@@ -223,8 +223,25 @@ gh3:    ld a,c
         ret
         endif
 
+; a key during the test: read it, the end
+        if HICOPY = 0
+abort:  ld sp,stack
+        ld c,1
+        call BDOS
+        jp exit
+        endif
+
 ; ---- the copy at 8000h ----
         if HICOPY
+abort:  ld sp,stack
+        ld c,1
+        call BDOS
+        ld hl,save              ; the program back to 0100h (saved before its place was tested)
+        ld de,0100h
+        ld bc,(AEND)
+        dec b
+        ldir
+        jp exit
 begin:
 cont:   ld sp,stack
         di
@@ -1281,8 +1298,7 @@ keyq:   ld c,11
         call BDOS
         or a
         ret z
-        ld c,1
-        call BDOS
+        jp abort
 exit:   call nl
         ld de,msgend
         call puts
@@ -1354,17 +1370,21 @@ ex4:    ld hl,RST38             ; 0038h of CP/M back
         ei
 ex5:    jp 0
 
-; a dot (it runs); a new line after 64
+; a dot (it runs); a new line after 60 (the AND-1V has 64 columns and breaks the line itself at the 64th)
 tick:   push af
         push bc
         push de
         push hl
+        ld c,11                 ; a key: the end now (abort puts the program back when the copy runs)
+        call BDOS
+        or a
+        jp nz,abort
         ld e,'.'
         call putc
         ld hl,COL
         inc (hl)
         ld a,(hl)
-        cp 64
+        cp 60
         jr c,tk1
         ld (hl),0
         ld de,crlf
@@ -1484,24 +1504,24 @@ dpats:  db 0,01h, 0,02h, 0,04h, 0,08h, 0,10h, 0,20h, 0,40h, 0,80h
         db 0FFh
 
 msghello:
-        db 13,10,'RAMTEST: test pameti TPA na Z80 v plne rychlosti, kazdy bajt i jako operand po M1',13,10
+        db 13,10,'RAMTEST: test pameti TPA na Z80 v plne rychlosti',13,10
         db 'Rozsah ','$'
 msghello2:
-        db ' a misto programu 0100-..., kola dokola, klavesa = konec',13,10
-        db 'Tecka = bezi; kdyz tecky prestanou, program zamrzl (i to je chyba).',13,10
-        db 'Pozor: vadna pamet muze rozhodit program, RAM disky predem zazalohovat.',13,10,'$'
+        db ' a misto programu. Klavesa = konec.',13,10
+        db 'Tecky = bezi. Kdyz prestanou, program zamrzl (chyba).',13,10
+        db 'Vadna pamet muze program rozhodit: zalohujte RAM disky.',13,10,'$'
 msgdeep:
-        db 'Hloubkovy rezim: retezy XOR n v blocich 256 B, kazdy 256x (chyba = blok a bity)',13,10,'$'
+        db 'Rezim H: retezy operandu, bloky 256 B (chyba = blok, bity)',13,10,'$'
 msgblk: db '  chyba v bloku ','$'
 msgloopm:
-        db 'Rezim smycky: smycka ZRDT posouvana po 1 B, kazda poloha 1024x (do 4 KB) / 64x',13,10
-        db '(chyba = poloha smycky, slaba bunka je jeden z jejich 10 bajtu)',13,10,'$'
+        db 'Rezim L: smycka ZRDT posouvana po 1 B (chyba = jeji poloha)',13,10
+        db 'Kazda poloha 1024x (rozsah do 4 KB), jinak 64x.',13,10,'$'
 msgsm:  db '  chyba smycky na ','$'
-msgrst: db '  skok mimo (RST 38h) z ','$'
+msgrst: db '  skok mimo z ','$'
 msgrange:
         db 'Jen rozsah ','$'
 msgsmall:
-        db 13,10,'RAMTEST: malo pameti (potreba TPA az nad 9000h)',13,10,'$'
+        db 13,10,'RAMTEST: malo pameti (TPA musi sahat nad 9000h)',13,10,'$'
 msground:
         db 'kolo ','$'
 msgi:   db ' (I=','$'
