@@ -52,6 +52,7 @@ void config_log(const char *fmt, ...);          // console + /DPI/LOG.TXT (one l
 // config_log, and kept, so that the web (a red bar) and 'status' show it until the next start.
 void config_problem(const char *fmt, ...);
 int config_problems(void);                      // how many since the start
+void config_problem_drop(const char *prefix);   // the problems beginning with prefix are gone (a muted card back)
 const char *config_problem_text(int i);         // the first CONFIG_PROBLEMS of them
 #define CONFIG_PROBLEMS 8
 // A TCP server port for who ("DSM-1 line A, 10h"): false and a problem when another one has it already. who

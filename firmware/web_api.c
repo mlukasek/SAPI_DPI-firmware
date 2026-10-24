@@ -42,6 +42,7 @@
 #include "shell.h"
 #include "config.h"
 #include "devio.h"
+#include "benchcheck.h"
 #include "dpi_bus.h"
 #include "wifi.h"
 #include "usb.h"
@@ -213,9 +214,11 @@ static void status(jb_t *j) {
     for (int i = 0; i < n; i++) {
         jb_raw(j, i ? ",{" : "{");
         jb_kv(j, "name", name[i]);
-        jb_fmt(j, ",\"port\":%u}", first[i]);
+        jb_fmt(j, ",\"port\":%u%s}", first[i], devio_muted(name[i]) ? ",\"muted\":1" : "");
     }
-    jb_raw(j, "]}");
+    jb_raw(j, "],");
+    jb_kv(j, "emu", bench_check_emulated());    // the emulated cards against the rack (benchcheck.c)
+    jb_raw(j, "}");
 }
 
 // ---- /api/v1/files ----

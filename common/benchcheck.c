@@ -20,8 +20,6 @@
 #include "benchcheck.h"
 #include "config.h"
 #include "devio.h"
-#include "repo_fs.h"
-#include "commands.h"
 
 #define MAX_CARDS 16
 #define MAX_READS 16
@@ -49,6 +47,7 @@ static bool busy_retry;                 // a memory check met the Z80 on the RAM
 static uint32_t retry_at;
 static int retries;
 static char emu_text[96];               // the emulated cards against the rack (DPI-1): "" = not checked
+static bool emu_pending = true;         // that check soon after SAPI runs (before the BIOS looks at its cards)
 
 void bench_check_request(void) {
     pending = true;
@@ -265,12 +264,15 @@ static const char *read_ports(rd_t *rd, int n) {
 // [bench])? Both would drive D0-D7 on every read. The DPI-1 can read its own ports by bus master: the state machine
 // stands still then (dpi1_bus_lend) and the emulation does not answer. The registers of 'plan' (no side effects),
 // for the floppy controllers the main status of the 8272 (base + 0); with the bus charged to 00h and FFh: an empty
-// port reads the charge back. A card found there: the emulated card off (DPI.INI enable=0, clash=port), the DPI
-// restarts without it.
+// port reads the charge back. A card found there: the reads of the emulated card off (devio_mute; its writes stay)
+// and a problem on the web; at the next start of SAPI checked again, back when the physical card is out. Nothing
+// goes into DPI.INI (2026-10-24: off in DPI.INI it stayed off with the DSM-1V out, and the BIOS took the floating
+// bus at 10h for a terminal).
 static void emu_check(void) {
     const char *names[16];
     uint8_t first[16];
-    int nc = devio_cards(names, first, 16), checked = 0;
+    int nc = devio_cards(names, first, 16), checked = 0, muted = 0;
+    emu_pending = false;
     snprintf(emu_text, sizeof(emu_text), "no physical card on the ports of the emulated cards");
     for (int c = 0; c < nc; c++) {
         const char *name = names[c];
@@ -301,22 +303,28 @@ static void emu_check(void) {
         for (int r = 0; r < np && hit < 0; r++) {
             if (rd[r].a != 0x00 || rd[r].b != 0xFF) hit = r;
         }
-        if (hit < 0) continue;
-        snprintf(emu_text, sizeof(emu_text), "%s: a physical card answers on %02Xh too (%02X / %02X)", name,
+        char prefix[24];
+        snprintf(prefix, sizeof(prefix), "%s muted:", name);
+        if (hit < 0) {
+            if (devio_muted(name)) {
+                devio_mute(name, false);
+                config_problem_drop(prefix);
+                config_log("%s answers again: no physical card on its ports any more", name);
+            }
+            continue;
+        }
+        muted++;
+        snprintf(emu_text, sizeof(emu_text), "%s muted: a physical card answers on %02Xh too (%02X / %02X)", name,
                  rd[hit].port, rd[hit].a, rd[hit].b);
-        config_problem("%s off: a physical card answers on %02Xh too (read %02X / %02X with the bus charged to 00 / FF), "
-                       "both drove the bus; the DPI restarts without it ('card on' when the card is out of the rack)",
-                       name, rd[hit].port, rd[hit].a, rd[hit].b);
-        const char *sec = NULL;
-    if (cards_enable(name, false, &sec) == NULL) {
-        char v[8];
-        snprintf(v, sizeof(v), "%02X", rd[hit].port);
-        repo_config_set(sec, "clash", v);     // why it is off, for the next start ('card on' clears it)
-        commands_restart_soon();
-    }
-        return;
+        if (!devio_muted(name)) {
+            devio_mute(name, true);
+            config_problem("%s a physical card answers on %02Xh too (read %02X / %02X with the bus charged to 00 / "
+                           "FF): the emulated card does not answer reads while it is there (checked at every start of "
+                           "SAPI)", prefix, rd[hit].port, rd[hit].a, rd[hit].b);
+        }
     }
     if (!checked) snprintf(emu_text, sizeof(emu_text), "no emulated card with ports to check");
+    (void)muted;
 }
 #endif
 
@@ -384,10 +392,18 @@ void bench_check_poll(void) {
     uint32_t now = to_ms_since_boot(get_absolute_time());
     if (!dpi_bus_sapi_running()) {
         running_since = 0;
+        emu_pending = true;             // SAPI off or reset: the rack may change, check the emulated cards again
         return;
     }
     if (!running_since) running_since = now ? now : 1u;
+#if defined(DPI_BOARD_DPI1)
+    if (emu_pending && !dpi_bus_power_on_held()) emu_check();      // at once (SAPI runs stable for 200 ms already)
+#endif
     if (pending && now - running_since > 2000u && (int32_t)(now - retry_at) >= 0) bench_check_run();
+}
+
+const char *bench_check_emulated(void) {
+    return emu_text;
 }
 
 void bench_check_print(void) {

@@ -2907,3 +2907,11 @@ sběrnicí ([konfigurace.md](konfigurace.md)). Ověřeno:
   jsou fyzické hodiny ZRMD-1. Nejdřív jen hlášení: „RTC 72421: a physical card answers on 70h too (F1 / F1)“. Pak
   ostře: karta vypnutá (`enable=0`, `clash=70`), DPI se restartovalo, po startu problém s radou `card on rtc`;
   `card on rtc` zapsal `enable=1`, `clash=0`. Původní `DPI.INI` vrácené (shodné se zálohou), start bez problémů.
+- **Změna téhož večera:** vypnutí v `DPI.INI` se neosvědčilo (Martin: DSM-1V vytažená, emulovaná DSM pořád vypnutá,
+  web hlásil kolizi a BIOS dal konzoli na neexistující seriák, protože plovoucí sběrnice na 10h vypadá jako
+  připojený terminál). Teď se emulovaná karta jen **ztlumí** (neodpovídá na čtení) a kontrola proběhne při každém
+  startu SAPI hned po rozběhnutí; bez fyzické karty se emulace vrátí a problém zmizí (`config_problem_drop`). Ve vaně
+  na webu je ztlumená karta šedá s červeným rámečkem „KARTA V RÁMU“. Ověřeno: emulované hodiny na 70h proti
+  fyzickým (ztlumené, `muted` v `/api/v1/status`), Martin naostro s DSM-1V (zasunutá: DSM-1 ztlumená, obojí červeně
+  ve vaně); po vrácení `DPI.INI` a vytažení DSM-1V start bez problémů, `bench check` „no physical card on the ports
+  of the emulated cards“.

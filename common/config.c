@@ -100,6 +100,17 @@ void config_problem(const char *fmt, ...) {
     config_log("%s", line);
 }
 
+void config_problem_drop(const char *prefix) {
+    size_t len = strlen(prefix);
+    int kept = 0, stored = n_problems < CONFIG_PROBLEMS ? n_problems : CONFIG_PROBLEMS;
+    for (int i = 0; i < stored; i++) {
+        if (!strncmp(problems[i], prefix, len)) continue;
+        if (kept != i) memcpy(problems[kept], problems[i], sizeof(problems[0]));
+        kept++;
+    }
+    n_problems -= stored - kept;
+}
+
 int config_problems(void) {
     return n_problems;
 }

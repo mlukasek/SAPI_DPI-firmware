@@ -9,3 +9,4 @@ void bench_check_request(void);         // check again soon (start, SAPI on agai
 void bench_check_poll(void);            // main loop: runs a requested check once SAPI has run for 2 s
 void bench_check_run(void);             // now (console 'bench check')
 void bench_check_print(void);           // the block "bench check": one line per card, the last results
+const char *bench_check_emulated(void); // the emulated cards against the rack, the last check ("" = not checked)

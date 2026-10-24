@@ -30,6 +30,7 @@ static devio_read_fn read_fn[256];
 static devio_write_fn write_fn[256];
 static devio_cycle_fn cycle_hook;
 static const char *owner_r[256], *owner_w[256];        // emulated card of a port (reads, writes)
+static devio_read_fn muted_fn[256];                    // the read handlers of muted ports (devio_mute)
 static const char *bench_name[256];                    // physical card in the rack
 
 const char *devio_bench_name(uint8_t port) {
@@ -249,6 +250,7 @@ void devio_map(uint8_t first, uint8_t last, devio_read_fn read, devio_write_fn w
 void devio_unmap(uint8_t first, uint8_t last) {
     for (uint p = first; p <= last; p++) {
         owner_r[p] = owner_w[p] = NULL;
+        muted_fn[p] = NULL;
         table[p] = 0;
         write_fn[p] = NULL;
         read_fn[p] = NULL;      // a read already waiting for core 1 then gets FFh
@@ -368,6 +370,38 @@ int devio_cards(const char **name, uint8_t *first_port, int max) {
         }
     }
     return n;
+}
+
+int devio_mute(const char *name, bool mute) {
+    int n = 0;
+    for (uint p = 0; p < 256; p++) {
+        if (!owner_r[p] || strcmp(owner_r[p], name)) continue;
+        if (mute && read_fn[p]) {
+            muted_fn[p] = read_fn[p];
+            table[p] &= ~T_READ;        // the table first: the PIO lets the reads go, then the handler
+#if defined(DPI_BOARD_DPI1)
+            dpi1_bus_port((uint8_t)p, false);
+#endif
+            read_fn[p] = NULL;          // a read already waiting for core 1 then gets FFh
+            n++;
+        } else if (!mute && muted_fn[p]) {
+            read_fn[p] = muted_fn[p];   // the handler first, then the table (as devio_map)
+            muted_fn[p] = NULL;
+            table[p] |= T_READ;
+#if defined(DPI_BOARD_DPI1)
+            dpi1_bus_port((uint8_t)p, true);
+#endif
+            n++;
+        }
+    }
+    return n;
+}
+
+bool devio_muted(const char *name) {
+    for (uint p = 0; p < 256; p++) {
+        if (owner_r[p] && muted_fn[p] && !strcmp(owner_r[p], name)) return true;
+    }
+    return false;
 }
 
 int devio_card_reads(const char *name, uint8_t *lo, uint8_t *hi, int max) {

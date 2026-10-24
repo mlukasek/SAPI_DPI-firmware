@@ -839,12 +839,25 @@ function rackPanels(bench, checks = {}) {
     return l && S.dsm.names && S.dsm.names[l[2]] ? S.dsm.names[l[2]] : c.name;
   };
   for (const c of emu) {
-    if (c.on) right.push(panel('emu', typed(c), c.port, hex2(c.port) + 'h', typed(c) + ' · emulated by the DPI · ' + hex2(c.port) + 'h',
+    if (c.on && c.muted) {          // a physical card answers on its ports too: its reads are off (benchcheck.c)
+      const s = panel('off', typed(c), c.port, hex2(c.port) + 'h', typed(c) + ' · a physical card on its ports: the emulated card does not answer reads · click for details', () => emuClash(typed(c)));
+      s.classList.add('err');
+      s.querySelector('.pnl').classList.add('clash');
+      right.push(s);
+    } else if (c.on) right.push(panel('emu', typed(c), c.port, hex2(c.port) + 'h', typed(c) + ' · emulated by the DPI · ' + hex2(c.port) + 'h',
       () => { location.hash = 'cards/' + encodeURIComponent(c.name); }));
     else if (rackOff) right.push(panel('off', c.name, c.port, hex2(c.port) + 'h', c.type + ' · disabled (DPI.INI enable=0) · click to enable it',
       () => cardSwitch(c.type, true)));
   }
   return h('div', { class: 'rack-in' }, right.reverse());
+}
+
+function emuClash(name) {
+  dialog(T('{}: a physical card in the rack', name), h('div', {},
+    h('p', {}, S.emu || ''),
+    h('p', {}, 'A physical card answers on the ports of this emulated card too: both would drive the data bus. The emulated card does not answer reads while it is there (it still takes the writes).'),
+    h('p', {}, 'The DPI checks this at every start of SAPI: switch SAPI off and take the physical card out, and the emulated card answers again. To keep the physical card: put it into the rack list (Rack, DPI.INI [bench]) and switch the emulated card off.')),
+    [{ label: 'Close', value: null }]);
 }
 
 function ram1vClash() {
@@ -2370,6 +2383,12 @@ const CS = {
   'RAM-1V · emulated by the DPI · the rack could not be checked for the card': 'RAM-1V · emuluje DPI · rám se nepodařilo zkontrolovat, jestli v něm není karta',
   'RAM-1V · emulation turned off: the card RAM-1V answered in the rack · click for details': 'RAM-1V · emulace vypnutá: v rámu odpověděla karta RAM-1V · klik ukáže podrobnosti',
   'RAM-1V: the card is in the rack': 'RAM-1V: karta je v rámu',
+  '{}: a physical card in the rack': '{}: fyzická karta v rámu',
+  '{} · a physical card on its ports: the emulated card does not answer reads · click for details': '{} · na jejích portech je fyzická karta: emulovaná karta neodpovídá na čtení · klikněte pro podrobnosti',
+  'A physical card answers on the ports of this emulated card too: both would drive the data bus. The emulated card does not answer reads while it is there (it still takes the writes).':
+    'Na portech této emulované karty odpovídá i fyzická karta: data na sběrnici by budily obě. Emulovaná karta proto na čtení neodpovídá, dokud tam fyzická karta je (zápisy přijímá dál).',
+  'The DPI checks this at every start of SAPI: switch SAPI off and take the physical card out, and the emulated card answers again. To keep the physical card: put it into the rack list (Rack, DPI.INI [bench]) and switch the emulated card off.':
+    'DPI to kontroluje při každém startu SAPI: vypněte SAPI a fyzickou kartu vytáhněte, emulovaná karta pak zase odpovídá. Když má fyzická karta zůstat: zapište ji do seznamu rámu (Rám, DPI.INI [bench]) a emulovanou kartu vypněte.',
   'The DPI turned the emulation off and restarted; SAPI runs from the card now.': 'DPI emulaci vypnula a restartovala se; SAPI teď běží z karty.',
   'To emulate it again: switch SAPI off, take the card RAM-1V out, then bus ram1v on and Restart DPI. To stay with the card: bus ram1v off clears this.': 'Znovu emulovat: vypnout SAPI, vytáhnout kartu RAM-1V, pak bus ram1v on a Restartovat DPI. Zůstat u karty: bus ram1v off tohle hlášení smaže.',
   'The DPI emulated the RAM-1V, but the card RAM-1V answered in the rack too ({} of {} bytes in 0000h-BFFFh). Both drove the data bus: the Z80 read the AND of the two memories.': 'DPI emulovala RAM-1V, ale v rámu odpovídala i karta RAM-1V ({} z {} bajtů v 0000h–BFFFh). Obě budily datovou sběrnici: Z80 četl AND obou pamětí.',
