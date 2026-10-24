@@ -2915,3 +2915,20 @@ sběrnicí ([konfigurace.md](konfigurace.md)). Ověřeno:
   fyzickým (ztlumené, `muted` v `/api/v1/status`), Martin naostro s DSM-1V (zasunutá: DSM-1 ztlumená, obojí červeně
   ve vaně); po vrácení `DPI.INI` a vytažení DSM-1V start bez problémů, `bench check` „no physical card on the ports
   of the emulated cards“.
+
+## 2026-10-24 22:00: regrese DPI-1L s 0.4.3 před vydáním
+
+DPI-1L (COM14, 192.168.1.184) v rámu místo DPI-1, firmware 0.4.3 (z `main`), na SD vzorová karta (původní obsah
+v `/_PUVODNI`). DPI-1L nemá bus master do paměti, ECMON proto bootuje poslední volbu; po testech pamětí to byla MFC,
+takže start přes vypnutí a zapnutí SAPI (menu ECMONu) a `3` telnetem na 2323.
+
+- CP/M z ZRMD-1 (A:), `DIR` A:, B:, D:, E: v pořádku, `DPI INFO`: „DPI-1L v0.4.3 (REVD 0.4 'D', board 01)“.
+- 40 KB náhodných dat SD → B: (`DPI GET`) → D: (`PIP … [V]`) → SD (`DPI PUT`): shodné.
+- 5× `sapi reset`, pokaždé `A>`; `/api/v1/status`: fw 0.4.3, karty DSM-1, DPP-1, IDE-1, Repository, `emu` prázdné,
+  žádné problémy.
+- `bench check` bez řádku `emulated` (kontrola fyzických karet na portech emulovaných jen na DPI-1, správně);
+  `bus run` a `debug` hlásí neznámý příkaz (jen DPI-1, správně). Halda nejvýš 4972 B z 33644 B.
+- ZRMD-1 proti `MARTIN_1022.HEX`: 6873 rozdílů, oprávněné (Martin mezitím nahrál na A: `RAMTEST.COM`, adresář
+  89A0h). Nový stav uložený jako `/ZRMD/NOW_1024B.BIN` (CRC32 `96E704AD`) na SD DPI-1L.
+
+Regrese prošla, **vydáno 0.4.3**.

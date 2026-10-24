@@ -551,6 +551,8 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
        D:, E: 8" `SLUZEB_A.8SD`, `HRY.HEX` do fyzické ZRMD-1 a zpět; `sd/README.md`), s Martinem naživo hry, Bad Apple
        a PoP, **všechny varianty A–F**; DPI-1L 22. 10. 21:30 firmware z `main`, regrese a varianty A, C, E v pořádku.
        Přetečení času na DPI-1L ověřené (76 min bez resetu karet). ✔ **Vydáno 0.4.2** (22. 10. ~23 h) se zipem karty.
+    9c. ✔ **Vydáno 0.4.3** (24. 10. ~22:30): `RAMTEST.COM`, kontrola fyzických karet na portech emulovaných (DPI-1),
+       debugger etapa 3, odolnost proti dvojitému NMI; regrese DPI-1L v pořádku (`docs/mereni.md`).
     10. Ležet (malý přínos nebo Martin zatím ne): odposlech a emulace AND-1V (bod 6, PIO), další karty (RKD-1, Z-136,
         RMP-1, DPS-1, ROM-1), další okna paměti (ROM), ImageDisk
         (bod 11; levně jen dvě velikosti 8" FM obrazů).

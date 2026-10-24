@@ -350,7 +350,7 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
 ## Kde co je
 
 - `firmware/`: jediný firmware, CMake projekt `dpi` (Pico SDK 2.3.1, `PICO_BOARD pico2_w`), výstup
-  `firmware/build/dpi.elf`. Verze (0.4.2 od 2026-10-22 večer, 0.4.1 od 2026-10-22, 0.4.0 od 2026-10-20, 0.3.0 od 2026-10-18) v `firmware/CMakeLists.txt` (`DPI_VERSION`) a `common/repo.h`
+  `firmware/build/dpi.elf`. Verze (0.4.3 od 2026-10-24 večer, 0.4.2 od 2026-10-22 večer, 0.4.1 od 2026-10-22, 0.4.0 od 2026-10-20, 0.3.0 od 2026-10-18) v `firmware/CMakeLists.txt` (`DPI_VERSION`) a `common/repo.h`
   (`DPI_VERSION_MAJOR/MINOR/PATCH`, text `DPI_VERSION_TEXT` pro REV, konzoli a web; REVD nese jen major a minor).
   Historie verzí v README (Verze).
   `.vscode/` pro rozšíření Pico. Moduly v `common/` (knihovny CMake v `common/CMakeLists.txt`):
@@ -490,7 +490,9 @@ cmake -S . -B build -G Ninja && cmake --build build
   registry emulovaných karet. DPI-1 si při bus masteru sám neodpovídá (`dpi1_bus_lend` zastaví stavový automat),
   proto tu neplatí `bm_port_emulated`. Nález: `devio_mute` (čtení té karty pryč, zápisy zůstanou), `config_problem`
   „<karta> muted: …“, `muted` v `/api/v1/status` (vana na webu červeně); bez fyzické karty `devio_mute(…, false)`
-  a `config_problem_drop`. Nic do `DPI.INI` (první verze s `enable=0` + restartem se neosvědčila). Zkoušet bez
+  a `config_problem_drop`. Nic do `DPI.INI` (první verze s `enable=0` + restartem se neosvědčila).
+  **Vydáno 0.4.3** (24. 10. ~22:30, `v0.4.3` s `.uf2` a `RAMTEST.COM`) po regresi DPI-1L (`docs/mereni.md`). V rámu
+  DPI-1L s 0.4.3 a vzorovou kartou; DPI-1 venku s kódem před vydáním (hlásí 0.4.2), 0.4.3 nahrát při návratu. Zkoušet bez
   sahání do rámu: emulovaná RTC 72421 na 70h proti hodinám ZRMD-1 (ZRMD-1:70-7F dočasně z `[bench]`).
 - **Testy RAM (2026-10-24):** `tools/ramx.py` + `tests/z80/ramx.asm` (přes web DPI, přepíše paměť SAPI, běh
   náhodného kódu ověřený emulátorem) a `tests/z80/RAMTEST.COM` (`tools/gen_ramtest.py`, pod CP/M bez DPI, režimy
