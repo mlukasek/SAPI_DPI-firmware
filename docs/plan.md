@@ -556,7 +556,7 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
     10. Ležet (malý přínos nebo Martin zatím ne): odposlech a emulace AND-1V (bod 6, PIO), další karty (RKD-1, Z-136,
         RMP-1, DPS-1, ROM-1), další okna paměti (ROM), ImageDisk
         (bod 11; levně jen dvě velikosti 8" FM obrazů).
-    10a. ☐ **Možný zákmit na /INT1 (Martin 23. 10.: „třeba na to později mrkneme“):** jednou z ~40 zastavení
+    10a. ◐ **Změřeno 24. 10. v noci** (`docs/mereni.md`): hrany v pořádku, špičky 4–6 ns jen při WAIT od DPI, 100× `debug stop` bez dvojitého NMI. Zbývá případně mechanismus špiček (WAIT/RDY vs. /INT1). **Možný zákmit na /INT1 (Martin 23. 10.: „třeba na to později mrkneme“):** jednou z ~40 zastavení
         debuggeru dvojité NMI (druhé jednotky µs po prvním, asi v náběžné hraně pulsu). Debugger i `bus run` jsou
         odolné (`docs/funkce/debug.md`, „Dvojité NMI“; `docs/funkce/sapimem.md`), `bus go` a `bench test` dávají puls
         (druhé NMI jen restartuje program, vadí jen programu končícímu `RETN`), `bus nmi` holý puls. Změřit Saleae na /INT1 (analogově) a `debug stop` ve smyčce; HW stránka v repu DPI-1
