@@ -2839,3 +2839,20 @@ Průchod smyčky před ujetím (z /OE: M1 ~340 ns, operand ~470 ns):
   ve smyčce `sumpage`). V patici A je čte občas jako 1 (aktivně), v patici B nikdy. Sonda ~10 pF na /CS A chybu
   odstraní; vstupy dekodéru IC7 jsou při chybě v klidu. Nejpravděpodobněji rušení na /CS A (výstup Y0) rozhodí vnitřní
   čtení slabé buňky. Přímé změření by chtělo osciloskop na IC10 pin 20 proti pinu 14.
+
+## 2026-10-24 odpoledne: kondenzátor 22 pF na /CS A chybu odstraní
+
+Martin připájel 22 pF mezi IC10 pin 20 (/CS) a pin 14 (GND), **všechny háčky z karty sundané**, MPH-1V venku,
+podezřelý čip v patici A:
+
+| Podmínky | `CHIPT5` (31 míst × 4096 běhů) | `CHIPT7` (smyčka na 1194h) |
+|---|---|---|
+| bez háčků, bez kondenzátoru | 3 ze 3 spadly / restart | ujel do několika sekund |
+| 22 pF na /CS A | **3 ze 3 čisté** (0 chyb, žádný restart) | **405 504 běhů za 20 min, 0 chyb** |
+
+RAM disk po testech 0 differ. **Závěr:** chybu dělá kombinace podezřelého čipu (slabé buňky D3 na 049Ch, 119Ch, 659Ch,
+při chybě je čip uvnitř přečte jako 1 a aktivně vydá) a rušení na /CS patice A (výstup Y0 dekodéru IC7). Kapacita
+22 pF (nebo sonda ~10 pF) rušení utlumí a čip pak čte správně; dobrý čip ho snese i bez ní. Přesný tvar rušení by
+ukázal osciloskop (Martin má Siglent SDS2354X Plus a PicoScope 3206D, zatím ve skladu). Kondenzátor zpozdí /CS o pár
+ns, rezerva čtení je ~280 ns. Doporučení: podezřelý čip vyměnit (Martin objedná), kondenzátor lze nechat; pro RAM-1V
+zvážit malou kapacitu nebo sériový odpor ~33–47 Ω na výstupech Y0–Y2 dekodéru IC7.
