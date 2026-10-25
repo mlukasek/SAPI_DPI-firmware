@@ -33,7 +33,7 @@ disket, stažení a nahrání RAM disku, správce souborů na SD, konfigurace.
 stavový registr). Render z KiCadu, konektor FRB dole.</sub></p>
 <p align="center"><img src="docs/img/web_overview.jpg" alt="Web DPI-1L: přehled" width="620"></p>
 
-**Stav:** verze 0.5.0 (2026-10-25, [vydání s `.uf2` pro obě karty, vzorovou SD kartou, `RAMTEST.COM` a `RDBENCH.COM`](https://github.com/mlukasek/SAPI_DPI-firmware/releases/tag/v0.5.0)), vývoj. Všechny funkce níže jsou ověřené na skutečném SAPI-1 s procesorovou deskou JPR-1V (Z80),
+**Stav:** verze 0.5.0 (2026-10-25, [vydání s `.uf2` pro obě karty, vzorovou SD kartou, `DPI.COM`, `RAMTEST.COM` a `RDBENCH.COM`](https://github.com/mlukasek/SAPI_DPI-firmware/releases/tag/v0.5.0)), vývoj. Všechny funkce níže jsou ověřené na skutečném SAPI-1 s procesorovou deskou JPR-1V (Z80),
 monitorem ECMON a CP/M, podrobnosti v [docs/mereni.md](docs/mereni.md). Emulace karet a Repository API běží na obou
 kartách. Funkce v části „DPI-1: paměť, bus master a přerušení“ jsou jen na DPI-1. SAPI-1 měl
 původně procesor 8080 (deska JPR-1), desky se Z80 přišly později. S 8080 zatím karta vyzkoušená není.

@@ -501,7 +501,7 @@ cmake -S . -B build -G Ninja && cmake --build build
   **25. 10. odpoledne:** zásobník jádra 0 přesunut do horních 16 KB hlavní SRAM (MSPLIM, `firmware/ld/section_end.incl`,
   `docs/funkce/pamet.md`), příkaz `bus perf`; na DPI-1 nahráno (nevydáno), regrese v pořádku (`docs/mereni.md`).
   Týž den `DPI.COM` 7–8× rychlejší (bloky `INIR`/`OTIR` místo `fputc` po bajtu; `cpm/README.md`), z88dk-nightly.
-  **Vydáno 0.5.0** (25. 10. ~23:40, REVD 00 05, `v0.5.0` s `.uf2`, `DPI_SD_DEMO-0.5.0.zip`, `RAMTEST.COM`, `RDBENCH.COM`)
+  **Vydáno 0.5.0** (25. 10. ~23:40, REVD 00 05, `v0.5.0` s `.uf2`, `DPI_SD_DEMO-0.5.0.zip`, `DPI.COM`, `RAMTEST.COM`, `RDBENCH.COM`)
   po regresi DPI-1L (75 zkoušek) a ověření vypnutých karet; SAPIemu hlásí 0.5.0. V rámu DPI-1L, DPI-1 venku (obě 0.5.0). Zkoušet bez
   sahání do rámu: emulovaná RTC 72421 na 70h proti hodinám ZRMD-1 (ZRMD-1:70-7F dočasně z `[bench]`).
 - **Testy RAM (2026-10-24):** `tools/ramx.py` + `tests/z80/ramx.asm` (přes web DPI, přepíše paměť SAPI, běh
