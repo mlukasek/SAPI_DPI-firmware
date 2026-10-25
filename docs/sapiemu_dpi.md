@@ -88,15 +88,16 @@ Fáze `PH_DONE`, `PH_PARAMRQ`, `PH_DOUTRQ`, `PH_PROGRESS` (`repo.c:26`).
 | 02 | SHASCII | – | ERROR 1 (jen Sharp) |
 | 03 | STSR | – | jen vrátí ukazatel stavu, ERROR ani fázi nemění |
 | 04 | STORNO | – | fáze DONE |
-| 05 | REV | – | text `DPI-1L v0.4.3` + 0Dh (14 B; DPI-1: `DPI-1 v0.4.3`, 13 B) |
-| 06 | REVD | – | `00 04 44 01`: major, minor, `D`, deska (bit 0 = DPI-1L); třetí číslo verze REVD nenese |
+| 05 | REV | – | text `DPI-1L v0.5.0` + 0Dh (14 B; DPI-1: `DPI-1 v0.5.0`, 13 B) |
+| 06 | REVD | – | `00 05 44 01` (od 0.5.0; do 0.4.3 `00 04 …`): major, minor, `D`, deska (bit 0 = DPI-1L); třetí číslo verze REVD nenese |
 | 11 | INTCALLER | – | `00` (1 B) |
 | 93 | WIFISTATUS | – | `03` = připojeno (číslování MZPico) |
 | 95 | INFO | – | 16 B: `01 01 04 09`, pak 12× 00 (revize, deska, flash MB, příznaky 01h Wi-Fi + 08h NET) |
 | A0–A9 | NET | §3 | §3 |
 | jiný | | | ERROR 1 |
 
-REV a REVD mají odpovídat skutečné kartě: od 2026-10-24 večer verze 0.4.3 (REVD jen 00 04, beze změny; 22. 10. večer 0.4.2, ráno 0.4.1, 2026-10-20 0.4.0, 2026-10-18 0.3.0, do té doby 0.2, záznamy v §6
+REV a REVD mají odpovídat skutečné kartě: od 2026-10-25 večer ve vývoji 0.5.0, **REVD 00 05** (SAPIemu převzít při
+vydání 0.5.0); vydaná 0.4.3 od 2026-10-24 večer (REVD 00 04; 22. 10. večer 0.4.2, ráno 0.4.1, 2026-10-20 0.4.0, 2026-10-18 0.3.0, do té doby 0.2, záznamy v §6
 jsou z ní). Protokol Repository API a NET se mezi 0.2 a 0.4.0 nezměnil, jen text a číslo verze. SAPIemu
 (`src/cards/dpi1l.cpp`) odpovídá od 2026-10-22 večer jako 0.4.2 (ráno 0.4.1, od 2026-10-20 0.4.0, do té doby 0.2; `test_dpi1l` v pořádku).
 

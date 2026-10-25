@@ -39,6 +39,13 @@ Stav 2026-10-14. Karty v rámu se mění, před měřením ověřit.
   a přesunout). `DPI.INI` = varianta A: web **`dpi.local`** (ne `dpi1.local`, MCP `dpi1` do návratu INI nedosáhne;
   IP 192.168.1.173), D: `DEMO.2MB`, E: `SLUZEB_A.8SD`, B:/C: nové prázdné IDE, DSM-1V 10h `usb,telnet:2323` UTF-8.
   Martinova ZRMD-1 má zase jeho data (záloha `/ZRMD/MARTIN_1022.HEX`, CRC32 `3AD67FE0`).
+- **25. 10. večer: v rámu DPI-1** (COM8, 192.168.1.173, `dpi1.local`, MCP `dpi1`, k PC připojený i Debug Probe na SWD)
+  s **0.5.0** (nevydaná, zásobník jádra 0 v hlavní SRAM). **Nový `DPI.COM`** (13 309 B) na A:, B: a na SD
+  (`/DPITEST/DPI.COM`, `/DPI/LOAD/DPI.COM`); D: a E: ho nemají. **Záloha A: teď `/ZRMD/A_1025.BIN`** (CRC32
+  `A7223D86`, s novým `DPI.COM`); `PRED1025.BIN` (`96E704AD`) je stav před výměnou `DPI.COM`, `PO_PROBE1025.BIN`
+  zapomenutý testovací zápis. Hodiny 72421 ZRMD-1 nastavené 17:31 (stály po vypnutí, Martin prověří jumpery
+  superkapacitoru). Na RAM-1V drát IC10 pin 14 – IC7 pin 8 a 22 pF u IC7. Saleae zapojený podle oddílu níže.
+  Konzole CP/M je na DSM-1V (telnet 2323) jen když je při startu/resetu připojený telnet (DCD). DPI-1L venku s 0.4.3.
 - **24. 10. ~22:45: v rámu zase DPI-1** (COM8, 192.168.1.173, `dpi1.local`, MCP `dpi1`) s **0.4.3** (nahráno přes
   `dpi keep`), Martinův původní obsah SD. Po startu bez problémů, kontrola emulovaných karet: žádná fyzická na
   jejich portech. Záloha ZRMD-1 `/ZRMD/NOW_1024.BIN` uložená i na SD DPI-1 (CRC32 `96E704AD`, shodná s

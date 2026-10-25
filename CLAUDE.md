@@ -351,7 +351,7 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
 ## Kde co je
 
 - `firmware/`: jediný firmware, CMake projekt `dpi` (Pico SDK 2.3.1, `PICO_BOARD pico2_w`), výstup
-  `firmware/build/dpi.elf`. Verze (0.4.3 od 2026-10-24 večer, 0.4.2 od 2026-10-22 večer, 0.4.1 od 2026-10-22, 0.4.0 od 2026-10-20, 0.3.0 od 2026-10-18) v `firmware/CMakeLists.txt` (`DPI_VERSION`) a `common/repo.h`
+  `firmware/build/dpi.elf`. Verze (0.5.0 od 2026-10-25 večer ve vývoji, nevydaná; 0.4.3 od 2026-10-24 večer, 0.4.2 od 2026-10-22 večer, 0.4.1 od 2026-10-22, 0.4.0 od 2026-10-20, 0.3.0 od 2026-10-18) v `firmware/CMakeLists.txt` (`DPI_VERSION`) a `common/repo.h`
   (`DPI_VERSION_MAJOR/MINOR/PATCH`, text `DPI_VERSION_TEXT` pro REV, konzoli a web; REVD nese jen major a minor).
   Historie verzí v README (Verze).
   `.vscode/` pro rozšíření Pico. Moduly v `common/` (knihovny CMake v `common/CMakeLists.txt`):
@@ -500,7 +500,9 @@ cmake -S . -B build -G Ninja && cmake --build build
   s 22 pF na /CS A: 2 kola, 0 chyb. Po každé změně zapojení sond napřed ověřit kanály.
   **25. 10. odpoledne:** zásobník jádra 0 přesunut do horních 16 KB hlavní SRAM (MSPLIM, `firmware/ld/section_end.incl`,
   `docs/funkce/pamet.md`), příkaz `bus perf`; na DPI-1 nahráno (nevydáno), regrese v pořádku (`docs/mereni.md`).
-  Týž den `DPI.COM` 7–8× rychlejší (bloky `INIR`/`OTIR` místo `fputc` po bajtu; `cpm/README.md`), z88dk-nightly. Zkoušet bez
+  Týž den `DPI.COM` 7–8× rychlejší (bloky `INIR`/`OTIR` místo `fputc` po bajtu; `cpm/README.md`), z88dk-nightly.
+  **Verze 0.5.0** (REVD 00 05) na DPI-1 od 25. 10. ~17:55, nevydaná: k vydání regrese DPI-1L, nový `DPI.COM` na SD
+  DPI-1L, zip vzorové karty (`tools/make_demo_sd.py`, bere `cpm/dpi.com`), SAPIemu na 0.5.0 (`docs/sapiemu_dpi.md`). Zkoušet bez
   sahání do rámu: emulovaná RTC 72421 na 70h proti hodinám ZRMD-1 (ZRMD-1:70-7F dočasně z `[bench]`).
 - **Testy RAM (2026-10-24):** `tools/ramx.py` + `tests/z80/ramx.asm` (přes web DPI, přepíše paměť SAPI, běh
   náhodného kódu ověřený emulátorem) a `tests/z80/RAMTEST.COM` (`tools/gen_ramtest.py`, pod CP/M bez DPI, režimy

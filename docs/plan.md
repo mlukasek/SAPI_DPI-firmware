@@ -555,6 +555,10 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
        Přetečení času na DPI-1L ověřené (76 min bez resetu karet). ✔ **Vydáno 0.4.2** (22. 10. ~23 h) se zipem karty.
     9c. ✔ **Vydáno 0.4.3** (24. 10. ~22:30): `RAMTEST.COM`, kontrola fyzických karet na portech emulovaných (DPI-1),
        debugger etapa 3, odolnost proti dvojitému NMI; regrese DPI-1L v pořádku (`docs/mereni.md`).
+    9d. ◐ **0.5.0 ve vývoji** (25. 10., na DPI-1, regrese v pořádku): zásobník jádra 0 v hlavní SRAM s MSPLIM,
+       `bus perf`, `DPI.COM` 7–8× rychlejší. **K vydání:** regrese DPI-1L (venku, na SD má starý `DPI.COM` v
+       `/DPITEST` a `/DPI/LOAD`?), zip vzorové karty znovu (`tools/make_demo_sd.py`, nový `DPI.COM` v obrazech),
+       SAPIemu REV/REVD 0.5.0, `RDBENCH.COM` případně do vydání.
     10. Ležet (malý přínos nebo Martin zatím ne): odposlech a emulace AND-1V (bod 6, PIO), další karty (RKD-1, Z-136,
         RMP-1, DPS-1, ROM-1), další okna paměti (ROM), ImageDisk
         (bod 11; levně jen dvě velikosti 8" FM obrazů).
