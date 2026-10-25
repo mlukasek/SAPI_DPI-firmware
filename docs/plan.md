@@ -562,6 +562,10 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
     10. Ležet (malý přínos nebo Martin zatím ne): odposlech a emulace AND-1V (bod 6, PIO), další karty (RKD-1, Z-136,
         RMP-1, DPS-1, ROM-1), další okna paměti (ROM), ImageDisk
         (bod 11; levně jen dvě velikosti 8" FM obrazů).
+    10c. ◐ **Zaseknutí SAPI ve WAIT** (RDY trvale dole, WAIT z DPI 0, `sapi reset` nepomůže, protože reset JPR-1V je
+        synchronní s /M1): 18. 10. 2× po nahrání firmwaru, 21. 10. po `dpi restart` s emulací RAM-1V (oba pomohl
+        `dpi restart`), 25. 10. do 30 s po spuštění aktuálního buildu Bad Apple, Z80 v /INTA (pomohlo vypnutí).
+        Příště: `bus pins`, Saleae RDY a /INTA, pak `dpi restart`. Zkusit zopakovat s `BA_BUILD.BIN` (`docs/mereni.md`).
     10b. ☐ **RAM-1V osciloskopem** (Martin objedná díly na sondu, `docs/osciloskop.md`): rušení na /CS A
         (IC10 pin 20) bez kondenzátoru, odporová sonda 1 kΩ + koax 50 Ω, Siglent ovládaný po LAN (SCPI 5025).
         Napřed zkouška: samotný odpor 1 kΩ na pin 20 → 14 a `RAMTEST L 1100 11FF` (maskuje proud do sondy?).

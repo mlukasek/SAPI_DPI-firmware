@@ -3089,3 +3089,24 @@ nesouvisí. Pozn.: konzole CP/M na DSM-1V je jen tehdy, když je při startu (re
   Z toho ~2 s je nahrání 13 KB `DPI.COM` z B: (`INFO` trvá 2,1 s). Data shodná na všech třech discích; `INFO`,
   `PWD`, `DIR`, `CD`; soubor 1000 B → 1024 B s 1Ah a PUT celé záznamy (jako dřív); chybějící soubor „file not found
   (FatFs 4)“. A: po testu vrácená ze zálohy, 0 differ.
+
+## 2026-10-25 večer: snímky za sekundu Bad Apple; zaseknutí SAPI ve WAIT (otevřený bod z 18. a 21. 10.)
+
+- **Bad Apple!! ze vzorové karty** (`/_DEMO/RAMDISK/HRY.HEX` do fyzické ZRMD-1, ECMON 3, `BADAPPLE` přes telnet):
+  celé video **223,0 s** od příkazu po výzvu (jmenovitě 213,3 s = 6393 snímků při 29,97/s; opožděný snímek video
+  zpomalí a nedohání), tedy **28,7 snímku/s, 95,7 %** včetně nahrání programu a návratu do CP/M. Během přehrávání
+  jen sniffer (`bus stats`): 60h 12–26 tisíc čtení/s (RAM disk), MPH-1V 55h ~1300 zápisů/s, 56h/57h.
+- **Aktuální build Bad Apple** (`SAPI-Bad-Apple/build/ramdisk.bin` → `/RAMDISK/BA_BUILD.BIN`): `ramdisk load` trval
+  80 s (jinak 19–25 s), CP/M naběhlo, `BADAPPLE` se spustil a **do 30 s se SAPI zaseklo**: `bus stats` bez jediného
+  portu, `bus cycles` 0, bus master „no /HLDA within 2 ms“. `bus pins`: **/M1 = 0, /INTA = 0** (Z80 v potvrzení
+  přerušení), WAIT z DPI 0, latch U9 80h; Saleae **RDY trvale 0,18 V**. `sapi reset` (/RTL 100 ms) nic: **reset
+  JPR-1V je synchronní s /M1, při WAIT nejde resetovat** (`docs/casovani.md`). Přepsání latche U9 (`bus led on`)
+  nic. Pomohlo až vypnutí SAPI (Martin). **Tentokrát jsem nezkusil `dpi restart`, který 18. a 21. 10. pomohl:
+  příště napřed `bus pins`, Saleae RDY, pak `dpi restart`, a teprve pak vypnout.**
+  - Pozor na měření: sondy Saleae na Z80 (pin 17, 27) Martin mezitím odpojil, kanály 3, 4?, 11 ukazovaly 0 V
+    nezapojeného vstupu, ne /NMI. Před každým měřením zapojení ověřit (`docs/pracoviste.md`).
+  - Podle schématu JPR-1V jde RDY přímo na /WAIT Z80 (pull-up 1k, bez synchronizace), deska sama čekání negeneruje:
+    RDY drží některá karta. DPI-1 ukazuje WAIT 0, ale `dpi restart` to dřív uvolnil: podezřelá zůstává DPI-1.
+  - Shoda s 18. a 21. 10.: RDY dole, WAIT z DPI 0, `sapi reset` nepomůže. Nové: Z80 v /INTA (21. 10. v čtení paměti).
+- Po vypnutí a zapnutí: A: vrácená z `/ZRMD/A_1025.BIN` (0 differ), CP/M běží. (Omylem jsem při importu skriptu
+  spustil nahrání `BA_BUILD.BIN` znovu; A: pak podruhé vrácená, 0 differ, `DPI.COM` na A: v pořádku.)
