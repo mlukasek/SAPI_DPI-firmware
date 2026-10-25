@@ -3018,3 +3018,6 @@ vstup čipu.
   běží dál. Kondenzátor tedy pomáhá kdekoli na vodiči /CS A, i u výstupu dekodéru. Rušení je na celém vodiči
   /CS A (nebo v hraně výstupu Y0 IC7), ne jen místně na vstupu čipu; slabý čip je na ně citlivější než dobrý.
   Pro RAM-1V doporučení: malá kapacita (22–47 pF) nebo sériový odpor 33–47 Ω na výstupech Y0–Y2 dekodéru IC7.
+- **Dál (až dorazí díly):** osciloskop Siglent SDS2354X Plus s vlastní odporovou sondou (1 kΩ + koax 50 Ω,
+  pod 1 pF) na IC10 pin 20 proti pinu 14 bez kondenzátoru, za běhu `RAMTEST L 1100 11FF`; plán, nákup a zapojení
+  v [osciloskop.md](osciloskop.md). Stav karty teď: drát IC10 pin 14 – IC7 pin 8 a 22 pF u IC7 (pin 15 → 8).

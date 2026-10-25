@@ -177,6 +177,12 @@ Reset jde i z DPI-1L příkazem `rtl` (kroky 02 a 03). Vypnutí SAPI vrátí ECM
 - **ROM, která používá RAM** (zásobník, proměnné), zapíše na **003Bh hodnotu 3** (volba ECMON = CP/M ze ZRD-1V).
   Po návratu ECMON pak SAPI po resetu nabootuje CP/M a nezamrzne na řadiči disket (doporučení autora).
 
+## Osciloskop Siglent SDS2354X Plus
+
+Martin ho má (zatím ve skladu). Ovládání po LAN přes SCPI (TCP 5025), sonda s malou kapacitou a nákup dílů:
+[osciloskop.md](osciloskop.md). Karta RAM-1V má od 25. 10. drát IC10 pin 14 – IC7 pin 8 a 22 pF u IC7
+(pin 15 → 8), podezřelý čip dál v patici A ([mereni.md](mereni.md)).
+
 ## Saleae Logic Pro 16
 
 Logic 2 (2.4.48) se spouští jen na měření. Automation API je na portu 10430, MCP na `http://127.0.0.1:10530/mcp`.

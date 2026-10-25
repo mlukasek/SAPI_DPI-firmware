@@ -556,6 +556,9 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
     10. Ležet (malý přínos nebo Martin zatím ne): odposlech a emulace AND-1V (bod 6, PIO), další karty (RKD-1, Z-136,
         RMP-1, DPS-1, ROM-1), další okna paměti (ROM), ImageDisk
         (bod 11; levně jen dvě velikosti 8" FM obrazů).
+    10b. ☐ **RAM-1V osciloskopem** (Martin objedná díly na sondu, `docs/osciloskop.md`): rušení na /CS A
+        (IC10 pin 20) bez kondenzátoru, odporová sonda 1 kΩ + koax 50 Ω, Siglent ovládaný po LAN (SCPI 5025).
+        Napřed zkouška: samotný odpor 1 kΩ na pin 20 → 14 a `RAMTEST L 1100 11FF` (maskuje proud do sondy?).
     10a. ◐ **Změřeno 24. 10. v noci** (`docs/mereni.md`): hrany v pořádku, špičky 4–6 ns jen při WAIT od DPI, 100× `debug stop` bez dvojitého NMI. Zbývá případně mechanismus špiček (WAIT/RDY vs. /INT1). **Možný zákmit na /INT1 (Martin 23. 10.: „třeba na to později mrkneme“):** jednou z ~40 zastavení
         debuggeru dvojité NMI (druhé jednotky µs po prvním, asi v náběžné hraně pulsu). Debugger i `bus run` jsou
         odolné (`docs/funkce/debug.md`, „Dvojité NMI“; `docs/funkce/sapimem.md`), `bus go` a `bench test` dávají puls
