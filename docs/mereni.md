@@ -3011,3 +3011,6 @@ ZRMD-1 po testu 0 differ. `CHIPT7` a `CHIPT5` zkoušejí jen polohy hh94h, proto
 24./25. 10. celá TPA 0 chyb). Další krok: drát + 22 pF stejným `RAMTEST L 1100 11FF` (očekávání 0), případně 22 pF
 přesunout na IC7 (pin 15 → pin 8): léčí-li i tam, je to rušení celého vodiče /CS A, léčí-li jen u IC10, místní
 vstup čipu.
+- **Drát + 22 pF zpět na IC10 pin 20 → 14:** týž `RAMTEST L 1100 11FF` krátce po předchozím: **kolo 1 (I = 00h),
+  0 chyb** (247 poloh × 1024 běhů, i 1100h–1121h, které bez kondenzátoru chybovaly), běží dál. Rozhoduje tedy
+  kondenzátor na /CS A, ne zem mezi IC7 a IC10.
