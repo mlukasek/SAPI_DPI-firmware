@@ -39,6 +39,12 @@ Stav 2026-10-14. Karty v rámu se mění, před měřením ověřit.
   a přesunout). `DPI.INI` = varianta A: web **`dpi.local`** (ne `dpi1.local`, MCP `dpi1` do návratu INI nedosáhne;
   IP 192.168.1.173), D: `DEMO.2MB`, E: `SLUZEB_A.8SD`, B:/C: nové prázdné IDE, DSM-1V 10h `usb,telnet:2323` UTF-8.
   Martinova ZRMD-1 má zase jeho data (záloha `/ZRMD/MARTIN_1022.HEX`, CRC32 `3AD67FE0`).
+- **Noc 25./26. 10. (od 23:40): v rámu DPI-1 (0.5.0), fyzická ZRMD-1 VENKU.** `DPI.INI` na noc: emulovaná ZRD-1V na
+  60h s `/RAMDISK/POPNIGHT.BIN` (kopie aktuálního buildu PoP, CRC32 11E6B5B3; PoP do něj zapisuje), emulované hodiny
+  ZRMD-1 na 70h, `[bench]` bez ZRMD-1. Původní `DPI.INI` v `/DPI/DPI_NIGHT1025_ORIG.INI`. CP/M z emulovaného A:,
+  běží úvod PoP; hlídání `vcom/night_mon.py` (scratchpad) do rána (bod 12.2 plánu, a zaseknutí 10c: Saleae + `dpi
+  restart`). Saleae kanál 4 zase na DPI-1 U10 pin 13 (ověřeno). **Ráno:** vrátit `DPI.INI`, ZRMD-1 do rámu,
+  `dpi restart`, ověřit A: proti `/ZRMD/A_1025.BIN`.
 - **25. 10. ~21:30: v rámu DPI-1L** (COM14 a COM18, 192.168.1.184, `dpi.local`) s **0.5.0**, vzorová karta (původní
   obsah v `/_PUVODNI`), nový `DPI.COM` i na D: (`/PMD32/DEMO.2MB`). DPI-1 venku (0.5.0). Saleae kanál 4 (DPI-1 U10
   pin 13) odpojený, ostatní podle `docs/mereni.md` (25. 10. večer: 2 /HLDA, 3 /INTA, 8 /HOLD, 11 /INT0).
