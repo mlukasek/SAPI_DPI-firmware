@@ -3127,3 +3127,26 @@ nesouvisí. Pozn.: konzole CP/M na DSM-1V je jen tehdy, když je při startu (re
   ukázky hry 5–10). Shodné s 21. 10. (3,1). `bus stats`: RAM disk 61h–63h ~1050 zápisů/s (stránky), 60h jen 14 čtení/s.
 - **Poučení: před `ramdisk load` napřed reset SAPI.** Obnova A: za běhu PoP (hra zapisuje buffery pozadí do RAM disku)
   trvala 76 s a `verify` našel 1468 rozdílů od 019000h; po resetu (CP/M v klidu) znovu `load` + `verify` 0 differ.
+
+## 2026-10-25 21:30–22:10: regrese DPI-1L s 0.5.0
+
+DPI-1L (COM14, 192.168.1.184, vzorová karta, původní obsah v `/_PUVODNI`) v rámu místo DPI-1; Martin zvolil v ECMONu 3
+(DPI-1L podpis v RAM nesmaže). 0.5.0 nahraná přes `dpi keep` (CP/M běželo dál).
+
+| Zkouška | Výsledek |
+|---|---|
+| `mem` | zásobník jádra 0 **16 384 B**, jádro 1 2048 B; pool 0x20049000–0x2007BFFF (51 stránek, cache 48) |
+| `DPI.COM` | na SD DPI-1L žádný samostatný; starý na D: (`/PMD32/DEMO.2MB`) nahrazen z A: (PIP [V]); B:, C:, E: ho nemají |
+| CP/M (`l_regr050.py`) | `DPI INFO` „DPI-1L v0.5.0 (REVD 0.5 'D', board 01)“; DIR A:, B:, D:, E:, `STAT`; 40 KB SD → B: (5,3 s) → D: (PIP [V]) → SD (6,0 s) shodné; 5× reset `A>` |
+| XMODEM | linka B přes telnet a linka A přes USB (COM18): 32 paketů tam, 4096 B zpět, 0 opakování. Linka A přes telnet ve vzorovém `DPI.INI` má `charset=utf-8`, XMODEM tam nejde (podle komentáře v INI, ne chyba) |
+| `bench check`, `bus perf` | v pořádku; SRAM0–3 ~15,5 M kolizí/s, SRAM4–7 ~114 000/s |
+| úplný test funkcí (`l_full050.py`, 75 zkoušek) | **72 PASS**; 3 „FAIL“ jsou záměr: pohled `ports` (tabulka, data dává `/api/v1/ports`), pohled `tape` (bez kazetové DSM-1), MCP 13 nástrojů (bus master jen na DPI-1) |
+| — z toho web | stránka, `status`, 17 pohledů, `ports`, `catalog`, soubory s českými/polskými/emoji/dlouhými jmény (výpis i stažení), nahrání 256 KB tam a zpět, odmítnutí bez `overwrite` (409), přejmenování a přesun, `mkdir`, mazání (neprázdná složka 409), `SECRET.INI` nevypsán ani nestažen (404), `mem` 501 na DPI-1L, `ramdisk` 404 bez emulace, `term` |
+| — MCP | `initialize`, `tools/list`, `show`, `bench_check`, `log`, `ini`, `files`, `read_file`, `card`, `console`; `screen` a `peek` odmítnuté |
+| — konzole | telnet 23 i USB (COM14) |
+| — `DPI.COM` z CP/M | `MD`, `CD`, `PWD`, `GET`, `PUT`, `REN`, `DIR`, `DEL` (soubor i složka), `DIR` s českými jmény; `SDCARD PC` (SD v PC, stav `on_pc`), `SDCARD SAPI`, pak `DPI INFO` a `DIR D:` |
+| — tiskárna | `PIP LST:` 768 B: na TCP 9100 754 B (bez CR/LF navíc), úloha `/PRINT/LST-20261025-215743.TXT` |
+| — `dpi restart` za běhu CP/M | DPI zpět, CP/M běží dál (`DIR B:`, `DPI INFO`) |
+| zátěž (web 2× souběžně, soubory 256 KB, MCP, telnet B, příkazy), 5 + 3 min | zásobník jádra 0 nejvýš **4728 B z 16 384 B**, jádro 1 nejvýš 164 B, halda 4908 B |
+
+Regrese DPI-1L prošla. Testovací `/DPITEST` byl pro test dočasně v kořeni, je zase v `/_PUVODNI`.
