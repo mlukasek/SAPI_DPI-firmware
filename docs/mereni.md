@@ -2970,3 +2970,35 @@ Vadný čip 62256 dál v patici A karty RAM-1V, kondenzátor 22 pF na /CS A (IC1
 JPR-1V a DPI-1 zapojené. Ráno tečky dál přibývaly (dva snímky obrazovky po několika sekundách), Martin klávesou
 ukončil: **2 kola, 0 chyb.** S kondenzátorem tedy vadný čip v režimu smyčky přes celou paměť nezlobí; bez něj našel
 týž režim na 1100h–11FFh 380 chyb (`docs/funkce/ramtest.md`). Čip se stejně vymění, až dorazí nový.
+
+## 2026-10-25 dopoledne: rozbor schémat RAM-1V a JPR-1V, zemní drát IC10 pin 14 – IC7 pin 8 místo 22 pF
+
+**Rozbor schémat** (RAM-1V.pdf list 2, JPR-1V.pdf a PNG, ARB-1C; více nezávislých rozborů s ověřením proti
+schématu, měřením a časování Z80/62256):
+- /CS A = IC7 74LS138 Y0 (pin 15) → IC10 pin 20 a vstup IC3C (74LS10, /READ). Bez R a C, /MR se do dekódování
+  nedostává (při prázdné S4 je /CS A = NOT AI15 přes IC16A LS244 a IC7). Vodič vede přes celou kartu
+  (IC3 → IC7 → IC10), zem IC7 je pin 8, zem IC10 pin 14. Patice se liší jen v /CS (/OE = /READ z IC3B, /WE, data
+  a IC15 jsou společné). Adresy budí IC14/IC16 (LS244) trvale, 8282 na ARB-1C jsou průchozí: čip vidí i refresh
+  adresu I:R a PC+1 ve vnitřních taktech. JPR-1V: /MR z /MREQ a /RD (IC14 LS32, IC21 LS125), při refreshi /MR
+  není. STSTB na RAM-1V nevede.
+- Logický zákmit: při zachycených chybách (24. 10.) byly vstupy IC7 v klidu, logika ho tedy nedělá. Vyvráceno:
+  zvonění AI15 jako hlavní příčina, souboj LS245, přeslech z /READ či STSTB, zbytek na bitových vodičích po
+  prodlouženém M1, zákmit /WE. Zbyla hypotéza: rušení vodiče /CS A vůči zemi IC10 (rozdíl zemí IC7/IC10 nebo
+  zvonění) a slabý čip. Proč jen smyčka ZRDT, zůstalo otevřené (režim H zkouší každý její rys zvlášť a nenajde nic).
+- Smyčka: 46 T, 6–7 cyklů M1 s refreshem, 3 čtení, žádný zápis; při I = 00h v každém M1 dvě změny adresy bez hrany
+  /CE (PC → I:R na T3↑, I:R → další adresa na T1↑); INC HL má M1 6 T, DJNZ 5 T. Chybné čtení je operand DJNZ
+  s největší rezervou (data 36–40 ns po /MR, Z80 je bere 452–460 ns po /MR): o čas přístupu nejde.
+
+**Pokus:** Martin odpojil kondenzátor 22 pF a dal měděný drát asi 1 mm² z IC10 pin 14 na IC7 pin 8. SAPI čerstvě
+zapnuté (chyba se dřív projevovala hlavně za studena), podezřelý čip v A, sondy jen na JPR-1V a DPI-1 (na RAM-1V
+nic), MPH-1V v rámu:
+
+| Test | Bez drátu a bez 22 pF (24. 10.) | S drátem, bez 22 pF (25. 10.) |
+|---|---|---|
+| `CHIPT7` (smyčka na 1194h) | ujel do několika sekund | **~106 000 běhů za 9 min, 0 chyb** |
+| `CHIPT5` (31 míst × 4096) | 3 ze 3 spadly / restart | **3× 31× 0** |
+
+ZRMD-1 proti záloze `/ZRMD/PRED1025.BIN` (CRC32 96E704AD, uložena před testy): 0 differ. **Předběžně: rozdíl zemí
+IC7 a IC10 na RAM-1V je cesta rušení**, drát ho odstraní stejně jako 22 pF na /CS A. Chyba je ale přerušovaná
+(24. 10. ráno běžel `CHIPT5` i bez opravy jednou 31× 0), rozhodne kontrola: drát odpojit a ověřit, že se chyby
+vrátí; a `RAMTEST L 1100 11FF` (bez opravy 380 chyb za 2 kola) s drátem.
