@@ -8,9 +8,15 @@ rozdělení příkaz **`mem`**, na webu blok `mem` (`GET /api/v1/view?cmd=mem`).
 
 | Paměť | Velikost | Co v ní je |
 |---|---|---|
-| SRAM 0x20000000–0x2007FFFF | 512 KB | proměnné, kód z RAM, halda, pool |
-| scratch X 0x20080000 | 4 KB | spodní 2 KB zásobník jádra 1, nad tím začátek zásobníku jádra 0 |
-| scratch Y 0x20081000 | 4 KB | zásobník jádra 0 (celkem 6 KB, `common/stackmon.h`) |
+| SRAM 0x20000000–0x2007FFFF | 512 KB | proměnné, kód z RAM, halda, pool; nahoře 16 KB zásobník jádra 0 (od 2026-10-25) |
+| scratch X 0x20080000 | 4 KB | spodní 2 KB zásobník jádra 1, zbytek volný |
+| scratch Y 0x20081000 | 4 KB | volný (do 2026-10-25 zásobník jádra 0, 6 KB i s horními 2 KB scratch X) |
+
+Hlavní SRAM má 8 bank po 64 KB, prokládaných po 32bitových slovech: 0x20000000–0x2003FFFF přes SRAM0–3,
+0x20040000–0x2007FFFF přes SRAM4–7 (oblast bez prokládání RP2350 nemá). Scratch X a Y jsou samostatné banky SRAM8
+a SRAM9. Srážka dvou přístupů v jedné bance stojí typicky takt (4 ns při 250 MHz). Kolize měří `bus perf`
+(čítače BUSCTRL): v dolní polovině je i v klidu ~12,7 milionu kolizí za s (kód rychlé cesty jádra 1 v `.data`,
+DMA snifferu), v horní ~40 000 (s oknem C000h), proto je zásobník jádra 0 nahoře.
 | flash (XIP) 0x10000000 | 4 MB | program, data jen pro čtení, firmware čipu Wi-Fi |
 
 PSRAM Pico 2 W nemá. SD karta je jen úložiště souborů, do paměťového prostoru se nemapuje.
@@ -23,8 +29,9 @@ okolností a aby cache RAM disku byla dostatečná, ne co největší, a nezvět
 ```
 0x20000000  vektory, stav karet přes restart (warm.c), .data (kód v RAM), .bss   ~277 KB (DPI-1), ~261 KB (DPI-1L)
 end         halda: pevně POOL_HEAP = 32 KB (zarovnáno na 4 KB)
-            pool: stránky po 4 KB až do konce RAM                               200 KB (DPI-1), 216 KB (DPI-1L)
-0x20080000  scratch X, Y: zásobníky obou jader                                   8 KB
+            pool: stránky po 4 KB až do __HeapLimit (0x2007C000)               172 KB (DPI-1), 204 KB (DPI-1L)
+0x2007C000  zásobník jádra 0, 16 KB (MSPLIM na dně)                                16 KB
+0x20080000  scratch X: zásobník jádra 1 (spodní 2 KB, MSPLIM); scratch Y volný     8 KB
 ```
 
 - **Halda** má pevnou velikost. Vlastní `_sbrk` v `pool.c` (místo slabého ze SDK) ji nepustí do poolu, počítá
@@ -105,3 +112,21 @@ Nové velké buffery nebudou potřeba:
 - **Stahování:** HEX se vyrábí za běhu po řádcích do kruhu pro stahování (8 KB, `web.c`). Data jdou z obrazu na SD
   (emulovaný RAM disk) nebo po blocích přes bus master (fyzická ZRD-1V, půjčené stránky `zrdhw`).
 - **Nahrávání:** HEX přichází kruhem pro nahrávání (16 KB). Řádky se zpracují hned a zapisují po blocích.
+
+## Zásobníky (2026-10-25)
+
+- **Měření 25. 10.:** při plné zátěži (web dvakrát souběžně, MCP, soubory 256 KB, telnet, `bench check`, RAM disk)
+  šlo jádro 0 v 6 KB až na **5176 B**. Statický rozbor (`gcc -fcallgraph-info=su`, sestavení ve scratchpadu,
+  skript `stackci.py`): hlavní smyčka až ~3,8 KB (web → `handler` → `shell_capture` → `bench check`, rámec
+  `bench_check_run` 1608 B), přerušení lwIP navrch až ~3,6–3,8 KB (`mdns_recv`, rámec
+  `mdns_handle_probe_tiebreaking` 2104 B ze SDK) = až ~7,5 KB. Přetečení by přepsalo vrchol zásobníku jádra 1.
+- **Od 25. 10.:** zásobník jádra 0 je horních 16 KB hlavní SRAM (`firmware/ld/section_end.incl`: vlastní kopie
+  include linkeru SDK přes `pico_add_linker_script_override_path`, `__StackTop` = 0x20080000, `__StackBottom` =
+  `__HeapLimit` = `HEAP_LIMIT` 0x2007C000 v `firmware/CMakeLists.txt`). Start SDK nastaví MSP z tabulky vektorů,
+  nic se za běhu nepřepíná. Pool končí na `__HeapLimit` (o 4 stránky méně cache). `PICO_USE_STACK_GUARDS=1`:
+  MSPLIM na dně zásobníku jádra 0 (0x2007C000) i jádra 1 (0x20080000), ověřeno přes SWD. Přetečení zastaví jádro
+  HardFaultem (obsluha `lib/no-OS-FatFS` crash.c končí `bkpt`, bez restartu; záznam a restart možná později),
+  místo tichého přepsání cizího zásobníku. Linker hlídá i 64 KB na násobku 64 KB pro RAM-1V (ASSERT).
+- **Ověřeno (`docs/mereni.md` 25. 10.):** zásobník jádra 0 pod zátěží nejvýš 4248–4560 B z 16 384 B, jádro 1 nejvýš
+  192 B. Čtení z okna C000h (WINLOOP) 210 151/s před i po (0 čekacích taktů); kolize v SRAM4–7 vzrostly z ~41 000
+  na ~330 000 za s bez vlivu na okno.

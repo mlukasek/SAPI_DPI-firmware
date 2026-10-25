@@ -496,7 +496,9 @@ cmake -S . -B build -G Ninja && cmake --build build
   **~22:45 zase DPI-1 v rámu s 0.4.3** (záloha ZRMD-1 `/ZRMD/NOW_1024.BIN` i na její SD), DPI-1L venku.
   V noci /INT1 (NMI) změřené Saleae (`docs/mereni.md`, zapojení v `docs/pracoviste.md`): hrany v pořádku, špičky
   4–6 ns jen při WAIT od DPI, 100× `debug stop` bez dvojitého NMI. Noc 24./25. 10. `RAMTEST L` přes celou TPA
-  s 22 pF na /CS A: 2 kola, 0 chyb. Po každé změně zapojení sond napřed ověřit kanály. Zkoušet bez
+  s 22 pF na /CS A: 2 kola, 0 chyb. Po každé změně zapojení sond napřed ověřit kanály.
+  **25. 10. odpoledne:** zásobník jádra 0 přesunut do horních 16 KB hlavní SRAM (MSPLIM, `firmware/ld/section_end.incl`,
+  `docs/funkce/pamet.md`), příkaz `bus perf`; na DPI-1 nahráno (nevydáno), regrese v pořádku (`docs/mereni.md`). Zkoušet bez
   sahání do rámu: emulovaná RTC 72421 na 70h proti hodinám ZRMD-1 (ZRMD-1:70-7F dočasně z `[bench]`).
 - **Testy RAM (2026-10-24):** `tools/ramx.py` + `tests/z80/ramx.asm` (přes web DPI, přepíše paměť SAPI, běh
   náhodného kódu ověřený emulátorem) a `tests/z80/RAMTEST.COM` (`tools/gen_ramtest.py`, pod CP/M bez DPI, režimy

@@ -1,0 +1,46 @@
+/* The DPI's own copy of section_end.incl of the Pico SDK 2.3.1 (pico_standard_link/script_include), used instead of
+   it through pico_add_linker_script_override_path (firmware/CMakeLists.txt). The only change: the stack of core 0
+   (2026-10-25, common/stackmon.h). The SDK puts it at the top of SCRATCH_Y (4 KB, the DPI used 6 KB of
+   SCRATCH_Y and SCRATCH_X); here it is the top 16 KB of the main RAM, HEAP_LIMIT (set by CMake) up to the end of RAM.
+   The pool of common/pool.c ends at __HeapLimit, so it ends below the stack. The upper half of the main RAM
+   (SRAM4-7) has far fewer bank collisions than the lower one, where the fast path of core 1 runs ('bus perf').
+
+   Defines the following symbols for use by code:
+    __StackLimit
+    __StackOneTop, __StackOneBottom
+    __StackTop, __StackBottom
+    __stack (== __StackTop)
+
+    Also defines additional symbols for other compilers/libcs
+*/
+
+SECTIONS
+{
+    /* stack limit is poorly named, but historically is maximum heap ptr */
+    __StackLimit = __HeapLimit;
+    __StackOneTop = ORIGIN(SCRATCH_X) + LENGTH(SCRATCH_X);
+    __StackTop = ORIGIN(RAM) + LENGTH(RAM);
+    __StackOneBottom = __StackOneTop - SIZEOF(.stack1_dummy);
+    __StackBottom = __HeapLimit;
+    PROVIDE(__stack = __StackTop);
+
+    /* picolibc and LLVM */
+    PROVIDE (__heap_start = __end__);
+    PROVIDE (__heap_end = __HeapLimit);
+    PROVIDE( __tls_align = MAX(ALIGNOF(.tdata), ALIGNOF(.tbss)) );
+    PROVIDE( __tls_size_align = (__tls_size + __tls_align - 1) & ~(__tls_align - 1));
+    PROVIDE( __arm32_tls_tcb_offset = MAX(8, __tls_align) );
+
+    /* llvm-libc */
+    PROVIDE (_end = __end__);
+    PROVIDE (__llvm_libc_heap_limit = __HeapLimit);
+
+    /* the stack of core 0: at least 16 KB, above the static data and the heap reserve (PICO_HEAP_SIZE) */
+    ASSERT(__StackTop - __StackBottom >= 0x4000, "the stack of core 0 is smaller than 16 KB (HEAP_LIMIT)")
+    ASSERT(ADDR(.heap) + SIZEOF(.heap) <= __StackBottom, "region RAM overflowed (the static data reach the stack)")
+    /* the RAM-1V needs 64 KB of the pool on a 64 KB boundary (common/memwin.c pool_take_at); the pool starts at
+       end + POOL_HEAP (32 KB, common/pool.h) rounded up to 4 KB. Before the stack moved, the 128 KB heap reserve
+       guaranteed it; now this does (a build that could not give it fails here, not at the start of the DPI). */
+    ASSERT(((((__end__ + 0x8000 + 0xFFF) & ~0xFFF) + 0xFFFF) & ~0xFFFF) + 0x10000 <= __HeapLimit,
+           "no 64 KB on a 64 KB boundary for the RAM-1V in the pool (the static data grew too much)")
+}

@@ -14,6 +14,7 @@
 #include "pico/stdlib.h"
 #include "hardware/clocks.h"
 #include "hardware/watchdog.h"
+#include "hardware/structs/busctrl.h"
 #include "ff.h"
 #include "f_util.h"
 #include "dpi_bus.h"
@@ -1794,6 +1795,94 @@ static void c_bus_counters(int argc, char **argv, char *raw) {
            (unsigned long)d[0], (unsigned long)d[1], (unsigned long)d[2], (unsigned long)d[3]);
 }
 static void c_bus_loop(int argc, char **argv, char *raw) { UNUSED; loop_print(); }
+// bus perf: accesses and collisions in the SRAM banks (the 4 BUSCTRL counters, 24 bits, saturating). A timer adds
+// them up every 10 ms and clears them, so they never saturate and the main loop goes on while it counts.
+static const struct {
+    const char *name;
+    uint8_t ev[4];
+} perf_sets[] = {
+    {"lo", {arbiter_sram0_perf_event_access_contested, arbiter_sram1_perf_event_access_contested,
+            arbiter_sram2_perf_event_access_contested, arbiter_sram3_perf_event_access_contested}},
+    {"hi", {arbiter_sram4_perf_event_access_contested, arbiter_sram5_perf_event_access_contested,
+            arbiter_sram6_perf_event_access_contested, arbiter_sram7_perf_event_access_contested}},
+    {"loa", {arbiter_sram0_perf_event_access, arbiter_sram1_perf_event_access, arbiter_sram2_perf_event_access,
+             arbiter_sram3_perf_event_access}},
+    {"hia", {arbiter_sram4_perf_event_access, arbiter_sram5_perf_event_access, arbiter_sram6_perf_event_access,
+             arbiter_sram7_perf_event_access}},
+    {"scr", {arbiter_sram8_perf_event_access, arbiter_sram8_perf_event_access_contested,
+             arbiter_sram9_perf_event_access, arbiter_sram9_perf_event_access_contested}},
+};
+static repeating_timer_t perf_timer;
+static volatile uint64_t perf_sum[4];
+static volatile uint32_t perf_ticks, perf_left;
+static int perf_set = -1;
+
+static bool perf_tick(repeating_timer_t *t) {
+    (void)t;
+    for (int i = 0; i < 4; i++) {
+        perf_sum[i] += busctrl_hw->counter[i].value;
+        busctrl_hw->counter[i].value = 0;      // any write clears it
+    }
+    perf_ticks++;
+    if (--perf_left) return true;
+    busctrl_hw->perfctr_en = 0;
+    return false;
+}
+
+// the event number as text: SRAMn and what (the enum counts down in fours from SRAM0 at 55)
+static void perf_event_name(uint8_t ev, char *out, size_t n) {
+    static const char *const what[] = {"stall up", "stall down", "contested", "access"};
+    int bank = (55 - ev) / 4;
+    snprintf(out, n, "SRAM%d %s", bank, what[ev & 3u]);
+}
+
+static void c_bus_perf(int argc, char **argv, char *raw) {
+    (void)raw;
+    if (argc) {
+        int set = -1;
+        for (int i = 0; i < (int)(sizeof(perf_sets) / sizeof(perf_sets[0])); i++) {
+            if (!strcmp(argv[0], perf_sets[i].name)) set = i;
+        }
+        if (set < 0) {
+            printf("which counters: lo, hi (collisions in SRAM0-3, SRAM4-7), loa, hia (all accesses), scr (SRAM8, 9)\n");
+            return;
+        }
+        uint32_t secs = argc > 1 ? strtoul(argv[1], NULL, 10) : 5u;
+        if (secs < 1u || secs > 600u) secs = 5u;
+        cancel_repeating_timer(&perf_timer);
+        busctrl_hw->perfctr_en = 0;
+        for (int i = 0; i < 4; i++) {
+            busctrl_hw->counter[i].sel = perf_sets[set].ev[i];
+            busctrl_hw->counter[i].value = 0;
+            perf_sum[i] = 0;
+        }
+        perf_ticks = 0;
+        perf_left = secs * 100u;
+        perf_set = set;
+        busctrl_hw->perfctr_en = 1;
+        if (!add_repeating_timer_ms(-10, perf_tick, NULL, &perf_timer)) {
+            busctrl_hw->perfctr_en = 0;
+            printf("no timer free\n");
+            return;
+        }
+        printf("counting %s for %lu s ('bus perf' shows it)\n", perf_sets[set].name, (unsigned long)secs);
+        return;
+    }
+    if (perf_set < 0) {
+        printf("nothing counted yet: bus perf lo|hi|loa|hia|scr [s]\n");
+        return;
+    }
+    uint32_t ticks = perf_ticks;
+    printf("%s, %lu.%02lu s%s\n", perf_sets[perf_set].name, (unsigned long)(ticks / 100u), (unsigned long)(ticks % 100u),
+           perf_left ? " (still counting)" : "");
+    for (int i = 0; i < 4; i++) {
+        char name[24];
+        perf_event_name(perf_sets[perf_set].ev[i], name, sizeof(name));
+        uint64_t sum = perf_sum[i];
+        printf("  %-18s %12llu  %10llu /s\n", name, (unsigned long long)sum,
+               ticks ? (unsigned long long)(sum * 100u / ticks) : 0ull);
+    }
+}
 static void c_bus_log(int argc, char **argv, char *raw) { (void)raw; cmd_log(argc ? argv[0] : NULL, argc > 1 ? argv[1] : NULL, argc > 2 ? argv[2] : NULL); }
 
 // ramdisk save|load|verify|stop: the real ZRD-1V as bus master (common/zrdhw keeps its old command names)
@@ -2000,6 +2089,8 @@ static const sh_cmd_t cmds[] = {
     {"bus stats", NULL, "reads and writes per port during 1 s", E, c_bus_stats, NULL},
     {"bus counters", NULL, "framework counters (core 1, watchdog)", E, c_bus_counters, NULL},
     {"bus loop", NULL, "the longest parts of the main loop", E, c_bus_loop, NULL},
+    {"bus perf", "[lo|hi|loa|hia|scr [s]]", "accesses and collisions in the SRAM banks (BUSCTRL counters)", E,
+     c_bus_perf, "bus perf hi 5"},
     {"bus log", "[clear | port <hex> [in]]", "what the Z80 wrote to port BFh (or another; in: read)", E, c_bus_log, NULL},
     {"bus in", "<port> [charge]", "one bus master read (hex; charge: D0-D7 charged to it first)", E, c_bus_in, "bus in 60"},
     {"bus out", "<port> <value>", "one bus master write (hex)", E, c_bus_out, "bus out 61 00"},

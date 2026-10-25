@@ -95,6 +95,13 @@ target_compile_definitions(dpi PRIVATE PICO_MALLOC_PANIC=0)
 # RAM overflowed") instead of a DPI whose heap runs out. FatFs asks for its buffers through common/pool.c.
 target_compile_definitions(dpi PRIVATE PICO_HEAP_SIZE=0x20000)
 target_link_options(dpi PRIVATE -Wl,--wrap=ff_memalloc)
+# The stack of core 0 (2026-10-25, common/stackmon.h): the top 16 KB of the main RAM instead of SCRATCH_Y; the
+# pool ends below it (HEAP_LIMIT = __HeapLimit), our copy of section_end.incl puts __StackTop at the end of RAM.
+# PICO_USE_STACK_GUARDS: MSPLIM at the bottom of each stack; an overflow stops that core with a HardFault (no reboot,
+# the handler of lib/no-OS-FatFS crash.c ends in bkpt) instead of quietly overwriting the stack of the other core.
+pico_set_linker_script_var(dpi HEAP_LIMIT 0x2007C000)
+pico_add_linker_script_override_path(dpi ${CMAKE_CURRENT_LIST_DIR}/ld FILES section_end.incl)
+target_compile_definitions(dpi PRIVATE PICO_USE_STACK_GUARDS=1)
 # Every sector FatFs writes is counted (common/sdhealth.c, /DPI/SDWEAR.TXT: what the card got over its life).
 target_link_options(dpi PRIVATE -Wl,--wrap=disk_write)
 

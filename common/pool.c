@@ -238,7 +238,7 @@ void pool_return(void *p) {
 void pool_print(void) {
     uint32_t heap = pool_heap_size(), peak = pool_heap_peak(), cache = (uint32_t)pool_cache_pages();
     sh_head("RAM", "%lu KB: static data %lu KB, heap %lu KB, pool %d pages of 4 KB",
-            (unsigned long)(((uintptr_t)__HeapLimit - SRAM_BASE) / 1024u), (unsigned long)(((uintptr_t)end - SRAM_BASE) / 1024u),
+            (unsigned long)(((uintptr_t)__StackTop - SRAM_BASE) / 1024u), (unsigned long)(((uintptr_t)end - SRAM_BASE) / 1024u),
             (unsigned long)(heap / 1024u), pool_pages);
     bool low = pool_heap_low();
     sh_line("heap", "%s%lu B used now, at most %lu B of %lu B%s", low ? sh_red() : "", (unsigned long)pool_heap_used(),

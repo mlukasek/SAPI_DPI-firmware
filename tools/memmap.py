@@ -11,7 +11,7 @@ import argparse, collections, os, re
 HERE = os.path.dirname(os.path.abspath(__file__))
 MAP = os.path.join(HERE, '..', 'firmware', 'build', 'dpi.elf.map')
 
-RAM, RAM_END = 0x20000000, 0x20080000      # 512 KB main SRAM; scratch X and Y (2 x 4 KB) above it: the stacks
+RAM, RAM_END = 0x20000000, 0x20080000      # 512 KB main SRAM (its top 16 KB: the stack of core 0); scratch X, Y above
 FLASH, FLASH_SIZE = 0x10000000, 4 << 20     # Pico 2 W: 4 MB
 
 GROUPS = [
@@ -91,7 +91,7 @@ def main():
     static = sum(ram.values())
     heap = RAM_END - RAM - static
     if 'end' in syms:
-        static, heap = syms['end'] - RAM, RAM_END - syms['end']
+        static, heap = syms['end'] - RAM, syms.get('__HeapLimit', RAM_END) - syms['end']
 
     def table(counter, total_of, title):
         print('%s' % title)
@@ -107,9 +107,10 @@ def main():
                 print('  %-36s %8d B %7.1f KB %5.1f %%' % (name, n, n / 1024, 100 * n / total_of))
         return done
 
-    print('RAM 512 KB: static %d B (%.1f KB), heap %d B (%.1f KB) up to the stacks' %
+    print('RAM 512 KB: static %d B (%.1f KB), heap and pool %d B (%.1f KB) up to the stack of core 0' %
           (static, static / 1024, heap, heap / 1024))
-    print('  stacks: scratch X and Y (8 KB): core 1 2 KB at the bottom of X, core 0 6 KB from the top of Y')
+    print('  stacks: core 0 16 KB at the top of the main RAM (__HeapLimit..0x20080000, MSPLIM), core 1 2 KB at the '
+          'bottom of scratch X')
     table(ram, 512 * 1024, 'RAM by function (% of 512 KB)')
     fl = sum(flash.values())
     print('flash: %d B (%.1f KB) of 4 MB, %.1f MB free' % (fl, fl / 1024, (FLASH_SIZE - fl) / 1048576))

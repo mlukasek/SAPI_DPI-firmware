@@ -3021,3 +3021,48 @@ vstup čipu.
 - **Dál (až dorazí díly):** osciloskop Siglent SDS2354X Plus s vlastní odporovou sondou (1 kΩ + koax 50 Ω,
   pod 1 pF) na IC10 pin 20 proti pinu 14 bez kondenzátoru, za běhu `RAMTEST L 1100 11FF`; plán, nákup a zapojení
   v [osciloskop.md](osciloskop.md). Stav karty teď: drát IC10 pin 14 – IC7 pin 8 a 22 pF u IC7 (pin 15 → 8).
+
+## 2026-10-25 odpoledne: zásobník jádra 0 v hlavní SRAM, měření kolizí v bankách, regrese DPI-1
+
+**Proč:** při plné zátěži šel zásobník jádra 0 (6 KB ve scratch Y a X) na 5176 B, statický nejhorší případ ~7,5 KB
+(`docs/funkce/pamet.md`, „Zásobníky“). **Co:** zásobník jádra 0 horních 16 KB hlavní SRAM (0x2007C000–0x20080000,
+`firmware/ld/section_end.incl`, `HEAP_LIMIT`), MSPLIM na obou jádrech (`PICO_USE_STACK_GUARDS`), `stackmon` na nové
+místo, nový příkaz **`bus perf lo|hi|loa|hia|scr [s]`** (čítače BUSCTRL: přístupy a kolize v bankách SRAM, timer
+po 10 ms sčítá, hlavní smyčka běží dál). Nezávislá kontrola (3 pohledy + ověření nálezů): bez vady; doplněn ASSERT
+linkeru pro 64 KB RAM-1V, `tools/memmap.py`, komentáře k chování při přetečení.
+
+**Kolize v bankách (`bus perf`, za s), před (0.4.3 + `bus perf`) a po:**
+
+| Stav | SRAM0–3 kolize | SRAM4–7 kolize | SRAM8 přístupy | SRAM9 přístupy | čtení z okna/s |
+|---|---|---|---|---|---|
+| CP/M v klidu, před | 12,8 M | 42 000 | 12,9 M | 20,6 M | – |
+| CP/M + web, před | 12,8 M | 27 000 | 12,9 M | 13,9 M | – |
+| WINLOOP, před | 12,7 M | 41 000 | 31,3 M | 20,6 M | 210 131 |
+| WINLOOP + web, před | 12,5 M | 24 000 | 31,2 M | 14,2 M | 209 665 |
+| WINLOOP, po | 12,6 M | 331 000 | 31,3 M | 0 | 210 151 |
+| WINLOOP + web, po | 12,3 M | 200 000 | 31,2 M | 0 | 209 760 |
+
+Okno zůstává na 0 čekacích taktech (teoreticky 210 526/s). Dolní polovina je vytížená kódem rychlé cesty jádra 1
+a DMA snifferu, horní je i se zásobníkem o dva řády klidnější.
+
+**Na stole (DPI-1 mimo rám, USB + Debug Probe):** naběhne, `mem` zásobník 16 384 B, pool 0x20051000–0x2007BFFF
+(43 stránek). Přes SWD: jádro 0 MSPLIM 0x2007C000 (MSP 0x2007FF60), jádro 1 MSPLIM 0x20080000 (MSP 0x200807C0).
+Pozor: zastavení jader přes OpenOCD a nepovedený `resume` shodí USB (COM8 zmizí, nepomůže ani `reset run` přes SWD,
+jen přepojit kabel); firmware přitom běží. 5 min zátěže bez SAPI: jádro 0 nejvýš 4560 B.
+
+**Regrese v rámu (SAPI zapnuté, studený start WAIT 499 ms, podpis ECMONu smazán):**
+
+| Zkouška | Výsledek |
+|---|---|
+| `bench check`, stav, problémy | všechny karty ok, emulované bez kolize, žádné problémy |
+| ZRMD-1 proti `/ZRMD/PRED1025.BIN` | 0 rozdílů (na začátku, během zátěže 12×, na konci) |
+| CP/M (telnet 2323, reset s připojeným telnetem kvůli DCD) | DIR A:, B:, D:, E:, `DPI INFO` (DPI-1 v0.4.3), `STAT D:`; 40 KB SD → B: → D: (PIP [V]) → SD shodné; 5× reset `A>` |
+| `DPI GET` / `PUT` 40 KB | B: 40,9 / 37,3 s, D: 47,1 / 39,4 s, shodné; **stejné časy se starým firmwarem** (A/B: 0.4.3 bez změny přeložený z HEAD) |
+| okno C000h | WINT 00 (text, 16 KB, 0 rozdílů), WINX 2710h, WINLOOP 210 151/s, reset uprostřed WINLOOP → U6 poznal, CP/M naběhlo |
+| debugger etapa 3 (`dbg3_test.py`, DBGCOND) | podmíněný bod, `every 3` (1C98, 1CA8, 1CB8 → +35), Over přes DJNZ (`loop`) i CALL, `debug to`, chybné podmínky odmítnuty, návrat do CP/M |
+| XMODEM přes DSM-1 (telnet) | linka A i B: 32 paketů tam, 4096 B zpět, 0 opakování |
+| MFC-1A (ECMON volba 2) | DIR B:, C:, `STAT`, PIP B:X25.COM=B:NS2.COM[V], ERA; 542 sektorů čteno, 209 zapsáno, DMA 96 KB, sběrnice nejvýš 671 µs; zpět volba 3 |
+| 5 min plné zátěže se SAPI (web, MCP, čtení paměti SAPI, soubory, telnet B, `bench check`, ověření RAM disku) | jádro 0 nejvýš 4248 B z 16 384 B, jádro 1 192 B, halda 4648 B; `bus monitor` 0, watchdog 0, přetečení snifferu 0 |
+
+Vedlejší: hodiny 72421 na ZRMD-1 zase stojí (STOP, čas 24. 10. 21:44:32, kolem výměny DPI-1 za DPI-1L); s firmwarem
+nesouvisí. Pozn.: konzole CP/M na DSM-1V je jen tehdy, když je při startu (reset) aktivní DCD (připojený telnet).

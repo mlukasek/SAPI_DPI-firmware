@@ -496,8 +496,10 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
     5. ✔ **Terminál CP/M v prohlížeči** na webu DPI (bez PuTTY), linka A nebo B emulované DSM-1V. **Napsáno 21. 10.
        odpoledne** (stránka Terminal, `/api/v1/term`), stránka ověřená na PC proti napodobenému API. **Ověřeno na DPI
        21. 10. večer** s Martinem, k tomu písmo AND-1V (znakový generátor, historie kolečkem) a barva.
-    6. ◐ **Měření paměti:** nejvyšší využití haldy a zásobníků při plné zátěži (bod 4, „Změřit“). 22. 10. den testu
-       linek (web, telnet, USB, XMODEM, okno): halda nejvýš 2160 B z 34 928 B, celý den stejně; zásobníky a PoP ještě ne.
+    6. ✔ **Měření paměti:** nejvyšší využití haldy a zásobníků při plné zátěži (bod 4, „Změřit“). 22. 10. den testu
+       linek (web, telnet, USB, XMODEM, okno): halda nejvýš 2160 B z 34 928 B, celý den stejně. **25. 10.:** zásobník
+       jádra 0 šel na 5176 B ze 6 KB (statický nejhorší případ ~7,5 KB): přesunut do horních 16 KB hlavní SRAM s MSPLIM,
+       pod zátěží teď nejvýš ~4,5 KB z 16 KB, regrese v pořádku (`docs/mereni.md`, `docs/funkce/pamet.md`).
     7. ✔ **MCP server `dpi1` se 21. 10. nepřipojil do Claude Code** (časový limit 5 s při startu, web a COM8 šly):
        zjistit proč. **Večer:** DPI odpovídá na `initialize` za 5–30 ms, `dpi1.local` se najde; při startu sezení byla
        DPI chvilku nedostupná (restart). Stačí `/mcp` znovu připojit.
