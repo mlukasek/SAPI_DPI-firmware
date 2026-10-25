@@ -493,7 +493,10 @@ cmake -S . -B build -G Ninja && cmake --build build
   a `config_problem_drop`. Nic do `DPI.INI` (první verze s `enable=0` + restartem se neosvědčila).
   **Vydáno 0.4.3** (24. 10. ~22:30, `v0.4.3` s `.uf2` a `RAMTEST.COM`) po regresi DPI-1L (`docs/mereni.md`). V rámu
   DPI-1L s 0.4.3 a vzorovou kartou; DPI-1 venku s kódem před vydáním (hlásí 0.4.2), 0.4.3 nahrát při návratu.
-  **~22:45 zase DPI-1 v rámu s 0.4.3** (záloha ZRMD-1 `/ZRMD/NOW_1024.BIN` i na její SD), DPI-1L venku. Zkoušet bez
+  **~22:45 zase DPI-1 v rámu s 0.4.3** (záloha ZRMD-1 `/ZRMD/NOW_1024.BIN` i na její SD), DPI-1L venku.
+  V noci /INT1 (NMI) změřené Saleae (`docs/mereni.md`, zapojení v `docs/pracoviste.md`): hrany v pořádku, špičky
+  4–6 ns jen při WAIT od DPI, 100× `debug stop` bez dvojitého NMI. Noc 24./25. 10. `RAMTEST L` přes celou TPA
+  s 22 pF na /CS A: 2 kola, 0 chyb. Po každé změně zapojení sond napřed ověřit kanály. Zkoušet bez
   sahání do rámu: emulovaná RTC 72421 na 70h proti hodinám ZRMD-1 (ZRMD-1:70-7F dočasně z `[bench]`).
 - **Testy RAM (2026-10-24):** `tools/ramx.py` + `tests/z80/ramx.asm` (přes web DPI, přepíše paměť SAPI, běh
   náhodného kódu ověřený emulátorem) a `tests/z80/RAMTEST.COM` (`tools/gen_ramtest.py`, pod CP/M bez DPI, režimy

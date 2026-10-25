@@ -181,19 +181,24 @@ Reset jde i z DPI-1L příkazem `rtl` (kroky 02 a 03). Vypnutí SAPI vrátí ECM
 
 Logic 2 (2.4.48) se spouští jen na měření. Automation API je na portu 10430, MCP na `http://127.0.0.1:10530/mcp`.
 
-Kanály **od 2026-10-18 odpoledne** (ověřeno proti trase snifferu a bus masteru): 0–10 na DKS-1 (sběrnice), 11 na
-liště J3 DPI-1 (GP10 = ~OE_D, pin 14 J3; pin 13 vedle je GND; 21. 10. ověřeno a znovu zapojeno), 12–15 zapojil Martin pro měření okna paměti.
+Kanály **od 2026-10-24 v noci** (měření /INT1, ověřené: CLK 250 ns, /M1 na Z80 = sběrnice, D0/D3/D7 podle
+`bus peek` známých bajtů, FI2 500 ns, /HLDA při `bus peek`, /INT1 u DPI = /NMI u Z80; `docs/mereni.md`):
 
 | Kanál | Signál | Kanál | Signál |
 |---|---|---|---|
-| 0 | /RES | 8 | STSTB |
-| 1 | RDY | 9 | /INT1 |
-| 2 | /IOR | 10 | D3 |
-| 3 | /IOW | 11 | ~OE_D DPI-1 (U3 otevřený = DPI čte nebo budí D0–D7) |
-| 4 | D1 | 12 | CLK CPU (Φ, 4 MHz) |
-| 5 | D2 | 13 | /M1 |
+| 0 | FI2 (sběrnice pin 60) | 8 | volný |
+| 1 | RDY (sběrnice pin 3) | 9 | volný? (dřív /INT1 na DKS-1) |
+| 2 | /HLDA (sběrnice pin 5) | 10 | D3 |
+| 3 | Z80 pin 27 /M1 (zem Z80 pin 29) | 11 | Z80 pin 17 /NMI (zem pin 29) |
+| 4 | DPI-1 U10 pin 10 /INT1 (zem U10 pin 7) | 12 | CLK CPU (zem Z80 pin 29) |
+| 5 | volný? | 13 | /M1 sběrnice |
 | 6 | /MR | 14 | D0 |
 | 7 | /MW | 15 | D7 |
+
+**Po každé změně zapojení napřed ověřit kanály, pak měřit** (Martin 24. 10.). Sondy na čipech vždy se zemí
+(bez ní měl /M1 na Z80 přeslech od CLK). JPR-1V se při zapojování snadno vyklopí našikmo: pak bus master hlásí
+„no /HLDA within 2 ms“. S 10 kanály digitálně nejvýš 250 MS/s, analog nejvýš 50 MS/s (krátké špičky nevidí).
+Vyhodnocovat jedním průchodem CSV (ne `level_at` ve smyčce, to je kvadratické); skripty `la/*.py` ve scratchpadu.
 
 `tools/logic_capture.py`: s tolika kanály nejvýš 250 MS/s. Záznam se CLK má kolem 300 MB na sekundu (CSV), proto
 krátké záznamy a zpracování bisectem.

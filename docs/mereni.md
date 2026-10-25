@@ -2962,3 +2962,11 @@ Saleae Logic Pro 16, zapojení ověřené po každé změně (CLK 250 ns, /M1 na
   v obsluze (0066h–00D1h), SP podle adresy v CP/M (D935h, u F26Bh D937h, u E433h a E82Ch D933h), žádné dvojité
   NMI. Dřív (23. 10.) 1 ze ~40, tehdy ještě s pulsem 2 µs; 0 ze 100 by náhodou při 1/40 vyšlo asi v 8 %.
 - Závěr zatím: hrany v pořádku, dvojité NMI se nepotvrdilo. Pro rev 1.1 případně zvážit (`SAPI_DPI-1/docs/navrh.md`).
+
+## Noc 2026-10-24/25: `RAMTEST L` přes celou TPA s 22 pF na /CS A
+
+Vadný čip 62256 dál v patici A karty RAM-1V, kondenzátor 22 pF na /CS A (IC10 pin 20 → 14). Martin pustil
+`RAMTEST L` (bez rozsahu: 1BC4h–D5FFh, každá poloha smyčky 64×) asi v 0:30, DPI-1 v rámu s 0.4.3, sondy Saleae na
+JPR-1V a DPI-1 zapojené. Ráno tečky dál přibývaly (dva snímky obrazovky po několika sekundách), Martin klávesou
+ukončil: **2 kola, 0 chyb.** S kondenzátorem tedy vadný čip v režimu smyčky přes celou paměť nezlobí; bez něj našel
+týž režim na 1100h–11FFh 380 chyb (`docs/funkce/ramtest.md`). Čip se stejně vymění, až dorazí nový.
