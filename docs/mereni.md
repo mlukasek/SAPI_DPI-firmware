@@ -3150,3 +3150,20 @@ DPI-1L (COM14, 192.168.1.184, vzorová karta, původní obsah v `/_PUVODNI`) v r
 | zátěž (web 2× souběžně, soubory 256 KB, MCP, telnet B, příkazy), 5 + 3 min | zásobník jádra 0 nejvýš **4728 B z 16 384 B**, jádro 1 nejvýš 164 B, halda 4908 B |
 
 Regrese DPI-1L prošla. Testovací `/DPITEST` byl pro test dočasně v kořeni, je zase v `/_PUVODNI`.
+
+## 2026-10-25 22:10–22:30: karty vypnuté v `DPI.INI`, na DPI-1L s 0.5.0
+
+Dočasně zapnuté na volných adresách (fyzická ZRMD-1 je na 60h, její hodiny na 70h; DPI-1L kolizi nepozná, nemá bus
+master), nové prázdné obrazy, testy na B: (`scratchpad vcom/emu_test.py`, `emu_test2.py`); pak původní `DPI.INI`
+(shodné bajt po bajtu), obrazy a programy smazané.
+
+| Karta | Zkouška | Výsledek |
+|---|---|---|
+| ZRD-1V (emulovaný RAM disk) na 68h | `ZRDT W` (64 stránek zapsat, přečíst, vrátit), `S 4`, `T` (1 MB `INIR`), `R` (2048 náhodných stránek) | 0 vadných bajtů, vše doběhlo |
+| RMD-1 na 40h | `RMDT A` (přenos A7 → A8, A15 ne do řady), `W` (vzor do 1 MB a zpět), `S` (1 MB za 67 s), `E` (vyplnit E5h) | vše 0 vadných bajtů |
+| RTC 72421 na 80h | `RTCT` (`tests/z80/rtct.c` přeložený s 80h): 26-10-25 W0 22:29:00 = PC; `RTCT T` (IRQ, HOLD, přelom roku, 12 h, STOP, 30s ADJ) | v pořádku |
+| RTC-1 na A0h | `RTC1T` (nový `tests/z80/rtc1t.c`: čítač dvousekund z 8255): 299 671 = Su 22:29:02, PC 22:29:05 | v pořádku |
+| DSP-1 (X2 na 48h, raw TCP 2325) | `dsp_xm.py`: XMODEM 8 KB DOCPMP tam (64 paketů) a DOPCP zpět | shodné, 0 NAK |
+| RPD-1 (diskety `uzivat_prog.8sd`, `b_rtc_zdp_zrmd.8sd`) | ECMON volba 1, DIR B:, DIR C:, STAT C:; zpět volba 3 | v pořádku |
+
+Neověřeno v 0.5.0: FDC-1 a emulace RAM-1V (jen DPI-1; FDC-1 jako MFC-1A s DMA bus masterem, MFC-1A ověřena dopoledne).
