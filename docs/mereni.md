@@ -3066,3 +3066,26 @@ jen přepojit kabel); firmware přitom běží. 5 min zátěže bez SAPI: jádro
 
 Vedlejší: hodiny 72421 na ZRMD-1 zase stojí (STOP, čas 24. 10. 21:44:32, kolem výměny DPI-1 za DPI-1L); s firmwarem
 nesouvisí. Pozn.: konzole CP/M na DSM-1V je jen tehdy, když je při startu (reset) aktivní DCD (připojený telnet).
+
+## 2026-10-25 večer: hodiny ZRMD-1, test A:, proč `DPI GET` jen ~1 KB/s
+
+- **Hodiny 72421 ZRMD-1** stály (STOP, 24. 10. 21:44:32). Martin má podezření na vypnutí napájení (superkapacitor,
+  jumpery prověří). Znovu nastavené bus masterem (`set_rtc.py` ve scratchpadu, jako 24. 10.): 17:31:52 = PC.
+- **A: (Martin svolil zápis, pak vrátit):** `DPI GET` 40 KB na A:, PIP A: → A: a A: → D: [V], `DPI PUT` zpět na SD
+  shodné, ERA; pak `ramdisk load /ZRMD/PRED1025.BIN` + `verify` 0 differ + reset. (Jednou jsem po měření s cílem A:
+  zapomněl A: vrátit: 40 843 rozdílů, stav uložen jako `/ZRMD/PO_PROBE1025.BIN`, A: obnovena, 0 differ.)
+- **`DPI GET` 40 KB trval ~40 s na A:, B: i D:** (i se starým firmwarem bez změny zásobníku: A/B pokus). `bus stats`
+  během GET: B1h jen ~1100 čtení/s (na B: ~470/s a IDE naplno), `repo busy 0`. **`RDBENCH.COM`**
+  (`tests/z80/rdbench.asm`: OPEN, 160× `INIR` 256 B, součet): 40 KB za 1,32 s včetně `bus run` a teplého startu,
+  součet sedí: DPI dá přes 30 KB/s. Brzda byla smyčka `DPI.COM` `fputc(get(), f)` po bajtu (~4000 T na bajt).
+- **Nový `DPI.COM`** (`cpm/dpi.c`, bloky 128 B přes `INIR`/`OTIR`, `fwrite`/`fread`; z88dk-nightly, 13 309 B):
+
+| 40 KB | starý GET / PUT | nový GET / PUT |
+|---|---|---|
+| A: (ZRMD-1) | 38,8 / 35,4 s | 4,9 / 4,1 s |
+| B: (IDE-1) | 40,9 / 37,3 s | 5,8 / 5,1 s |
+| D: (PMD32-SD) | 47,1 / 39,4 s | 11,4 / 8,1 s |
+
+  Z toho ~2 s je nahrání 13 KB `DPI.COM` z B: (`INFO` trvá 2,1 s). Data shodná na všech třech discích; `INFO`,
+  `PWD`, `DIR`, `CD`; soubor 1000 B → 1024 B s 1Ah a PUT celé záznamy (jako dřív); chybějící soubor „file not found
+  (FatFs 4)“. A: po testu vrácená ze zálohy, 0 differ.

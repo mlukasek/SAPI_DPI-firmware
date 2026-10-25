@@ -259,7 +259,7 @@ z <code>[bench]</code> vpravo, na panelu DPI-1 svítí LED D3 (Wi-Fi) a 3V3.</su
 - Pro překlad: [Pico SDK](https://github.com/raspberrypi/pico-sdk) 2.3.1, ARM GCC 15.2 (`15_2_Rel1`), CMake, Ninja,
   picotool 2.3.1. Nejjednodušší je VS Code s rozšířením **Raspberry Pi Pico**, které všechno stáhne do
   `~/.pico-sdk`.
-- Pro programy pod CP/M: [z88dk](https://github.com/z88dk/z88dk) v2.4. Pro testovací ROM:
+- Pro programy pod CP/M: [z88dk](https://github.com/z88dk/z88dk) (nightly; 2.4 mělo chyby). Pro testovací ROM:
   [pasmo](https://pasmo.speccy.org/) 0.5.3. Skripty v `tools/`: Python 3 s `pyserial`.
 
 ## Sestavení
@@ -499,6 +499,7 @@ pod tagem **`kroky-01-21`** (`git checkout kroky-01-21`), měření z nich v [do
 | 0.4.3 | 2026-10-23 | **Lehký debugger, etapa 3** (DPI-1): podmíněné body `debug break <adr> if A=03 every 5` (registr, `(HL)`/`(IX)`/`(IY)`/`(adresa)`, porovnání hex; neplatná podmínka = program hned pokračuje, ~10 ms na průchod), `over` přes celou smyčku (DJNZ, JR cc, JP cc dozadu), `debug to <adr>`; web pole podmínky a Run to, MCP `to`, `cond`, `every`. **Odolnost proti dvojitému NMI:** /INT1 dole až do zastavení obsluhy, pak `RETN` na 0066h a `EI` podle IFF2 před návratem (jednou se NMI vzalo dvakrát a debugger ukazoval nesmysly) ([docs/funkce/debug.md](docs/funkce/debug.md)) |
 | 0.4.3 | 2026-10-23 | **`bus run` odolný proti dvojitému NMI:** můstek pod CCP (46 B) čeká, DPI drží /INT1 dole, dá na 0066h RETN, pustí /INT1 a pak můstek pustí; přerušení CCP zachová (`LD A,I`, EI podle něj). Dřív by druhé NMI po vrácení FCB 1 skočilo do dat FCB ([docs/funkce/sapimem.md](docs/funkce/sapimem.md)) |
 | 0.4.3 | 2026-10-24 | **Testy RAM:** `RAMX` (`tools/ramx.py`, na Z80 přes web DPI-1: March C-, LFSR, kladivo, běh náhodného kódu přes celou paměť) a **`RAMTEST.COM`** pro kohokoli pod CP/M bez DPI (běžný režim, hloubkový `H`, režim smyčky `L`, rozsah, tečky, past `RST 38h`; [docs/funkce/ramtest.md](docs/funkce/ramtest.md)); vada čipu RAM-1V objasněná ([docs/mereni.md](docs/mereni.md)) |
+| po 0.4.3 | 2026-10-25 | **`DPI.COM` 7–8× rychlejší:** GET a PUT v blocích po 128 B (`INIR`/`OTIR`), 40 KB na A: za ~3 s místo ~37 s, na B: ~4 s, na D: ~9 s (dřív ~1 KB/s na kterýkoli disk); DPI samo dá přes 30 KB/s ([cpm/README.md](cpm/README.md)) |
 | po 0.4.3 | 2026-10-25 | **Zásobník jádra 0 v hlavní SRAM** (horních 16 KB místo 6 KB ve scratch, MSPLIM na obou jádrech; pod plnou zátěží šel na 5176 B ze 6 KB) a příkaz `bus perf` (kolize v bankách SRAM); okno C000h dál bez čekacích taktů ([docs/funkce/pamet.md](docs/funkce/pamet.md)) |
 | 0.4.3 | 2026-10-24 | DPI-1: **fyzická karta na portech emulované karty** (i mimo `[bench]`) se pozná hned po startu SAPI a v `bench check`; emulovaná karta pak neodpovídá na čtení, problém na webu a ve vaně červeně, bez fyzické karty se při dalším startu vrátí sama ([docs/konfigurace.md](docs/konfigurace.md)). Hodiny 72421 ZRMD-1 v `bench check` s příznaky STOP a TEST |
 

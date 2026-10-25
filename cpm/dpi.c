@@ -36,6 +36,32 @@ static void cmd(unsigned char c)   { outp(CMDP, c); }
 static void put(unsigned char d)   { outp(DATP, d); }
 static unsigned char get(void)     { return inp(DATP); }
 
+/* GET and PUT move the data in blocks: INIR / OTIR on the data port, n_io bytes (1-255, 0 = 256) at the buffer in
+   HL. Byte by byte with fputc / fgetc it was ~4000 T per byte, ~1 KB/s (2026-10-25); the DPI gives >30 KB/s. */
+unsigned char n_io;
+
+static void in_block(unsigned char *p) __z88dk_fastcall __naked
+{
+#asm
+    ld a,(_n_io)
+    ld b,a
+    ld c,0B1h
+    inir
+    ret
+#endasm
+}
+
+static void out_block(unsigned char *p) __z88dk_fastcall __naked
+{
+#asm
+    ld a,(_n_io)
+    ld b,a
+    ld c,0B1h
+    otir
+    ret
+#endasm
+}
+
 /* the 4 status bytes, from the first one (STSR) */
 static void status(void)
 {
@@ -200,6 +226,7 @@ static void do_get(const char *sd, const char *cpm)
     char name[16];
     FILE *f;
     unsigned long size, i;
+    unsigned int n;
     cmd(0x50);                          /* OPEN for reading */
     put(0x01);
     puts_param(sd);
@@ -217,7 +244,17 @@ static void do_get(const char *sd, const char *cpm)
         cmd(0x54);
         return;
     }
-    for (i = 0; i < size; i++) fputc(get(), f);
+    for (i = 0; i < size; i += n) {
+        n = size - i > 128 ? 128 : (unsigned int)(size - i);
+        n_io = (unsigned char)n;
+        in_block(buf);
+        if (fwrite(buf, 1, n, f) != n) {
+            printf("Cannot write %s (disk full?)\n", cpm);
+            fclose(f);
+            cmd(0x54);
+            return;
+        }
+    }
     fclose(f);
     cmd(0x54);                          /* CLOSE */
     printf("%s -> %s, %lu bytes\n", sd, cpm, size);
@@ -227,7 +264,7 @@ static void do_put(const char *cpm, const char *sd)
 {
     FILE *f = fopen(cpm, "rb");
     unsigned long n = 0;
-    int c;
+    unsigned int k;
     if (!f) {
         printf("No file %s\n", cpm);
         return;
@@ -239,9 +276,10 @@ static void do_put(const char *cpm, const char *sd)
         fclose(f);
         return;
     }
-    while ((c = fgetc(f)) != EOF) {
-        put((unsigned char)c);
-        n++;
+    while ((k = fread(buf, 1, 128, f)) > 0) {
+        n_io = (unsigned char)k;
+        out_block(buf);
+        n += k;
     }
     fclose(f);
     cmd(0x54);                          /* CLOSE */

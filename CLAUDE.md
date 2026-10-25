@@ -337,7 +337,8 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
   Emulovaný A: je teď `/RAMDISK/RD60.BIN` (kopie disku A:, s novým `DPI.COM`). Zásah Debug Probe (halt) může
   nechat USB mrtvé: pak USB odpojit, SAPI vypnout, zapnout, zapojit.
 - **Další** (pořadí v `docs/plan_faze2.md`): `[bench]`, `[bus] dram`, karty na skutečných adresách, bus master
-  v hlavním firmwaru. z88dk: `E:\SAPI_GIT\Tools\z88dk`, v2.4.
+  v hlavním firmwaru. z88dk: **`E:\SAPI_GIT\Tools\z88dk-nightly`** (od 2026-10-25; staré `Tools\z88dk` 2.4 mělo
+  chyby a je smazané).
 - **Vyřešeno:** „zatuhnutí“ nad portem 11h po resetu = konzole CP/M na DSM-1V, když je COM17 otevřený (DCD).
   Skripty musí COM17 zavřít před resetem SAPI. COM17 na asi 4 s otevře i neznámý program na PC, když se Pico
   znovu připojí k USB (ovladač serenum, po nahrání firmwaru). Nahrávat proto přes `tools/load.py`
@@ -370,7 +371,7 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
 - `docs/`: rejstřík `docs/README.md`, `funkce/`, `karty/`, `plan.md` (fáze 1), `plan_faze2.md`, `mereni.md`, `casovani.md`, `pracoviste.md`, `porty.md` (mapa portů
   všech karet SAPI-1), `unicard.md`, `unicard_mzpico.md`, `devio.md`, `net.md`, `emulace_karet.md`, `konfigurace.md`.
 - `cpm/`: `DPI.COM` (z88dk) a návod, jak programy dostat do CP/M.
-- Nástroje mimo repo: `E:\SAPI_GIT\Tools` (pasmo, z88dk v2.4, debugprobe). Reference: `..\unicard-mk3b` (originál
+- Nástroje mimo repo: `E:\SAPI_GIT\Tools` (pasmo, z88dk-nightly, debugprobe). Reference: `..\unicard-mk3b` (originál
   Unicardu, větev `origin/net-bombernet`), `..\MZPico-firmware`, `..\BomberNet` (relay a spec NET), `..\SAPIemu`.
 - Hardware a pravidla pro firmware: `..\SAPI_DPI-1L\docs\navrh.md`. **DPI-1** (plná karta, `..\SAPI_DPI-1`):
   rozdíly, rizika a postup v `docs/dpi1.md` (deska se volí při překladu `DPI_BOARD`, při startu kontrola desky). Emulátor: `..\SAPIemu` (dokumentace, modely karet),
@@ -498,7 +499,8 @@ cmake -S . -B build -G Ninja && cmake --build build
   4–6 ns jen při WAIT od DPI, 100× `debug stop` bez dvojitého NMI. Noc 24./25. 10. `RAMTEST L` přes celou TPA
   s 22 pF na /CS A: 2 kola, 0 chyb. Po každé změně zapojení sond napřed ověřit kanály.
   **25. 10. odpoledne:** zásobník jádra 0 přesunut do horních 16 KB hlavní SRAM (MSPLIM, `firmware/ld/section_end.incl`,
-  `docs/funkce/pamet.md`), příkaz `bus perf`; na DPI-1 nahráno (nevydáno), regrese v pořádku (`docs/mereni.md`). Zkoušet bez
+  `docs/funkce/pamet.md`), příkaz `bus perf`; na DPI-1 nahráno (nevydáno), regrese v pořádku (`docs/mereni.md`).
+  Týž den `DPI.COM` 7–8× rychlejší (bloky `INIR`/`OTIR` místo `fputc` po bajtu; `cpm/README.md`), z88dk-nightly. Zkoušet bez
   sahání do rámu: emulovaná RTC 72421 na 70h proti hodinám ZRMD-1 (ZRMD-1:70-7F dočasně z `[bench]`).
 - **Testy RAM (2026-10-24):** `tools/ramx.py` + `tests/z80/ramx.asm` (přes web DPI, přepíše paměť SAPI, běh
   náhodného kódu ověřený emulátorem) a `tests/z80/RAMTEST.COM` (`tools/gen_ramtest.py`, pod CP/M bez DPI, režimy

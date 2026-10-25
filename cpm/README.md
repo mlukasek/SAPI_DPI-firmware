@@ -24,12 +24,15 @@ DPI SDCARD [PC|SAPI]         kde je SD karta; do PC jako USB disk; zpět pro SAP
   navíc i BIOS ECMONu (`DSMIN`, `ANI 7FH`). Proto DPI hledá jméno i bez diakritiky a velikosti písmen:
   `DPI GET ZABA.TXT` najde `žába.txt` (viz [docs/funkce/repository.md](../docs/funkce/repository.md)).
 - GET zjistí velikost (SIZE) a přenese přesně tolik bajtů. CP/M soubor pak končí na hranici 128 B.
+- **Data jdou v blocích po 128 B** (`INIR` / `OTIR` na B1h, od 2026-10-25). Dřív bajt po bajtu (`fputc(inp())`,
+  ~4000 T na bajt) jen ~1 KB/s na kterýkoli disk; teď 40 KB na A: (ZRMD-1) za ~3 s, na B: (IDE) ~4 s, na D:
+  (PMD32-SD) ~9 s, víc nedovolí zápis na disk (BIOS). DPI samo dá přes 30 KB/s (`tests/z80/rdbench.asm`).
 
 ## Překlad
 
 ```sh
-export ZCCCFG=E:/SAPI_GIT/Tools/z88dk/lib/config
-export PATH="/e/SAPI_GIT/Tools/z88dk/bin:$PATH"
+export ZCCCFG=E:/SAPI_GIT/Tools/z88dk-nightly/lib/config       # z88dk-nightly (staré z88dk 2.4 mělo chyby, Martin ho smazal)
+export PATH="/e/SAPI_GIT/Tools/z88dk-nightly/bin:$PATH"
 zcc +cpm -O2 -o dpi.com dpi.c                                       # DPI.COM, asi 11 KB
 E:/SAPI_GIT/Tools/pasmo-0.5.3/pasmo.exe hello.asm hello.com         # nejmenší test přenosu
 ```
