@@ -3014,3 +3014,7 @@ vstup čipu.
 - **Drát + 22 pF zpět na IC10 pin 20 → 14:** týž `RAMTEST L 1100 11FF` krátce po předchozím: **kolo 1 (I = 00h),
   0 chyb** (247 poloh × 1024 běhů, i 1100h–1121h, které bez kondenzátoru chybovaly), běží dál. Rozhoduje tedy
   kondenzátor na /CS A, ne zem mezi IC7 a IC10.
+- **Drát + 22 pF přesunutý k IC7 (pin 15 → pin 8), u IC10 nic:** `RAMTEST L 1100 11FF` **kolo 1 (I = 00h), 0 chyb**,
+  běží dál. Kondenzátor tedy pomáhá kdekoli na vodiči /CS A, i u výstupu dekodéru. Rušení je na celém vodiči
+  /CS A (nebo v hraně výstupu Y0 IC7), ne jen místně na vstupu čipu; slabý čip je na ně citlivější než dobrý.
+  Pro RAM-1V doporučení: malá kapacita (22–47 pF) nebo sériový odpor 33–47 Ω na výstupech Y0–Y2 dekodéru IC7.
