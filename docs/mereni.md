@@ -3110,3 +3110,20 @@ nesouvisí. Pozn.: konzole CP/M na DSM-1V je jen tehdy, když je při startu (re
   - Shoda s 18. a 21. 10.: RDY dole, WAIT z DPI 0, `sapi reset` nepomůže. Nové: Z80 v /INTA (21. 10. v čtení paměti).
 - Po vypnutí a zapnutí: A: vrácená z `/ZRMD/A_1025.BIN` (0 differ), CP/M běží. (Omylem jsem při importu skriptu
   spustil nahrání `BA_BUILD.BIN` znovu; A: pak podruhé vrácená, 0 differ, `DPI.COM` na A: v pořádku.)
+
+## 2026-10-25 večer: snímky za sekundu Bad Apple a PoP (aktuální buildy), zapojení Saleae, druhý pokus o zaseknutí
+
+- **Saleae po přepojení (Martin; SAPI vypnuté, mezi sloty jinak nejde):** 0 FI2 (500 ns), 1 RDY, 2 /HLDA, 3 /INTA
+  (sběrnice 61), 4 DPI-1 U10 pin 13 (WAIT z Pico, H = RDY dole), 6 /MR, 7 /MW, **8 /HOLD (sběrnice 2)**, 11 /INT0
+  (sběrnice 62), 12 CLK (Z80 pin 6), 13 /M1 (sběrnice). Ověřeno: všech 296 658 krátkých poklesů RDY při `DIR B:`
+  (IDE) se kryje s WAIT z DPI; `bus int0 5` pod `DBGCOND E`: /INTA 0,36 µs, /INT0 dole 4–6 µs před ním (se špičkami);
+  `bus peek`: /HOLD dole 3,3 µs před /HLDA, /HLDA 87 µs. Na Z80 už jen CLK (pin 6).
+- **Bad Apple!! aktuální build** (`SAPI-Bad-Apple/build/ramdisk.bin` = `/RAMDISK/BA_BUILD.BIN`): celé přehrání
+  **222,9 s = 28,7 snímku/s (95,7 % z 29,97)**, stejně jako verze ze vzorové karty (223,0 s). Tentokrát bez zaseknutí:
+  zaseknutí ve WAIT tedy s buildem spolehlivě nesouvisí (tehdy i `ramdisk load` trval 80 s místo 19 s).
+- **Prince of Persia aktuální build** (`SAPI-Prince-of-Persia/build/ramdisk.bin` z 25. 10. 14:20 = `/RAMDISK/POP_1025.BIN`,
+  stín CONFIG CGA-1V `cfg` na 1669h podle `pop.sym`, D0 = zobrazená stránka, `bus peek` ~56× za s): **úvod 3,08 snímku/s**
+  průměrně za 180 s; po 10 s: 0,2 0,2 0,3 1,4 3,8 3,4 5,7 0,1 0,0 0,2 4,9 9,7 8,6 10,0 6,4 0,4 0,2 (obrázky skoro 0,
+  ukázky hry 5–10). Shodné s 21. 10. (3,1). `bus stats`: RAM disk 61h–63h ~1050 zápisů/s (stránky), 60h jen 14 čtení/s.
+- **Poučení: před `ramdisk load` napřed reset SAPI.** Obnova A: za běhu PoP (hra zapisuje buffery pozadí do RAM disku)
+  trvala 76 s a `verify` našel 1468 rozdílů od 019000h; po resetu (CP/M v klidu) znovu `load` + `verify` 0 differ.

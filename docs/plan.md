@@ -539,7 +539,8 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
        - ✗ Martinovo `DPI.INI` s fyzickou DSM-1V (`/DPI/DPI_1021_ORIG.INI`): netřeba, emulovaná DSM-1V stačí (Martin
          23. 10. se nevyjádřil proti; fyzickou vrátit jen na přání);
        - ☐ tlačítko K4 joysticku v `bench test` (Martin joystick nemá, odloženo);
-       - ☐ snímky za sekundu PoP a Bad Apple změřit (zatím jen spočítané);
+       - ✔ snímky za sekundu změřené 25. 10. na aktuálních buildech: Bad Apple 28,7/s (95,7 % z 29,97, celé video
+         222,9 s), PoP úvod 3,08/s průměrně, ukázky hry 5–10/s (`docs/mereni.md`);
        - ☐ noc s PoP z emulované ZRD-1V: změřit zápisy na SD (`ramdisk` řádek „SD writes“, `bus loop` s časem;
          rozbor jádra 0 přes 200 ms, bod 12.2); chce ZRMD-1 venku nebo emulovanou ZRD-1V na 64h.
     9a. ✔ **Noc 21./22. 10.:** test linek 23:13–7:43 (`docs/mereni.md` 22. 10.), selhání po 80 min = přetečení času
