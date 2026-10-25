@@ -2998,7 +2998,16 @@ nic), MPH-1V v rámu:
 | `CHIPT7` (smyčka na 1194h) | ujel do několika sekund | **~106 000 běhů za 9 min, 0 chyb** |
 | `CHIPT5` (31 míst × 4096) | 3 ze 3 spadly / restart | **3× 31× 0** |
 
-ZRMD-1 proti záloze `/ZRMD/PRED1025.BIN` (CRC32 96E704AD, uložena před testy): 0 differ. **Předběžně: rozdíl zemí
-IC7 a IC10 na RAM-1V je cesta rušení**, drát ho odstraní stejně jako 22 pF na /CS A. Chyba je ale přerušovaná
-(24. 10. ráno běžel `CHIPT5` i bez opravy jednou 31× 0), rozhodne kontrola: drát odpojit a ověřit, že se chyby
-vrátí; a `RAMTEST L 1100 11FF` (bez opravy 380 chyb za 2 kola) s drátem.
+ZRMD-1 proti záloze `/ZRMD/PRED1025.BIN` (CRC32 96E704AD, uložena před testy): 0 differ.
+
+**Kontrola nejcitlivějším testem: drát chybu NEodstranil.** Martin pustil `RAMTEST L 1100 11FF` (s drátem, bez
+22 pF): hned v první poloze 12 hlášení `skok mimo z 1100` (smyčka ujela do FFh, past `RST 38h`, součty náhodné
+proti 80h), pak dál jen počítal (nejvýš 12 výpisů za kolo). Po klávese tabulka slabých míst (poloha smyčky, vadné
+bity součtu, počet; souhrnný řádek odrolal): mimo jiné 1103h FF 14×, 1104h 12×, 1105h 8×, 1106h–1108h, 110Ah, 1110h,
+1118h–111Ch 9–13×, 111Dh–1121h. 24. 10. bez opravy začínaly chyby až od 1104h; teď (hned po zapnutí) už od 1100h.
+ZRMD-1 po testu 0 differ. `CHIPT7` a `CHIPT5` zkoušejí jen polohy hh94h, proto s drátem nic nenašly.
+
+**Závěr:** rozdíl zemí IC7–IC10 hlavní cesta rušení není (drát nepomohl), kondenzátor 22 pF na /CS A ano (noc
+24./25. 10. celá TPA 0 chyb). Další krok: drát + 22 pF stejným `RAMTEST L 1100 11FF` (očekávání 0), případně 22 pF
+přesunout na IC7 (pin 15 → pin 8): léčí-li i tam, je to rušení celého vodiče /CS A, léčí-li jen u IC10, místní
+vstup čipu.
