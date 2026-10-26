@@ -541,8 +541,10 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
        - ☐ tlačítko K4 joysticku v `bench test` (Martin joystick nemá, odloženo);
        - ✔ snímky za sekundu změřené 25. 10. na aktuálních buildech: Bad Apple 28,7/s (95,7 % z 29,97, celé video
          222,9 s), PoP úvod 3,08/s průměrně, ukázky hry 5–10/s (`docs/mereni.md`);
-       - ☐ noc s PoP z emulované ZRD-1V: změřit zápisy na SD (`ramdisk` řádek „SD writes“, `bus loop` s časem;
-         rozbor jádra 0 přes 200 ms, bod 12.2); chce ZRMD-1 venku nebo emulovanou ZRD-1V na 64h.
+       - ◐ noc s PoP z emulované ZRD-1V: změřit zápisy na SD (`ramdisk` řádek „SD writes“, `bus loop` s časem;
+         rozbor jádra 0 přes 200 ms, bod 12.2); chce ZRMD-1 venku nebo emulovanou ZRD-1V na 64h. **Noc 25./26. 10.:**
+         zápis bloku nejvýš 4,3 ms, `f_sync` 9,5 ms, nic přes 50 ms; ale monitor přes `bus stats` vyvolal 1375 odpovědí
+         hlídače (chyba `bus stats`, opravena 26. 10.) a ve 2:47 se SAPI zaseklo ve WAIT (bod 10c; `docs/mereni.md`).
     9a. ✔ **Noc 21./22. 10.:** test linek 23:13–7:43 (`docs/mereni.md` 22. 10.), selhání po 80 min = přetečení času
        v `dpi_bus_sapi_running()`, opraveno a nahráno na DPI-1 7:49. **Dál:** noc nebo den testu linek s opravou
        (čeká se 0 selhání XMODEM B); oprava ověřená 22. 10. 9:04 (72 min po nahrání bez resetu karet), **vydáno 0.4.1**;
@@ -567,6 +569,10 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
         synchronní s /M1): 18. 10. 2× po nahrání firmwaru, 21. 10. po `dpi restart` s emulací RAM-1V (oba pomohl
         `dpi restart`), 25. 10. do 30 s po spuštění aktuálního buildu Bad Apple, Z80 v /INTA (pomohlo vypnutí).
         Příště: `bus pins`, Saleae RDY a /INTA, pak `dpi restart`. Zkusit zopakovat s `BA_BUILD.BIN` (`docs/mereni.md`).
+        **Objasněno už dřív** (Martin 26. 10.: neřešit znovu): STSTB při INTA a čekání grafické karty, které nikdo
+        neshodí (SAPIemu `docs/desky/JPR-1V.md`, SAPI-FXS4 `docs/SOUHRN.md`, Liborova záplata IC15). Noc 25./26. 10.
+        2:47 s PoP: /M1, /INTA, /INT0, RDY 0, WAIT z DPI 0, MAP1 = MAP2 = H, `dpi restart` nepomohl; spouštěčem mohly
+        být vadné bajty od hlídače RAM disku (chyba `bus stats`, opravena 26. 10.).
     10b. ☐ **RAM-1V osciloskopem** (Martin objedná díly na sondu, `docs/osciloskop.md`): rušení na /CS A
         (IC10 pin 20) bez kondenzátoru, odporová sonda 1 kΩ + koax 50 Ω, Siglent ovládaný po LAN (SCPI 5025).
         Napřed zkouška: samotný odpor 1 kΩ na pin 20 → 14 a `RAMTEST L 1100 11FF` (maskuje proud do sondy?).

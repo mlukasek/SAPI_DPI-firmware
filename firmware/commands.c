@@ -460,14 +460,21 @@ static void cmd_log(const char *a1, const char *a2, const char *a3) {
     }
 }
 
+// a command that measures for a while: core 0 keeps serving the Z80 meanwhile, in the order of the main loop (without
+// cards_poll a block of the emulated RAM disk not in the cache got FFh from the watchdog after 50 ms, 2026-10-26)
+static void serve_for_ms(uint32_t ms) {
+    absolute_time_t end = make_timeout_time_ms(ms);
+    while (!time_reached(end)) {
+        repo_service();
+        cards_poll();
+        devio_watchdog();
+    }
+}
+
 static void cmd_stats(void) {
     memset((void *)port_r, 0, sizeof(port_r));
     memset((void *)port_w, 0, sizeof(port_w));
-    absolute_time_t end = make_timeout_time_ms(1000);
-    while (!time_reached(end)) {
-        repo_service();                 // core 0 must keep serving the Z80 meanwhile
-        devio_watchdog();
-    }
+    serve_for_ms(1000);
     printf("port   reads/s  writes/s\n");
     for (int p = 0; p < 256; p++) {
         if (port_r[p] || port_w[p]) {
@@ -1273,7 +1280,7 @@ static void c_bus_cycles(int argc, char **argv, char *raw) {
     uint32_t ms = all ? 100 : 1000, k = 1000 / ms;
     if (all) sniffer_mode_all(true);
     sniffer_counts_t a = sniffer_counts();
-    sleep_ms(ms);
+    serve_for_ms(ms);
     sniffer_counts_t b = sniffer_counts();
     if (all) sniffer_mode_all(false);
     printf("per second: M1 %lu, memory reads %lu, writes %lu, IN %lu, OUT %lu%s\n", (unsigned long)((b.m1 - a.m1) * k),

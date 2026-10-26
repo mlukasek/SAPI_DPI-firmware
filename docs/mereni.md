@@ -3167,3 +3167,23 @@ master), nové prázdné obrazy, testy na B: (`scratchpad vcom/emu_test.py`, `em
 | RPD-1 (diskety `uzivat_prog.8sd`, `b_rtc_zdp_zrmd.8sd`) | ECMON volba 1, DIR B:, DIR C:, STAT C:; zpět volba 3 | v pořádku |
 
 Neověřeno v 0.5.0: FDC-1 a emulace RAM-1V (jen DPI-1; FDC-1 jako MFC-1A s DMA bus masterem, MFC-1A ověřena dopoledne).
+
+## Noc 25./26. 10.: PoP z emulované ZRD-1V na DPI-1 (0.5.0), zaseknutí ve WAIT a chyba `bus stats`
+
+PoP (aktuální build) z emulované ZRD-1V na 60h (`/RAMDISK/POPNIGHT.BIN`), fyzická ZRMD-1 venku, monitor
+`scratchpad vcom/night_mon.py` (každou minutu `ramdisk`, `bus loop`, `bus monitor`, `bus pins`, `bus stats`).
+
+- **Zápisy na SD (bod 12.2):** blok nejvýš 4,3 ms, `f_sync` 9,5 ms, žádný za 50 ms a víc. Zásobník jádra 0 nejvýš
+  3112 B z 16 384 B, jádro 1 72 B.
+- **Zaseknutí ve 2:47:** `/M1=0`, `/INTA=0`, `/INT0=0`, RDY 0, WAIT z DPI 0, MAP1 = MAP2 = H (okno CGA-1V na C000h);
+  Saleae beze změny, `dpi restart` nepomohl, ráno pomohlo jen vypnutí. To je zdokumentovaný mechanismus (SAPIemu
+  `docs/desky/JPR-1V.md`, SAPI-FXS4 `docs/SOUHRN.md`): JPR-1V dává STSTB i při INTA, grafická karta s PC v okně
+  stáhne RDY a nepustí ho (nepřijde /MR ani /MW), reset JPR-1V se vzorkuje jen v /M1. DPI v tom není.
+- **Chyba firmwaru (moje, monitorem vyvolaná):** `bus stats` držel hlavní smyčku 1 s a volal jen `repo_service()`
+  a `devio_watchdog()`, ne `cards_poll()`. Blok RAM disku, který nebyl v cache, pak po 50 ms dostal od hlídače FFh:
+  za noc **1375 odpovědí hlídače**, tedy vadných bajtů pro PoP. Mohly PoP poslat do nesmyslného kódu, kde ho
+  přerušení zastihlo s PC v okně karty (pravděpodobný spouštěč zaseknutí, neověřeno). `bus cycles` měl totéž
+  (`sleep_ms`, bez obsluhy).
+- **Oprava 26. 10. dopoledne** (`commands.c`, `serve_for_ms()`: `repo_service`, `cards_poll`, `devio_watchdog` jako
+  hlavní smyčka, i pro `bus cycles`), nahraná na DPI-1: PoP z emulované ZRD-1V, 30× `bus stats` a 10× `bus cycles`
+  za běhu, **hlídač 0×**, disky čekaly 46× (nejdéle 4,7 ms). Skript `scratchpad vcom/stats_fix.py`.
