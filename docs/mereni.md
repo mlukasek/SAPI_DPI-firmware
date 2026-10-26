@@ -3187,3 +3187,19 @@ PoP (aktuální build) z emulované ZRD-1V na 60h (`/RAMDISK/POPNIGHT.BIN`), fyz
 - **Oprava 26. 10. dopoledne** (`commands.c`, `serve_for_ms()`: `repo_service`, `cards_poll`, `devio_watchdog` jako
   hlavní smyčka, i pro `bus cycles`), nahraná na DPI-1: PoP z emulované ZRD-1V, 30× `bus stats` a 10× `bus cycles`
   za běhu, **hlídač 0×**, disky čekaly 46× (nejdéle 4,7 ms). Skript `scratchpad vcom/stats_fix.py`.
+
+## 2026-10-26 9:22–17:22: den s PoP z emulované ZRD-1V po opravě `bus stats`
+
+Totéž jako noc 25./26. 10. (PoP z emulované ZRD-1V na 60h, ZRMD-1 venku), monitor `scratchpad vcom/day_mon.py`
+(každou minutu i `bus stats` a `bus counters`), firmware s opravou `serve_for_ms()`.
+
+- **8 h bez zaseknutí**, **hlídač 0×** (343 milionů čtení a 215 milionů zápisů přes devio, RAM disk 340 milionů čtení
+  a 48 milionů zápisů), žádné „POSSIBLE HANG“ (v noci jich bylo mnoho, ty patřily k chybě `bus stats`).
+- Zápis bloku na SD nejvýš 10,3 ms, `f_sync` 46 ms (~10:42), nic za 50 ms a víc; 6734 bloků zapsaných zpět, načtení
+  bloku nejvýš 42,7 ms. Z80 čekal na disky 402 180× (celkem 1319 s za 8 h, ~4,6 %).
+- Zásobník jádra 0 nejvýš 3392 B z 16 384 B, jádro 1 136 B, halda nejvýš 4648 B.
+- Nejdelší čekání 204 ms a průchod smyčky 206 ms byly už před startem monitoru (asi `sapimem say` bus masterem v 9:21,
+  hlídač 0×); za den monitoru nic delšího.
+
+Závěr: noční zaseknutí 25./26. 10. nejspíš spustily vadné bajty od hlídače (chyba `bus stats`), mechanismus je
+známý STSTB při INTA (bod 10c).
