@@ -27,6 +27,9 @@ void ramdisk_reset(void);               // SAPI reset
 void ramdisk_print(void);
 bool ramdisk_on(void);                  // the RAM disk is emulated
 uint8_t ramdisk_base(void);             // its first port
+// A physical RAM disk on the ports of the ZRD piece at base (benchcheck.c): its data writes are not stored, they
+// belong to the physical card (the reads are muted by devio_mute)
+void ramdisk_mute(uint8_t base, bool on);
 
 void ramdisk_flush(void);               // all changed blocks to the SD card now
 void ramdisk_evict_clean(bool on, int window);  // unchanged blocks first among the oldest 1/window (default 4), or LRU

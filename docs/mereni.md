@@ -3203,3 +3203,24 @@ Totéž jako noc 25./26. 10. (PoP z emulované ZRD-1V na 60h, ZRMD-1 venku), mon
 
 Závěr: noční zaseknutí 25./26. 10. nejspíš spustily vadné bajty od hlídače (chyba `bus stats`), mechanismus je
 známý STSTB při INTA (bod 10c).
+
+## 2026-10-26 večer: fyzický RAM disk na portech emulovaného (256 čtení 60h), DPI-1
+
+Po vrácení ZRMD-1 (SAPI zapnuté ještě s nočním `DPI.INI`: emulovaná ZRD-1V na 60h, ZRMD-1 ne v `[bench]`) DPI
+ztlumila emulované hodiny na 70h, ale RAM disk ne: kontrola emulovaných karet RAM disk nečetla (každé čtení 60h
+posune adresu). Teď čte 60h 256krát (adresa se zalamuje po 256 B, skončí, kde byla), ztlumený RAM disk navíc zahodí
+zápisy dat. Nezávislá kontrola kódu (2 čtenáři) našla, že emulovaný RAM disk se v devio jmenuje „RAM disk“, ne
+ZRD-1V (opraveno před nahráním), a že ztlumená karta by jinak zapisovala disk fyzické karty do svého obrazu.
+
+Test (`scratchpad vcom/rdmute1.py`–`rdmute4.py`), emulovaná ZRD-1V na 60h s kopií `A_1025.BIN` vedle fyzické ZRMD-1:
+
+| Zkouška | Výsledek |
+|---|---|
+| ZRMD-1 v `[bench]` na 60h–63h (běžné `DPI.INI`) | emulovaný RAM disk vypnutý už při startu (kolize portů), jako dřív |
+| ZRMD-1 mimo `[bench]` (jako v noci), `dpi restart` | „RAM disk muted: a physical card answers on 60h too (read 44 / 54 …)“, `bench check` totéž |
+| CP/M z A: (fyzická karta), `DPI PUT A:ZZRMD.PRN` 2× (99 456 B), podruhé za 188× `bench check` (188 × 256 čtení 60h) | obě kopie shodné: adresa se kontrolou nehne |
+| 5× reset, boot CP/M z A: (kontrola ~0,2 s po rozběhu) | 5× `A>`, `DIR`, karta zůstala ztlumená |
+| `PIP` 100 KB na A: a `ERA` se ztlumeným RAM diskem | emulace 0 zápisů, obraz po testu CRC32 A7223D86 = beze změny |
+| emulace na 68h (tam žádná karta) | neztlumená: „no physical card on the ports of the emulated cards“ |
+
+Potom původní `DPI.INI`, A: ze zálohy `A_1025.BIN` (po resetu SAPI; verify 0 differ), dočasné soubory smazané.

@@ -71,6 +71,7 @@ typedef struct {
     uint8_t rowmask, row, latch;        // RMD: row (A16-A19), the latch
     uint16_t raddr;                     // RMD: A0-A15, counts on with every access, no carry into the row
     volatile uint32_t reads, writes;
+    volatile bool muted;                // ramdisk_mute: a physical card on the ports, its data writes not stored
 } disk_t;
 
 static disk_t *disk[DISKS];
@@ -231,6 +232,7 @@ static void __not_in_flash_func(rd_write)(uint8_t port, uint8_t v) {
         dpi_unlock(&lock);
         return;
     }
+    if (d->muted) return;                // the byte belongs to the physical card
     uint32_t a = d->addr;
     bool allowed = !d->readonly && (!d->zrmd || (d->write_enable >> (a >> 20) & 1));
     int s = -1;
@@ -746,6 +748,12 @@ bool ramdisk_init(const char *section, int n) {
     config_log("%s RAM disk on %02Xh-%02Xh, %s (%lu KB)%s", d->name, base, base + 3, d->path,
                (unsigned long)(d->nblk * BLK / 1024), ro ? ", read only" : "");
     return true;
+}
+
+void ramdisk_mute(uint8_t base, bool on) {
+    for (int i = 0; i < n_zrd; i++) {
+        if (zrd[i]->base == base) zrd[i]->muted = on;
+    }
 }
 
 // the cache for the console: blocks of disk d in it, and how many are changed
