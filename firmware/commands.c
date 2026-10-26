@@ -1271,9 +1271,41 @@ static void c_bus_int0(int argc, char **argv, char *raw) {
     printf("%s\n", ok < n ? "; the others: no /INTA within 10 ms (DI?)" : "");
     if (late) printf("%d of them came before the DPI watched for /INTA: the vector may have been late\n", late);
 }
+#if !defined(DPI_BOARD_DPI1)
+// bus holdtest [n] [us]: experiment for plan 9f (bm_hold_from_wait), n times 20 ms apart
+static void c_bus_holdtest(int argc, char **argv, char *raw) {
+    UNUSED;
+    int n = argc > 0 ? atoi(argv[0]) : 10;
+    uint32_t us = argc > 1 ? (uint32_t)atoi(argv[1]) : 20;
+    if (n < 1 || n > 1000 || us > 100000) {
+        printf("usage: bus holdtest [n 1-1000] [us 0-100000]\n");
+        return;
+    }
+    int ok = 0;
+    uint32_t lo = ~0u, hi = 0, sum = 0;
+    const char *last_err = NULL;
+    for (int i = 0; i < n; i++) {
+        uint32_t ns = 0;
+        const char *err = bm_hold_from_wait(us, &ns);
+        if (err) last_err = err;
+        else {
+            ok++;
+            sum += ns;
+            if (ns < lo) lo = ns;
+            if (ns > hi) hi = ns;
+        }
+        serve_for_ms(20);
+    }
+    printf("%d of %d: /HLDA after WAIT released (held %lu us) in %lu-%lu ns, average %lu ns%s%s\n", ok, n,
+           (unsigned long)us, (unsigned long)(ok ? lo : 0), (unsigned long)hi, (unsigned long)(ok ? sum / ok : 0),
+           last_err ? "; last error: " : "", last_err ? last_err : "");
+}
+#endif
+
 #if defined(DPI_BOARD_DPI1)
 // bus cycles [all]: the cycles per second, by kind (all: memory cycles too, measured for 100 ms; the emulated
 // ports do not answer meanwhile)
+
 static void c_bus_cycles(int argc, char **argv, char *raw) {
     UNUSED;
     bool all = argc > 0 && !strcmp(argv[0], "all");
@@ -2066,6 +2098,10 @@ static const sh_cmd_t cmds[] = {
     {"bus nmi", NULL, "a pulse on /INT1: NMI, the Z80 jumps to 0066h (DPI-1)", E, c_bus_nmi, NULL},
     {"bus int0", "[n] [vector]", "n interrupts on /INT0, each until /INTA (DPI-1; IM 1, with a vector IM 2)", E, c_bus_int0,
      "bus int0 100"},
+#if !defined(DPI_BOARD_DPI1)
+    {"bus holdtest", "[n] [us]", "experiment: WAIT held us, /HOLD low, WAIT released: the time to /HLDA (plan 9f)", E,
+     c_bus_holdtest, "bus holdtest 100 20"},
+#endif
 #if defined(DPI_BOARD_DPI1)
     {"bus cycles", "[all]", "cycles per second by kind (all: memory too)", E, c_bus_cycles, "bus cycles all"},
     {"bus trace", "[addr|any|low [n [s]]]", "cycles from the next /M1 fetch at addr (wait s seconds, 1-120)", E,

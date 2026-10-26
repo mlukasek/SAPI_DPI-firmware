@@ -50,8 +50,34 @@ static inline bool __not_in_flash_func(running_now)(void) {
     return res_high && powered && !strobes_both_low;
 }
 
+static volatile bool wait_held;
+static volatile bool pon_watch, pon_held;
+static volatile uint32_t pon_us;
+static uint32_t off_ms;                 // how long the bus has been without power (dpi_bus.h)
+static uint32_t pon_wait_ms;            // power back: ms waiting for the power-on reset, 0 = not waiting
+#define PON_RES_MS 10u                  // /RES floats high ~1 ms at power-on, then the reset holds it 289 ms
+
 static bool monitor_callback(repeating_timer_t *t) {
     (void)t;
+    uint32_t pins = gpio_get_all();
+    bool lines_low = !((pins >> DPI_PIN_INT_HOLD) & 1u) && !((pins >> DPI_PIN_RDY) & 1u);    // 1k pull-ups dead
+    if (lines_low) {
+        if (!pon_held && !wait_held && off_ms < DPI_POWER_OFF_MS) off_ms++;
+    } else {
+        if (off_ms >= DPI_POWER_OFF_MS && pon_watch && !pon_held && !wait_held) pon_wait_ms = 1;
+        off_ms = 0;
+    }
+    if (pon_wait_ms) {                  // a power-on only with its reset: else a long WAIT with GP19 low (/INT0)
+        if (!((pins >> DPI_PIN_RES) & 1u)) {
+            gpio_set_outover(DPI_PIN_RDY, GPIO_OVERRIDE_LOW);     // RDY low whatever the PIO does
+            gpio_set_oeover(DPI_PIN_RDY, GPIO_OVERRIDE_HIGH);
+            pon_us = time_us_32();
+            pon_held = true;
+            pon_wait_ms = 0;
+        } else if (++pon_wait_ms > PON_RES_MS) {
+            pon_wait_ms = 0;
+        }
+    }
     if (running_now()) {
         uint32_t since = ok_since_us;
         if (since == 0) {
@@ -104,8 +130,6 @@ void dpi_bus_init_board(void) {
     // nothing: every pin stays a passive input until devio, bm or /RTL needs it
 }
 
-static volatile bool wait_held;
-
 void dpi_bus_hold_wait(bool on) {
     if (!board_ok()) return;
     gpio_put(DPI_PIN_RDY, 0);
@@ -117,20 +141,28 @@ bool dpi_bus_wait_held(void) {
     return wait_held;
 }
 
-// SAPI switched on while the DPI runs: nothing on the DPI-1L (dpi_bus.h)
+// SAPI switched on while the DPI runs (dpi_bus.h, the start gate since 2026-10-26)
 void dpi_bus_power_on_watch(bool on) {
-    (void)on;
+    pon_watch = on && board_ok();
 }
 
 bool dpi_bus_power_on_held(void) {
-    return false;
+    return pon_held;
 }
 
 uint32_t dpi_bus_power_on_us(void) {
-    return 0;
+    return pon_us;
 }
 
 void dpi_bus_power_on_release(void) {
+    gpio_set_oeover(DPI_PIN_RDY, GPIO_OVERRIDE_NORMAL);     // the PIO drives it again (released)
+    gpio_set_outover(DPI_PIN_RDY, GPIO_OVERRIDE_NORMAL);
+    pon_held = false;
+}
+
+void __not_in_flash_func(dpi_bus_wait_release)(void) {
+    if (pon_held) dpi_bus_power_on_release();
+    if (wait_held) dpi_bus_hold_wait(false);   // the SIO lets RDY go (devio_rdy_to_pio hands it to the PIO)
 }
 
 void dpi_bus_rtl(bool low) {

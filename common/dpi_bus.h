@@ -72,12 +72,17 @@ bool dpi_bus_wait_held(void);
 // (the strobes leave "all low" after at least DPI_POWER_OFF_MS of it) and holds RDY low at once by a pad override of
 // GP18 (the PIO keeps the pin), long before the power-on reset of JPR-1V ends (289 ms). The Z80 then stops in its
 // first fetch. main.c lets it go once SAPI runs (dpi_bus_power_on_release) and clears the ECMON signature first.
-// Only with dpi_bus_power_on_watch(true); DPI-1L: never (no bus master into the memory, nothing to do first).
+// Only with dpi_bus_power_on_watch(true). DPI-1L (2026-10-26, plan 9f: the start gate): the bus is without power when
+// GP19 and RDY (1k pull-ups on JPR-1V) are both low for DPI_POWER_OFF_MS while the DPI does not hold RDY; one of them
+// high again and then /RES low within 10 ms (the power-on reset of JPR-1V) = power: RDY low by a pad override, as on
+// the DPI-1. (/RES alone cannot say "off": it floats high 4.5 ms after a power-off, see above.)
 #define DPI_POWER_OFF_MS 100u
 void dpi_bus_power_on_watch(bool on);
 bool dpi_bus_power_on_held(void);
 uint32_t dpi_bus_power_on_us(void);     // time_us_32() when it began to hold
 void dpi_bus_power_on_release(void);
+// Release whatever WAIT the DPI holds (the cold start one, the power-on one): the start gate (bm_begin_from_wait)
+void dpi_bus_wait_release(void);
 
 // The user LED of the card: the DPI-1 has D3 (latch U9, needs +5 V of the bus). Returns false on a board without
 // one (DPI-1L) or before the board check.

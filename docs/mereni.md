@@ -3255,3 +3255,34 @@ DPI-1L v rámu (DPI-1 venku, obě 0.5.1), skripty jako u 0.5.0 (`scratchpad vcom
 Poprvé spadl test funkcí na výpisu „ř“ do konzole Windows (cp1252; `PYTHONIOENCODING=utf-8`) a XMODEM v `l_regr`
 šel na IP DPI-1 (podproces `xm_matrix.py`); obojí skript, ne firmware. Při nahrávání přepnul `picotool info -f`
 DPI-1L na pár sekund do BOOTSEL bez `dpi keep` (SAPI běželo dál).
+
+## 2026-10-26 večer: start SAPI s DPI-1L, brána (plán 9f, etapa 1)
+
+Saleae na DPI-1L (v rámu, ZRMD-1 v rámu): 1 RDY, 2 /HLDA, 3 /INTA, 4 **/RES (nově, lišta J3/J4 DPI-1L)**, 6 /MR,
+8 /HOLD, 11 /INT0, 13 /M1; ověřeno `bench check` (/HOLD a /HLDA 27 µs) a `sapi reset` (/RES **6,2 µs**). Skripty
+`scratchpad vcom/wire_l.py`, `pon_l.py` (záznam 25–60 s, Martin vypne a zapne SAPI), `holdtest_l.py`.
+
+**Bez brány (firmware 0.5.1):**
+
+| Scénář | Průběh |
+|---|---|
+| DPI-1L a SAPI zapnuté zároveň (bez USB) | /RES ~1,2 ms v H a Z80 ~0,6 ms běží nesmysly (náběh napětí), pak power-on reset **289 ms**; DPI-1L stáhne RDY **za 67 ms**, Z80 po resetu stojí v prvním M1 1041 ms, po puštění ~20 ms ECMON, pak `cold_reset` (/RES 6 µs) |
+| Zapnutí SAPI, DPI-1L z USB | ~0,7 ms nesmysly, reset 288,7 ms, **DPI-1L nic nedrží**, ECMON hned |
+
+**`bus holdtest` (DPI-1L, zkušební příkaz):** RDY stažené override padu, /HOLD dolů, RDY puštěno: **/HLDA za
+0,62–0,87 µs** (průměr ~0,74 µs), 290 z 290, WAIT 20 µs až 10 ms; během WAIT ani jedna hrana /M1. Z80 tedy z WAIT
+dokončí cyklus a dá sběrnici, nevykoná instrukci.
+
+**S bránou (DPI-1L, etapa 1):**
+
+| Scénář | Průběh |
+|---|---|
+| Zapnutí SAPI, DPI-1L z USB | RDY dolů 0,6 ms po začátku power-on resetu (čeká na /RES v L do 10 ms), reset 289 ms, Z80 **201,7 ms bez /M1**, **brána za 490 ms, relace 117–120 µs**; log „start gate: the emulated cards checked before the Z80 ran“ (2×) |
+| Studený start (bez USB) | RDY za 67 ms, Z80 po resetu stojí **1052 ms bez /M1**, brána (120 µs), za 26 ms `cold_reset`, pak automatická kontrola a `bench check`; log „cold start: start gate: …“, WAIT 1279 ms |
+| Emulované hodiny 72421 na 70h vedle fyzické ZRMD-1 (ZRMD-1 mimo `[bench]`), zapnutí s USB | brána 236 µs, **„RTC 72421 muted: a physical card answers on 70h too (F5 / F5)“ ve stejné sekundě jako brána**, tedy před první instrukcí; za běhu ruční `bench check` totéž (F6 / F6) |
+| Bez fyzické karty | nic ztlumené; kontrola náboje na volném portu (D8h…) prošla |
+
+Nezávislá kontrola kódu (3 čtenáři) před měřením: falešné „zapnutí“ při dlouhém WAIT s /INT0 v L (teď jen
+s power-on resetem do 10 ms; /RES sám vypnutí neukáže, 4,5 ms po vypnutí plave v H), automatická kontrola s
+propojkami v INT (teď až po bráně, která propojky ukáže), seznam volných portů (teď D8–DF podle `docs/porty.md`),
+závod s 5s pojistkou studeného startu (RDY vždy do PIO). `DPI.INI` DPI-1L po testu zase původní.

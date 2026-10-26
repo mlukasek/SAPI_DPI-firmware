@@ -64,6 +64,15 @@ void devio_set_cycle_hook(devio_cycle_fn hook);
 // Start core 1 (devio_core1_loop). After this, map and unmap still work.
 void devio_start(void);
 
+// The start gate (benchcheck.c, plan 9f; DPI-1L since 2026-10-26, no-ops on the DPI-1 so far):
+// devio_keep_wait(true) before devio_start: a WAIT held since the start (cold start) stays held, the SIO keeps RDY;
+// devio_rdy_to_pio: RDY from the SIO to the PIO, released (while the Z80 is off the bus, or WAIT released anyway);
+// devio_quiet_reads: in a bus master session our PIO must not answer our own reads of emulated ports (RDY low for a
+// core 1 that stands still): their T_READ bits off meanwhile, back as they were.
+void devio_keep_wait(bool on);
+void devio_rdy_to_pio(void);
+void devio_quiet_reads(bool on);
+
 // Call from the core 0 main loop: if the same read or waiting write of ours has waited 50 ms for core 1, the
 // watchdog answers itself (a read gets FFh) and the Z80 goes on; a late answer from core 1 is then dropped.
 // Returns true when it had to do that.

@@ -129,6 +129,72 @@ uint8_t __not_in_flash_func(bm_in_charged)(uint8_t port, uint8_t charge) {
     return bm_in(port);
 }
 
+// The start gate (bm.h): measured 2026-10-26 with bus holdtest, 290 of 290: /HLDA 0.62-0.87 us after WAIT went.
+// Another bus master asking (/HOLD low already: a DMA card) or JP1 in INT (/INT0 low): no gate.
+#define GATE_TIMEOUT_US 50
+const char *__not_in_flash_func(bm_begin_from_wait)(void) {
+    if (!dpi_bus_sapi_running()) return "SAPI off or in reset";
+    if (!gpio_get(DPI_PIN_INTA_HLDA)) return "/HLDA is already low: another bus master (or JP2 not in BM)";
+    if (!gpio_get(DPI_PIN_INT_HOLD)) return "/HOLD is low already: another bus master asks (or /INT0, JP1 not in BM)";
+    irq_state = save_and_disable_interrupts();
+    t_start = cycles();
+    gpio_set_dir(DPI_PIN_INT_HOLD, GPIO_OUT);        // /HOLD low (open-drain)
+    delay_cycles(setup_c);
+    if (gpio_get(DPI_PIN_INT_HOLD)) {                // it did not go low: WAIT stays, the caller lets the Z80 go
+        gpio_set_dir(DPI_PIN_INT_HOLD, GPIO_IN);
+        restore_interrupts(irq_state);
+        return "/HOLD did not go low";
+    }
+    dpi_bus_wait_release();
+    uint32_t t0 = cycles();
+    while (gpio_get(DPI_PIN_INTA_HLDA)) {
+        if (cycles() - t0 > GATE_TIMEOUT_US * cycles_per_us) {
+            gpio_set_dir(DPI_PIN_INT_HOLD, GPIO_IN);
+            restore_interrupts(irq_state);
+            return "no /HLDA within 50 us after WAIT (JP1/JP2 not in BM?)";
+        }
+    }
+    t_grant = cycles();
+    bm_bus_taken();                                  // devio: core 1 paused, D0-D7 to us
+    gpio_set_mask(STROBE_MASK);
+    gpio_set_dir_out_masked(STROBE_MASK);
+    gpio_set_dir_out_masked(ADDR_MASK);
+    return NULL;
+}
+
+// Experiment for plan 9f (2026-10-26): does the Z80 give the bus from WAIT? RDY forced low over the PIO (GPIO
+// override, as the DPI-1 holds it at power-on), wait_us later /HOLD low, then RDY released: the Z80 should end its
+// machine cycle and give /HLDA. Returns NULL and the time from the release of RDY to /HLDA; /HOLD let go at once.
+const char *__not_in_flash_func(bm_hold_from_wait)(uint32_t wait_us, uint32_t *grant_ns) {
+    if (!dpi_bus_sapi_running()) return "SAPI off or in reset";
+    if (!gpio_get(DPI_PIN_INTA_HLDA)) return "/HLDA is already low: another bus master (or JP2 not in BM)";
+    irq_state = save_and_disable_interrupts();
+    gpio_set_outover(DPI_PIN_RDY, GPIO_OVERRIDE_LOW);
+    gpio_set_oeover(DPI_PIN_RDY, GPIO_OVERRIDE_HIGH);       // RDY low whatever the PIO does
+    delay_cycles(wait_us * cycles_per_us);
+    gpio_set_dir(DPI_PIN_INT_HOLD, GPIO_OUT);               // /HOLD low (open-drain)
+    delay_cycles(setup_c);
+    bool early = !gpio_get(DPI_PIN_INTA_HLDA);
+    gpio_set_oeover(DPI_PIN_RDY, GPIO_OVERRIDE_NORMAL);     // RDY back to the PIO (released)
+    gpio_set_outover(DPI_PIN_RDY, GPIO_OVERRIDE_NORMAL);
+    uint32_t t0 = cycles();
+    const char *err = NULL;
+    while (gpio_get(DPI_PIN_INTA_HLDA)) {
+        if (cycles() - t0 > timeout_c) {
+            err = "no /HLDA within 2 ms after WAIT";
+            break;
+        }
+    }
+    *grant_ns = to_ns(cycles() - t0);
+    gpio_set_dir(DPI_PIN_INT_HOLD, GPIO_IN);
+    t0 = cycles();
+    while (!gpio_get(DPI_PIN_INTA_HLDA) && cycles() - t0 < timeout_c) {
+    }
+    restore_interrupts(irq_state);
+    if (!err && early) err = "/HLDA came while WAIT was still held";
+    return err;
+}
+
 const char *__not_in_flash_func(bm_end)(void) {
     // rule 4: release everything we drove (pull-ups keep /IOR, /IOW high), only then /HOLD
     gpio_set_dir_in_masked(ADDR_MASK | DATA_MASK | STROBE_MASK);

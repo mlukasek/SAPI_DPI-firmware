@@ -10,3 +10,7 @@ void bench_check_poll(void);            // main loop: runs a requested check onc
 void bench_check_run(void);             // now (console 'bench check')
 void bench_check_print(void);           // the block "bench check": one line per card, the last results
 const char *bench_check_emulated(void); // the emulated cards against the rack, the last check ("" = not checked)
+// The start gate (plan 9f, DPI-1L since 2026-10-26): the Z80 held in WAIT (SAPI switched on, a cold start); one bus
+// master session from that WAIT checks the emulated cards against the rack and mutes, then the Z80 runs its first
+// instruction with the right cards. NULL = done; else why not: WAIT released, the Z80 runs, the check comes later.
+const char *bench_check_gate(void);

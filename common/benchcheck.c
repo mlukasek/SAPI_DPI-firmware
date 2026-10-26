@@ -48,8 +48,10 @@ static uint32_t running_since;
 static bool busy_retry;                 // a memory check met the Z80 on the RAM disk (63h is shared): again in 1 s
 static uint32_t retry_at;
 static int retries;
-static char emu_text[96];               // the emulated cards against the rack (DPI-1): "" = not checked
+static char emu_text[96];               // the emulated cards against the rack: "" = not checked
 static bool emu_pending = true;         // that check soon after SAPI runs (before the BIOS looks at its cards)
+static bool in_poll;                    // bench_check_poll runs it (not the console)
+static bool gate_ok;                    // DPI-1L: the start gate got /HLDA since the DPI started (JP1/JP2 in BM)
 
 void bench_check_request(void) {
     pending = true;
@@ -261,91 +263,222 @@ static const char *read_ports(rd_t *rd, int n) {
     return bm_end();
 }
 
-#if defined(DPI_BOARD_DPI1)
 // Is a physical card on the ports of an emulated card (2026-10-24: a DSM-1V put into the rack for a while, not in
-// [bench])? Both would drive D0-D7 on every read. The DPI-1 can read its own ports by bus master: the state machine
-// stands still then (dpi1_bus_lend) and the emulation does not answer. The registers of 'plan' (no side effects),
-// for the floppy controllers the main status of the 8272 (base + 0); with the bus charged to 00h and FFh: an empty
-// port reads the charge back. A card found there: the reads of the emulated card off (devio_mute; its writes stay,
-// a RAM disk does not store its data writes: ramdisk_mute)
-// and a problem on the web; at the next start of SAPI checked again, back when the physical card is out. Nothing
-// goes into DPI.INI (2026-10-24: off in DPI.INI it stayed off with the DSM-1V out, and the BIOS took the floating
-// bus at 10h for a terminal). A RAM disk (ZRD-1V, ZRMD-1) has only its data port to read and every read moves the
-// low byte of its address (2026-10-26: the emulated ZRD-1V on 60h was not muted beside the ZRMD-1): read 256 times,
-// as the counter of 61h wraps at 256 without a carry into 62h on both cards (SAPIemu docs/desky/ZRMD-1.md), it ends
-// where the Z80 had it, whatever it was (/RES does not clear it, and the check can come in the middle of a sector).
-// Nothing is written: 62h (the lock of ZRD-1V rev 2.1) and 63h (MAP1, MAP2) are not touched.
-static void emu_check(void) {
+// [bench])? Both would drive D0-D7 on every read. The DPI reads its own ports by bus master: the DPI-1's state
+// machine stands still then (dpi1_bus_lend), on the DPI-1L (since 2026-10-26) devio_quiet_reads takes the T_READ
+// bits away meanwhile (its PIO would pull RDY for a core 1 that stands still). The registers of 'plan' (no side
+// effects), for the floppy controllers the main status of the 8272 (base + 0); with the bus charged to 00h and FFh:
+// an empty port reads the charge back. A card found there: the reads of the emulated card off (devio_mute; its
+// writes stay, a RAM disk does not store its data writes: ramdisk_mute) and a problem on the web; at the next start
+// of SAPI checked again, back when the physical card is out. Nothing goes into DPI.INI (2026-10-24: off in DPI.INI it
+// stayed off with the DSM-1V out, and the BIOS took the floating bus at 10h for a terminal). A RAM disk (ZRD-1V,
+// ZRMD-1) has only its data port to read and every read moves the low byte of its address (2026-10-26: the emulated
+// ZRD-1V on 60h was not muted beside the ZRMD-1): read 256 times, as the counter of 61h wraps at 256 without a carry
+// into 62h on both cards (SAPIemu docs/desky/ZRMD-1.md), it ends where the Z80 had it, whatever it was (/RES does not
+// clear it, and the check can come in the middle of a sector). Nothing is written: 62h (the lock of ZRD-1V rev 2.1)
+// and 63h (MAP1, MAP2) are not touched.
+// Two safeguards (plan 9f, the review of 2026-10-26): a wrongly muted card leaves a floating bus (the lesson of
+// 2026-10-24), so the reads count only when a free port read its charge back in the same session, and a card counts
+// as present only when a second round of reads says so too.
+typedef struct {
+    const char *name;
+    uint8_t base;                       // the first port the card reads (a RAM disk: its data port)
+    bool ramdisk;
+    int np;
+    rd_t rd[MAX_READS];
+} emu_card_t;
+
+typedef enum { EMU_ABSENT, EMU_PRESENT, EMU_UNSURE } emu_state_t;
+
+// the emulated cards with ports to read
+static int emu_cards(emu_card_t *e, int max) {
     const char *names[16];
     uint8_t first[16];
-    int nc = devio_cards(names, first, 16), checked = 0, muted = 0;
-    emu_pending = false;
-    snprintf(emu_text, sizeof(emu_text), "no physical card on the ports of the emulated cards");
-    for (int c = 0; c < nc; c++) {
+    int nc = devio_cards(names, first, 16), n = 0;
+    for (int c = 0; c < nc && n < max; c++) {
         const char *name = names[c];
         uint8_t lo[8], hi[8], ports[MAX_READS];
         int nr = devio_card_reads(name, lo, hi, 8), np = 0;
         kind_t k = kind_of(name);
         if (strstr(name, "72421")) k = K_ZRMD;  // the clock: its 16 registers (no side effects)
         bool ramdisk = nr && !strncasecmp(name, "RAM disk", 8);    // ZRD-1V or ZRMD-1 (cards.c), "#2" too
-        if (ramdisk) ports[np++] = lo[0];       // the data port (the base): the first port the card reads
+        if (ramdisk) ports[np++] = lo[0];
         else if (k == K_DSM || k == K_8255 || k == K_RPD || k == K_DSP || k == K_RTC1 || k == K_ZRMD) {
             np = plan(k, lo, hi, nr, ports);
         }
         else if (nr && (!strncasecmp(name, "MFC-", 4) || !strncasecmp(name, "FDC-", 4))) ports[np++] = lo[0];
         if (!np) continue;
-        rd_t rd[MAX_READS];
-        for (int r = 0; r < np; r++) rd[r] = (rd_t){ports[r], 0, 0};
+        e[n] = (emu_card_t){name, lo[0], ramdisk, np, {{0}}};
+        for (int r = 0; r < np; r++) e[n].rd[r] = (rd_t){ports[r], 0, 0};
+        n++;
+    }
+    return n;
+}
+
+// one round of reads of a card (in a session): the first port that is not its charge, -1 = none
+static int emu_read(emu_card_t *e) {
+    int hit = -1;
+    for (int r = 0; r < e->np; r++) {   // not bm_port_emulated: the DPI does not answer itself (above)
+        rd_t *d = &e->rd[r];
+        if (e->ramdisk) {               // 256 reads (above), by turns charged to 00h and FFh: the first byte that is
+            d->a = 0x00;                // not the charge, for each
+            d->b = 0xFF;
+            for (int i = 0; i < 256; i++) {
+                uint8_t q = i & 1 ? 0xFF : 0x00, v = bm_in_charged(d->port, q);
+                if (!q && v != q && d->a == 0x00) d->a = v;
+                if (q && v != q && d->b == 0xFF) d->b = v;
+            }
+        } else {
+            d->a = bm_in_charged(d->port, 0x00);
+            d->b = bm_in_charged(d->port, 0xFF);
+        }
+        if (hit < 0 && (d->a != 0x00 || d->b != 0xFF)) hit = r;
+    }
+    return hit;
+}
+
+// two rounds: present only when both find a port (the values of the first round are kept for the message)
+static emu_state_t emu_judge(emu_card_t *e, int *hit) {
+    *hit = emu_read(e);
+    if (*hit < 0) return EMU_ABSENT;
+    rd_t keep[MAX_READS];
+    memcpy(keep, e->rd, sizeof(keep));
+    int again = emu_read(e);
+    memcpy(e->rd, keep, sizeof(keep));
+    return again >= 0 ? EMU_PRESENT : EMU_UNSURE;
+}
+
+// a free port (no emulated card, nothing of [bench]; docs/porty.md: no known card uses D8h-DFh) reads its charge
+// back, so the reads of this session mean something. No such port: true (nothing to compare with).
+static bool emu_charge_ok(void) {
+    static const uint8_t free_ports[] = {0xD8, 0xDC, 0xDA, 0xDE};
+    int tried = 0;
+    for (size_t i = 0; i < sizeof(free_ports) && tried < 3; i++) {
+        uint8_t p = free_ports[i];
+        if (devio_owner(p) || devio_bench_name(p)) continue;
+        tried++;
+        if (bm_in_charged(p, 0x00) == 0x00 && bm_in_charged(p, 0xFF) == 0xFF) return true;
+    }
+    return !tried;
+}
+
+// mute or unmute (memory only: also inside a session with the interrupts off); true when it changed
+static bool emu_set(const emu_card_t *e, emu_state_t st) {
+    if (st == EMU_PRESENT && !devio_muted(e->name)) {
+        devio_mute(e->name, true);
+        if (e->ramdisk) ramdisk_mute(e->base, true);    // its data writes are the physical card's
+        return true;
+    }
+    if (st == EMU_ABSENT && devio_muted(e->name)) {
+        devio_mute(e->name, false);
+        if (e->ramdisk) ramdisk_mute(e->base, false);
+        return true;
+    }
+    return false;
+}
+
+// the messages (after the session)
+static void emu_report(const emu_card_t *e, emu_state_t st, int hit, bool changed) {
+    char prefix[24];
+    snprintf(prefix, sizeof(prefix), "%s muted:", e->name);
+    if (st == EMU_ABSENT) {
+        if (changed) {
+            config_problem_drop(prefix);
+            config_log("%s answers again: no physical card on its ports any more", e->name);
+        }
+        return;
+    }
+    if (st == EMU_UNSURE) {
+        if (devio_muted(e->name)) {
+            snprintf(emu_text, sizeof(emu_text), "%s muted (a physical card on %02Xh before; unsure this time)",
+                     e->name, e->rd[hit].port);
+        }
+        config_log("%s: a physical card on %02Xh? the second round of reads said no (%02X / %02X), nothing changed",
+                   e->name, e->rd[hit].port, e->rd[hit].a, e->rd[hit].b);
+        return;
+    }
+    snprintf(emu_text, sizeof(emu_text), "%s muted: a physical card answers on %02Xh too (%02X / %02X)", e->name,
+             e->rd[hit].port, e->rd[hit].a, e->rd[hit].b);
+    if (changed) {
+        config_problem("%s a physical card answers on %02Xh too (read %02X / %02X with the bus charged to 00 / "
+                       "FF): the emulated card does not answer reads while it is there (checked at every start of "
+                       "SAPI)", prefix, e->rd[hit].port, e->rd[hit].a, e->rd[hit].b);
+    }
+}
+
+#define CHARGE_BAD "not checked: a free port did not read its charge back"
+
+// one card after the other, each in its own short session (at a start of SAPI that the gate did not catch, and in
+// 'bench check')
+static void emu_check(void) {
+    emu_card_t e[16];
+    int n = emu_cards(e, 16);
+    emu_pending = false;
+#if !defined(DPI_BOARD_DPI1)
+    // review 2026-10-26: with JP1/JP2 in INT a bus master session pulls /INT0 and takes /INTA for /HLDA: only after
+    // the gate (the Z80 in DI after its reset) has shown the bus master, or by hand ('bench check')
+    if (in_poll && !gate_ok) {
+        snprintf(emu_text, sizeof(emu_text), "not checked: no start gate since the DPI started ('bench check')");
+        return;
+    }
+#endif
+    snprintf(emu_text, sizeof(emu_text), "no physical card on the ports of the emulated cards");
+    if (!n) {
+        snprintf(emu_text, sizeof(emu_text), "no emulated card with ports to check");
+        return;
+    }
+    for (int c = 0; c < n; c++) {
         if (!dpi_bus_sapi_running()) return;
         const char *err = bm_begin_retry(2000);
         if (err) {
             snprintf(emu_text, sizeof(emu_text), "not checked (bus master: %s)", err);
             return;
         }
-        for (int r = 0; r < np; r++) {      // not bm_port_emulated: the DPI-1 does not answer itself (above)
-            if (ramdisk) {                  // 256 reads (above), by turns charged to 00h and FFh: the first byte
-                rd[r].a = 0x00;             // that is not the charge, for each
-                rd[r].b = 0xFF;
-                for (int i = 0; i < 256; i++) {
-                    uint8_t q = i & 1 ? 0xFF : 0x00, v = bm_in_charged(rd[r].port, q);
-                    if (!q && v != q && rd[r].a == 0x00) rd[r].a = v;
-                    if (q && v != q && rd[r].b == 0xFF) rd[r].b = v;
-                }
-                continue;
-            }
-            rd[r].a = bm_in_charged(rd[r].port, 0x00);
-            rd[r].b = bm_in_charged(rd[r].port, 0xFF);
-        }
-        bm_end();
-        checked++;
+        devio_quiet_reads(true);
+        bool ok = emu_charge_ok();
         int hit = -1;
-        for (int r = 0; r < np && hit < 0; r++) {
-            if (rd[r].a != 0x00 || rd[r].b != 0xFF) hit = r;
+        emu_state_t st = ok ? emu_judge(&e[c], &hit) : EMU_UNSURE;
+        devio_quiet_reads(false);
+        bool changed = ok && emu_set(&e[c], st);
+        bm_end();
+        if (!ok) {
+            snprintf(emu_text, sizeof(emu_text), CHARGE_BAD);
+            config_log("emulated cards " CHARGE_BAD ": nothing changed");
+            return;
         }
-        char prefix[24];
-        snprintf(prefix, sizeof(prefix), "%s muted:", name);
-        if (hit < 0) {
-            if (devio_muted(name)) {
-                devio_mute(name, false);
-                if (ramdisk) ramdisk_mute(lo[0], false);
-                config_problem_drop(prefix);
-                config_log("%s answers again: no physical card on its ports any more", name);
-            }
-            continue;
-        }
-        muted++;
-        snprintf(emu_text, sizeof(emu_text), "%s muted: a physical card answers on %02Xh too (%02X / %02X)", name,
-                 rd[hit].port, rd[hit].a, rd[hit].b);
-        if (!devio_muted(name)) {
-            devio_mute(name, true);
-            if (ramdisk) ramdisk_mute(lo[0], true);     // its data writes are the physical card's
-            config_problem("%s a physical card answers on %02Xh too (read %02X / %02X with the bus charged to 00 / "
-                           "FF): the emulated card does not answer reads while it is there (checked at every start of "
-                           "SAPI)", prefix, rd[hit].port, rd[hit].a, rd[hit].b);
-        }
+        emu_report(&e[c], st, hit, changed);
     }
-    if (!checked) snprintf(emu_text, sizeof(emu_text), "no emulated card with ports to check");
-    (void)muted;
+}
+
+#if !defined(DPI_BOARD_DPI1)
+const char *bench_check_gate(void) {
+    emu_card_t e[16];
+    int n = emu_cards(e, 16), hit[16];
+    emu_state_t st[16];
+    bool changed[16];
+    const char *err = bm_begin_from_wait();
+    if (err) {
+        dpi_bus_wait_release();
+        devio_rdy_to_pio();
+        return err;
+    }
+    gate_ok = true;
+    devio_rdy_to_pio();                 // the Z80 is off the bus: RDY from the SIO to the PIO now (cold start)
+    devio_quiet_reads(true);
+    bool ok = emu_charge_ok();
+    for (int c = 0; c < n; c++) st[c] = ok ? emu_judge(&e[c], &hit[c]) : EMU_UNSURE;
+    devio_quiet_reads(false);
+    for (int c = 0; c < n; c++) changed[c] = ok && emu_set(&e[c], st[c]);
+    err = bm_end();
+    emu_pending = false;
+    snprintf(emu_text, sizeof(emu_text), n ? "no physical card on the ports of the emulated cards" :
+             "no emulated card with ports to check");
+    if (!ok) {
+        snprintf(emu_text, sizeof(emu_text), CHARGE_BAD);
+        return CHARGE_BAD;
+    }
+    for (int c = 0; c < n; c++) emu_report(&e[c], st[c], hit[c], changed[c]);
+    return err;
 }
 #endif
 
@@ -398,9 +531,7 @@ void bench_check_run(void) {
         }
         }
     }
-#if defined(DPI_BOARD_DPI1)
     emu_check();
-#endif
     uint32_t now = to_ms_since_boot(get_absolute_time());
     checked_ms = now ? now : 1u;         // 0 = never (not now | 1: that may be 1 ms ahead of the clock)
     pending = busy_retry && retries++ < 30;
@@ -417,10 +548,10 @@ void bench_check_poll(void) {
         return;
     }
     if (!running_since) running_since = now ? now : 1u;
-#if defined(DPI_BOARD_DPI1)
+    in_poll = true;
     if (emu_pending && !dpi_bus_power_on_held()) emu_check();      // at once (SAPI runs stable for 200 ms already)
-#endif
     if (pending && now - running_since > 2000u && (int32_t)(now - retry_at) >= 0) bench_check_run();
+    in_poll = false;
 }
 
 const char *bench_check_emulated(void) {

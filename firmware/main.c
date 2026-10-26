@@ -134,6 +134,14 @@ static const char *ecmon_menu(void) {
 // The cards run now: one reset of SAPI, so that ECMON starts with them (it may have run a few ms before the WAIT;
 // /RTL gives one short /RES about 20 ms after its edge, the 20 uF of the JPR-1V).
 static void cold_reset(uint32_t t0) {
+#if !defined(DPI_BOARD_DPI1)
+    if (dpi_bus_wait_held()) {      // the gate: the cards checked from the WAIT, then the reset as before
+        for (int i = 0; i < 500 && !dpi_bus_sapi_running(); i++) sleep_ms(1);
+        const char *g = bench_check_gate();
+        config_log("cold start: start gate: %s", g ? g : "the emulated cards checked before the Z80 ran");
+    }
+    devio_rdy_to_pio();             // RDY to the PIO in any case (cold_timeout may have released the WAIT meanwhile)
+#endif
     uint32_t held_ms = (time_us_32() - t0) / 1000u;
     if (!dpi_bus_sapi_running()) {
         config_log("cold start: SAPI does not run, no reset (WAIT held %lu ms)", (unsigned long)held_ms);
@@ -159,10 +167,16 @@ static void power_on_poll(void) {
         config_log("SAPI switched on: not out of reset within 3 s, WAIT released");
         return;
     }
+#if defined(DPI_BOARD_DPI1)
     dpi_bus_power_on_release();
     const char *menu = ecmon_menu();
     config_log("SAPI switched on: held in WAIT %lu ms; ECMON menu: %s", (unsigned long)(held / 1000u),
                menu ? menu : "signature cleared");
+#else
+    const char *g = bench_check_gate();     // releases the WAIT itself
+    config_log("SAPI switched on: held in WAIT %lu ms; start gate: %s", (unsigned long)(held / 1000u),
+               g ? g : "the emulated cards checked before the Z80 ran");
+#endif
 }
 
 int main(void) {
@@ -208,9 +222,16 @@ int main(void) {
         cards_init();               // emulated cards configured in DPI.INI (DPP-1, IDE-1, PMD32-SD)
         printer_init();             // the printer LST: on the JPR port, DPI.INI [printer]
         warm_restore();             // after a restart of the DPI: the cards as SAPI left them (warm.h)
+#if !defined(DPI_BOARD_DPI1)
+        devio_keep_wait(cold);      // the start gate takes the WAIT of the cold start (benchcheck.h)
+#endif
         devio_start();              // core 1; a WAIT held since the start goes to the PIO here, released
         if (cold) cold_reset(cold_t0);
+#if defined(DPI_BOARD_DPI1)
         dpi_bus_power_on_watch(dpi_config.ecmon_menu);  // SAPI switched on later: hold it and clear the signature
+#else
+        dpi_bus_power_on_watch(true);   // SAPI switched on later: hold it, the start gate checks the cards
+#endif
     }
     commands_init(sd);              // the console: its commands, DPI.INI [console] color
     telnet_init();                  // the console over telnet, DPI.INI [console] telnet

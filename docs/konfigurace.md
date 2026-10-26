@@ -242,7 +242,12 @@ Paměťové karty (DPI-1, `sapimem_probe`): mapu přepne jen na tu chvíli přes
   se do obrazu na SD zapisoval její disk), mezi problémy (web: červený pruh, ve vaně šedě s červeným rámečkem „KARTA
   V RÁMU“, klik vysvětlí) je „DSM-1 muted: a physical card answers on 11h too …“. Do `DPI.INI` se nic nezapisuje: při
   dalším startu SAPI bez fyzické karty emulace sama zase odpovídá a problém zmizí. Trvá pod 2 ms, start nezdrží.
-  `bench check` ukazuje řádek `emulated`. DPI-1L své porty bus masterem číst nemůže (odpověděl by sám), tam se
+  `bench check` ukazuje řádek `emulated`. **DPI-1L od 2026-10-26 taky:** své porty čte bus masterem s dočasně
+  smazaným bitem čtení v tabulce PIO (`devio_quiet_reads`, jinak by si odpověděla sama); automaticky až poté, co od
+  startu DPI prošla brána při zapnutí SAPI (ta ukáže propojky JP1/JP2 v BM), ručně `bench check` vždy. **Brána**
+  (plán 9f): po zapnutí SAPI i při studeném startu DPI-1L drží Z80 ve WAIT v prvním M1, pak /HOLD, puštění WAIT,
+  /HLDA za ~0,7 µs, kontrola a ztlumení v jedné relaci (~0,1–0,3 ms), teprve pak první instrukce. Dřív: DPI-1L své
+  porty bus masterem nečetla (odpověděl by sám), tam se
   nekontroluje. (První verze téhož dne kartu vypínala v `DPI.INI` a restartovala DPI: s DSM-1V venku pak zůstala
   vypnutá a BIOS vzal plovoucí sběrnici na 10h za terminál, konzole šla na neexistující seriák.)
 - Výchozí hodnoty jsou ve firmwaru (katalog karet podle SAPIemu). INI uvádí jen změny.

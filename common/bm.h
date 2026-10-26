@@ -37,6 +37,15 @@ void bm_mem_slow(bool on);
 // Release A0-A7, /IOR, /IOW (and D0-D7), then /HOLD, wait for /HLDA high. Returns NULL or an error text.
 const char *bm_end(void);
 
+#if !defined(DPI_BOARD_DPI1)
+// The start gate (benchcheck.c, plan 9f): the DPI holds the Z80 in WAIT; /HOLD low, then WAIT released
+// (dpi_bus_wait_release): the Z80 ends its machine cycle and gives /HLDA at once, it runs no instruction. NULL = the
+// session is open (bm_end ends it); else WAIT may be released already and the Z80 runs: the caller releases anyway.
+const char *bm_begin_from_wait(void);
+// Experiment (plan 9f): WAIT held, /HOLD low, WAIT released: the time to /HLDA (bm.c)
+const char *bm_hold_from_wait(uint32_t wait_us, uint32_t *grant_ns);
+#endif
+
 // The port framework (devio) owns D0-D7 and core 1 answers the Z80 there. bm_begin calls bm_bus_taken() once
 // /HLDA is low (the Z80 is off the bus, no cycle of it waits), bm_end calls bm_bus_giving_back() before /HOLD
 // goes high; devio.c has the real ones (core 1 paused, D0-D7 lent, our cycles flushed from the sniffer), the

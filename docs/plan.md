@@ -568,7 +568,7 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
        dostávala FFh od hlídače), DPI-1 pozná fyzický RAM disk na portech emulovaného (256 čtení 60h, ztlumený
        nezapisuje data). Den s PoP 8 h bez zaseknutí, test se ZRMD-1, cena kontrol změřená, regrese DPI-1L 72/75
        (zbytek záměr), SAPIemu REV 0.5.1 (`0712c1c`, testy 58/58); zip vzorové karty z 0.5.0 (beze změny).
-    9f. ☐ **0.5.2: kontrola fyzických karet napřed, emulace až po ní** (Martin 26. 10.: „vyzkoušet, jestli nejsou
+    9f. ◐ **0.5.2: kontrola fyzických karet napřed, emulace až po ní** (Martin 26. 10.: „vyzkoušet, jestli nejsou
        fyzicky přítomné, než se emulace zapne“). Dnes emulace odpovídá od startu DPI a kontrola (`emu_check`) přijde
        až po rozběhu SAPI: po zapnutí hned po uvolnění WAIT, po resetu nebo `dpi restart` do ~0,2 s; v tom okně
        by fyzická karta mimo `[bench]` budila data s emulovanou. Emulace nesmí čekat se sběrnicí plovoucí (24. 10.:
@@ -586,6 +586,19 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
        - Ověřit: kontrola kódu, skutečné vypnutí a zapnutí SAPI (i s DPI na USB, s Martinem), `sapi reset` v řadě,
          studený start, ECMON menu dál, fyzická karta v rámu mimo `[bench]` (ZRMD-1: hodiny 70h, RAM disk 60h),
          volný port bez ztlumení, regrese obou desek.
+       - Rozbor 26. 10. večer (8 agentů, jen čtení): stejná kostra ve dvou nezávislých návrzích; „brána“ nechává emulaci
+         zapnutou a ztlumí uvnitř relace (Z80 stojí, nic nevidí); při selhání jede SAPI jako dřív. Pojistky:
+         kontrolní čtení volného portu (D8–DF) a dvě kola čtení před ztlumením, cizí /HOLD = žádná brána, falešné
+         zapnutí jen s power-on resetem, časové limity. Držet Z80 přes `dpi restart` **ne** (hlídací karty RTC-1/RSW-1,
+         okno C000h, data na SD): brána hned po startu, u `dpi restart` varování „jen v klidu“.
+       - ✔ **Etapa 1 na DPI-1L** (26. 10. večer, nevydáno): `bm_begin_from_wait`, `bench_check_gate`, hlídání
+         zapnutí SAPI na DPI-1L, kontrola emulovaných karet i na DPI-1L (`devio_quiet_reads`), zkušební `bus
+         holdtest`. Změřeno: zapnutí s USB a studený start s bránou před první instrukcí, ztlumení fyzických hodin
+         branou (`docs/mereni.md`). DPI-1 zatím beze změny (jen pojistky v kontrole).
+       - ☐ Etapa 1 na DPI-1: `bus holdtest` přes U9 (zápis /HOLD do latche) a brána při zapnutí (dnes jen s
+         `ecmon_menu=1`) i ve studeném startu; mazání podpisu ECMONu v téže relaci; krátké vypnutí pod 1,5 s.
+       - ☐ Etapa 2: reset (WAIT hned po pulsu /RES; DPI-1L: přerušení na /RES; DPI-1: jádro 1 vidí puls jen mimo okno).
+       - ☐ Etapa 3: varování u `dpi restart`, regrese obou desek, vydání 0.5.2.
     10. Ležet (malý přínos nebo Martin zatím ne): odposlech a emulace AND-1V (bod 6, PIO), další karty (RKD-1, Z-136,
         RMP-1, DPS-1, ROM-1), další okna paměti (ROM), ImageDisk
         (bod 11; levně jen dvě velikosti 8" FM obrazů).

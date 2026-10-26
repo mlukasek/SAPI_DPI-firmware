@@ -527,21 +527,59 @@ void bm_bus_giving_back(void) {
 }
 #endif
 
+#if defined(DPI_BOARD_DPI1)
+void devio_keep_wait(bool on) {
+    (void)on;
+}
+
+void devio_rdy_to_pio(void) {
+}
+
+void devio_quiet_reads(bool on) {      // the state machine stands still in a session (dpi1_bus_lend)
+    (void)on;
+}
+#endif
+
 bool bm_port_emulated(uint8_t port) {
     return table[port] != 0 || read_fn[port] || write_fn[port];
 }
 
 #if !defined(DPI_BOARD_DPI1)
+static bool keep_wait;
+static uint8_t quiet[256 / 8];
+
+void devio_keep_wait(bool on) {
+    keep_wait = on;
+}
+
+void devio_rdy_to_pio(void) {
+    if (pio && gpio_get_function(18) == GPIO_FUNC_SIO) {
+        pio_gpio_init(pio, 18);
+        dpi_bus_hold_wait(false);
+    }
+}
+
+void devio_quiet_reads(bool on) {
+    for (uint p = 0; p < 256; p++) {
+        uint8_t bit = (uint8_t)(1u << (p & 7));
+        if (on && (table[p] & T_READ)) {
+            quiet[p >> 3] |= bit;
+            table[p] &= ~T_READ;
+        } else if (!on && (quiet[p >> 3] & bit)) {
+            quiet[p >> 3] &= (uint8_t)~bit;
+            table[p] |= T_READ;
+        }
+    }
+}
+
 void devio_start(void) {
     // The sniffer runs since devio_init and its FIFO is full by now (CP/M reads 11h 160 000 times a second): those
     // cycles were lost anyway, and 'sniffer overflows' counted 1 at every start. Only overflows while core 1 runs count.
     sniffer_flush();
     // the bottom 2 KB of scratch X, not the top as the SDK would: core 0 then has 6 KB (stackmon.h)
     multicore_launch_core1_with_stack(devio_core1_loop, STACKMON_CORE1_BOTTOM, STACKMON_CORE1_SIZE);
-    if (gpio_get_function(18) == GPIO_FUNC_SIO) {   // held by the SIO until now (cold start): to the PIO, released
-        pio_gpio_init(pio, 18);
-        dpi_bus_hold_wait(false);
-    }
+    // held by the SIO until now (cold start): to the PIO, released; with devio_keep_wait the start gate does it
+    if (!(keep_wait && dpi_bus_wait_held())) devio_rdy_to_pio();
 }
 
 bool devio_watchdog(void) {

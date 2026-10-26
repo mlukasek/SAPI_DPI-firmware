@@ -322,6 +322,11 @@ void dpi_bus_power_on_release(void) {
     pon_held = false;
 }
 
+void dpi_bus_wait_release(void) {
+    if (pon_held) dpi_bus_power_on_release();
+    if (wait_held) dpi_bus_hold_wait(false);
+}
+
 void dpi_bus_rtl(bool low) {
     if (!board_ok()) return;
     latch_bit(DPI1_L_RTL, low);
