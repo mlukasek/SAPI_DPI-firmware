@@ -122,6 +122,11 @@ void dpi_bus_set_res_listener(dpi_res_listener_t listener) {
     res_listener = listener;
 }
 
+bool dpi_bus_out_of_reset(uint32_t us) {
+    uint32_t since = ok_since_us;
+    return monitor_on && running_now() && since != 0 && time_us_32() - since >= us;
+}
+
 bool __not_in_flash_func(dpi_bus_sapi_running)(void) {
     return monitor_on && running_now() && ok_since_us != 0 && stable;
 }

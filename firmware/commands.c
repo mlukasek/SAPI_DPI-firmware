@@ -1271,7 +1271,6 @@ static void c_bus_int0(int argc, char **argv, char *raw) {
     printf("%s\n", ok < n ? "; the others: no /INTA within 10 ms (DI?)" : "");
     if (late) printf("%d of them came before the DPI watched for /INTA: the vector may have been late\n", late);
 }
-#if !defined(DPI_BOARD_DPI1)
 // bus holdtest [n] [us]: experiment for plan 9f (bm_hold_from_wait), n times 20 ms apart
 static void c_bus_holdtest(int argc, char **argv, char *raw) {
     UNUSED;
@@ -1300,7 +1299,6 @@ static void c_bus_holdtest(int argc, char **argv, char *raw) {
            (unsigned long)us, (unsigned long)(ok ? lo : 0), (unsigned long)hi, (unsigned long)(ok ? sum / ok : 0),
            last_err ? "; last error: " : "", last_err ? last_err : "");
 }
-#endif
 
 #if defined(DPI_BOARD_DPI1)
 // bus cycles [all]: the cycles per second, by kind (all: memory cycles too, measured for 100 ms; the emulated
@@ -1834,6 +1832,7 @@ static void c_bus_counters(int argc, char **argv, char *raw) {
            (unsigned long)d[0], (unsigned long)d[1], (unsigned long)d[2], (unsigned long)d[3]);
 }
 static void c_bus_loop(int argc, char **argv, char *raw) { UNUSED; loop_print(); }
+static void c_dpi_boot(int argc, char **argv, char *raw) { UNUSED; boot_print(); }
 // bus perf: accesses and collisions in the SRAM banks (the 4 BUSCTRL counters, 24 bits, saturating). A timer adds
 // them up every 10 ms and clears them, so they never saturate and the main loop goes on while it counts.
 static const struct {
@@ -2098,10 +2097,8 @@ static const sh_cmd_t cmds[] = {
     {"bus nmi", NULL, "a pulse on /INT1: NMI, the Z80 jumps to 0066h (DPI-1)", E, c_bus_nmi, NULL},
     {"bus int0", "[n] [vector]", "n interrupts on /INT0, each until /INTA (DPI-1; IM 1, with a vector IM 2)", E, c_bus_int0,
      "bus int0 100"},
-#if !defined(DPI_BOARD_DPI1)
     {"bus holdtest", "[n] [us]", "experiment: WAIT held us, /HOLD low, WAIT released: the time to /HLDA (plan 9f)", E,
      c_bus_holdtest, "bus holdtest 100 20"},
-#endif
 #if defined(DPI_BOARD_DPI1)
     {"bus cycles", "[all]", "cycles per second by kind (all: memory too)", E, c_bus_cycles, "bus cycles all"},
     {"bus trace", "[addr|any|low [n [s]]]", "cycles from the next /M1 fetch at addr (wait s seconds, 1-120)", E,
@@ -2132,6 +2129,8 @@ static const sh_cmd_t cmds[] = {
     {"bus stats", NULL, "reads and writes per port during 1 s", E, c_bus_stats, NULL},
     {"bus counters", NULL, "framework counters (core 1, watchdog)", E, c_bus_counters, NULL},
     {"bus loop", NULL, "the longest parts of the main loop", E, c_bus_loop, NULL},
+    {"dpi boot", NULL, "the start of the firmware step by step (us since the reset of the Pico)", E, c_dpi_boot,
+     NULL},
     {"bus perf", "[lo|hi|loa|hia|scr [s]]", "accesses and collisions in the SRAM banks (BUSCTRL counters)", E,
      c_bus_perf, "bus perf hi 5"},
     {"bus log", "[clear | port <hex> [in]]", "what the Z80 wrote to port BFh (or another; in: read)", E, c_bus_log, NULL},

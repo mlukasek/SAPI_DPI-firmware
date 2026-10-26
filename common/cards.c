@@ -441,12 +441,28 @@ static void card(int i, int n) {
     cards_port_check(name_of(i, n));
 }
 
+// how long each card took to start (console 'dpi boot', 2026-10-26)
+static uint32_t init_us[CARDS + 1];
+
 void cards_init(void) {
     cards_bench();
     for (size_t i = 0; i < CARDS; i++) {
+        uint32_t t0 = time_us_32();
         for (int n = 0; n < card_list[i].max; n++) card((int)i, n);
+        init_us[i] = time_us_32() - t0;
     }
+    uint32_t t0 = time_us_32();
     zrdhw_init();               // the real RAM disk as bus master (not a card of ours)
+    init_us[CARDS] = time_us_32() - t0;
+}
+
+void cards_init_print(void) {
+    for (size_t i = 0; i <= CARDS; i++) {
+        if (init_us[i] >= 1000u) {
+            printf("    %-20s %7lu us\n", i < CARDS ? card_list[i].name : "ZRD-1V (bus master)",
+                   (unsigned long)init_us[i]);
+        }
+    }
 }
 
 int cards_off(void) {

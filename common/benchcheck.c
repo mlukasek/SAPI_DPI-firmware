@@ -52,6 +52,7 @@ static char emu_text[96];               // the emulated cards against the rack: 
 static bool emu_pending = true;         // that check soon after SAPI runs (before the BIOS looks at its cards)
 static bool in_poll;                    // bench_check_poll runs it (not the console)
 static bool gate_ok;                    // DPI-1L: the start gate got /HLDA since the DPI started (JP1/JP2 in BM)
+static bool gated;                      // the gate checked the cards before SAPI counted as running (200 ms)
 
 void bench_check_request(void) {
     pending = true;
@@ -450,7 +451,6 @@ static void emu_check(void) {
     }
 }
 
-#if !defined(DPI_BOARD_DPI1)
 const char *bench_check_gate(void) {
     emu_card_t e[16];
     int n = emu_cards(e, 16), hit[16];
@@ -469,8 +469,23 @@ const char *bench_check_gate(void) {
     for (int c = 0; c < n; c++) st[c] = ok ? emu_judge(&e[c], &hit[c]) : EMU_UNSURE;
     devio_quiet_reads(false);
     for (int c = 0; c < n; c++) changed[c] = ok && emu_set(&e[c], st[c]);
+#if defined(DPI_BOARD_DPI1)
+    // the ECMON signature AA 55 00 at F792h (main.c ecmon_menu) in the same session: ECMON shows its menu
+    uint8_t sig[3] = {0, 0, 0};
+    if (dpi_config.ecmon_menu) {
+        for (uint16_t a = 0xF792u; a < 0xF795u; a++) bm_mem_write(a, 0x00);
+        for (int i = 0; i < 3; i++) sig[i] = bm_mem_read((uint16_t)(0xF792u + i));     // 2026-10-26: diagnostics
+    }
+#endif
     err = bm_end();
+#if defined(DPI_BOARD_DPI1)
+    if (dpi_config.ecmon_menu) {
+        config_log("start gate: ECMON signature written 00 00 00 at F792h, read back %02X %02X %02X", sig[0], sig[1],
+                   sig[2]);
+    }
+#endif
     emu_pending = false;
+    gated = true;
     snprintf(emu_text, sizeof(emu_text), n ? "no physical card on the ports of the emulated cards" :
              "no emulated card with ports to check");
     if (!ok) {
@@ -480,7 +495,6 @@ const char *bench_check_gate(void) {
     for (int c = 0; c < n; c++) emu_report(&e[c], st[c], hit[c], changed[c]);
     return err;
 }
-#endif
 
 void bench_check_run(void) {
     bench_card_t c[MAX_CARDS];          // on the stack, see res
@@ -544,10 +558,13 @@ void bench_check_poll(void) {
     uint32_t now = to_ms_since_boot(get_absolute_time());
     if (!dpi_bus_sapi_running()) {
         running_since = 0;
-        emu_pending = true;             // SAPI off or reset: the rack may change, check the emulated cards again
+        if (!gated) emu_pending = true; // SAPI off or reset: the rack may change, check the emulated cards again
         return;
     }
-    if (!running_since) running_since = now ? now : 1u;
+    if (!running_since) {
+        running_since = now ? now : 1u;
+        gated = false;
+    }
     in_poll = true;
     if (emu_pending && !dpi_bus_power_on_held()) emu_check();      // at once (SAPI runs stable for 200 ms already)
     if (pending && now - running_since > 2000u && (int32_t)(now - retry_at) >= 0) bench_check_run();

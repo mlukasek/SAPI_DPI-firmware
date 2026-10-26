@@ -529,10 +529,11 @@ void bm_bus_giving_back(void) {
 
 #if defined(DPI_BOARD_DPI1)
 void devio_keep_wait(bool on) {
-    (void)on;
+    sniffer_keep_wait(on);
 }
 
 void devio_rdy_to_pio(void) {
+    sniffer_wait_to_pio();
 }
 
 void devio_quiet_reads(bool on) {      // the state machine stands still in a session (dpi1_bus_lend)

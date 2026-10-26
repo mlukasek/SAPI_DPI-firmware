@@ -172,6 +172,8 @@ uint8_t __not_in_flash_func(bm_mem_read)(uint16_t addr) {
     return read_cycle(DPI_PIN_MR, mem_c, addr);
 }
 
+static const char *take_bus(void);
+
 const char *bm_begin(void) {
     if (!dpi_bus_sapi_running()) {                  // in reset /HLDA reads low as well
         return "SAPI off or in reset";
@@ -195,6 +197,11 @@ const char *bm_begin(void) {
             }
         }
     }
+    return take_bus();
+}
+
+// bm_begin after /HLDA: the bus lent by the state machine, then ours
+static const char *take_bus(void) {
     t_grant = cycles();
     irq_state = save_and_disable_interrupts();
     if (!dpi1_bus_lend()) {
@@ -217,6 +224,60 @@ const char *bm_begin(void) {
     gpio_set_dir_in_masked(PB_MASK);
     dpi1_latch_raw(latch_base | DPI1_L_HOLD | DPI1_L_MASTER);
     return NULL;
+}
+
+// The start gate (bm.h, plan 9f; DPI-1 since 2026-10-26): WAIT held by the DPI, /HOLD into U9, WAIT released, /HLDA
+// from U6 within 50 us. Not with mem1 (the memory window, RAM-1V): the latch write would cut the cycle the Z80
+// waits in (review 2026-10-26). U6 has no /HOLD: another bus master asking at the same time is not seen (rev 1.1);
+// at a power-on no DMA runs yet.
+#define GATE_TIMEOUT_US 50
+const char *bm_begin_from_wait(void) {
+    if (!dpi_bus_out_of_reset(DPI_GATE_RES_US)) return "SAPI off or in reset";
+    if (dpi1_win_active()) return "the memory window or RAM-1V runs (mem1): no gate";
+    if (!(dpi1_status() & DPI1_S_HLDA)) return "/HLDA is already low: another bus master";
+    latch_base = dpi1_latch();
+    t_start = cycles();
+    dpi1_latch_write(latch_base | DPI1_L_HOLD);     // /HOLD low first, then the WAIT goes
+    dpi_bus_wait_release();
+    uint32_t t0 = time_us_32();
+    while (dpi1_status() & DPI1_S_HLDA) {
+        if (time_us_32() - t0 > GATE_TIMEOUT_US) {
+            dpi1_latch_write(latch_base);
+            return "no /HLDA within 50 us after WAIT";
+        }
+    }
+    return take_bus();
+}
+
+// Experiment for plan 9f (bm.h): RDY low by the pad override (1 = RDY low through the 74LS05), wait_us, /HOLD into
+// U9, RDY released: the time to /HLDA in U6 (read by polling: about 1 us steps); /HOLD let go at once.
+const char *bm_hold_from_wait(uint32_t wait_us, uint32_t *grant_ns) {
+    if (!dpi_bus_sapi_running()) return "SAPI off or in reset";
+    if (dpi1_win_active()) return "the memory window or RAM-1V runs (mem1)";
+    if (!(dpi1_status() & DPI1_S_HLDA)) return "/HLDA is already low: another bus master";
+    uint8_t base = dpi1_latch();
+    gpio_set_outover(DPI_PIN_WAIT, GPIO_OVERRIDE_HIGH);
+    gpio_set_oeover(DPI_PIN_WAIT, GPIO_OVERRIDE_HIGH);
+    busy_wait_us(wait_us);
+    dpi1_latch_write(base | DPI1_L_HOLD);
+    bool early = !(dpi1_status() & DPI1_S_HLDA);
+    gpio_set_oeover(DPI_PIN_WAIT, GPIO_OVERRIDE_NORMAL);
+    gpio_set_outover(DPI_PIN_WAIT, GPIO_OVERRIDE_NORMAL);
+    uint32_t c0 = cycles(), t0 = time_us_32();
+    const char *err = NULL;
+    while (dpi1_status() & DPI1_S_HLDA) {
+        if (time_us_32() - t0 > 2000u) {
+            err = "no /HLDA within 2 ms after WAIT";
+            break;
+        }
+    }
+    *grant_ns = to_ns(cycles() - c0);
+    dpi1_latch_write(base);
+    t0 = time_us_32();
+    while (!(dpi1_status() & DPI1_S_HLDA) && time_us_32() - t0 < 2000u) {
+    }
+    if (!err && early) err = "/HLDA came while WAIT was still held";
+    return err;
 }
 
 const char *bm_end(void) {

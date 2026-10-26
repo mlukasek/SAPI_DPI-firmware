@@ -595,8 +595,15 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
          zapnutí SAPI na DPI-1L, kontrola emulovaných karet i na DPI-1L (`devio_quiet_reads`), zkušební `bus
          holdtest`. Změřeno: zapnutí s USB a studený start s bránou před první instrukcí, ztlumení fyzických hodin
          branou (`docs/mereni.md`). DPI-1 zatím beze změny (jen pojistky v kontrole).
-       - ☐ Etapa 1 na DPI-1: `bus holdtest` přes U9 (zápis /HOLD do latche) a brána při zapnutí (dnes jen s
-         `ecmon_menu=1`) i ve studeném startu; mazání podpisu ECMONu v téže relaci; krátké vypnutí pod 1,5 s.
+       - ✔ **Etapa 1 na DPI-1** (26. 10. ~22:40, nevydáno): `bus holdtest` 80/80, brána při zapnutí (teď vždy, ne
+         jen s `ecmon_menu=1`) i ve studeném startu, mazání podpisu ECMONu v téže relaci (zpětně přečtené 00 00 00).
+         Při okně C000h a emulaci RAM-1V (mem1) se brána vynechá a platí dřívější postup (WAIT do „SAPI běží“).
+         Brána čeká jen 10 ms /RES v H (ne 200 ms): zapnutí s USB WAIT 300 ms místo 494 ms. Zbývá: krátké
+         vypnutí pod 1,5 s (DPI-1 ho nepozná), DPI-1 nevidí cizí /HOLD (U6, rev 1.1).
+       - Studený start trvá 1,31 s, než běží emulace (`dpi boot`, `docs/mereni.md`): Wi-Fi 788 ms, karty 383 ms (z
+         toho většina zápis řádků logu, ~15–20 ms každý). Možnosti (Martin 26. 10.: zatím nechat): log při startu
+         nejdřív do RAM (~0,3 s, malé riziko); Wi-Fi až po `devio_start` (~0,8 s pro menu a fyzické disky; PIO by
+         to dovolilo, blok DPI je plný, ale jádro 0 je 0,8 s obsazené a emulované disky by čekaly stejně).
        - ☐ Etapa 2: reset (WAIT hned po pulsu /RES; DPI-1L: přerušení na /RES; DPI-1: jádro 1 vidí puls jen mimo okno).
        - ☐ Etapa 3: varování u `dpi restart`, regrese obou desek, vydání 0.5.2.
     10. Ležet (malý přínos nebo Martin zatím ne): odposlech a emulace AND-1V (bod 6, PIO), další karty (RKD-1, Z-136,

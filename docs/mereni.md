@@ -3286,3 +3286,38 @@ Nezávislá kontrola kódu (3 čtenáři) před měřením: falešné „zapnut�
 s power-on resetem do 10 ms; /RES sám vypnutí neukáže, 4,5 ms po vypnutí plave v H), automatická kontrola s
 propojkami v INT (teď až po bráně, která propojky ukáže), seznam volných portů (teď D8–DF podle `docs/porty.md`),
 závod s 5s pojistkou studeného startu (RDY vždy do PIO). `DPI.INI` DPI-1L po testu zase původní.
+
+## 2026-10-26 ~22:20–23:00: brána na DPI-1, kratší čekání, start firmwaru
+
+DPI-1 v rámu (DPI-1L venku), Saleae kanál 4 na **/RES lišty J5 DPI-1** (ostatní na sběrnici); kanály ověřené ze
+záznamu (power-on reset na /RES, /HOLD a /HLDA při `bench check`).
+
+| Zkouška | Výsledek |
+|---|---|
+| `bus holdtest` (DPI-1: /HOLD přes U9, /HLDA z U6 dotazováním) | 80 z 80 (WAIT 20 µs, 1 ms, 10 ms), /HLDA 0,56–3,6 µs po puštění WAIT |
+| zapnutí SAPI, DPI-1 z USB | RDY od náběhu napětí 494,7 ms, reset 292 ms, Z80 202 ms bez /M1, brána 148 µs; menu ECMONu (Martin) |
+| studený start | RDY za 72 ms, 1329 ms, Z80 1110 ms bez /M1, brána 146 µs, `cold_reset`; log: podpis zapsaný 00 00 00 a přečtený zpět 00 00 00, „ECMON menu: signature cleared“, menu (Martin) |
+| **kratší čekání brány** (10 ms /RES v H místo 200 ms „SAPI běží“) | zapnutí s USB: **WAIT 300 ms místo 494 ms**, brána 12 ms po konci resetu (172 µs); ECMON skoro jako bez brány (289 ms) |
+
+Moje chyba při první zkoušce: z obrazovky (CP/M už běželo, Martin zvolil 3) jsem usoudil, že menu nebylo, a přidal
+diagnostiku zápisu podpisu; menu bylo. Diagnostika (zpětné čtení podpisu do logu) zůstala, čtení 0000h ne (ROM ECMONu
+je uvnitř JPR-1V, bus master ji nevidí: FFh).
+
+**Start firmwaru** (nový příkaz `dpi boot`, DPI-1, po picotool i po `dpi restart` stejně):
+
+| Krok | Trvání |
+|---|---|
+| deska, hodiny, monitor, stdio | 8 ms |
+| SD karta | 7 ms |
+| `DPI.INI` | 33 ms |
+| čas, síť | 10 ms |
+| **Wi-Fi (CYW43)** | **788 ms** |
+| devio, `[bench]`, Repository | 26 ms |
+| **karty** | **383 ms** (DPP-1 74, MFC-1A 64, DSM-1 58, IDE-1 44 ms; i vypnuté RAM disk, RMD-1, RTC, RPD-1, RTC-1, DSP-1, FDC-1 po 15–25 ms) |
+| tiskárna, stav karet | 46–57 ms |
+| `devio_start` (emulace běží) | v **1,31 s** |
+
+Karty i vypnuté berou 15–25 ms kvůli `config_log`: každý řádek logu = `f_stat`, `f_open`, `f_write`, `f_close`
+na SD. Bloky PIO: DPI-1 má jeden blok pro `devio1` (32 slov), `mem1` (32) a `sniff1` (29), DPI-1L `devio` 18 + 13 a
+sniffer `io_cycle` 15 slov, CYW43 SPI 5–7 slov a bere první blok s místem (pico-sdk 2.3.1, bez přednostního bloku).
+Možnosti zkrácení v plánu 9f (Martin: zatím nechat).

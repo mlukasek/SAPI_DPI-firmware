@@ -284,6 +284,10 @@ void dpi_bus_set_res_listener(dpi_res_listener_t listener) {
     res_listener = listener;
 }
 
+bool dpi_bus_out_of_reset(uint32_t us) {
+    return monitor_on && ok && time_us_32() - ok_since_us >= us;
+}
+
 bool dpi_bus_sapi_running(void) {
     return monitor_on && ok && stable;
 }

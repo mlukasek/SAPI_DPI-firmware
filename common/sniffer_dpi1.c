@@ -302,6 +302,20 @@ void sniffer_init(void) {
     }
 }
 
+static bool keep_wait;                  // sniffer_keep_wait (devio_keep_wait, the start gate)
+
+void sniffer_keep_wait(bool on) {
+    keep_wait = on;
+}
+
+// GP18 from the SIO (the WAIT of a cold start) to the PIO, at 0 = released
+void sniffer_wait_to_pio(void) {
+    if (!pio || gpio_get_function(DPI_PIN_WAIT) == (pio == pio0 ? GPIO_FUNC_PIO0 : pio == pio1 ? GPIO_FUNC_PIO1 :
+                                                     GPIO_FUNC_PIO2)) return;
+    pio_gpio_init(pio, DPI_PIN_WAIT);
+    dpi_bus_hold_wait(false);
+}
+
 void sniffer_start(void) {
     // only together with core 1: every I/O cycle waits for its answer (2026-10-18: started in devio_init, the
     // state machine held the Z80 in every I/O cycle while the DPI was still starting).
@@ -311,10 +325,8 @@ void sniffer_start(void) {
     pio_sm_set_pindirs_with_mask(pio, sm, more, more);
     gpio_set_slew_rate(DPI_PIN_OE_ST, GPIO_SLEW_RATE_FAST);
     for (uint pin = DPI_PIN_CLK_AL; pin <= DPI_PIN_OE_ST; pin++) pio_gpio_init(pio, pin);
-    if (gpio_get_function(DPI_PIN_WAIT) != (pio == pio0 ? GPIO_FUNC_PIO0 : pio == pio1 ? GPIO_FUNC_PIO1 : GPIO_FUNC_PIO2)) {
-        pio_gpio_init(pio, DPI_PIN_WAIT);       // held by the SIO until now (cold start): the PIO has it at 0, released
-        dpi_bus_hold_wait(false);
-    }
+    // held by the SIO until now (cold start): the PIO has it at 0, released; with keep_wait the start gate does it
+    if (!(keep_wait && dpi_bus_wait_held())) sniffer_wait_to_pio();
     started = true;
     pio_sm_set_enabled(pio, sm, true);
 }

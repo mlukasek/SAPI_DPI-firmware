@@ -133,7 +133,7 @@ uint8_t __not_in_flash_func(bm_in_charged)(uint8_t port, uint8_t charge) {
 // Another bus master asking (/HOLD low already: a DMA card) or JP1 in INT (/INT0 low): no gate.
 #define GATE_TIMEOUT_US 50
 const char *__not_in_flash_func(bm_begin_from_wait)(void) {
-    if (!dpi_bus_sapi_running()) return "SAPI off or in reset";
+    if (!dpi_bus_out_of_reset(DPI_GATE_RES_US)) return "SAPI off or in reset";
     if (!gpio_get(DPI_PIN_INTA_HLDA)) return "/HLDA is already low: another bus master (or JP2 not in BM)";
     if (!gpio_get(DPI_PIN_INT_HOLD)) return "/HOLD is low already: another bus master asks (or /INT0, JP1 not in BM)";
     irq_state = save_and_disable_interrupts();

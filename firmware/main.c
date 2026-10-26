@@ -89,6 +89,29 @@ static uint32_t loop_mark(int i, uint32_t t) {
     return now;
 }
 
+// the start of the firmware step by step (console 'dpi boot', 2026-10-26: how long the Z80 waits at a cold start)
+#define BOOT_MAX 24
+static uint32_t boot_us[BOOT_MAX];
+static const char *boot_name[BOOT_MAX];
+static int n_boot;
+
+static void boot_mark(const char *name) {
+    if (n_boot < BOOT_MAX) {
+        boot_us[n_boot] = time_us_32();
+        boot_name[n_boot++] = name;
+    }
+}
+
+void boot_print(void) {
+    uint32_t prev = 0;
+    for (int i = 0; i < n_boot; i++) {
+        printf("  %-22s %8lu us  (+%lu us)\n", boot_name[i], (unsigned long)boot_us[i],
+               (unsigned long)(boot_us[i] - prev));
+        prev = boot_us[i];
+        if (!strcmp(boot_name[i], "cards (images)")) cards_init_print();
+    }
+}
+
 void loop_print(void) {
     uint32_t ms = to_ms_since_boot(get_absolute_time());
     for (int i = 0; i < 7; i++) {
@@ -134,32 +157,44 @@ static const char *ecmon_menu(void) {
 // The cards run now: one reset of SAPI, so that ECMON starts with them (it may have run a few ms before the WAIT;
 // /RTL gives one short /RES about 20 ms after its edge, the 20 uF of the JPR-1V).
 static void cold_reset(uint32_t t0) {
-#if !defined(DPI_BOARD_DPI1)
+    const char *g = "WAIT released before (the limit)";
     if (dpi_bus_wait_held()) {      // the gate: the cards checked from the WAIT, then the reset as before
-        for (int i = 0; i < 500 && !dpi_bus_sapi_running(); i++) sleep_ms(1);
-        const char *g = bench_check_gate();
+        for (int i = 0; i < 500 && !dpi_bus_out_of_reset(DPI_GATE_RES_US); i++) sleep_ms(1);
+        g = bench_check_gate();
         config_log("cold start: start gate: %s", g ? g : "the emulated cards checked before the Z80 ran");
     }
     devio_rdy_to_pio();             // RDY to the PIO in any case (cold_timeout may have released the WAIT meanwhile)
-#endif
     uint32_t held_ms = (time_us_32() - t0) / 1000u;
     if (!dpi_bus_sapi_running()) {
         config_log("cold start: SAPI does not run, no reset (WAIT held %lu ms)", (unsigned long)held_ms);
         return;
     }
-    const char *menu = ecmon_menu();
+    const char *menu = g || !dpi_config.ecmon_menu ? ecmon_menu() : NULL;    // the gate cleared it already
     sapi_reset_pulse();
     config_log("cold start: SAPI held in WAIT %lu ms%s until the cards ran, then reset; ECMON menu: %s",
                (unsigned long)held_ms, held_ms >= DPI_COLD_WAIT_MS ? " (released at the limit)" : "",
                menu ? menu : "signature cleared");
 }
 
-// SAPI switched on while the DPI runs (dpi_bus.h): the Z80 waits in its first fetch until SAPI counts as running
-// (200 ms after the power-on reset), then the ECMON signature goes and the Z80 with it. No reset: the cards run.
+// SAPI switched on while the DPI runs (dpi_bus.h): the Z80 waits in its first fetch; 10 ms after the power-on reset
+// the start gate checks the cards (DPI-1: the ECMON signature too) and lets it go. Refused before the WAIT (mem1):
+// as before, until SAPI counts as running (200 ms), then the signature and the Z80. No reset: the cards run.
 #define POWER_ON_LIMIT_US 3000000u
 static void power_on_poll(void) {
-    if (!dpi_bus_power_on_held()) return;
+    static bool gate_tried;
+    if (!dpi_bus_power_on_held()) {
+        gate_tried = false;
+        return;
+    }
     uint32_t held = time_us_32() - dpi_bus_power_on_us();
+    if (!gate_tried && dpi_bus_out_of_reset(DPI_GATE_RES_US)) {    // 10 ms out of reset: the gate (no 200 ms)
+        gate_tried = true;
+        const char *g = bench_check_gate();     // releases the WAIT itself, unless it refuses before it
+        config_log("SAPI switched on: held in WAIT %lu ms; start gate: %s", (unsigned long)(held / 1000u),
+                   g ? g : "the emulated cards checked before the Z80 ran");
+        if (!dpi_bus_power_on_held()) return;
+        // refused with the WAIT still held (DPI-1: mem1, another bus master): as before, until SAPI runs
+    }
     bool running = dpi_bus_sapi_running();
     if (!running && held < POWER_ON_LIMIT_US) return;
     if (!running) {
@@ -167,16 +202,10 @@ static void power_on_poll(void) {
         config_log("SAPI switched on: not out of reset within 3 s, WAIT released");
         return;
     }
-#if defined(DPI_BOARD_DPI1)
     dpi_bus_power_on_release();
     const char *menu = ecmon_menu();
-    config_log("SAPI switched on: held in WAIT %lu ms; ECMON menu: %s", (unsigned long)(held / 1000u),
+    config_log("SAPI switched on: held in WAIT %lu ms (no gate); ECMON menu: %s", (unsigned long)(held / 1000u),
                menu ? menu : "signature cleared");
-#else
-    const char *g = bench_check_gate();     // releases the WAIT itself
-    config_log("SAPI switched on: held in WAIT %lu ms; start gate: %s", (unsigned long)(held / 1000u),
-               g ? g : "the emulated cards checked before the Z80 ran");
-#endif
 }
 
 int main(void) {
@@ -191,12 +220,16 @@ int main(void) {
         add_alarm_in_ms(DPI_COLD_WAIT_MS, cold_timeout, NULL, true);
     }
     uint32_t cold_t0 = time_us_32();
+    boot_mark("main: board, WAIT");
     dpi_clock_init(DPI_SYS_KHZ_DEFAULT);   // 250 MHz: core 1 answers within one wait state (before the SD card)
     if (bus) dpi_bus_monitor_start();   // without it SAPI never counts as running: no bus master, no /RTL
     stdio_init_all();
+    boot_mark("clock, monitor, stdio");
 
     bool sd = sd_mount();           // core 0 owns FatFs from now on
+    boot_mark("SD card mounted");
     config_load(sd);                // /DPI/DPI.INI into dpi_config (defaults without the SD card)
+    boot_mark("DPI.INI");
     if (sd) {
         char v[16];
         if (config_get("sd", "spi_mhz", v, sizeof(v))) sd_health_spi_mhz(strtof(v, NULL));
@@ -209,9 +242,12 @@ int main(void) {
     systime_init();                 // the AON timer and the time zone of [time], before the Repository API
     netgame_config(dpi_config.relay_host, dpi_config.relay_port, dpi_config.relay_ws);
     net_set_default(dpi_config.tcp_ip, dpi_config.tcp_port);
+    boot_mark("time, net settings");
     wifi_init();                    // CYW43 takes its PIO state machine before devio looks for a free PIO block
+    boot_mark("Wi-Fi init (CYW43)");
     if (bus) {
         devio_init();
+        boot_mark("devio init");
         devio_set_cycle_hook(commands_cycle);
         if (dpi_config.repo_enable) {
             cards_bench();          // DPI.INI [bench]: the physical cards, before anything takes ports
@@ -219,19 +255,18 @@ int main(void) {
             repo_init(dpi_config.repo_port);    // Repository API, B0h/B1h by default
             cards_port_check("Repository API");
         }
+        boot_mark("[bench], Repository");
         cards_init();               // emulated cards configured in DPI.INI (DPP-1, IDE-1, PMD32-SD)
+        boot_mark("cards (images)");
         printer_init();             // the printer LST: on the JPR port, DPI.INI [printer]
         warm_restore();             // after a restart of the DPI: the cards as SAPI left them (warm.h)
-#if !defined(DPI_BOARD_DPI1)
+        boot_mark("printer, warm state");
         devio_keep_wait(cold);      // the start gate takes the WAIT of the cold start (benchcheck.h)
-#endif
         devio_start();              // core 1; a WAIT held since the start goes to the PIO here, released
+        boot_mark("devio start (core 1)");
         if (cold) cold_reset(cold_t0);
-#if defined(DPI_BOARD_DPI1)
-        dpi_bus_power_on_watch(dpi_config.ecmon_menu);  // SAPI switched on later: hold it and clear the signature
-#else
+        if (cold) boot_mark("cold: gate and reset");
         dpi_bus_power_on_watch(true);   // SAPI switched on later: hold it, the start gate checks the cards
-#endif
     }
     commands_init(sd);              // the console: its commands, DPI.INI [console] color
     telnet_init();                  // the console over telnet, DPI.INI [console] telnet
@@ -239,6 +274,7 @@ int main(void) {
     if (sd) {
         wifi_auto();                // connect in the background with the SD card settings
     }
+    boot_mark("console, web: main loop");
 
     while (true) {
         uint32_t t = time_us_32();
