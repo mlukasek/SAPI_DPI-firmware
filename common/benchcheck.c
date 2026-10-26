@@ -53,6 +53,7 @@ static bool emu_pending = true;         // that check soon after SAPI runs (befo
 static bool in_poll;                    // bench_check_poll runs it (not the console)
 static bool gate_ok;                    // DPI-1L: the start gate got /HLDA since the DPI started (JP1/JP2 in BM)
 static bool gated;                      // the gate checked the cards before SAPI counted as running (200 ms)
+static uint32_t off_since;              // ms when SAPI stopped counting as running, 0 = it runs
 
 void bench_check_request(void) {
     pending = true;
@@ -456,12 +457,9 @@ const char *bench_check_gate(void) {
     int n = emu_cards(e, 16), hit[16];
     emu_state_t st[16];
     bool changed[16];
+    gated = false;
     const char *err = bm_begin_from_wait();
-    if (err) {
-        dpi_bus_wait_release();
-        devio_rdy_to_pio();
-        return err;
-    }
+    if (err) return err;                // refused before the WAIT: still held (the caller); else the Z80 runs
     gate_ok = true;
     devio_rdy_to_pio();                 // the Z80 is off the bus: RDY from the SIO to the PIO now (cold start)
     devio_quiet_reads(true);
@@ -478,6 +476,9 @@ const char *bench_check_gate(void) {
     }
 #endif
     err = bm_end();
+    gated = ok;                         // review 2026-10-26: not when nothing was checked
+    uint32_t ms = to_ms_since_boot(get_absolute_time());
+    off_since = ms | 1u;                // its 500 ms count from the gate, not from the power-off before
 #if defined(DPI_BOARD_DPI1)
     if (dpi_config.ecmon_menu) {
         config_log("start gate: ECMON signature written 00 00 00 at F792h, read back %02X %02X %02X", sig[0], sig[1],
@@ -485,7 +486,6 @@ const char *bench_check_gate(void) {
     }
 #endif
     emu_pending = false;
-    gated = true;
     snprintf(emu_text, sizeof(emu_text), n ? "no physical card on the ports of the emulated cards" :
              "no emulated card with ports to check");
     if (!ok) {
@@ -558,9 +558,12 @@ void bench_check_poll(void) {
     uint32_t now = to_ms_since_boot(get_absolute_time());
     if (!dpi_bus_sapi_running()) {
         running_since = 0;
+        if (!off_since) off_since = now | 1u;
+        if (now - off_since > 500u) gated = false;     // off or in reset for long: a gate is old news
         if (!gated) emu_pending = true; // SAPI off or reset: the rack may change, check the emulated cards again
         return;
     }
+    off_since = 0;
     if (!running_since) {
         running_since = now ? now : 1u;
         gated = false;

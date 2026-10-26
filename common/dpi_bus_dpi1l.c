@@ -122,9 +122,13 @@ void dpi_bus_set_res_listener(dpi_res_listener_t listener) {
     res_listener = listener;
 }
 
-bool dpi_bus_out_of_reset(uint32_t us) {
+bool dpi_bus_out_of_reset(uint32_t us) {     // 'stable' first: no wrap of the difference after 71.6 min
     uint32_t since = ok_since_us;
-    return monitor_on && running_now() && since != 0 && time_us_32() - since >= us;
+    return monitor_on && running_now() && since != 0 && (stable || time_us_32() - since >= us);
+}
+
+bool dpi_bus_power_on_reset_seen(void) {     // pon_held comes only with the power-on reset (pon_wait_ms)
+    return pon_held;
 }
 
 bool __not_in_flash_func(dpi_bus_sapi_running)(void) {

@@ -600,6 +600,9 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
          Při okně C000h a emulaci RAM-1V (mem1) se brána vynechá a platí dřívější postup (WAIT do „SAPI běží“).
          Brána čeká jen 10 ms /RES v H (ne 200 ms): zapnutí s USB WAIT 300 ms místo 494 ms. Zbývá: krátké
          vypnutí pod 1,5 s (DPI-1 ho nepozná), DPI-1 nevidí cizí /HOLD (U6, rev 1.1).
+         Kontrola 26. 10. ~23:30 (detekce vypnutí a resetu beze změny) a opravy: WAIT jen když ho brána pustila,
+         DPI-1 brána až po power-on resetu, /HLDA bez přerušení, podpis i po selhání (`bm_begin_soon`),
+         `gated` (`docs/mereni.md`). **DPI-1L má ještě starší zkušební firmware: nahrát, až bude v rámu.**
        - Studený start trvá 1,31 s, než běží emulace (`dpi boot`, `docs/mereni.md`): Wi-Fi 788 ms, karty 383 ms (z
          toho většina zápis řádků logu, ~15–20 ms každý). Možnosti (Martin 26. 10.: zatím nechat): log při startu
          nejdřív do RAM (~0,3 s, malé riziko); Wi-Fi až po `devio_start` (~0,8 s pro menu a fyzické disky; PIO by

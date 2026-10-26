@@ -142,14 +142,15 @@ static int64_t cold_timeout(alarm_id_t id, void *user) {
 // RAM-1V mode its own memory). The Z80 runs ECMON from 0000h meanwhile: it copies itself to F000h first (~20 ms),
 // it reads the signature only after that. Returns NULL or why not.
 #define ECMON_CHECK 0xF792u
-static const char *ecmon_menu(void) {
+static const char *ecmon_menu(bool soon) {
     if (!dpi_config.ecmon_menu) return "[bus] ecmon_menu=0";
 #if defined(DPI_BOARD_DPI1)
-    const char *err = bm_begin();
+    const char *err = soon ? bm_begin_soon() : bm_begin();
     if (err) return err;
     for (uint16_t a = ECMON_CHECK; a < ECMON_CHECK + 3u; a++) bm_mem_write(a, 0x00);
     return bm_end();
 #else
+    (void)soon;
     return "no bus master into the memory (DPI-1L)";
 #endif
 }
@@ -169,7 +170,11 @@ static void cold_reset(uint32_t t0) {
         config_log("cold start: SAPI does not run, no reset (WAIT held %lu ms)", (unsigned long)held_ms);
         return;
     }
-    const char *menu = g || !dpi_config.ecmon_menu ? ecmon_menu() : NULL;    // the gate cleared it already
+#if defined(DPI_BOARD_DPI1)
+    const char *menu = g || !dpi_config.ecmon_menu ? ecmon_menu(false) : NULL;   // the gate cleared it already
+#else
+    const char *menu = ecmon_menu(false);
+#endif
     sapi_reset_pulse();
     config_log("cold start: SAPI held in WAIT %lu ms%s until the cards ran, then reset; ECMON menu: %s",
                (unsigned long)held_ms, held_ms >= DPI_COLD_WAIT_MS ? " (released at the limit)" : "",
@@ -187,13 +192,25 @@ static void power_on_poll(void) {
         return;
     }
     uint32_t held = time_us_32() - dpi_bus_power_on_us();
-    if (!gate_tried && dpi_bus_out_of_reset(DPI_GATE_RES_US)) {    // 10 ms out of reset: the gate (no 200 ms)
-        gate_tried = true;
+    if (!gate_tried && dpi_bus_power_on_reset_seen() && dpi_bus_out_of_reset(DPI_GATE_RES_US)) {
+        gate_tried = true;                      // 10 ms after the power-on reset: the gate (no 200 ms)
         const char *g = bench_check_gate();     // releases the WAIT itself, unless it refuses before it
         config_log("SAPI switched on: held in WAIT %lu ms; start gate: %s", (unsigned long)(held / 1000u),
                    g ? g : "the emulated cards checked before the Z80 ran");
-        if (!dpi_bus_power_on_held()) return;
-        // refused with the WAIT still held (DPI-1: mem1, another bus master): as before, until SAPI runs
+        if (!dpi_bus_power_on_held()) {
+#if defined(DPI_BOARD_DPI1)
+            if (g) {                    // failed after the WAIT went: the signature at once (ECMON reads it at ~20 ms)
+                const char *menu = ecmon_menu(true);
+                config_log("SAPI switched on: ECMON menu: %s", menu ? menu : "signature cleared");
+            }
+#endif
+            return;
+        }
+        // refused with the WAIT still held (DPI-1: mem1): as before, until SAPI runs; nothing to do then: now
+        if (!dpi_config.ecmon_menu) {
+            dpi_bus_power_on_release();
+            return;
+        }
     }
     bool running = dpi_bus_sapi_running();
     if (!running && held < POWER_ON_LIMIT_US) return;
@@ -203,7 +220,7 @@ static void power_on_poll(void) {
         return;
     }
     dpi_bus_power_on_release();
-    const char *menu = ecmon_menu();
+    const char *menu = ecmon_menu(false);
     config_log("SAPI switched on: held in WAIT %lu ms (no gate); ECMON menu: %s", (unsigned long)(held / 1000u),
                menu ? menu : "signature cleared");
 }

@@ -147,12 +147,12 @@ const char *__not_in_flash_func(bm_begin_from_wait)(void) {
     }
     dpi_bus_wait_release();
     uint32_t t0 = cycles();
-    while (gpio_get(DPI_PIN_INTA_HLDA)) {
-        if (cycles() - t0 > GATE_TIMEOUT_US * cycles_per_us) {
-            gpio_set_dir(DPI_PIN_INT_HOLD, GPIO_IN);
-            restore_interrupts(irq_state);
-            return "no /HLDA within 50 us after WAIT (JP1/JP2 not in BM?)";
-        }
+    while (gpio_get(DPI_PIN_INTA_HLDA) && cycles() - t0 <= GATE_TIMEOUT_US * cycles_per_us) {
+    }
+    if (gpio_get(DPI_PIN_INTA_HLDA)) {               // read once more at the limit
+        gpio_set_dir(DPI_PIN_INT_HOLD, GPIO_IN);
+        restore_interrupts(irq_state);
+        return "no /HLDA within 50 us after WAIT (JP1/JP2 not in BM?)";
     }
     t_grant = cycles();
     bm_bus_taken();                                  // devio: core 1 paused, D0-D7 to us

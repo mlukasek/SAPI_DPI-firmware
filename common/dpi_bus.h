@@ -87,6 +87,8 @@ void dpi_bus_wait_release(void);
 // (2026-10-26: those 200 ms held the Z80 and so the beep of the keyboard; the power-on reset is 289 ms in one piece)
 #define DPI_GATE_RES_US 10000u
 bool dpi_bus_out_of_reset(uint32_t us);
+// SAPI switched on (dpi_bus_power_on_held) and its power-on reset (/RES low) seen since: the gate may run
+bool dpi_bus_power_on_reset_seen(void);
 
 // The user LED of the card: the DPI-1 has D3 (latch U9, needs +5 V of the bus). Returns false on a board without
 // one (DPI-1L) or before the board check.

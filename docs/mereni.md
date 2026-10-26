@@ -3321,3 +3321,20 @@ Karty i vypnuté berou 15–25 ms kvůli `config_log`: každý řádek logu = `f
 na SD. Bloky PIO: DPI-1 má jeden blok pro `devio1` (32 slov), `mem1` (32) a `sniff1` (29), DPI-1L `devio` 18 + 13 a
 sniffer `io_cycle` 15 slov, CYW43 SPI 5–7 slov a bere první blok s místem (pico-sdk 2.3.1, bez přednostního bloku).
 Možnosti zkrácení v plánu 9f (Martin: zatím nechat).
+
+## 2026-10-26 ~23:30: kontrola kratšího čekání brány a opravy (DPI-1)
+
+Otázka Martina: nezhoršilo kratší čekání (10 ms po resetu) detekci zapnutí, vypnutí nebo resetu? Nezávislá kontrola
+(2 čtenáři, DPI-1 a DPI-1L): **detekce vypnutí a resetu beze změny** (monitor a 200 ms „SAPI běží“ se nezměnily,
+10 ms používá jen brána). Na DPI-1L nic. Na DPI-1 a v bráně:
+
+| Nález | Oprava |
+|---|---|
+| chyba: brána při odmítnutí pustila WAIT i tehdy, když odmítla před ním (okno C000h, RAM-1V), záložní cesta (podpis ECMONu po „SAPI běží“) se nespustila | WAIT pouští jen `bm_begin_from_wait`; odmítnutí před ním = WAIT dál držen, záložní cesta |
+| DPI-1 brala zapnutí jen podle strobů, bez power-on resetu (DPI-1L ho vyžaduje) | brána až po zachyceném /RES v L (`dpi_bus_power_on_reset_seen`) |
+| selhání brány po puštění WAIT (i dlouhé přerušení ve 50 µs čekání na /HLDA): podpis se nesmazal | DPI-1 čeká na /HLDA bez přerušení a na konci limitu čte ještě jednou; po selhání podpis hned (`bm_begin_soon`, 10 ms po resetu) |
+| `gated` i bez kontroly, přežil vypnutí; s `ecmon_menu=0` a mem1 zbytečné čekání; přetečení času po 71 min; zavádějící log na DPI-1L | `gated` jen po kontrole, 500 ms od brány; WAIT pustit hned; `stable` napřed; log jen na DPI-1 |
+
+Ověřeno na DPI-1: `bus holdtest` 30/30 (s vypnutými přerušeními /HLDA 0,9–3,6 µs), zapnutí SAPI 2× (WAIT 301 ms,
+brána 12 ms po resetu, menu ECMONu, podpis zpět 00 00 00); po druhé opravě `gated` už bez druhé kontroly karet
+~190 ms po bráně, jen `bench check` po 2 s. Regrese DPI-1 znovu (`scratchpad vcom/regr_gate_d1b.log`).

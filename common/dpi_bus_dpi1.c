@@ -170,7 +170,7 @@ static volatile dpi_res_listener_t res_listener;
 static bool res_was;
 
 static volatile bool wait_held;        // cold start (dpi_bus_hold_wait)
-static volatile bool pon_watch, pon_held;
+static volatile bool pon_watch, pon_held, pon_res;     // pon_res: /RES low seen while held (the power-on reset)
 static volatile uint32_t pon_us;
 static uint32_t off_ms;                 // how long the bus has been without power
 #define MONITOR_BAD_MS 3                // samples (ms) in a row before "not running" counts
@@ -216,6 +216,7 @@ static bool monitor_callback(repeating_timer_t *t) {
             gpio_set_outover(DPI_PIN_WAIT, GPIO_OVERRIDE_HIGH);     // 1 = RDY low (74LS05), whatever the PIO says
             gpio_set_oeover(DPI_PIN_WAIT, GPIO_OVERRIDE_HIGH);
             pon_us = time_us_32();
+            pon_res = false;
             pon_held = true;
         }
         off_ms = 0;
@@ -224,6 +225,7 @@ static bool monitor_callback(repeating_timer_t *t) {
     // every ms
     uint8_t st = strobes_all_low ? 0 : dpi1_status();
     bool good = !strobes_all_low && (st & DPI1_S_RES) != 0;
+    if (pon_held && !strobes_all_low && !(st & DPI1_S_RES)) pon_res = true;
     // One sample saying "no power" or "/RES low" is not believed, MONITOR_BAD_MS of them in a row are (2026-10-21:
     // about once an hour one such sample made the main loop reset the cards, the 8255 of the DPP-1 fell back to
     // mode 0 and CP/M hung in its next access to the PMD32-SD; docs/mereni.md). A power cut and a reset last far
@@ -284,8 +286,12 @@ void dpi_bus_set_res_listener(dpi_res_listener_t listener) {
     res_listener = listener;
 }
 
-bool dpi_bus_out_of_reset(uint32_t us) {
-    return monitor_on && ok && time_us_32() - ok_since_us >= us;
+bool dpi_bus_out_of_reset(uint32_t us) {     // 'stable' first: no wrap of the difference after 71.6 min
+    return monitor_on && ok && (stable || time_us_32() - ok_since_us >= us);
+}
+
+bool dpi_bus_power_on_reset_seen(void) {
+    return pon_held && pon_res;
 }
 
 bool dpi_bus_sapi_running(void) {

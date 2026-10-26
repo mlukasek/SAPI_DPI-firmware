@@ -41,6 +41,9 @@ const char *bm_end(void);
 // (dpi_bus_wait_release): the Z80 ends its machine cycle and gives /HLDA at once, it runs no instruction. NULL = the
 // session is open (bm_end ends it); else WAIT may be released already and the Z80 runs: the caller releases anyway.
 const char *bm_begin_from_wait(void);
+#if defined(DPI_BOARD_DPI1)
+const char *bm_begin_soon(void);       // bm_begin 10 ms after a reset already (not the 200 ms of 'running')
+#endif
 // Experiment (plan 9f): WAIT held, /HOLD low, WAIT released: the time to /HLDA (bm.c)
 const char *bm_hold_from_wait(uint32_t wait_us, uint32_t *grant_ns);
 

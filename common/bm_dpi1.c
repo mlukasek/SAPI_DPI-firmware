@@ -174,8 +174,19 @@ uint8_t __not_in_flash_func(bm_mem_read)(uint16_t addr) {
 
 static const char *take_bus(void);
 
+static const char *begin(bool soon);
+
 const char *bm_begin(void) {
-    if (!dpi_bus_sapi_running()) {                  // in reset /HLDA reads low as well
+    return begin(false);
+}
+
+// bm_begin 10 ms after a reset already (bm.h): the ECMON signature when the start gate failed after the WAIT went
+const char *bm_begin_soon(void) {
+    return begin(true);
+}
+
+static const char *begin(bool soon) {
+    if (soon ? !dpi_bus_out_of_reset(DPI_GATE_RES_US) : !dpi_bus_sapi_running()) {    // in reset /HLDA reads low
         return "SAPI off or in reset";
     }
     if (!(dpi1_status() & DPI1_S_HLDA)) {           // someone else has the bus
@@ -238,13 +249,16 @@ const char *bm_begin_from_wait(void) {
     latch_base = dpi1_latch();
     t_start = cycles();
     dpi1_latch_write(latch_base | DPI1_L_HOLD);     // /HOLD low first, then the WAIT goes
+    uint32_t s = save_and_disable_interrupts();     // no interrupt in the 50 us (review 2026-10-26)
     dpi_bus_wait_release();
     uint32_t t0 = time_us_32();
-    while (dpi1_status() & DPI1_S_HLDA) {
-        if (time_us_32() - t0 > GATE_TIMEOUT_US) {
-            dpi1_latch_write(latch_base);
-            return "no /HLDA within 50 us after WAIT";
-        }
+    while ((dpi1_status() & DPI1_S_HLDA) && time_us_32() - t0 <= GATE_TIMEOUT_US) {
+    }
+    bool given = !(dpi1_status() & DPI1_S_HLDA);    // read once more at the limit
+    restore_interrupts(s);
+    if (!given) {
+        dpi1_latch_write(latch_base);
+        return "no /HLDA within 50 us after WAIT";
     }
     return take_bus();
 }
