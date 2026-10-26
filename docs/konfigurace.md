@@ -230,9 +230,15 @@ Paměťové karty (DPI-1, `sapimem_probe`): mapu přepne jen na tu chvíli přes
   po zapnutí nebo resetu běží (asi 0,2 s, dřív než si BIOS vybere konzoli), a v `bench check`, přečte DPI bus
   masterem registry emulovaných karet bez vedlejších účinků (stav DSM-1, port C 8255 u IDE-1 a DPP-1, stav RPD-1,
   DSP-1, RTC-1, všech 16 registrů hodin 72421, hlavní stav 8272 u MFC-1A a FDC-1), každý s nabitou sběrnicí na 00h
-  a na FFh. DPI-1 si při bus masteru sám neodpovídá (stavový automat stojí), prázdný port tedy vrátí náboj. Když
+  a na FFh. **RAM disk ZRD-1V / ZRMD-1** (od 2026-10-26) má ke čtení jen datový port a každé čtení posune spodní
+  bajt adresy: čte se proto **256krát** (střídavě nabití 00h a FFh). Čítač 61h se u obou karet zalamuje po 256 B bez
+  přenosu do 62h (pmd85.cz, SAPIemu `ZRMD-1.md`), adresa tedy skončí tam, kde ji měl Z80, i uprostřed sektoru a bez
+  ohledu na reset (/RES ji nenuluje). Nic se nezapisuje, 62h (zámek ZRD-1V rev 2.1) ani 63h (MAP1, MAP2) se
+  nedotkne; relace bus masteru trvá asi 0,3 ms. Je-li fyzická karta v `[bench]` na týchž portech, emulovaný RAM disk
+  se vypne už při startu (kolize portů), kontrola je pro kartu zasunutou mimo `[bench]`. DPI-1 si při bus masteru sám neodpovídá (stavový automat stojí), prázdný port tedy vrátí náboj. Když
   vrátí něco jiného, odpovídá tam fyzická karta a obě by budily data: **emulovaná karta přestane odpovídat na čtení**
-  (`devio_mute`, zápisy přijímá dál), mezi problémy (web: červený pruh, ve vaně šedě s červeným rámečkem „KARTA
+  (`devio_mute`, zápisy přijímá dál; ztlumený RAM disk zápisy dat na 60h zahodí, patří fyzické kartě, jinak by
+  se do obrazu na SD zapisoval její disk), mezi problémy (web: červený pruh, ve vaně šedě s červeným rámečkem „KARTA
   V RÁMU“, klik vysvětlí) je „DSM-1 muted: a physical card answers on 11h too …“. Do `DPI.INI` se nic nezapisuje: při
   dalším startu SAPI bez fyzické karty emulace sama zase odpovídá a problém zmizí. Trvá pod 2 ms, start nezdrží.
   `bench check` ukazuje řádek `emulated`. DPI-1L své porty bus masterem číst nemůže (odpověděl by sám), tam se
