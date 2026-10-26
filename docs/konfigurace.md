@@ -234,7 +234,8 @@ Paměťové karty (DPI-1, `sapimem_probe`): mapu přepne jen na tu chvíli přes
   bajt adresy: čte se proto **256krát** (střídavě nabití 00h a FFh). Čítač 61h se u obou karet zalamuje po 256 B bez
   přenosu do 62h (pmd85.cz, SAPIemu `ZRMD-1.md`), adresa tedy skončí tam, kde ji měl Z80, i uprostřed sektoru a bez
   ohledu na reset (/RES ji nenuluje). Nic se nezapisuje, 62h (zámek ZRD-1V rev 2.1) ani 63h (MAP1, MAP2) se
-  nedotkne; relace bus masteru trvá asi 0,3 ms. Je-li fyzická karta v `[bench]` na týchž portech, emulovaný RAM disk
+  nedotkne; relace bus masteru trvá ~400 µs (změřeno; celá kontrola po startu SAPI drží Z80 ~0,65 ms, s emulovaným
+  RAM diskem ~1,4 ms, `docs/mereni.md`). Je-li fyzická karta v `[bench]` na týchž portech, emulovaný RAM disk
   se vypne už při startu (kolize portů), kontrola je pro kartu zasunutou mimo `[bench]`. DPI-1 si při bus masteru sám neodpovídá (stavový automat stojí), prázdný port tedy vrátí náboj. Když
   vrátí něco jiného, odpovídá tam fyzická karta a obě by budily data: **emulovaná karta přestane odpovídat na čtení**
   (`devio_mute`, zápisy přijímá dál; ztlumený RAM disk zápisy dat na 60h zahodí, patří fyzické kartě, jinak by

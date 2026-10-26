@@ -504,6 +504,9 @@ cmake -S . -B build -G Ninja && cmake --build build
   **Vydáno 0.5.0** (25. 10. ~23:40, REVD 00 05, `v0.5.0` s `.uf2`, `DPI_SD_DEMO-0.5.0.zip`, `DPI.COM`, `RAMTEST.COM`, `RDBENCH.COM`)
   po regresi DPI-1L (75 zkoušek) a ověření vypnutých karet; SAPIemu hlásí 0.5.0. V rámu DPI-1L, DPI-1 venku (obě 0.5.0). Zkoušet bez
   sahání do rámu: emulovaná RTC 72421 na 70h proti hodinám ZRMD-1 (ZRMD-1:70-7F dočasně z `[bench]`).
+  **26. 10. (po 0.5.0, nevydáno, na DPI-1):** oprava `bus stats`/`bus cycles` (obsluha karet během měření; noc s PoP
+  dostávala FFh od hlídače), den s PoP 8 h bez zaseknutí; kontrola emulovaných karet i pro RAM disk (256 čtení 60h,
+  ztlumený nezapisuje data; `docs/konfigurace.md`), cena kontrol změřená (`docs/mereni.md`). V rámu DPI-1 a ZRMD-1.
 - **Testy RAM (2026-10-24):** `tools/ramx.py` + `tests/z80/ramx.asm` (přes web DPI, přepíše paměť SAPI, běh
   náhodného kódu ověřený emulátorem) a `tests/z80/RAMTEST.COM` (`tools/gen_ramtest.py`, pod CP/M bez DPI, režimy
   běžný, H, L, rozsah, tečky, past `RST 38h`, `docs/funkce/ramtest.md`). Vadu čipu RAM-1V najde jen režim L.

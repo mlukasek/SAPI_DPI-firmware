@@ -3224,3 +3224,18 @@ Test (`scratchpad vcom/rdmute1.py`–`rdmute4.py`), emulovaná ZRD-1V na 60h s k
 | emulace na 68h (tam žádná karta) | neztlumená: „no physical card on the ports of the emulated cards“ |
 
 Potom původní `DPI.INI`, A: ze zálohy `A_1025.BIN` (po resetu SAPI; verify 0 differ), dočasné soubory smazané.
+
+## 2026-10-26 večer: jak dlouho kontroly karet drží Z80 (Saleae, DPI-1)
+
+Saleae /HLDA (kanál 2, Z80 stojí), /HOLD (8), /M1 (13); zapojení napřed ověřené během `bench check` (/HOLD a /HLDA
+pulzují, /M1 běží). Skript `scratchpad vcom/hold_cost.py`: `sapi reset` a 4 s záznamu, pak ruční `bench check`.
+
+| Kdy | Bez emulovaného RAM disku (běžné `DPI.INI`) | S emulovanou ZRD-1V (dočasně na volném 68h) |
+|---|---|---|
+| kontrola emulovaných karet (~0,2 s po rozběhu SAPI) | 4 relace, celkem 107 µs, nejdelší 39 µs | 5 relací, 521 µs, nejdelší 407 µs (256 čtení 60h) |
+| `bench check` (2 s po rozběhu, i ručně) | 9 relací, 540 µs, nejdelší 151 µs, vše za 1,3 ms | 10 relací, 907 µs, nejdelší 399 µs, za 1,7 ms |
+| za jeden start SAPI | ~0,65 ms | ~1,4 ms |
+
+256 čtení 60h trvá ~400 µs (~1,6 µs na čtení s nabitím sběrnice), pod 514 µs, se kterými relace bus masteru
+s DSM-1V prošly bez ztráty znaků. Kontroly běží jen po rozběhu SAPI, při ručním `bench check` (konzole, web, MCP)
+a po `card add/remove`, nikdy pravidelně. Mezi relacemi Z80 běží. `DPI.INI` po měření zase původní.
