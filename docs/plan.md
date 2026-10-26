@@ -564,6 +564,28 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
        `bus perf`, `DPI.COM` 7–8× rychlejší. ✔ Regrese DPI-1L 25. 10. večer (72/75, zbytek záměr; `docs/mereni.md`).
        Zip vzorové karty znovu (nový `DPI.COM` v `DEMO.2MB`, `HRY.HEX`, `CPM.HEX`), SAPIemu REV/REVD 0.5.0
        (`a10c280`, testy 58/58), vydání s `.uf2`, zipem, `RAMTEST.COM` a `RDBENCH.COM`.
+    9e. ✔ **Vydáno 0.5.1** (26. 10. večer): oprava `bus stats`/`bus cycles` (obsluha karet během měření, noc s PoP
+       dostávala FFh od hlídače), DPI-1 pozná fyzický RAM disk na portech emulovaného (256 čtení 60h, ztlumený
+       nezapisuje data). Den s PoP 8 h bez zaseknutí, test se ZRMD-1, cena kontrol změřená, regrese DPI-1L 72/75
+       (zbytek záměr), SAPIemu REV 0.5.1 (`0712c1c`, testy 58/58); zip vzorové karty z 0.5.0 (beze změny).
+    9f. ☐ **0.5.2: kontrola fyzických karet napřed, emulace až po ní** (Martin 26. 10.: „vyzkoušet, jestli nejsou
+       fyzicky přítomné, než se emulace zapne“). Dnes emulace odpovídá od startu DPI a kontrola (`emu_check`) přijde
+       až po rozběhu SAPI: po zapnutí hned po uvolnění WAIT, po resetu nebo `dpi restart` do ~0,2 s; v tom okně
+       by fyzická karta mimo `[bench]` budila data s emulovanou. Emulace nesmí čekat se sběrnicí plovoucí (24. 10.:
+       BIOS vzal plovoucí 10h za terminál), proto pořadí přes /HOLD, na obou deskách:
+       - WAIT (zapnutí SAPI, studený start) → stáhnout /HOLD → pustit WAIT → Z80 dokončí první cyklus a dá /HLDA →
+         porty se ztlumenou emulací zkontrolovat (DPI-1: mazání podpisu ECMONu v téže relaci) → zapnout karty, které
+         v rámu nejsou → pustit /HOLD. Reset, který dělá DPI (`sapi reset`, `cold_reset`): /HOLD před /RTL.
+         `dpi restart` za běhu SAPI: kontrola v relaci bus masteru dřív, než se emulace zapne.
+       - Tlačítko RESET: DPI o něm dopředu neví, zůstane kontrola po rozběhu (do ~0,2 s).
+       - **DPI-1L:** `emu_check` i tam (bus master I/O má, porty jsou na A0–A7): uvnitř relace dočasně smazat bit
+         čtení v tabulce PIO (`devio_mute`), jinak by PIO na vlastní /IOR stáhlo RDY a jádro 1 (stojí) by
+         odpovědělo pozdě; bit vrátit před koncem relace. Hlídání zapnutí SAPI (`dpi_bus_power_on_watch`) doplnit
+         jako na DPI-1. /HOLD sdílí s /INT0 přes JP1/JP2: v poloze INT jen kontrola podle `[bench]`.
+       - Z80 při startu stojí navíc jen po dobu kontroly (~0,1 ms, s emulovaným RAM diskem ~0,5 ms, `docs/mereni.md`).
+       - Ověřit: kontrola kódu, skutečné vypnutí a zapnutí SAPI (i s DPI na USB, s Martinem), `sapi reset` v řadě,
+         studený start, ECMON menu dál, fyzická karta v rámu mimo `[bench]` (ZRMD-1: hodiny 70h, RAM disk 60h),
+         volný port bez ztlumení, regrese obou desek.
     10. Ležet (malý přínos nebo Martin zatím ne): odposlech a emulace AND-1V (bod 6, PIO), další karty (RKD-1, Z-136,
         RMP-1, DPS-1, ROM-1), další okna paměti (ROM), ImageDisk
         (bod 11; levně jen dvě velikosti 8" FM obrazů).

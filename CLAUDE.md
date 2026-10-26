@@ -351,7 +351,7 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
 ## Kde co je
 
 - `firmware/`: jediný firmware, CMake projekt `dpi` (Pico SDK 2.3.1, `PICO_BOARD pico2_w`), výstup
-  `firmware/build/dpi.elf`. Verze (0.5.1 od 2026-10-26 večer, nevydaná; 0.5.0 od 2026-10-25 večer, vydaná; 0.4.3 od 2026-10-24 večer, 0.4.2 od 2026-10-22 večer, 0.4.1 od 2026-10-22, 0.4.0 od 2026-10-20, 0.3.0 od 2026-10-18) v `firmware/CMakeLists.txt` (`DPI_VERSION`) a `common/repo.h`
+  `firmware/build/dpi.elf`. Verze (0.5.1 od 2026-10-26 večer, vydaná; 0.5.0 od 2026-10-25 večer; 0.4.3 od 2026-10-24 večer, 0.4.2 od 2026-10-22 večer, 0.4.1 od 2026-10-22, 0.4.0 od 2026-10-20, 0.3.0 od 2026-10-18) v `firmware/CMakeLists.txt` (`DPI_VERSION`) a `common/repo.h`
   (`DPI_VERSION_MAJOR/MINOR/PATCH`, text `DPI_VERSION_TEXT` pro REV, konzoli a web; REVD nese jen major a minor).
   Historie verzí v README (Verze).
   `.vscode/` pro rozšíření Pico. Moduly v `common/` (knihovny CMake v `common/CMakeLists.txt`):
@@ -504,9 +504,10 @@ cmake -S . -B build -G Ninja && cmake --build build
   **Vydáno 0.5.0** (25. 10. ~23:40, REVD 00 05, `v0.5.0` s `.uf2`, `DPI_SD_DEMO-0.5.0.zip`, `DPI.COM`, `RAMTEST.COM`, `RDBENCH.COM`)
   po regresi DPI-1L (75 zkoušek) a ověření vypnutých karet; SAPIemu hlásí 0.5.0. V rámu DPI-1L, DPI-1 venku (obě 0.5.0). Zkoušet bez
   sahání do rámu: emulovaná RTC 72421 na 70h proti hodinám ZRMD-1 (ZRMD-1:70-7F dočasně z `[bench]`).
-  **26. 10. (0.5.1, REVD 00 05, nevydáno, na DPI-1 od 19:41):** oprava `bus stats`/`bus cycles` (obsluha karet během měření; noc s PoP
+  **26. 10. (0.5.1, REVD 00 05, vydáno `v0.5.1` týž večer po regresi DPI-1L; obě desky 0.5.1, v rámu DPI-1L):** oprava `bus stats`/`bus cycles` (obsluha karet během měření; noc s PoP
   dostávala FFh od hlídače), den s PoP 8 h bez zaseknutí; kontrola emulovaných karet i pro RAM disk (256 čtení 60h,
-  ztlumený nezapisuje data; `docs/konfigurace.md`), cena kontrol změřená (`docs/mereni.md`). V rámu DPI-1 a ZRMD-1.
+  ztlumený nezapisuje data; `docs/konfigurace.md`), cena kontrol změřená (`docs/mereni.md`). ZRMD-1 v rámu.
+  Další krok 0.5.2 (`docs/plan.md` 9f): kontrola fyzických karet napřed přes /HOLD, emulace až po ní, i na DPI-1L.
 - **Testy RAM (2026-10-24):** `tools/ramx.py` + `tests/z80/ramx.asm` (přes web DPI, přepíše paměť SAPI, běh
   náhodného kódu ověřený emulátorem) a `tests/z80/RAMTEST.COM` (`tools/gen_ramtest.py`, pod CP/M bez DPI, režimy
   běžný, H, L, rozsah, tečky, past `RST 38h`, `docs/funkce/ramtest.md`). Vadu čipu RAM-1V najde jen režim L.
