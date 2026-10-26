@@ -3239,3 +3239,19 @@ pulzují, /M1 běží). Skript `scratchpad vcom/hold_cost.py`: `sapi reset` a 4 
 256 čtení 60h trvá ~400 µs (~1,6 µs na čtení s nabitím sběrnice), pod 514 µs, se kterými relace bus masteru
 s DSM-1V prošly bez ztráty znaků. Kontroly běží jen po rozběhu SAPI, při ručním `bench check` (konzole, web, MCP)
 a po `card add/remove`, nikdy pravidelně. Mezi relacemi Z80 běží. `DPI.INI` po měření zase původní.
+
+## 2026-10-26 ~19:45–19:55: regrese DPI-1L s 0.5.1
+
+DPI-1L v rámu (DPI-1 venku, obě 0.5.1), skripty jako u 0.5.0 (`scratchpad vcom/l_full051.py`, `l_regr051.py`,
+`xm_l.py` = `xm_matrix.py` s HOST a USB DPI-1L).
+
+| Část | Výsledek |
+|---|---|
+| úplný test funkcí (75 zkoušek) | **72 PASS**, 3 „FAIL“ záměrně jako u 0.5.0 (pohled `ports`, `tape`, MCP 13 nástrojů) |
+| CP/M | `DPI INFO` 0.5.1; DIR A:–E:, 40 KB SD → B: → D: → SD shodné, 5× reset `A>` |
+| XMODEM | linka B přes telnet a linka A přes USB (COM18): 32 paketů tam, 4096 B zpět, 0 opakování |
+| `bench check`, `bus perf`, `mem`, `dpi restart` za běhu CP/M | v pořádku, hlídač 0× |
+
+Poprvé spadl test funkcí na výpisu „ř“ do konzole Windows (cp1252; `PYTHONIOENCODING=utf-8`) a XMODEM v `l_regr`
+šel na IP DPI-1 (podproces `xm_matrix.py`); obojí skript, ne firmware. Při nahrávání přepnul `picotool info -f`
+DPI-1L na pár sekund do BOOTSEL bez `dpi keep` (SAPI běželo dál).
