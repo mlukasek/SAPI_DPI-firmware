@@ -39,6 +39,10 @@ Stav 2026-10-14. Karty v rámu se mění, před měřením ověřit.
   a přesunout). `DPI.INI` = varianta A: web **`dpi.local`** (ne `dpi1.local`, MCP `dpi1` do návratu INI nedosáhne;
   IP 192.168.1.173), D: `DEMO.2MB`, E: `SLUZEB_A.8SD`, B:/C: nové prázdné IDE, DSM-1V 10h `usb,telnet:2323` UTF-8.
   Martinova ZRMD-1 má zase jeho data (záloha `/ZRMD/MARTIN_1022.HEX`, CRC32 `3AD67FE0`).
+- **26. 10. ~18:40: v rámu DPI-1** (0.5.0 s opravou `bus stats`, nevydanou), **ZRMD-1 zpět v rámu**, původní
+  `DPI.INI` (bajt po bajtu jako před nocí), `dpi restart`, `bench check` v pořádku. A: proti `/ZRMD/A_1025.BIN`:
+  0 rozdílů; hodiny ZRMD-1 po ~19 h venku na superkapacitoru ~2 s od PC. `POPNIGHT.BIN` a
+  `DPI_NIGHT1025_ORIG.INI` smazané. Den 26. 10. předtím: PoP z emulované ZRD-1V 8 h bez zaseknutí (`docs/mereni.md`).
 - **Noc 25./26. 10. (od 23:40): v rámu DPI-1 (0.5.0), fyzická ZRMD-1 VENKU.** `DPI.INI` na noc: emulovaná ZRD-1V na
   60h s `/RAMDISK/POPNIGHT.BIN` (kopie aktuálního buildu PoP, CRC32 11E6B5B3; PoP do něj zapisuje), emulované hodiny
   ZRMD-1 na 70h, `[bench]` bez ZRMD-1. Původní `DPI.INI` v `/DPI/DPI_NIGHT1025_ORIG.INI`. CP/M z emulovaného A:,
