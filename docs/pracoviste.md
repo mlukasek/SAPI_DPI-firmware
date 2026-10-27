@@ -39,6 +39,11 @@ Stav 2026-10-14. Karty v rámu se mění, před měřením ověřit.
   a přesunout). `DPI.INI` = varianta A: web **`dpi.local`** (ne `dpi1.local`, MCP `dpi1` do návratu INI nedosáhne;
   IP 192.168.1.173), D: `DEMO.2MB`, E: `SLUZEB_A.8SD`, B:/C: nové prázdné IDE, DSM-1V 10h `usb,telnet:2323` UTF-8.
   Martinova ZRMD-1 má zase jeho data (záloha `/ZRMD/MARTIN_1022.HEX`, CRC32 `3AD67FE0`).
+- **27. 10. dopoledne: v rámu DPI-1** s firmwarem z `main` (0.5.1 + brána při startu + opravy čekání jádra 0,
+  nevydáno), **ZRMD-1 v rámu**, původní `DPI.INI` (lokální kopie skriptů `../dpi1_ini_1025.ini`), CP/M běží (volba
+  3). A: shodné s `/ZRMD/A_1025.BIN`. DPI-1L venku se **starším** zkušebním firmwarem (brána etapy 1, 26. 10. ~21:30):
+  před zkouškami nahrát z `main`. Saleae: 1 RDY, 2 /HLDA, 3 /INTA, 4 /RES (lišta J5 DPI-1; u DPI-1L J3/J4),
+  6 /MR, 8 /HOLD, 11 /INT0, 13 /M1; ověřeno 26. 10. večer. Zkušební skripty `tools/hwtest/`.
 - **26. 10. ~18:40: v rámu DPI-1** (0.5.0 s opravou `bus stats`, nevydanou), **ZRMD-1 zpět v rámu**, původní
   `DPI.INI` (bajt po bajtu jako před nocí), `dpi restart`, `bench check` v pořádku. A: proti `/ZRMD/A_1025.BIN`:
   0 rozdílů; hodiny ZRMD-1 po ~19 h venku na superkapacitoru ~2 s od PC. `POPNIGHT.BIN` a

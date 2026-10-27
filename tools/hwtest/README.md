@@ -1,0 +1,29 @@
+# Zkušební skripty z 26.–27. 10. 2026 (brána při startu, 0.5.1, regrese)
+
+Skripty, se kterými se měřila a zkoušela brána při startu SAPI (`docs/plan.md` 9f, `docs/mereni.md`) a regrese
+0.5.1. Vznikly v pracovní složce relace (scratchpad), tady jsou kvůli práci z jiného PC a pro zkoušky DPI-1L před
+vydáním 0.5.2. Jsou to pracovní nástroje, ne hotový test: adresy a cesty jsou natvrdo.
+
+- **Adresy:** DPI-1 `192.168.1.173` (USB COM8/COM19), DPI-1L `192.168.1.184` (COM14/COM18). Pro DPI-1L u skriptů
+  s `.173` změnit adresu (`xm_l.py` je `xm_matrix.py` s HOST a USB DPI-1L).
+- **Saleae** (Logic 2, automatizace na portu 10430, `tools/logic_capture.py`): kanály 1 RDY, 2 /HLDA, 3 /INTA,
+  4 /RES (DPI-1: lišta J5, DPI-1L: lišta J3/J4), 6 /MR, 8 /HOLD, 11 /INT0, 13 /M1. Výstup záznamů jde do proměnné
+  `LA` ve skriptech (cesta ve scratchpadu, upravit). **Před měřením ověřit kanály** (`wire_l.py`).
+- `regr_stack.py` **spouští etapy podle `sys.argv` už při importu**; ostatní skripty ho importují jen pro `cmd`
+  a `cpm` (proto `regr_wd.py` volá `regr_gate.py` jako podproces).
+
+| Skript | Co dělá |
+|---|---|
+| `wire_l.py` | ověření kanálů Saleae (`bench check`: /HOLD, /HLDA; `sapi reset`: /RES) |
+| `pon_l.py <jméno> cap <s>` | záznam zapnutí, studeného startu, resetu (Martin vypne a zapne po „teď“; napřed se zeptat) a rozbor: /RES, RDY, /HOLD, /HLDA, mezery /M1 |
+| `holdtest_l.py` | `bus holdtest` (WAIT, /HOLD, puštění WAIT → /HLDA) se Saleae a s delšími WAIT |
+| `hold_cost.py <tag>` | jak dlouho drží kontroly Z80 (/HLDA) po `sapi reset` a při `bench check` |
+| `warm_mute.py` | ztlumení přes `dpi restart`: hodiny 72421 na 70h vedle ZRMD-1 (ZRMD-1:70-7F z `[bench]`), pak `DPI.INI` zpět; potřebuje kopii aktuálního `DPI.INI` jako `../dpi1_ini_1025.ini` |
+| `regr_gate.py <etapy>` | regrese DPI-1: base, cpm, win, dbg, xm, load, end (A: jen porovnává s `/ZRMD/A_1025.BIN`) |
+| `regr_wd.py` | regrese po etapách s počitadlem odpovědí hlídače |
+| `l_full051.py`, `l_regr051.py` | úplný test funkcí (75 zkoušek, 3 FAIL záměrně) a regrese CP/M na DPI-1L |
+| `xm_matrix.py`, `xm_l.py` | XMODEM přes emulovanou DSM-1V (telnet, USB) |
+| `stats_fix.py`, `day_mon.py` | `bus stats` s PoP z emulované ZRD-1V; celodenní hlídání |
+
+Po vypnutí SAPI s DPI-1L stojí ECMON v menu (podpis nesmaže): na CP/M je potřeba „3“ na klávesnici a reset. S DPI-1
+po bráně taky menu, dokud se nevybere volba.

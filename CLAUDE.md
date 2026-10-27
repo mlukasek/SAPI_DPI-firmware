@@ -63,7 +63,8 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
   čte AON časovač v POWMAN: až 1 µs). Časy na cestě Z80 přes `dpi_cyc()` (DWT, `common/dpi_cyc.h`). Zápisy Z80
   ukládá jádro 1 z kruhu (`win_ring`), DMA čte obraz bez něj: zaostat smí nejvýš asi 1 µs (POP po CALL).
   `mem1` zastavovat jen v klidové smyčce hned po sestupu /M1 (`m1_falls`, `mem1_idle`).
-- Saleae teď: ch 11 ~OE_D (GP10 DPI-1), 12 CLK, 13 /M1, 14 D0, 15 D7 (`docs/pracoviste.md`). `tools/logic_capture.py`
+- Saleae teď (od 26. 10. večer): 1 RDY, 2 /HLDA, 3 /INTA, 4 /RES (DPI-1 lišta J5, DPI-1L J3/J4), 6 /MR, 8 /HOLD,
+  11 /INT0, 13 /M1 (`docs/pracoviste.md`, ověřovat `tools/hwtest/wire_l.py`). `tools/logic_capture.py`
   nejvýš 250 MS/s; záznamy jsou velké (CLK), zpracovávat bisectem.
 - **Další kroky DPI-1** (dpi1.md): /INT0 hotové (`bus int0`, IM 1); MAP1/MAP2 s kartou RAM-1V jen číst, při emulaci
   RAM-1V je budí DPI (boot ROM na JPR-1V je lokální, ze sběrnice ji nevidíme ani nezměníme, potvrdil Martin).
@@ -512,7 +513,12 @@ cmake -S . -B build -G Ninja && cmake --build build
   držení; ztlumení přes `dpi restart` (warm); zapnutí i podle /RES ≥ 150 ms; `bus holdtest`, `dpi boot`. Rozbory a
   kontroly kódu agenty (workflow), měření Saleae s Martinem. DPI-1 ověřena a v rámu s tímto firmwarem (ZRMD-1 v rámu);
   **DPI-1L má starší zkušební firmware: nahrát, zkoušky a regrese podle plánu 9f, pak 0.5.2.** Saleae kanál 4 je na
-  /RES (DPI-1: J5, DPI-1L: J3/J4).
+  /RES (DPI-1: J5, DPI-1L: J3/J4). Zkušební skripty z 26./27. 10. (záznam zapnutí, regrese po etapách s počitadlem
+  hlídače, `holdtest`, ztlumení přes `dpi restart`, regrese DPI-1L) jsou v `tools/hwtest/` (README tamtéž).
+  **27. 10. dopoledne (Martin remote):** kontrola kódu agenty, kde jádro 0 stojí přes 50 ms při čekajícím Z80:
+  latch U9 jedním pokusem (`bm_begin`, LED), čekání příkazů a webu přes `dpi_serve_ms`, zásah hlídače do logu;
+  nalezené menší body v `docs/plan.md` 12.2. Dvě odpovědi hlídače ve dvou nočních regresích, potom 0 v 5
+  regresích po etapách. Nahráno a ověřeno na DPI-1 (firmware z `main`).
 - **Testy RAM (2026-10-24):** `tools/ramx.py` + `tests/z80/ramx.asm` (přes web DPI, přepíše paměť SAPI, běh
   náhodného kódu ověřený emulátorem) a `tests/z80/RAMTEST.COM` (`tools/gen_ramtest.py`, pod CP/M bez DPI, režimy
   běžný, H, L, rozsah, tečky, past `RST 38h`, `docs/funkce/ramtest.md`). Vadu čipu RAM-1V najde jen režim L.
