@@ -3428,3 +3428,20 @@ Kontrola kódu agenty na tutéž třídu chyb: plán 12.3.
 Pasti skriptů (ne firmware): výpis „ř“ do konzole Windows (`PYTHONIOENCODING=utf-8`); XMODEM v `l_regr051.py` jde
 podprocesem na IP DPI-1 (`xm_matrix.py`), pro DPI-1L `xm_l.py` zvlášť; linka A přes telnet je UTF-8 (terminál),
 XMODEM přes ni nejde (A-tel nechal DOCPM10 čekat, pomohl `sapi reset` s připojeným telnetem).
+
+## 2026-10-27 ~20:40: DPI-1 s 0.5.2 zpět v rámu, hlídač při zapnutí
+
+DPI-1 v rámu (ZRMD-1 v rámu, DPI-1L venku s 0.5.2), nahrána 0.5.2, zapnutí SAPI s USB, Saleae (kanál 4 na J5): /RES
+291 ms, WAIT 303,4 ms, brána /HOLD 164 µs, podpis ECMONu „written 00 00 00, read back 00 00 00“, menu, CP/M (volba
+3), `bench check` zelený na všech kartách v rámu, emulované bez kolize. **V logu navíc 1 odpověď hlídače** ve
+vteřině zapnutí, před řádkem brány („a cycle waited 50 ms for core 1“; `bus counters`: answered by the watchdog 1).
+Zápis hlídače do logu je od 27. 10. dopoledne, dřívější zapnutí ho neukázala.
+
+Rozbor 6 agenty (3 rozbory, 3 kontroly proti kódu): při náběhu napájení (6,274 s, zákmity /HLDA 40 µs a /INTA) PIO
+`devio1` vezme typ cyklu z prvního vzorku (`in x,2`) a rozhodne podle /IOR až `jmp pin` o ~50 ns později; s /IOR
+nahoře a /IOW dole jde zápisovou cestou do `write_wait` se slovem x = 3 („bez napájení“, `DPI1_EV_NONE`) nebo x = 1 na
+cizím portu (`EV_READ_SEEN`). Jádro 1 na ně neodpoví, `sniffer_pb_take` ve `write_wait` odmítne, pustí ho jen
+hlídač (`dpi1_bus_answer(0)`, bez buzení D0–D7, takže „FFh“ je na DPI-1 nepřesné). Z80 byl v resetu (/RES od 6,2750),
+RDY drží přepis padu: k Z80 nic. Bez odpovědi by brána nedostala sběrnici (a `pon_res` by se nenastavilo ze starých
+vzorků stavu). Oprava na 0.5.3 v plánu 12.4: odpověď ponechat, při držení po zapnutí ji nepočítat jako chybu a
+zapisovat k ní stav PIO a poslední slovo z kruhu.

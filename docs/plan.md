@@ -495,6 +495,17 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
        spouštět (`retry_at`, se znaménkem); `usb_disk_write_ago_ms` a `rpd1_poll` (čas z jiného jádra/přerušení
        novější než `now`: rozdíl přeteče, zápis RPD-1 na SD dřív); `rpd1.c` `track_ready` (`t0 | 1`, jen
        statistika); RAM disk po chybě SD čeká na nový pokus až 35,8 min (`retry_at` při `ramdisk_sd_back`).
+    4. ☐ **Hlídač při zapnutí SAPI (DPI-1, na 0.5.3)** (27. 10. večer, rozbor 6 agentů, `docs/mereni.md`): zákmit
+       /IOR a /IOW na rampě napájení nechá PIO `devio1` ve `write_wait` s cyklem, na který jádro 1 neodpoví (typ
+       z prvního vzorku x = 3 nebo čtení cizího portu, `jmp pin` o ~50 ns později podle /IOR); hlídač ho po 50 ms
+       pustí (Z80 v resetu, RDY drží přepis padu, nic se nebudí). Odpověď nutná (jinak brána nedostane sběrnici).
+       Oprava: `devio_watchdog()` odpovídá dál, ale při `dpi_bus_power_on_held()` (případně `!dpi1_alive`) ji
+       nezapíše do logu ani do „answered by the watchdog“, jen do zvláštního počítadla (`bus counters`: „SAPI off
+       or held“); do `watchdog_log` přidat PC stavového automatu a poslední slovo z kruhu (x, port). Pozor na regex
+       v `tools/hwtest/regr_wd.py` a `stats_fix.py` (číslo hned za textem) a zkrácení řádku v `day_mon.py`. Méně
+       pravděpodobné: fantomový IN/OUT na emulovaný port s obsluhou čekající na jádro 0 (změna stavu karty před
+       bránou, k Z80 nic); rozhodne doplněný zápis. Návrh „při x = 3 uvolnit v jádru 1“ má souběh (pořadí DMA:
+       bajt do TX dřív než slovo do kruhu), nedělat. Ověřit pár zapnutími před a po.
        **Rozbor 13:00 (`docs/mereni.md`):** web, `warm`, `vsys`, NTP ne; nejspíš busy SD karty při zápisu bloku
        RAM disku (`write_back` nemá měřený čas). Ověřit malou změnou (čas `write_back`/`f_sync`, kdy padlo maximum).
        **Měření napsáno 21. 10. odpoledne** (`ramdisk` v expert: nejdelší zápis bloku a `f_sync`, kdy, kolik přes
