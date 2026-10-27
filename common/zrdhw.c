@@ -139,7 +139,7 @@ static int session(const char *err) {
     }
     if (busy_error(err)) {
         uint32_t now = time_us_32();
-        if (!job.busy_since) job.busy_since = now | 1u;
+        if (!job.busy_since) job.busy_since = now ? now : 1u;    // not now | 1u: ahead of now, the difference wraps
         else if (now - job.busy_since > BUSY_LIMIT_US) {
             finish(strstr(err, "using") ? "the Z80 has been using the RAM disk for a minute" : err);
             return -1;

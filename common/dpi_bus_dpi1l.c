@@ -90,7 +90,8 @@ static bool monitor_callback(repeating_timer_t *t) {
     if (running_now()) {
         uint32_t since = ok_since_us;
         if (since == 0) {
-            ok_since_us = time_us_32() | 1u;    // never 0 while valid
+            uint32_t us = time_us_32();
+            ok_since_us = us ? us : 1u;         // never 0 while valid (not us | 1u: ahead of the clock, wraps)
         } else if (!stable && time_us_32() - since >= RUNNING_STABLE_US) {
             stable = true;
             if (ok_since_us != since) stable = false;   // a /RES edge came in between

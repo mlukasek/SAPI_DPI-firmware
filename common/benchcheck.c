@@ -542,7 +542,7 @@ const char *bench_check_gate(void) {
     err = bm_end();
     gated = ok;                         // review 2026-10-26: not when nothing was checked
     uint32_t ms = to_ms_since_boot(get_absolute_time());
-    off_since = ms | 1u;                // its 500 ms count from the gate, not from the power-off before
+    off_since = ms ? ms : 1u;           // its 500 ms count from the gate, not from the power-off before
 #if defined(DPI_BOARD_DPI1)
     if (dpi_config.ecmon_menu) {
         config_log("start gate: ECMON signature written 00 00 00 at F792h, read back %02X %02X %02X", sig[0], sig[1],
@@ -622,7 +622,9 @@ void bench_check_poll(void) {
     uint32_t now = to_ms_since_boot(get_absolute_time());
     if (!dpi_bus_sapi_running()) {
         running_since = 0;
-        if (!off_since) off_since = now | 1u;
+        // not now | 1u: 1 ms ahead of now, now - off_since wrapped and cleared gate_ok at every second reset
+        // (2026-10-27, DPI-1L)
+        if (!off_since) off_since = now ? now : 1u;
         if (now - off_since > 500u) {   // off or in reset for long: a gate is old news, the jumpers may change
             gated = false;
             gate_ok = false;
