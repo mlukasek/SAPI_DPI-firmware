@@ -505,7 +505,14 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
        v `tools/hwtest/regr_wd.py` a `stats_fix.py` (číslo hned za textem) a zkrácení řádku v `day_mon.py`. Méně
        pravděpodobné: fantomový IN/OUT na emulovaný port s obsluhou čekající na jádro 0 (změna stavu karty před
        bránou, k Z80 nic); rozhodne doplněný zápis. Návrh „při x = 3 uvolnit v jádru 1“ má souběh (pořadí DMA:
-       bajt do TX dřív než slovo do kruhu), nedělat. Ověřit pár zapnutími před a po.
+       bajt do TX dřív než slovo do kruhu), nedělat. Ověřit pár zapnutími před a po. Tatáž odpověď hlídače i při
+       **vypnutí** SAPI (27. 10. ~21:35, 42 s před zapnutím).
+    5. ☐ **Víc RAM pro cache emulovaného RAM disku** (nápad 27. 10. večer z měření PoP, `docs/mereni.md`): s emulovanou
+       RAM-1V (64 KB z poolu) zbude cache 80 KB (úsporně 92 KB) a PoP pak čeká na SD 17–19 % času (40–60 výpadků/s);
+       se 128 KB jen 7 % (14/s). Statická data 293 KB: lwIP 59 KB (pool paketů 36 KB, halda 16 KB), web 50 KB
+       (odpověď 16 KB, `u_ring` 16 KB, spojení 9 KB, `s_buf` 8 KB), NET `rx` 16 KB. Možnosti: `rx` a `u_ring` půjčovat
+       z poolu jen při použití (jako terminál; +32 KB); s `[web] enable=0` (případně bez Wi-Fi) dát buffery webu
+       a lwIP do poolu (~100 KB, cache ~190 KB i s emulovanou RAM-1V). Kód zatím beze změny (Martin: jen zmapovat).
        **Rozbor 13:00 (`docs/mereni.md`):** web, `warm`, `vsys`, NTP ne; nejspíš busy SD karty při zápisu bloku
        RAM disku (`write_back` nemá měřený čas). Ověřit malou změnou (čas `write_back`/`f_sync`, kdy padlo maximum).
        **Měření napsáno 21. 10. odpoledne** (`ramdisk` v expert: nejdelší zápis bloku a `f_sync`, kdy, kolik přes

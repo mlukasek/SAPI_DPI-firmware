@@ -3445,3 +3445,33 @@ hlídač (`dpi1_bus_answer(0)`, bez buzení D0–D7, takže „FFh“ je na DPI-
 RDY drží přepis padu: k Z80 nic. Bez odpovědi by brána nedostala sběrnici (a `pon_res` by se nenastavilo ze starých
 vzorků stavu). Oprava na 0.5.3 v plánu 12.4: odpověď ponechat, při držení po zapnutí ji nepočítat jako chybu a
 zapisovat k ní stav PIO a poslední slovo z kruhu.
+
+## 2026-10-27 večer: rychlost Prince of Persia (DOS build) na skutečné a emulované sestavě (DPI-1)
+
+Martin: „zmapovat realitu“, bez změn kódu. Build `dos-graphics` z 25. 10. (`build/ramdisk_dos.bin`, CRC 11E6B5B3).
+Počítání snímků: v kopii obrazu (`/RAMDISK/POPFPS.BIN`, CRC 2E529A07) dostal `POP.COM` 9 bajtů do výplně svého
+posledního záznamu (BFF3h, za `code_end`; CCP nahrává celé záznamy): `flip_wr` + `OUT (0BFh),A`, a skok z `flip_wr`
+(BB57h). Jeden zápis na BFh = jedno přepnutí stránky = jeden snímek; počítá souhrnný čítač `bus log` čtený každých
+0,5 s (bez mezer; `bus stats` po 1 s ztrácí mezi dotazy ~3 %). Omezovač hry (12 snímků/s, souboj 10, scény podle
+časů Apple) vypnut za běhu `pace_on` = 0 (BB6Eh). Spuštění přes telnet 2323 (reset s DCD, `POP`), v úsporné sestavě
+ručně. Rozbor čekání: Saleae 5 s v ukázce (RDY, /MR, /M1, 25 MHz), čekání podle druhu cyklu. Skripty v `tools/hwtest/pop/`
+(`mkpopfps.py`, `fps2.py`, `runpop.py`, `attr2.py`, `man.py`, `ramsum.py`). Ukázka má náhodu v souboji (399, 358, 393,
+426 snímků), stálé srovnání dává scéna s princeznou (29 + 38 + 79 snímků pokaždé). Fyzická ZRMD-1 napřed ověřená
+proti `/ZRMD/A_1025.BIN` (0 rozdílů), po měření zpět (load + verify 0 rozdílů); `DPI.INI` původní.
+
+Snímky za sekundu (bez omezovače / s omezovačem):
+
+| Sestava | Cache RAM disku | Scéna 29 / 38 / 79 snímků | Ukázka | /M1 za s | Z80 ve WAIT |
+|---|---|---|---|---|---|
+| skutečná (RAM-1V, ZRMD-1) | – | 8,10 / 13,04 / 9,59 | 10,80 / 9,64 | 536 000 | 2,1 % |
+| RAM-1V fyzicky, ZRD-1V emulovaná | 128 KB | 8,00 / 12,32 / 9,01 | 8,38 / 7,78 | 490 000 | 10,9 % |
+| RAM-1V a ZRD-1V emulované | 80 KB | 7,04 / 9,17 / 7,54 | 7,64 / 7,28 | 361 000 | 28,6 % |
+| totéž úsporně (jen RAM-1V, ZRD-1V, Repository) | 92 KB | – / 5,86, 8,11, 6,42 s omezovačem | – / 6,89 | 350 000 | 26,8 % |
+
+Kde se čeká (emulovaná RAM-1V a ZRD-1V, cache 80 KB): **bloky RAM disku mimo cache** (≥ 1 ms, průměr 3,2 ms, 60
+za s, ~19 % času; `ramdisk`: 105 935 načtení ze SD, 105 915 vyhozených, nejdelší čekání 9,3 ms), přístup na emulovaný
+RAM disk z cache ~2,6 µs (IN/OUT 60h ~27 700 za s, ~7 %), čtení emulované RAM-1V 0,34 µs (0,4 %). S fyzickou RAM-1V
+a cache 128 KB: výpadky 14 za s (~7 %), přístup ~1–1,5 µs, nejdelší čekání 37,7 ms (zápis SD). Na skutečné sestavě
+jen krátká čekání ~0,35 µs (čekací takty CGA-1V a cizí cykly). Pracovní množina PoP na RAM disku je větší než
+128 KB (hra čte z RAM disku i během hry, IN 60h 17–33 tisíc za s). Emulovaná RAM-1V sama stojí málo, ale vezme 64 KB
+z poolu, a tím cache. Statická data 293 KB (lwIP 59 KB, web 50 KB, NET 16 KB…): nápad v `docs/plan.md` 12.5.
