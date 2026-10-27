@@ -613,6 +613,12 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
          /RES ≥ 150 ms, limit 4 s v časovači. „/HOLD před /RTL“ škrtnuto (pod /HOLD nepřijde /M1). Ověřeno na DPI-1.
        - ◐ **Etapa 3:** ✔ varování u `dpi restart`; ☐ nový firmware do DPI-1L a její zkoušky, regrese obou desek,
          vydání 0.5.2.
+       - ☐ **Zkoušky DPI-1L před vydáním** (Martin u SAPI; Saleae kanál 4 na /RES lišty J3/J4): nahrát firmware z
+         `main`; zapnutí s USB (WAIT ~300 ms, brána, log „start gate“); studený start bez USB (brána, `cold_reset`);
+         3× tlačítko RESET (bez držení); 10× `sapi reset` (žádné falešné zapnutí); ztlumení přes `dpi restart`
+         (hodiny 72421 na 70h vedle ZRMD-1, ZRMD-1:70-7F dočasně z `[bench]`, pak `DPI.INI` zpět); regrese
+         (`l_full`, `l_regr`, XMODEM obě linky). Po vypnutí s DPI-1L: „3“ a reset (Martin), jinak CP/M neběží. Pak
+         verze 0.5.2, SAPIemu, README, vydání.
     10. Ležet (malý přínos nebo Martin zatím ne): odposlech a emulace AND-1V (bod 6, PIO), další karty (RKD-1, Z-136,
         RMP-1, DPS-1, ROM-1), další okna paměti (ROM), ImageDisk
         (bod 11; levně jen dvě velikosti 8" FM obrazů).

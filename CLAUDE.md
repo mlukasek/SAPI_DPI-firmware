@@ -507,7 +507,12 @@ cmake -S . -B build -G Ninja && cmake --build build
   **26. 10. (0.5.1, REVD 00 05, vydáno `v0.5.1` týž večer po regresi DPI-1L; obě desky 0.5.1, v rámu DPI-1L):** oprava `bus stats`/`bus cycles` (obsluha karet během měření; noc s PoP
   dostávala FFh od hlídače), den s PoP 8 h bez zaseknutí; kontrola emulovaných karet i pro RAM disk (256 čtení 60h,
   ztlumený nezapisuje data; `docs/konfigurace.md`), cena kontrol změřená (`docs/mereni.md`). ZRMD-1 v rámu.
-  Další krok 0.5.2 (`docs/plan.md` 9f): kontrola fyzických karet napřed přes /HOLD, emulace až po ní, i na DPI-1L.
+  **26./27. 10. (po 0.5.1, nevydáno): brána při startu SAPI** (`docs/plan.md` 9f, `docs/mereni.md`): po zapnutí a
+  studeném startu WAIT, /HOLD, kontrola karet a ztlumení, na DPI-1 i podpis ECMONu, pak první instrukce; po resetu bez
+  držení; ztlumení přes `dpi restart` (warm); zapnutí i podle /RES ≥ 150 ms; `bus holdtest`, `dpi boot`. Rozbory a
+  kontroly kódu agenty (workflow), měření Saleae s Martinem. DPI-1 ověřena a v rámu s tímto firmwarem (ZRMD-1 v rámu);
+  **DPI-1L má starší zkušební firmware: nahrát, zkoušky a regrese podle plánu 9f, pak 0.5.2.** Saleae kanál 4 je na
+  /RES (DPI-1: J5, DPI-1L: J3/J4).
 - **Testy RAM (2026-10-24):** `tools/ramx.py` + `tests/z80/ramx.asm` (přes web DPI, přepíše paměť SAPI, běh
   náhodného kódu ověřený emulátorem) a `tests/z80/RAMTEST.COM` (`tools/gen_ramtest.py`, pod CP/M bez DPI, režimy
   běžný, H, L, rozsah, tečky, past `RST 38h`, `docs/funkce/ramtest.md`). Vadu čipu RAM-1V najde jen režim L.
