@@ -39,6 +39,10 @@ Stav 2026-10-14. Karty v rámu se mění, před měřením ověřit.
   a přesunout). `DPI.INI` = varianta A: web **`dpi.local`** (ne `dpi1.local`, MCP `dpi1` do návratu INI nedosáhne;
   IP 192.168.1.173), D: `DEMO.2MB`, E: `SLUZEB_A.8SD`, B:/C: nové prázdné IDE, DSM-1V 10h `usb,telnet:2323` UTF-8.
   Martinova ZRMD-1 má zase jeho data (záloha `/ZRMD/MARTIN_1022.HEX`, CRC32 `3AD67FE0`).
+- **27. 10. večer: v rámu DPI-1L s 0.5.2** (zkoušky plánu 9f prošly), **ZRMD-1 v rámu**, `DPI.INI` DPI-1L beze
+  změny (kopie `dpi1l_ini_1027.ini` ve scratchpadu), CP/M běží (po zapnutí „3“ a reset). DPI-1 venku s firmwarem
+  z `main` z 27. 10. dopoledne (bez opravy časového razítka; před dalším použitím nahrát 0.5.2). Saleae jako níže,
+  kanál 4 na /RES lišty J3/J4 DPI-1L, ověřeno 27. 10. večer (`wire_l.py`).
 - **27. 10. dopoledne: v rámu DPI-1** s firmwarem z `main` (0.5.1 + brána při startu + opravy čekání jádra 0,
   nevydáno), **ZRMD-1 v rámu**, původní `DPI.INI` (lokální kopie skriptů `../dpi1_ini_1025.ini`), CP/M běží (volba
   3). A: shodné s `/ZRMD/A_1025.BIN`. DPI-1L venku se **starším** zkušebním firmwarem (brána etapy 1, 26. 10. ~21:30):

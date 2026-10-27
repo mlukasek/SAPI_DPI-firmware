@@ -486,6 +486,15 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
        **27. 10.:** kontrola kódu agenty a opravy (`docs/mereni.md`): vzájemné čekání při zápisu do latche U9 na DPI-1
        (`bm_begin` ~202 ms, LED), čekání příkazů a webu obsluhují karty (`dpi_serve_ms`). Zbývá podle potřeby:
        `ramdisk flush` po blocích, obnova SD, `bm_uart_quiet`, zápis `DPI.INI` a logu za běhu, RPD-1/FDC po kouscích.
+    3. ◐ **Časová razítka a přetečení rozdílů** (27. 10. večer): `off_since = now | 1u` bylo o 1 ms napřed a rozdíl
+       `now - off_since` přetekl (DPI-1L mazala `gate_ok` po každém druhém resetu); opraveno ve 0.5.2 i u `ok_since_us`
+       (DPI-1L) a `busy_since` (`zrdhw.c`). Kontrola kódu agenty (3 hledači, 8 ověřovatelů) našla další místa téže
+       třídy, zatím jen zapsaná: **RTC-1** (`rtc1.c` `clocks()`, střední): čítače 0/1 proti čítači 2 se ořezávají
+       na 32 bitů zvlášť, po 35,8 min od nahrání čítače 2 falešně vyprší hlídač 8253 a DPI resetuje SAPI (jen se
+       zapnutou RTC-1 a programem s hlídačem); `bench check` po startu SAPI se po ~25 dnech bez spuštění přestane
+       spouštět (`retry_at`, se znaménkem); `usb_disk_write_ago_ms` a `rpd1_poll` (čas z jiného jádra/přerušení
+       novější než `now`: rozdíl přeteče, zápis RPD-1 na SD dřív); `rpd1.c` `track_ready` (`t0 | 1`, jen
+       statistika); RAM disk po chybě SD čeká na nový pokus až 35,8 min (`retry_at` při `ramdisk_sd_back`).
        **Rozbor 13:00 (`docs/mereni.md`):** web, `warm`, `vsys`, NTP ne; nejspíš busy SD karty při zápisu bloku
        RAM disku (`write_back` nemá měřený čas). Ověřit malou změnou (čas `write_back`/`f_sync`, kdy padlo maximum).
        **Měření napsáno 21. 10. odpoledne** (`ramdisk` v expert: nejdelší zápis bloku a `f_sync`, kdy, kolik přes
@@ -614,9 +623,10 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
          nemění; držení = riziko zamrznutí, tlačítko ve WAIT nezabere). Místo toho ztlumení a `gate_ok` přes teplý
          stav (`dpi restart`, nový firmware), `gate_ok` mazané, `bench check` DPI-1L až po bráně, zapnutí i podle
          /RES ≥ 150 ms, limit 4 s v časovači. „/HOLD před /RTL“ škrtnuto (pod /HOLD nepřijde /M1). Ověřeno na DPI-1.
-       - ◐ **Etapa 3:** ✔ varování u `dpi restart`; ☐ nový firmware do DPI-1L a její zkoušky, regrese obou desek,
-         vydání 0.5.2.
-       - ☐ **Zkoušky DPI-1L před vydáním** (Martin u SAPI; Saleae kanál 4 na /RES lišty J3/J4): nahrát firmware z
+       - ✔ **Etapa 3:** varování u `dpi restart`; nový firmware do DPI-1L a její zkoušky (27. 10. večer), vydání
+         0.5.2 (27. 10.).
+       - ✔ **Zkoušky DPI-1L před vydáním** (27. 10. večer, vše prošlo, `docs/mereni.md`; nalezena a opravena chyba
+         časového razítka, bod 12.3) (Martin u SAPI; Saleae kanál 4 na /RES lišty J3/J4): nahrát firmware z
          `main`; zapnutí s USB (WAIT ~300 ms, brána, log „start gate“); studený start bez USB (brána, `cold_reset`);
          3× tlačítko RESET (bez držení); 10× `sapi reset` (žádné falešné zapnutí); ztlumení přes `dpi restart`
          (hodiny 72421 na 70h vedle ZRMD-1, ZRMD-1:70-7F dočasně z `[bench]`, pak `DPI.INI` zpět); regrese

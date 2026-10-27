@@ -352,7 +352,7 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
 ## Kde co je
 
 - `firmware/`: jediný firmware, CMake projekt `dpi` (Pico SDK 2.3.1, `PICO_BOARD pico2_w`), výstup
-  `firmware/build/dpi.elf`. Verze (0.5.1 od 2026-10-26 večer, vydaná; 0.5.0 od 2026-10-25 večer; 0.4.3 od 2026-10-24 večer, 0.4.2 od 2026-10-22 večer, 0.4.1 od 2026-10-22, 0.4.0 od 2026-10-20, 0.3.0 od 2026-10-18) v `firmware/CMakeLists.txt` (`DPI_VERSION`) a `common/repo.h`
+  `firmware/build/dpi.elf`. Verze (0.5.2 od 2026-10-27 večer, vydaná; 0.5.1 od 2026-10-26 večer; 0.5.0 od 2026-10-25 večer; 0.4.3 od 2026-10-24 večer, 0.4.2 od 2026-10-22 večer, 0.4.1 od 2026-10-22, 0.4.0 od 2026-10-20, 0.3.0 od 2026-10-18) v `firmware/CMakeLists.txt` (`DPI_VERSION`) a `common/repo.h`
   (`DPI_VERSION_MAJOR/MINOR/PATCH`, text `DPI_VERSION_TEXT` pro REV, konzoli a web; REVD nese jen major a minor).
   Historie verzí v README (Verze).
   `.vscode/` pro rozšíření Pico. Moduly v `common/` (knihovny CMake v `common/CMakeLists.txt`):
@@ -519,6 +519,10 @@ cmake -S . -B build -G Ninja && cmake --build build
   latch U9 jedním pokusem (`bm_begin`, LED), čekání příkazů a webu přes `dpi_serve_ms`, zásah hlídače do logu;
   nalezené menší body v `docs/plan.md` 12.2. Dvě odpovědi hlídače ve dvou nočních regresích, potom 0 v 5
   regresích po etapách. Nahráno a ověřeno na DPI-1 (firmware z `main`).
+  **27. 10. večer: zkoušky DPI-1L (plán 9f) a vydání 0.5.2** (REVD 00 05, `v0.5.2` s `.uf2`; SAPIemu hlásí 0.5.2).
+  Při zkouškách nalezena chyba `off_since = now | 1u` (o 1 ms napřed, `gate_ok` se mazal po každém druhém resetu),
+  opraveno i u `ok_since_us` a `busy_since`; další nálezy téže třídy (agenti) v `docs/plan.md` 12.3. V rámu DPI-1L
+  s 0.5.2, ZRMD-1 v rámu, DPI-1 venku (firmware z `main` před opravou razítka).
 - **Testy RAM (2026-10-24):** `tools/ramx.py` + `tests/z80/ramx.asm` (přes web DPI, přepíše paměť SAPI, běh
   náhodného kódu ověřený emulátorem) a `tests/z80/RAMTEST.COM` (`tools/gen_ramtest.py`, pod CP/M bez DPI, režimy
   běžný, H, L, rozsah, tečky, past `RST 38h`, `docs/funkce/ramtest.md`). Vadu čipu RAM-1V najde jen režim L.

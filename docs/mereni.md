@@ -3397,3 +3397,34 @@ Opravy (ověřeno na DPI-1, regrese po etapách +0, příkazy zkoušené):
 Další nálezy kontroly jen zapsané (plán 12.2): `ramdisk flush`/`dpi keep` najednou (až ~0,5 s), obnova SD karty (až
 0,5 s), čekání `bm_uart_quiet` (až 2 s s RTS), výpis velkého logu na telnet, zápis `DPI.INI` (25–40 ms na `ini_set`),
 `config_log` za běhu (8–20 ms na řádek), RPD-1 a FDC celá stopa / příkaz v jednom průchodu.
+
+## 2026-10-27 večer: zkoušky DPI-1L před vydáním 0.5.2 (plán 9f, Martin u SAPI)
+
+DPI-1L v rámu, ZRMD-1 v rámu, DPI-1 venku. Firmware z `main` (27. 10. 11:55), pak s opravou níže. Saleae kanál 4 na
+/RES lišty J3/J4; kanály ověřené `wire_l.py` (`bench check`: /HOLD a /HLDA 7 pulzů, `sapi reset`: /RES 6,2 µs, /M1,
+/MR, RDY živé). Skripty `tools/hwtest/` (`pon_l.py`, `wire_l.py`), regrese ze scratchpadu `vcom/`.
+
+| Zkouška | Výsledek |
+|---|---|
+| zapnutí SAPI s DPI na USB | /RES 294 ms, RDY 304,7 ms, brána /HOLD 119 µs; log „held in WAIT 304 ms; start gate“ |
+| studený start bez USB | /RES 289,8 ms, WAIT 1301 ms (start firmwaru), brána 121 µs, za 26 ms `cold_reset` (6 µs) |
+| „3“ + reset, 3× RESET | /RES 6 µs, Z80 se po resetu nedrží, CP/M pokaždé (podpis ECMONu DPI-1L nesmaže) |
+| 10× `sapi reset` | jen „SAPI stopped“, žádné falešné zapnutí |
+| ztlumení přes `dpi restart` | RTC 72421 na 70h (vedle hodin ZRMD-1) ztlumená, po restartu „still muted“; `DPI.INI` zpět |
+| test funkcí (`l_full051.py`) | 72 PASS, 3 FAIL záměrně jako u 0.5.1 |
+| regrese CP/M (`l_regr051.py`) | DPI.COM, DIR, 40 KB SD → B: → D: → SD shodné, 5× reset `A>`, `bench check` |
+| XMODEM (`xm_l.py c2 115200`) | linka B telnet, linka A USB: 32 paketů, 4096 B zpět, 0 opakování |
+| zapnutí s USB po opravě | /RES 290 ms, WAIT 300,9 ms, brána 118 µs; po resetu kontrola za 200 ms, `bench check` za 2 s |
+
+**Chyba nalezená při zkouškách:** po studeném startu (a v polovině resetů) hlásil stav „not checked: no start gate
+since the DPI started“: `gate_ok` zmizel a DPI-1L po resetech nekontrolovala emulované karty, přes `dpi restart` se
+nepřenesl. Dočasný zápis do logu ukázal `now 11030, off_since 11031`: `off_since = now | 1u` je při sudé ms o 1 ms
+napřed, `now - off_since` přeteče na 0xFFFFFFFF > 500 a `gate_ok` i `gated` se smažou hned. Po zapnutí s USB jsme
+měli lichou ms. Oprava `now ? now : 1u` (jako `checked_ms`), totéž v bráně, u `ok_since_us` DPI-1L (µs,
+`dpi_bus_out_of_reset` mohl hned vrátit „10 ms po resetu“) a `busy_since` v `zrdhw.c`. Ověřeno: `dpi restart cold`
++ 10× `sapi reset`, kontrola pokaždé; ztlumení i `gate_ok` přes `dpi restart` (po 1. restartu kontrola hned v 1. s).
+Kontrola kódu agenty na tutéž třídu chyb: plán 12.3.
+
+Pasti skriptů (ne firmware): výpis „ř“ do konzole Windows (`PYTHONIOENCODING=utf-8`); XMODEM v `l_regr051.py` jde
+podprocesem na IP DPI-1 (`xm_matrix.py`), pro DPI-1L `xm_l.py` zvlášť; linka A přes telnet je UTF-8 (terminál),
+XMODEM přes ni nejde (A-tel nechal DOCPM10 čekat, pomohl `sapi reset` s připojeným telnetem).
