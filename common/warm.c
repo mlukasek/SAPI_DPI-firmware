@@ -9,8 +9,8 @@
 #include "warm.h"
 
 #define MAGIC 0x4D524157u               // "WARM"
-#define BLOB 512
-#define KEEPS 12
+#define BLOB 768                       // 2026-10-26: 512 -> 768 and 12 -> 16 records (the mutes of benchcheck.c)
+#define KEEPS 16
 #define WARM_FILE "0:/DPI/WARM.BIN"
 
 typedef struct {
@@ -49,7 +49,10 @@ static bool valid(void) {
 }
 
 void warm_keep(const char *tag, size_t len, void (*save)(void *buf), void (*restore)(const void *buf)) {
-    if (n_keeps >= KEEPS) return;
+    if (n_keeps >= KEEPS) {
+        config_problem("warm state full: '%s' is not kept over a restart of the DPI", tag);
+        return;
+    }
     snprintf(keeps[n_keeps].tag, sizeof(keeps[0].tag), "%s", tag);
     keeps[n_keeps].len = len;
     keeps[n_keeps].save = save;

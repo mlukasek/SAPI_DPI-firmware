@@ -607,8 +607,12 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
          toho většina zápis řádků logu, ~15–20 ms každý). Možnosti (Martin 26. 10.: zatím nechat): log při startu
          nejdřív do RAM (~0,3 s, malé riziko); Wi-Fi až po `devio_start` (~0,8 s pro menu a fyzické disky; PIO by
          to dovolilo, blok DPI je plný, ale jádro 0 je 0,8 s obsazené a emulované disky by čekaly stejně).
-       - ☐ Etapa 2: reset (WAIT hned po pulsu /RES; DPI-1L: přerušení na /RES; DPI-1: jádro 1 vidí puls jen mimo okno).
-       - ☐ Etapa 3: varování u `dpi restart`, regrese obou desek, vydání 0.5.2.
+       - ✔ **Etapa 2** (27. 10. v noci, rozbor 4 agenty): **po resetu Z80 nedržet** (ztlumení přežije reset, rám se
+         nemění; držení = riziko zamrznutí, tlačítko ve WAIT nezabere). Místo toho ztlumení a `gate_ok` přes teplý
+         stav (`dpi restart`, nový firmware), `gate_ok` mazané, `bench check` DPI-1L až po bráně, zapnutí i podle
+         /RES ≥ 150 ms, limit 4 s v časovači. „/HOLD před /RTL“ škrtnuto (pod /HOLD nepřijde /M1). Ověřeno na DPI-1.
+       - ◐ **Etapa 3:** ✔ varování u `dpi restart`; ☐ nový firmware do DPI-1L a její zkoušky, regrese obou desek,
+         vydání 0.5.2.
     10. Ležet (malý přínos nebo Martin zatím ne): odposlech a emulace AND-1V (bod 6, PIO), další karty (RKD-1, Z-136,
         RMP-1, DPS-1, ROM-1), další okna paměti (ROM), ImageDisk
         (bod 11; levně jen dvě velikosti 8" FM obrazů).

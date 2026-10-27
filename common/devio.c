@@ -397,6 +397,17 @@ int devio_mute(const char *name, bool mute) {
     return n;
 }
 
+void devio_muted_map(uint8_t map[32]) {
+    memset(map, 0, 32);
+    for (uint p = 0; p < 256; p++) {
+        if (muted_fn[p]) map[p >> 3] |= (uint8_t)(1u << (p & 7));
+    }
+}
+
+const char *devio_read_owner(uint8_t port) {
+    return owner_r[port];
+}
+
 bool devio_muted(const char *name) {
     for (uint p = 0; p < 256; p++) {
         if (owner_r[p] && muted_fn[p] && !strcmp(owner_r[p], name)) return true;

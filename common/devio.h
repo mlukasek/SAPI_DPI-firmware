@@ -57,6 +57,8 @@ int devio_card_reads(const char *name, uint8_t *lo, uint8_t *hi, int max);
 // reads go as foreign ones), or back; the writes stay. Returns how many ports changed.
 int devio_mute(const char *name, bool mute);
 bool devio_muted(const char *name);
+void devio_muted_map(uint8_t map[32]);  // bit p = port p muted (the warm state of benchcheck.c)
+const char *devio_read_owner(uint8_t port);     // the emulated card that reads port, NULL = none
 
 // Every cycle of the bus, ours or not, is also passed here (on core 1), e.g. for statistics. NULL = none.
 void devio_set_cycle_hook(devio_cycle_fn hook);

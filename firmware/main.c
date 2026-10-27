@@ -112,6 +112,18 @@ void boot_print(void) {
     }
 }
 
+// A cycle of ours waited 50 ms and the watchdog answered (2026-10-27: 2 such answers in two regressions of the DPI-1,
+// cause unknown): into LOG.TXT with the longest parts of the main loop since the last 'bus loop', which show what
+// kept core 0 busy
+static void watchdog_log(void) {
+    char b[128];
+    int n = 0;
+    for (int i = 0; i < 7 && n < (int)sizeof(b); i++) {
+        n += snprintf(b + n, sizeof(b) - (size_t)n, " %s %lu", loop_names[i], (unsigned long)(loop_max[i] / 1000u));
+    }
+    config_log("the watchdog answered FFh (a cycle waited 50 ms for core 1); longest loop parts in ms:%s", b);
+}
+
 void loop_print(void) {
     uint32_t ms = to_ms_since_boot(get_absolute_time());
     for (int i = 0; i < 7; i++) {
@@ -276,6 +288,7 @@ int main(void) {
         cards_init();               // emulated cards configured in DPI.INI (DPP-1, IDE-1, PMD32-SD)
         boot_mark("cards (images)");
         printer_init();             // the printer LST: on the JPR port, DPI.INI [printer]
+        bench_check_warm();         // the mutes of the emulated cards, kept over a restart of the DPI too
         warm_restore();             // after a restart of the DPI: the cards as SAPI left them (warm.h)
         boot_mark("printer, warm state");
         devio_keep_wait(cold);      // the start gate takes the WAIT of the cold start (benchcheck.h)
@@ -331,6 +344,7 @@ int main(void) {
         was_running = running;
         if (bus && devio_watchdog()) {
             printf("\n[devio] core 1 did not answer for 50 ms: the watchdog answered FFh\n");
+            watchdog_log();
         }
         if (repo_take_boot_request() && dpi_bus_sapi_running()) {
             printf("\n[repo] BOOT: resetting SAPI\n");

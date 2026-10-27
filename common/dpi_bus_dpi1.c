@@ -171,6 +171,7 @@ static bool res_was;
 
 static volatile bool wait_held;        // cold start (dpi_bus_hold_wait)
 static volatile bool pon_watch, pon_held, pon_res;     // pon_res: /RES low seen while held (the power-on reset)
+static bool pon_long;                  // held because of a long /RES (DPI_PON_RES_MS), not of the strobes
 static volatile uint32_t pon_us;
 static uint32_t off_ms;                 // how long the bus has been without power
 #define MONITOR_BAD_MS 3                // samples (ms) in a row before "not running" counts
@@ -209,14 +210,18 @@ void dpi1_monitor_print(void) {
 static bool monitor_callback(repeating_timer_t *t) {
     (void)t;
     bool strobes_all_low = (gpio_get_all() & STROBES) == 0;    // the bus without power (U4 reads 0 V)
+    if (pon_held && time_us_32() - pon_us > DPI_PON_LIMIT_US) dpi_bus_power_on_release();  // whatever the loop does
     if (strobes_all_low) {
         if (off_ms < DPI_POWER_OFF_MS) off_ms++;
+        if (pon_held && pon_long && off_ms >= MONITOR_BAD_MS) dpi_bus_power_on_release();     // a power-off came
+                                                                   // after (believed): the strobes take it
     } else {
         if (off_ms >= DPI_POWER_OFF_MS && pon_watch && !pon_held && !wait_held) {
             gpio_set_outover(DPI_PIN_WAIT, GPIO_OVERRIDE_HIGH);     // 1 = RDY low (74LS05), whatever the PIO says
             gpio_set_oeover(DPI_PIN_WAIT, GPIO_OVERRIDE_HIGH);
             pon_us = time_us_32();
             pon_res = false;
+            pon_long = false;
             pon_held = true;
         }
         off_ms = 0;
@@ -226,6 +231,21 @@ static bool monitor_callback(repeating_timer_t *t) {
     uint8_t st = strobes_all_low ? 0 : dpi1_status();
     bool good = !strobes_all_low && (st & DPI1_S_RES) != 0;
     if (pon_held && !strobes_all_low && !(st & DPI1_S_RES)) pon_res = true;
+    static uint32_t res_low_ms, res_good;   // /RES low with power, ms in a row (DPI_PON_RES_MS); good ones after
+    if (!strobes_all_low && !(st & DPI1_S_RES)) {
+        res_good = 0;
+        if (res_low_ms < DPI_PON_RES_MS) res_low_ms++;
+        if (res_low_ms == DPI_PON_RES_MS && pon_watch && !pon_held && !wait_held) {
+            gpio_set_outover(DPI_PIN_WAIT, GPIO_OVERRIDE_HIGH);     // a power-on reset: hold as at a power-on
+            gpio_set_oeover(DPI_PIN_WAIT, GPIO_OVERRIDE_HIGH);
+            pon_us = time_us_32();
+            pon_res = true;
+            pon_long = true;
+            pon_held = true;
+        }
+    } else if (++res_good >= MONITOR_BAD_MS) {  // one good sample is not believed either
+        res_low_ms = 0;
+    }
     // One sample saying "no power" or "/RES low" is not believed, MONITOR_BAD_MS of them in a row are (2026-10-21:
     // about once an hour one such sample made the main loop reset the cards, the 8255 of the DPP-1 fell back to
     // mode 0 and CP/M hung in its next access to the PMD32-SD; docs/mereni.md). A power cut and a reset last far

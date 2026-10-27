@@ -838,9 +838,12 @@ static void c_dpi_restart(int argc, char **argv, char *raw) {
         board_request_cold();
         printf("cold: SAPI waits in WAIT until the cards run, then it is reset\n");
     }
+    // plan 9f stage 3 (2026-10-26): the Z80 runs on meanwhile, the emulated ports float and what it writes to them is
+    // lost (a RAM disk address, a sector): the DPI cannot hold it over its own restart (WAIT is a pin of the Pico)
     printf("restarting the DPI in 1 s: the files go to the SD card first; SAPI keeps running, the emulated cards\n"
-           "are away for about 2 s and try to come back as SAPI left them (reset SAPI to be sure); both COM ports\n"
-           "come back (the terminal may need to connect again)\n");
+           "are away for about 1.5 s and try to come back as SAPI left them (reset SAPI to be sure); both COM ports\n"
+           "come back (the terminal may need to connect again). Do it while SAPI is idle: a program that uses the\n"
+           "emulated cards meanwhile reads a floating bus and its writes to them are lost\n");
     // Later, from the main loop: the answer to the web goes out first. Restarting inside the request left the
     // browser without an answer, and Chrome sent the same POST again as soon as the DPI was back, over and over
     // for minutes (2026-10-17: a dozen restarts after 'Disable and restart' on the web).

@@ -22,6 +22,7 @@
 #include "config.h"
 #include "devio.h"
 #include "ramdisk.h"
+#include "warm.h"
 
 #define MAX_CARDS 16
 #define MAX_READS 16
@@ -255,6 +256,10 @@ static void mem_check(int j, const char *name) {
 // the ports of one card, each with the bus charged to 00h and FFh, in one short bus master session
 static const char *read_ports(rd_t *rd, int n) {
     if (!dpi_bus_sapi_running()) return "SAPI is off";
+#if !defined(DPI_BOARD_DPI1)
+    // as emu_check: with JP1/JP2 in INT a session pulls /INT0 and takes /INTA for /HLDA (stage 2 review)
+    if (in_poll && !gate_ok) return "no start gate since the DPI started ('bench check')";
+#endif
     const char *err = bm_begin_retry(2000);     // 2026-10-19: once "no /HLDA" in a night (a Repository WAIT)
     if (err) return err;
     for (int r = 0; r < n; r++) {
@@ -452,12 +457,71 @@ static void emu_check(void) {
     }
 }
 
+// The mutes over a restart of the DPI (stage 2, 2026-10-26): SAPI runs on, its rack does not change, but the mutes
+// lived in devio only and the new start answered on those ports again. A record of the warm state (warm.h): the
+// muted cards by name and first port, and gate_ok; back before devio_start, only muting, never unmuting, and only for
+// the same card on the same port (review: a DPI.INI changed in between may put another card there); not at a cold
+// start, nor what was saved while SAPI was off for long (the rack may have changed: the gate or emu_check decide).
+#define WARM_CARDS 8
+typedef struct {
+    char name[20];
+    uint8_t base;
+} emu_warm_card_t;
+
+typedef struct {
+    emu_warm_card_t card[WARM_CARDS];
+    uint8_t n, gate_ok;
+} emu_warm_t;
+
+static void emu_warm_save(void *buf) {
+    emu_warm_t w;
+    memset(&w, 0, sizeof(w));
+    uint32_t now = to_ms_since_boot(get_absolute_time());
+    if (!(off_since && now - off_since > 500u)) {
+        emu_card_t e[16];
+        int n = emu_cards(e, 16);
+        for (int c = 0; c < n && w.n < WARM_CARDS; c++) {
+            if (!devio_muted(e[c].name)) continue;
+            snprintf(w.card[w.n].name, sizeof(w.card[0].name), "%s", e[c].name);
+            w.card[w.n++].base = e[c].base;
+        }
+        w.gate_ok = gate_ok;
+    }
+    memcpy(buf, &w, sizeof(w));
+}
+
+static void emu_warm_restore(const void *buf) {
+    if (board_cold_start()) return;
+    emu_warm_t w;
+    memcpy(&w, buf, sizeof(w));
+    emu_card_t e[16];
+    int n = emu_cards(e, 16);
+    for (int i = 0; i < w.n && i < WARM_CARDS; i++) {
+        for (int c = 0; c < n; c++) {
+            if (strncmp(e[c].name, w.card[i].name, sizeof(w.card[0].name)) || e[c].base != w.card[i].base) continue;
+            if (!emu_set(&e[c], EMU_PRESENT)) break;
+            char prefix[24];
+            snprintf(prefix, sizeof(prefix), "%s muted:", e[c].name);
+            config_problem("%s a physical card answered on %02Xh before the restart of the DPI: still muted (checked "
+                           "at every start of SAPI)", prefix, e[c].base);
+            snprintf(emu_text, sizeof(emu_text), "%s muted (kept over the restart of the DPI)", e[c].name);
+            break;
+        }
+    }
+    gate_ok = w.gate_ok;
+}
+
+void bench_check_warm(void) {
+    warm_keep("emulated cards muted", sizeof(emu_warm_t), emu_warm_save, emu_warm_restore);
+}
+
 const char *bench_check_gate(void) {
     emu_card_t e[16];
     int n = emu_cards(e, 16), hit[16];
     emu_state_t st[16];
     bool changed[16];
     gated = false;
+    gate_ok = false;                    // every gate shows the jumpers again (stage 2 review)
     const char *err = bm_begin_from_wait();
     if (err) return err;                // refused before the WAIT: still held (the caller); else the Z80 runs
     gate_ok = true;
@@ -559,7 +623,10 @@ void bench_check_poll(void) {
     if (!dpi_bus_sapi_running()) {
         running_since = 0;
         if (!off_since) off_since = now | 1u;
-        if (now - off_since > 500u) gated = false;     // off or in reset for long: a gate is old news
+        if (now - off_since > 500u) {   // off or in reset for long: a gate is old news, the jumpers may change
+            gated = false;
+            gate_ok = false;
+        }
         if (!gated) emu_pending = true; // SAPI off or reset: the rack may change, check the emulated cards again
         return;
     }

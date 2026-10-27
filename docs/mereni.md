@@ -3338,3 +3338,36 @@ Otázka Martina: nezhoršilo kratší čekání (10 ms po resetu) detekci zapnut
 Ověřeno na DPI-1: `bus holdtest` 30/30 (s vypnutými přerušeními /HLDA 0,9–3,6 µs), zapnutí SAPI 2× (WAIT 301 ms,
 brána 12 ms po resetu, menu ECMONu, podpis zpět 00 00 00); po druhé opravě `gated` už bez druhé kontroly karet
 ~190 ms po bráně, jen `bench check` po 2 s. Regrese DPI-1 znovu (`scratchpad vcom/regr_gate_d1b.log`).
+
+## 2026-10-27 ~00:00–00:45: etapa 2 (reset) a 3 (`dpi restart`), krátké vypnutí, DPI-1
+
+**Krátké vypnutí** (Martin vypnul a hned zapnul, ~0,58 s): power-on reset **288,9 ms**, stejně jako po dlouhém
+vypnutí (MCP100 má pevnou dobu); DPI-1 vypnutí poznala (stroby v L dost dlouho), brána, podpis zpět 00 00 00, menu.
+Poznámka „pod 1,5 s nepozná“ se při 0,58 s nepotvrdila. Pro ještě kratší výpadky nové pravidlo: **/RES v L ≥ 150 ms
+při napájené sběrnici = zapnutí** (obě desky; tlačítko a /RTL dávají 6 µs).
+
+**Rozbor etapy 2** (2 návrhy a 2 kritici, jen čtení): **po resetu Z80 nedržet.** Ztlumení přežije reset a do běžícího
+rámu kartu zasunout nejde, kontrola po resetu by našla totéž co brána; držení by přidalo riziko zamrznutí (tlačítko ve
+WAIT nezabere) a zásah do horké smyčky jádra 1. Skutečná díra: **`dpi restart` ztlumení ztratil** (a DPI-1L pak
+automaticky nekontrolovala). Bod plánu „/HOLD před /RTL“ neplatí (pod /HOLD nepřijde /M1, reset nenastane).
+
+Změny: ztlumení a `gate_ok` přes teplý stav (záznam podle karty a prvního portu, ne při studeném startu, prázdný,
+když SAPI > 500 ms neběží; `warm` 768 B, 16 záznamů), `gate_ok` se maže při každé bráně a po vypnutí, `bench check`
+na DPI-1L automaticky až po bráně, pravidlo 150 ms, na DPI-1 uvolnění takového držení, když přijde vypnutí (po 3
+vzorcích), tvrdý limit 4 s každého držení v časovači monitoru, hláška `dpi restart` „Do it while SAPI is idle“.
+Nezávislá kontrola změny: záznam původně podle portů (po změně `DPI.INI` by ztlumil jinou kartu) a ukládaný i při
+vypnutém SAPI: opraveno.
+
+| Zkouška (DPI-1) | Výsledek |
+|---|---|
+| hodiny 72421 emulované na 70h vedle ZRMD-1, `dpi restart` 2× | po restartu „still muted“ z teplého stavu před startem emulace, kontrola potvrdila; po vrácení `DPI.INI` nic ztlumené |
+| 10× `sapi reset` | 10× „SAPI stopped“, žádné falešné zapnutí ani brána, monitor bez falešných vzorků |
+| 3× tlačítko RESET (Saleae) | /RES 6,0–6,5 µs, **žádné držení** (RDY nikde > 20 µs, /M1 bez mezery > 50 ms), kontrola ~0,2 s po resetu, CP/M pokaždé |
+| zapnutí s USB | WAIT 301 ms, brána 12 ms po resetu (162 µs), podpis 00 00 00, menu |
+
+**Regrese DPI-1 s etapou 2** (27. 10. v noci a ráno): všechny etapy v pořádku (okno ~210 000 čtení/s, debugger, XMODEM
+obě linky, zátěž 5 min se zásobníkem jádra 0 nejvýš 4432 B, A: 0 rozdílů). V noci etapa CP/M „NO PROMPT“: ECMON stál
+v menu (podpis smazaný branou, ECMON ho zapíše až po volbě), ráno po „3“ a resetu (Martin) prošla. **Hlídač odpověděl
+FFh 2× ve dvou nočních regresích** (23:46 a 01:23), dřív 0 (0.5.0, noc, den s PoP, první regrese s bránou), 22. 10.
+za celý den 1×; ráno regrese po etapách s počítadlem: všude +0. Příčina neznámá; nově se každá odpověď hlídače zapíše
+do `LOG.TXT` s nejdelšími úseky hlavní smyčky (co drželo jádro 0).

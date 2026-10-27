@@ -77,6 +77,13 @@ bool dpi_bus_wait_held(void);
 // high again and then /RES low within 10 ms (the power-on reset of JPR-1V) = power: RDY low by a pad override, as on
 // the DPI-1. (/RES alone cannot say "off": it floats high 4.5 ms after a power-off, see above.)
 #define DPI_POWER_OFF_MS 100u
+// A power-on also when /RES stays low for DPI_PON_RES_MS with the bus powered (2026-10-26, both boards): only the
+// power-on reset of JPR-1V is that long (MCP100, 289 ms whatever the power-off took, measured after 0.58 s off too);
+// the RESET button and /RTL give one pulse of 6 us. Catches a power-off too short for the strobes to fall. 150 ms:
+// far from both, and still 139 ms before the reset ends (stage 2 review: a false start costs the ECMON signature
+// of a running program on the DPI-1). Every hold of a power-on goes after DPI_PON_LIMIT_US anyway (the 1 ms timer).
+#define DPI_PON_RES_MS 150u
+#define DPI_PON_LIMIT_US 4000000u
 void dpi_bus_power_on_watch(bool on);
 bool dpi_bus_power_on_held(void);
 uint32_t dpi_bus_power_on_us(void);     // time_us_32() when it began to hold
