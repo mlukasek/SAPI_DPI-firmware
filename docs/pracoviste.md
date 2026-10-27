@@ -42,6 +42,9 @@ Stav 2026-10-14. Karty v rámu se mění, před měřením ověřit.
 - **27. 10. ~20:40: v rámu zase DPI-1 s 0.5.2**, **ZRMD-1 v rámu**, původní `DPI.INI`, CP/M běží (volba 3),
   `bench check` zelený. DPI-1L venku s 0.5.2 (`DPI.INI` beze změny, kopie `dpi1l_ini_1027.ini` ve scratchpadu).
   Saleae kanál 4 na /RES lišty J5 DPI-1. Zkoušky DPI-1L (plán 9f) prošly týž večer.
+  ~21–23 h měření rychlosti PoP (`docs/mereni.md`): ZRMD-1 dočasně s PoP, RAM-1V a ZRMD-1 dočasně venku; potom
+  vše zpět: A: z `/ZRMD/A_1025.BIN` (load + verify 0 rozdílů), `DPI.INI` původní (bajt po bajtu), pomocné obrazy
+  `POPFPS*.BIN` smazané. `/DPI/DPI.BAK` = `DPI.INI` z měření (po omylem `card remove`), neškodí.
 - **27. 10. dopoledne: v rámu DPI-1** s firmwarem z `main` (0.5.1 + brána při startu + opravy čekání jádra 0,
   nevydáno), **ZRMD-1 v rámu**, původní `DPI.INI` (lokální kopie skriptů `../dpi1_ini_1025.ini`), CP/M běží (volba
   3). A: shodné s `/ZRMD/A_1025.BIN`. DPI-1L venku se **starším** zkušebním firmwarem (brána etapy 1, 26. 10. ~21:30):

@@ -524,6 +524,9 @@ cmake -S . -B build -G Ninja && cmake --build build
   opraveno i u `ok_since_us` a `busy_since`; další nálezy téže třídy (agenti) v `docs/plan.md` 12.3. Od ~20:40
   v rámu zase DPI-1 s 0.5.2 (ZRMD-1 v rámu), DPI-1L venku s 0.5.2. Při zapnutí DPI-1 jedna odpověď hlídače na
   fantomový cyklus z rampy napájení (neškodná, oprava na 0.5.3 v `docs/plan.md` 12.4).
+  **27. 10. ~21–23 h: rychlost PoP (DOS build)** na skutečné a emulované sestavě (`docs/mereni.md`, skripty
+  `tools/hwtest/pop/`): s emulovanou RAM-1V a ZRD-1V Z80 na 67 % (cache RAM disku jen 80–92 KB, bloky ze SD);
+  nápad víc RAM pro cache v `docs/plan.md` 12.5. Kód beze změny. Pozor: `card remove` maže sekci z `DPI.INI`.
 - **Testy RAM (2026-10-24):** `tools/ramx.py` + `tests/z80/ramx.asm` (přes web DPI, přepíše paměť SAPI, běh
   náhodného kódu ověřený emulátorem) a `tests/z80/RAMTEST.COM` (`tools/gen_ramtest.py`, pod CP/M bez DPI, režimy
   běžný, H, L, rozsah, tečky, past `RST 38h`, `docs/funkce/ramtest.md`). Vadu čipu RAM-1V najde jen režim L.
