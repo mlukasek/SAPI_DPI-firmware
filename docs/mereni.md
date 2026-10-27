@@ -3371,3 +3371,29 @@ v menu (podpis smazaný branou, ECMON ho zapíše až po volbě), ráno po „3�
 FFh 2× ve dvou nočních regresích** (23:46 a 01:23), dřív 0 (0.5.0, noc, den s PoP, první regrese s bránou), 22. 10.
 za celý den 1×; ráno regrese po etapách s počítadlem: všude +0. Příčina neznámá; nově se každá odpověď hlídače zapíše
 do `LOG.TXT` s nejdelšími úseky hlavní smyčky (co drželo jádro 0).
+
+## 2026-10-27 dopoledne: kde stojí jádro 0, odpovědi hlídače (DPI-1, Martin remote)
+
+**3 regrese DPI-1 po etapách s počitadlem hlídače:** všude +0 (odpovědi z noci se nepodařilo vyvolat).
+
+**Kontrola kódu (8 agentů: 4 čtenáři a ověřovatelé):** samotné zablokování jádra 0 FFh nedá. Hlídač měří 50 ms od
+první chvíle, kdy čekající cyklus uvidí v hlavní smyčce, a v každém průchodu se před ním obslouží karty. FFh vznikne,
+jen když cyklus zůstane neobsloužený přes celý průchod (obsluha ve dvou krocích, např. Repository API: požadavek a
+další stránka) a ten průchod je delší než 50 ms. Nejpravděpodobnější příčina na DPI-1: **vzájemné čekání při zápisu
+do latche U9** (`dpi1_latch_write`): když Z80 čeká na jádro 0, PB nejde vzít a zápis se točil až 100 ms; `bm_begin`
+tak stál ~202 ms (sedí na naměřené „nejdelší čekání 204 ms“), LED při blikání (problémy, chyby SD) prodlužovala
+průchod smyčky.
+
+Opravy (ověřeno na DPI-1, regrese po etapách +0, příkazy zkoušené):
+- `bm_begin` (DPI-1): /HOLD jedním pokusem, při obsazené PB hned „no /HLDA“ a `bm_begin_retry` Z80 obslouží; LED
+  jedním pokusem, hlavní smyčka zopakuje (i ruční `bus led`); `ecmon_menu` opakuje až 50 ms s obsluhou;
+- čekání příkazů a webu obsluhují karty (`dpi_serve_ms` = `serve_for_ms`: Repository API, karty, tiskárna, hlídač):
+  NET CREATE/JOIN (až 15 s), `net get` DNS/TCPOPEN/TCPRECV (až 10 s), `bus int0`, `wifi scan` (až 10 s), čtení a
+  zápis paměti z webu při práci Z80 s RAM diskem, čekání debuggeru, `usb reconnect`;
+- `zrddump`/`zrdput`: mezi pokusy jen `bm_hold_refused` (kontrola změny: celá obsluha by pustila úlohu fyzického RAM
+  disku, která sdílí vyrovnávací paměť, a `zrdput` by zapsal špatná data);
+- odpověď hlídače se zapíše do `LOG.TXT` i z `serve_for_ms`.
+
+Další nálezy kontroly jen zapsané (plán 12.2): `ramdisk flush`/`dpi keep` najednou (až ~0,5 s), obnova SD karty (až
+0,5 s), čekání `bm_uart_quiet` (až 2 s s RTS), výpis velkého logu na telnet, zápis `DPI.INI` (25–40 ms na `ini_set`),
+`config_log` za běhu (8–20 ms na řádek), RPD-1 a FDC celá stopa / příkaz v jednom průchodu.

@@ -36,6 +36,10 @@ size_t cards_catalog_json(char *buf, size_t size);     // the same for the web: 
 void cards_bench(void);                 // DPI.INI [bench]: ports of the physical cards (before anything maps ports)
 void cards_port_check(const char *name);    // after a devio_card(name) and its devio_map: log, off on a collision
 void cards_poll(void);                  // main loop
+// Wait ms with the main loop going on in its order: the Repository API, the cards, the watchdog (firmware/commands.c;
+// weak here: just a sleep). For waits of commands and web requests (2026-10-27, the stall audit), never from inside
+// cards_poll or repo_service.
+void dpi_serve_ms(uint32_t ms);
 void cards_serve_waits(void);           // the RAM disk and RPD-1 work a waiting Z80 needs (bm_hold_refused)
 void cards_reset(void);                 // SAPI reset (/RES)
 void cards_print(void);                 // console 'cards'

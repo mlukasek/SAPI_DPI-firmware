@@ -16,5 +16,6 @@ void commands_sd_lend(bool pc);         // as 'sd pc' / 'sd sapi' (the button SW
 
 // main.c
 void sapi_reset_pulse(void);            // /RTL for 100 ms
+void watchdog_log(void);                // the watchdog answered: into LOG.TXT with the loop parts (main.c)
 void boot_print(void);                  // 'dpi boot': the start of the firmware step by step (main.c)
 void loop_print(void);                  // 'bus loop': the longest parts of the main loop since the last call

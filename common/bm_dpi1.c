@@ -194,7 +194,9 @@ static const char *begin(bool soon) {
     }
     latch_base = dpi1_latch();
     t_start = cycles();
-    dpi1_latch_write(latch_base | DPI1_L_HOLD);     // /HOLD low; the port framework still answers the Z80
+    // /HOLD low; the port framework still answers the Z80. PB busy = the Z80 waits for core 1: "no /HLDA" at once,
+    // bm_begin_retry serves it and tries again (2026-10-27: before, 2 x 100 ms of trying with core 0 standing)
+    if (!dpi1_latch_write_try(latch_base | DPI1_L_HOLD)) return "no /HLDA: the Z80 waits for core 1";
     uint32_t t0 = time_us_32();
     if (dpi1_win_active()) {
         // mem1 (memory window, RAM-1V): U6 is read once a ms only; /HLDA comes within 8-12 us. The check of /HLDA

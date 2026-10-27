@@ -483,6 +483,9 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
        **Rozbor 13:00 (`docs/mereni.md`): telnet to není**, DOCPM uvízl v přístupu na D: (PMD32-SD) ještě před první
        zprávou na linku B; DPI nic neviděla. Skript testu teď při zaseknutí napřed zapíše `debug stop` a stav.
     2. ◐ **Jádro 0 občas stojí přes 200 ms** (bod 10, noc 21. 10.: Z80 čekal na blok až 220 ms). Rozbor v kódu.
+       **27. 10.:** kontrola kódu agenty a opravy (`docs/mereni.md`): vzájemné čekání při zápisu do latche U9 na DPI-1
+       (`bm_begin` ~202 ms, LED), čekání příkazů a webu obsluhují karty (`dpi_serve_ms`). Zbývá podle potřeby:
+       `ramdisk flush` po blocích, obnova SD, `bm_uart_quiet`, zápis `DPI.INI` a logu za běhu, RPD-1/FDC po kouscích.
        **Rozbor 13:00 (`docs/mereni.md`):** web, `warm`, `vsys`, NTP ne; nejspíš busy SD karty při zápisu bloku
        RAM disku (`write_back` nemá měřený čas). Ověřit malou změnou (čas `write_back`/`f_sync`, kdy padlo maximum).
        **Měření napsáno 21. 10. odpoledne** (`ramdisk` v expert: nejdelší zápis bloku a `f_sync`, kdy, kolik přes

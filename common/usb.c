@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include "pico/stdlib.h"
+#include "cards.h"
 #include "pico/unique_id.h"
 #include "pico/usb_reset.h"
 #include "pico/bootrom.h"
@@ -263,7 +264,7 @@ void usb_print(void) {
 // A new enumeration without a reset of the Pico: both COM ports go away for a moment (the console too) and come back.
 void usb_reconnect(void) {
     tud_disconnect();
-    sleep_ms(300);
+    dpi_serve_ms(300);
     tud_connect();
 }
 

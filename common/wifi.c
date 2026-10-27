@@ -13,6 +13,7 @@
 #include "shell.h"
 #include "config.h"
 #include "lwip/apps/mdns.h"
+#include "cards.h"
 
 #define RETRY_FAST_MS 2000              // the first 3 retries
 #define RETRY_SLOW_MS 60000             // then once a minute, for as long as it takes
@@ -275,7 +276,7 @@ void wifi_scan(void) {
     }
     absolute_time_t end = make_timeout_time_ms(10000);
     while (cyw43_wifi_scan_active(&cyw43_state) && !time_reached(end)) {
-        sleep_ms(50);
+        dpi_serve_ms(50);                   // up to 10 s: the emulated cards go on meanwhile
     }
     printf("scan done\n");
 }

@@ -441,6 +441,10 @@ static void card(int i, int n) {
     cards_port_check(name_of(i, n));
 }
 
+void __attribute__((weak)) dpi_serve_ms(uint32_t ms) {
+    sleep_ms(ms);
+}
+
 // how long each card took to start (console 'dpi boot', 2026-10-26)
 static uint32_t init_us[CARDS + 1];
 

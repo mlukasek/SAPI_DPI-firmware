@@ -115,7 +115,7 @@ void boot_print(void) {
 // A cycle of ours waited 50 ms and the watchdog answered (2026-10-27: 2 such answers in two regressions of the DPI-1,
 // cause unknown): into LOG.TXT with the longest parts of the main loop since the last 'bus loop', which show what
 // kept core 0 busy
-static void watchdog_log(void) {
+void watchdog_log(void) {
     char b[128];
     int n = 0;
     for (int i = 0; i < 7 && n < (int)sizeof(b); i++) {
@@ -157,7 +157,14 @@ static int64_t cold_timeout(alarm_id_t id, void *user) {
 static const char *ecmon_menu(bool soon) {
     if (!dpi_config.ecmon_menu) return "[bus] ecmon_menu=0";
 #if defined(DPI_BOARD_DPI1)
-    const char *err = soon ? bm_begin_soon() : bm_begin();
+    // bm_begin tries the /HOLD write once (PB busy: the Z80 waits for core 1): serve and try again, up to 50 ms
+    const char *err;
+    uint32_t t0 = time_us_32();
+    for (;;) {
+        err = soon ? bm_begin_soon() : bm_begin();
+        if (!bm_no_hlda(err) || time_us_32() - t0 > 50000u) break;
+        bm_hold_refused();
+    }
     if (err) return err;
     for (uint16_t a = ECMON_CHECK; a < ECMON_CHECK + 3u; a++) bm_mem_write(a, 0x00);
     return bm_end();

@@ -55,6 +55,9 @@
 #include "sapimem.h"
 #include "memweb.h"
 #include "debug.h"
+
+// the main loop meanwhile, in its order (below; 2026-10-27: also the waits of NET, TCP and bus int0)
+static void serve_for_ms(uint32_t ms);
 #if defined(DPI_BOARD_DPI1)
 #include "memwin.h"
 #include "fdc.h"
@@ -156,7 +159,7 @@ static void cmd_repo(char *p) {
     while ((s[0] & REPO_ST_IN_PROGRESS) && time_us_32() - t0 < 15000000u) {
         netgame_poll();                 // NET CREATE/JOIN: wait as a Z80 program would (the relay answers in the background)
         wifi_poll();
-        sleep_ms(10);
+        serve_for_ms(10);               // up to 15 s: the emulated cards must not wait for it (the watchdog)
         read_status(s);
     }
     print_status(s);
@@ -377,6 +380,7 @@ static void cmd_tget(const char *host, const char *path) {
     send_text(host);
     do {
         repo_out_bytes(0x89, b, sizeof(b));         // DNSRES
+        serve_for_ms(5);                            // up to 10 s: the emulated cards go on meanwhile
     } while (b[0] == 1 && absolute_time_diff_us(t0, get_absolute_time()) < 10000000);
     printf("DNS %s: state %u, %u.%u.%u.%u (%lld ms)\n", host, b[0], b[1], b[2], b[3], b[4],
            (long long)(absolute_time_diff_us(t0, get_absolute_time()) / 1000));
@@ -390,6 +394,7 @@ static void cmd_tget(const char *host, const char *path) {
     t0 = get_absolute_time();
     do {
         repo_out_bytes(0x80, b, sizeof(b));         // TCPSTATUS
+        serve_for_ms(5);
     } while (b[1] == 1 && absolute_time_diff_us(t0, get_absolute_time()) < 10000000);
     printf("TCPSTATUS %02X %02X (connected %u, state %u) after %lld ms\n", b[0], b[1], b[0], b[1],
            (long long)(absolute_time_diff_us(t0, get_absolute_time()) / 1000));
@@ -429,7 +434,7 @@ static void cmd_tget(const char *host, const char *path) {
         }
         repo_out_bytes(0x80, b, sizeof(b));         // TCPSTATUS: closed by the other side and nothing left?
         if (b[1] == 4 && (b[2] | b[3] << 8) == 0) break;
-        sleep_ms(5);
+        serve_for_ms(5);                // up to 10 s: the emulated cards go on meanwhile
     }
     printf("\n... %lu bytes received in %lld ms\n", (unsigned long)total,
            (long long)(absolute_time_diff_us(t0, get_absolute_time()) / 1000));
@@ -467,8 +472,13 @@ static void serve_for_ms(uint32_t ms) {
     while (!time_reached(end)) {
         repo_service();
         cards_poll();
-        devio_watchdog();
+        if (board_ok()) printer_poll();     // its ring holds ~50 ms of printing
+        if (devio_watchdog()) watchdog_log();   // as the main loop (the audit of 2026-10-27)
     }
+}
+
+void dpi_serve_ms(uint32_t ms) {
+    serve_for_ms(ms);
 }
 
 static void cmd_stats(void) {
@@ -1174,7 +1184,10 @@ static void led_set(bool on) {
 }
 
 void commands_led_poll(void) {
-    if (led_hand >= 0) return;
+    if (led_hand >= 0) {                // by hand: until the latch took it (a single try, PB may be busy)
+        led_set(led_hand);
+        return;
+    }
     uint32_t ms = to_ms_since_boot(get_absolute_time());
     uint8_t w = wifi_state();
     bool on = false;
@@ -1209,12 +1222,12 @@ static void c_bus_led(int argc, char **argv, char *raw) {
         led_hand = -1;
         return;
     }
-    if (!dpi_bus_led(on)) {
-        printf("no LED of its own on this card (or the wrong board)\n");
-        return;
-    }
-    led_hand = on;
-    led_now = on;
+#if !defined(DPI_BOARD_DPI1)
+    printf("no LED of its own on this card\n");
+    return;
+#endif
+    led_hand = on;                      // the main loop writes it (commands_led_poll), now or a pass later
+    led_set(on);
 }
 static void c_bus_btn(int argc, char **argv, char *raw) {
     UNUSED;
@@ -1267,7 +1280,7 @@ static void c_bus_int0(int argc, char **argv, char *raw) {
             sum += (uint32_t)t;
             if (t > max) max = t;
         }
-        sleep_ms(1);
+        serve_for_ms(1);
     }
     printf("%d of %d interrupts answered by /INTA", ok, n);
     if (ok) printf(" (/INT0 -> /INTA %lu us on average, at most %d us)", (unsigned long)(sum / (uint32_t)ok), max);

@@ -17,6 +17,7 @@
 #include "shell.h"
 #include "sniffer.h"
 #include "z80next.h"
+#include "cards.h"
 
 #define BORROW (DBG_STK - DBG_AT)               // 0066h-00D1h
 #define VARS DBG_SSP                            // SSP, R, STATE, CMD, then the registers up to DBG_STK
@@ -372,7 +373,7 @@ static const char *halt(void) {
     }
     uint8_t st = 0;
     for (int i = 0; i < 60 && st != 1; i++) {   // the handler takes ~30 us; up to 300 ms
-        sleep_ms(5);
+        dpi_serve_ms(5);
         if (sapimem_read(DBG_STATE, &st, 1)) st = 0;
     }
     static const uint8_t retn[2] = {0xED, 0x45};
@@ -397,7 +398,7 @@ static const char *resume(void) {
     if (!e) e = sapimem_write(DBG_CMD, &one, 1);
     if (e) return e;
     for (int i = 0; i < 40 && st != 2; i++) {
-        sleep_ms(2);
+        dpi_serve_ms(2);
         if (sapimem_read(DBG_STATE, &st, 1)) st = 0;
     }
     if (st != 2) return "the handler did not go on (page 0 is still the handler's; 'debug go' again)";
@@ -504,7 +505,7 @@ static const char *step_from_pc(bool over, uint32_t wait_ms, uint8_t flag) {
     stepping = true;
     if ((e = resume()) != NULL) return e;
     for (uint32_t t = 0; t < wait_ms; t++) {
-        sleep_ms(1);
+        dpi_serve_ms(1);
         if (!marked()) continue;
         if ((e = halt()) != NULL) return e;
         int kind = after_stop();
@@ -532,7 +533,7 @@ const char *debug_go(void) {
         if (e && stopped) {                     // no step there (into ROM): out, go, in again a moment later
             take(i);
             if ((e = resume()) != NULL) return e;
-            sleep_ms(2);
+            dpi_serve_ms(2);
             if ((i = find_bp(at)) >= 0) put(i);
             return NULL;
         }

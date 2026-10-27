@@ -88,6 +88,9 @@ void dpi1_monitor_print(void);
 // Write the control latch U9 (PB out for about 400 ns, a pulse on CLK_CTL), interrupts off meanwhile. Nothing
 // before the board check. dpi1_latch() is what was written last (U9 can not be read back).
 void dpi1_latch_write(uint8_t value);
+// One try only (~20 us): false when PB is busy because the Z80 waits for core 1, which may wait for core 0 (the
+// stall audit of 2026-10-27: dpi1_latch_write then spun up to 100 ms with the main loop standing)
+bool dpi1_latch_write_try(uint8_t value);
 uint8_t dpi1_latch(void);
 
 // The same with PB, CLK_CTL and ~OE_ST already the SIO's (the bus lent to the ARM, bm_dpi1.c): no borrowing.

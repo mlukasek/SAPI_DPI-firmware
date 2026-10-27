@@ -14,6 +14,7 @@
 #include "sapimem.h"
 #include "benchtest.h"
 #include "debug.h"
+#include "cards.h"
 
 #define PIECE 512u                      // a step of a download or an upload
 #define MAPPED 1024u                    // sapimem_mapped takes at most 1 KB
@@ -38,7 +39,7 @@ static const char *read_raw(int map, uint16_t addr, uint8_t *d, uint32_t n) {
         for (int tries = 0;; tries++) {         // refused while the Z80 uses the RAM disk (port 63h is its too)
             err = sapimem_mapped((uint8_t)map, (uint16_t)(addr + done), NULL, d + done, k, &seen);
             if (!err || !strstr(err, "RAM disk") || tries >= 20) break;
-            sleep_ms(10);
+            dpi_serve_ms(10);                 // the emulated cards go on meanwhile (the stall audit)
         }
         if (err) return err;
         done += k;
@@ -78,7 +79,7 @@ static const char *mem_write_raw(int map, uint16_t addr, const uint8_t *d, uint3
         for (int tries = 0;; tries++) {
             err = sapimem_mapped((uint8_t)map, (uint16_t)(addr + done), d + done, back, k, &seen);
             if (!err || !strstr(err, "RAM disk") || tries >= 20) break;
-            sleep_ms(10);
+            dpi_serve_ms(10);                 // the emulated cards go on meanwhile (the stall audit)
         }
         if (err) return err;
         for (uint32_t i = 0; i < k; i++) {

@@ -148,6 +148,19 @@ void __not_in_flash_func(dpi1_latch_write)(uint8_t value) {
     restore_interrupts(s);
 }
 
+bool __not_in_flash_func(dpi1_latch_write_try)(uint8_t value) {
+    if (!idle) return false;
+    uint32_t s = save_and_disable_interrupts();
+    if (!sniffer_pb_take()) {
+        restore_interrupts(s);
+        return false;
+    }
+    dpi1_latch_raw(value);
+    sniffer_pb_give();
+    restore_interrupts(s);
+    return true;
+}
+
 uint8_t dpi1_latch(void) {
     return latch;
 }
@@ -362,10 +375,9 @@ void dpi_bus_rtl(bool low) {
     latch_bit(DPI1_L_RTL, low);
 }
 
-bool dpi_bus_led(bool on) {
+bool dpi_bus_led(bool on) {     // one try: the main loop asks again (commands_led_poll), no 100 ms of waiting
     if (!board_ok()) return false;
-    latch_bit(DPI1_L_LED, on);
-    return true;
+    return dpi1_latch_write_try((uint8_t)(on ? (latch | DPI1_L_LED) : (latch & ~DPI1_L_LED)));
 }
 
 bool dpi_bus_nmi(void) {

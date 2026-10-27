@@ -16,6 +16,7 @@
 #include "devio.h"
 #include "board.h"
 #include "pool.h"
+#include "cards.h"
 
 #if defined(DPI_BOARD_DPI1)
 #define BM_HINT ""                      // the DPI-1 asks for the bus itself (latch U9)
@@ -494,7 +495,10 @@ static const char *retry(const char *(*fn)(uint32_t, uint8_t *, uint32_t, uint32
     for (int i = 0; i < 500; i++) {
         err = fn(addr, p, n, IDLE_MS);
         if (!busy_error(err)) return err;
-        sleep_ms(10);
+        // serve a Z80 that waits for core 0 (else it never lets go): bm_hold_refused only, not dpi_serve_ms, whose
+        // cards_poll would run a job of zrdhw_poll that shares (and may give back) buf (review 2026-10-27)
+        absolute_time_t end = make_timeout_time_ms(10);
+        while (!time_reached(end)) bm_hold_refused();
     }
     return err;
 }
