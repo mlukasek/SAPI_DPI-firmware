@@ -1109,7 +1109,7 @@ static void c_lines(int argc, char **argv, char *raw) {
 static void c_lines_set(int argc, char **argv, char *raw) {
     UNUSED;
     if (argc < 3) {
-        printf("usage: lines set <port> baud <50-230400> | charset utf-8|binary | xmodem on|off\n");
+        printf("usage: lines set <port> baud <50-460800> | charset utf-8|binary | xmodem on|off\n");
         return;
     }
     char *end;

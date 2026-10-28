@@ -84,13 +84,17 @@ té chvilce). ZMODEM se nepozná. `lines` ukáže „XMODEM auto“, během pře
 - Ověřeno 2026-10-28 s autorem: Tera Term přes telnet, DPI-1, 9600 i 115200 Bd, binary i UTF-8, oba směry
   (TD.MAC tam a zpět).
 
-**Nastavení za běhu (2026-10-28):** `lines set <port> baud <50-230400> | charset utf-8|binary | xmodem on|off`
+**Nastavení za běhu (2026-10-28):** `lines set <port> baud <50-460800> | charset utf-8|binary | xmodem on|off`
 v konzoli (i MCP `console`) a na webu u karty na stránce Emulované karty (Emulated cards) (rychlost, UTF-8 / binary, poznat XMODEM). Platí
 hned bez restartu DPI a zapíše se do `DPI.INI` (`LOG.TXT`: „DPI.INI [card.dsm] … applies now and saved“). Na
 panelu emulované DSM-1V v obrázku rámu je u každé linky místo K3/K2 port, rychlost a převod (`UTF-8` nebo `BIN`,
 s rozpoznáváním XMODEMu `… XM`; při přenosu oranžově `XMODEM`). Rychlost odpovídá propojkám skutečné karty: jak
 rychle Z80 znaky dostává a posílá; na straně PC (telnet, USB) jinak nehraje roli. Skutečná DSM-1 autora má 9600 Bd
-(DOPC10 to vypisuje); s filtrem výše chodí Tera Term i na 115200 Bd.
+(DOPC10 to vypisuje); s filtrem výše chodí Tera Term i na 115200 Bd. **Vyšší rychlosti (2026-10-28):** `lines set`
+a web do 460800 Bd jako skutečná karta (Liborova umí 230400 a 460800), `DPI.INI` ručně do 921600. Linka nic
+neztratí, ale CP/M přes BDOS stihne jen ~1,8 KB/s (`TYPE` 40 KB za ~23 s při 115200 i 921600 Bd, Z80 čte stav
+jen 3× na znak, čeká sám na sebe) a XMODEM s programy J. Bíby se nezrychlí (`docs/mereni.md`). Zrychlit by se
+mohl jen vlastní program, který port čte v těsné smyčce.
 
 ### Telnet nebo raw
 
@@ -125,7 +129,7 @@ přetečením ztratila. DOPC10 pak bral staré NAKy jako odpověď na paket. Př
 [card.dsm]
 type=DSM-1V             ; DSM-1 (kanál a kazeta) nebo DSM-1V (dva kanály)
 base=18h                ; kanál A: 10h, 14h, 18h, 1Ch
-baud=9600               ; DSM-1 výchozí 600, DSM-1V 115200
+baud=9600               ; DSM-1 výchozí 600, DSM-1V 115200; 50-921600 (lines set a web do 460800)
 backend=usb             ; usb | telnet:2323 | raw:2324 | none | usb,telnet:2323 (obojí)
 charset=utf-8           ; telnet strana: KOI-8čs2 <-> UTF-8 (bez klíče, none, binary: bajty, jak jsou)
 xmodem=1                ; XMODEM se pozná, převod se vypne a do PC jde jen protokol (bez klíče 0; charset_b, xmodem_b)

@@ -969,7 +969,7 @@ async function restartDPI() {
 
 // ---- cards
 // the lines of an emulated DSM-1 card at once (lines set, saved in DPI.INI; 2026-10-28)
-const BAUDS = [1200, 2400, 4800, 9600, 19200, 38400, 57600, 115200];
+const BAUDS = [1200, 2400, 4800, 9600, 19200, 38400, 57600, 115200, 230400, 460800];   // 921600 only in DPI.INI
 function dsmControls(name, redo) {
   const k = S && S.dsm ? (S.dsm.names || []).indexOf(name) : -1;
   const mine = k < 0 ? [] : S.dsm.lines.filter(x => x[2] === k);

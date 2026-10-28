@@ -284,6 +284,12 @@ static void keep_restore_1(const void *buf) { keep_restore_d(card[1], buf); }
 
 // ---- configuration ----
 
+// 2026-10-28: DPI.INI up to 921600 by hand, 'lines set' and the web up to 460800 as a real card (Libor's has 230400
+// and 460800). The line loses nothing (the next character only after the Z80 read the last one); CP/M takes about
+// 1.8 KB/s through BDOS at any of these speeds (docs/mereni.md).
+#define DSM_BAUD_MAX 921600
+#define DSM_BAUD_SET_MAX 460800
+
 static bool config_channel(const char *section, chan_t *c, const char *base_key, const char *baud_key,
                            const char *backend_key, uint32_t default_baud) {
     static char v[40];
@@ -300,8 +306,8 @@ static bool config_channel(const char *section, chan_t *c, const char *base_key,
     c->base = (uint8_t)n;
     c->baud = default_baud;
     if (config_get(section, baud_key, v, sizeof(v))) {
-        if (config_num(v, 230400, &n) && n >= 50) c->baud = n;
-        else config_problem("DPI.INI [%s] %s=%s: 50-230400, %lu kept", section, baud_key, v, (unsigned long)c->baud);
+        if (config_num(v, DSM_BAUD_MAX, &n) && n >= 50) c->baud = n;
+        else config_problem("DPI.INI [%s] %s=%s: 50-921600, %lu kept", section, baud_key, v, (unsigned long)c->baud);
     }
     if (!config_get(section, backend_key, c->backend, sizeof(c->backend))) c->backend[0] = 0;
     c->word_bits = 8;
@@ -466,7 +472,7 @@ const char *dsm1_line_set(uint8_t port, const char *what, const char *value) {
     const char *key;
     uint32_t n;
     if (!strcasecmp(what, "baud")) {
-        if (!config_num(value, 230400, &n) || n < 50) return "a speed of 50-230400 Bd";
+        if (!config_num(value, DSM_BAUD_SET_MAX, &n) || n < 50) return "a speed of 50-460800 Bd (up to 921600 in DPI.INI by hand)";
         c->baud = n;                    // the next character on its new time (core 0, as the line)
         serline_set_hold_ms(&c->line, 3 * char_us(c) / 1000u + 10u);
         key = b ? "baud_b" : "baud";

@@ -3505,3 +3505,21 @@ Ověřeno s Martinem (Tera Term přes prostředníka): DOPC10 a DOCPM10 tam a zp
 plynule bez zátuh. Regrese `tools/hwtest/xm_reg.py` (matice A-tel, B-tel): UTF-8, binary i bez rozpoznávání vše
 32 paketů tam, 4096 B zpět, 0 opakování. `DPI.INI` po zkouškách původní. Přitom zjištěno: `bus log port 10 in`
 u čtení emulovaného portu ukazuje 10h místo dat (sniffer nebere data, která posílá DPI), pro ladění nepoužitelné.
+
+## 2026-10-28 poledne: vyšší rychlosti emulované DSM-1V (DPI-1)
+
+Martin: šly by 230400, 460800, 921600 (Liborova karta umí 230400 a 460800)? Strop zvednut z 230400 na 921600
+(`DPI.INI`), `lines set` a web do 460800 jako skutečná karta. Měřeno skriptem `tools/hwtest/type_stats.py` (a
+`baud_speed.py` ve scratchpadu): `TYPE` 40 KB textu z B: (řádky jen s CR, jinak CP/M po 22 řádcích stránkuje a čeká na klávesu),
+konzole CP/M na lince A přes telnet, a matice XMODEM.
+
+| Rychlost | `TYPE` 40 KB | zápisy dat 12h za s | čtení stavu 11h za s | XMODEM 4 KB do SAPI / z SAPI |
+|---|---|---|---|---|
+| 115200 | 23,5 s, 1830 B/s | 1829 | 5495 | 14,9 s / 5,6 s |
+| 230400, 460800 | 22,6 s, ~1815 B/s | | | |
+| 921600 | 22,6 s, 1829 B/s | 1833 | 5505 | 14,2 s / 5,5 s |
+
+Brzdí Z80 (BDOS a BIOS ~550 µs, ~2200 T na znak: `TYPE`, kontrola Ctrl-S, výstup), ne DPI ani linka: stav čte jen
+3× na znak a pokaždé je připravený. Vyšší rychlost tedy funguje (bez chyb, XMODEM bez opakování), ale CP/M konzoli
+ani XMODEM nezrychlí. Linka zpracuje znak na průchod hlavní smyčkou jádra 0; kde by brzdila ona, CP/M nedosáhne
+(neměřeno). Přitom zjištěno: CP/M na sestavě autora stránkuje výpis po 22 řádcích.
