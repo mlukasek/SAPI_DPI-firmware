@@ -539,9 +539,13 @@ cmake -S . -B build -G Ninja && cmake --build build
   DSM-1V (`lines set` na 48h/4Ah, rychlost SA3/SA4 9600–200 Bd, web, panel; Martin DOPCP/DOCPMP tam i zpět OK), na
   DPI-1 teď zapnutá (raw 2325/2326). BomberNet 0.3.0 na A: (ZRMD-1, `bus run` + `DPI.COM GET`), v kořeni SD a v
   `/RAMDISK/RD60.BIN` (`..\SAPI-Prince-of-Persia\tools\cpmdisk.py`); záloha A: `/ZRMD/A_1028.BIN`.
-  **Zbývá:** DPI-1L nahrát finální 0.5.3 (se změnou DSP-1) a na její SD dát BomberNet 0.3.0; vydání 0.5.3 s novou
-  vzorovou kartou po Martinově kontrole (plán 12.7). Lokálně nepushnuté: firmware `4d084a8` (pracoviště),
-  BomberNet `10e9dce` (docs RD60).
+  **28. 10. ~21 h:** na SD DPI-1 **vzorová karta 0.5.3** (Martin: „za mně dobrý“), původní obsah v `/_PUVODNI`
+  (`docs/pracoviste.md`); web teď `dpi.local`, **MCP `dpi1` nedosáhne** (hledá `dpi1.local`), pracovat přes IP
+  192.168.1.173 (`/api/v1/cmd?expert=1`). Na vzorové kartě i **BomberNet 0.3.0** (Martin: „Martin Matyáš s tím
+  nebude mít problém“; D:, `/HRY`, `HRY.HEX`), **PoP dál ne** (Martin váhá). Repository API `DIR` nevypisuje skryté
+  a systémové položky (`System Volume Information`, jako web a PMD32-SD; `9890bf8`), na DPI-1 nahráno a ověřeno
+  (`DPI DIR /` přes `bus run`). **Zbývá:** DPI-1L nahrát `build/dpi.elf` (finální 0.5.3 se změnou DSP-1 a DIR) a na
+  její SD dát BomberNet 0.3.0; pak vydání 0.5.3 se zipem vzorové karty (plán 12.7).
 - **Testy RAM (2026-10-24):** `tools/ramx.py` + `tests/z80/ramx.asm` (přes web DPI, přepíše paměť SAPI, běh
   náhodného kódu ověřený emulátorem) a `tests/z80/RAMTEST.COM` (`tools/gen_ramtest.py`, pod CP/M bez DPI, režimy
   běžný, H, L, rozsah, tečky, past `RST 38h`, `docs/funkce/ramtest.md`). Vadu čipu RAM-1V najde jen režim L.
