@@ -518,11 +518,10 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
        DSP-1 totéž (28. 10. odpoledne, Martin: kvůli konzistenci; `docs/karty/dsp1.md`).
     7. ☐ **Vydání 0.5.3** (28. 10.): firmware hotový a ověřený na DPI-1L; vzorovou kartu Martin prohlédl na DPI-1
        (~21 h, „za mně dobrý“), přidán BomberNet 0.3.0, PoP ne (`sd/README.md`; nový `DPI_SD_DEMO-0.5.3.zip`:
-       `xmodem=1`, `dpi.local`). Navíc Repository API `DIR` bez skrytých a systémových položek (`9890bf8`). DPI-1 má finální 0.5.3 a opravený komentář u `name=dpi1`
-       (28. 10. odpoledne), od večera i se změnou DSP-1 (`d0c8833`). **DPI-1L:** nahrát finální 0.5.3 (má sestavení ze
-       13:44 bez změny DSP-1 a DIR) a na její SD dát BomberNet 0.3.0 (`..\SAPI-BomberNet\build\bombnet.com`, MD5
-       800a0d8f…; ověřit stažením). Pak vydání (`.uf2` obou desek, `DPI.COM`, `RAMTEST.COM`, `RDBENCH.COM`,
-       `SHA256SUMS.txt`, poznámky jako u 0.5.2; `gh release create` s plným SHA commitu, zkrácený GitHub odmítne).
+       `xmodem=1`, `dpi.local`). Navíc Repository API `DIR` bez skrytých a systémových položek (`9890bf8`). Obě desky
+       mají finální 0.5.3 (DPI-1 od večera, DPI-1L od ~21:45, se změnou DSP-1 a `DIR`), na SD obou BomberNet 0.3.0.
+       Zbývá jen vydání, až Martin řekne: `.uf2` obou desek, `DPI.COM`, `RAMTEST.COM`, `RDBENCH.COM`, zip vzorové karty,
+       `SHA256SUMS.txt`, poznámky jako u 0.5.2; `gh release create` s plným SHA commitu, zkrácený GitHub odmítne.
     5. ☐ **Víc RAM pro cache emulovaného RAM disku** (nápad 27. 10. večer z měření PoP, `docs/mereni.md`): s emulovanou
        RAM-1V (64 KB z poolu) zbude cache 80 KB (úsporně 92 KB) a PoP pak čeká na SD 17–19 % času (40–60 výpadků/s);
        se 128 KB jen 7 % (14/s). Statická data 293 KB: lwIP 59 KB (pool paketů 36 KB, halda 16 KB), web 50 KB

@@ -39,6 +39,11 @@ Stav 2026-10-14. Karty v rámu se mění, před měřením ověřit.
   a přesunout). `DPI.INI` = varianta A: web **`dpi.local`** (ne `dpi1.local`, MCP `dpi1` do návratu INI nedosáhne;
   IP 192.168.1.173), D: `DEMO.2MB`, E: `SLUZEB_A.8SD`, B:/C: nové prázdné IDE, DSM-1V 10h `usb,telnet:2323` UTF-8.
   Martinova ZRMD-1 má zase jeho data (záloha `/ZRMD/MARTIN_1022.HEX`, CRC32 `3AD67FE0`).
+- **28. 10. ~21:45: v rámu DPI-1L** (`dpi1l.local`, 192.168.1.184) s **finální 0.5.3** (`build/dpi.elf` ze 21:22, se
+  změnou DSP-1 a `DIR` bez skrytých položek; `dpi keep`, CP/M běží), `bench check` v pořádku. Na její SD BomberNet
+  0.3.0: `/_PUVODNI/BOMBNET.COM` (stará 0.2.0 jako `/_PUVODNI/BOMBN020.COM`) a v `/_PUVODNI/RAMDISK/RD60.BIN`
+  (`cpmdisk.py`, CRC32 B6C722D3, stejný obraz jako na DPI-1; starý ve scratchpadu `rd1l/`). V kořeni SD DPI-1L je dál
+  vzorová karta z 22. 10. (bez BomberNetu) s `DPI.INI` `name=dpi1l`. DPI-1 venku se vzorovou kartou 0.5.3.
 - **28. 10. ~21 h: na SD DPI-1 vzorová karta 0.5.3** (Martin ji chce prohlédnout před vydáním; `make_demo_sd.py`,
   113 souborů, 64,5 MB, zkopírováno přes `sd pc` a porovnáno, 0 rozdílů). **Původní obsah je v `/_PUVODNI`** (celý kořen
   včetně `/_DEMO` se starou vzorovou kartou a `/_KOS`, z `/DPI` vše kromě `SECRET.INI`, `LOG.*` a `SDWEAR.TXT`, které

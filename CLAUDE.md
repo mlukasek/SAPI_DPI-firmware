@@ -544,8 +544,8 @@ cmake -S . -B build -G Ninja && cmake --build build
   192.168.1.173 (`/api/v1/cmd?expert=1`). Na vzorové kartě i **BomberNet 0.3.0** (Martin: „Martin Matyáš s tím
   nebude mít problém“; D:, `/HRY`, `HRY.HEX`), **PoP dál ne** (Martin váhá). Repository API `DIR` nevypisuje skryté
   a systémové položky (`System Volume Information`, jako web a PMD32-SD; `9890bf8`), na DPI-1 nahráno a ověřeno
-  (`DPI DIR /` přes `bus run`). **Zbývá:** DPI-1L nahrát `build/dpi.elf` (finální 0.5.3 se změnou DSP-1 a DIR) a na
-  její SD dát BomberNet 0.3.0; pak vydání 0.5.3 se zipem vzorové karty (plán 12.7).
+  (`DPI DIR /` přes `bus run`). **~21:45 v rámu DPI-1L** s finální 0.5.3 a BomberNetem 0.3.0 na SD
+  (`docs/pracoviste.md`). **Zbývá:** vydání 0.5.3 se zipem vzorové karty (plán 12.7), až Martin řekne.
 - **Testy RAM (2026-10-24):** `tools/ramx.py` + `tests/z80/ramx.asm` (přes web DPI, přepíše paměť SAPI, běh
   náhodného kódu ověřený emulátorem) a `tests/z80/RAMTEST.COM` (`tools/gen_ramtest.py`, pod CP/M bez DPI, režimy
   běžný, H, L, rozsah, tečky, past `RST 38h`, `docs/funkce/ramtest.md`). Vadu čipu RAM-1V najde jen režim L.
