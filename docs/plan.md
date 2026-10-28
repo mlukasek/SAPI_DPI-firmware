@@ -515,7 +515,7 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
        a `xmodem=1` (DPI-1L doplněno 28. 10.). U DOCPM10
        Send až po „Cekam paket #01“ (výjimku na ten text Martin nechce: může být v návodu). Rychlost, převod a rozpoznávání linek DSM-1V za běhu (`lines set`, web Emulované karty) a na panelu
        v rámu místo K3/K2. Ověřeno na DPI-1 i DPI-1L (matice XMODEM, Tera Term s Martinem, `docs/karty/dsm1.md`);
-       případně DSP-1 na webu.
+       DSP-1 totéž (28. 10. odpoledne, Martin: kvůli konzistenci; `docs/karty/dsp1.md`).
     7. ☐ **Vydání 0.5.3** (28. 10.): firmware hotový a ověřený na DPI-1L; čeká se, až se Martin podívá na vzorovou kartu
        (nový `DPI_SD_DEMO-0.5.3.zip`: `xmodem=1`, `dpi.local`). DPI-1 má finální 0.5.3 a opravený komentář u `name=dpi1`
        (28. 10. odpoledne).

@@ -19,6 +19,15 @@ J. Bíby `DOPCP` (soubor do PC) a `DOCPMP` (soubor z PC), varianty `…X3` pro d
 - **8251:** po resetu je první zápis do řídicího portu instrukce módu (asynchronní: násobek, délka znaku, parita,
   stop bity), další jsou příkazy (TxEN, RxE, ER, IR = vnitřní reset). Stav: TxRDY, RxRDY, TxE, OE, DSR.
 
+## Nastavení za běhu (2026-10-28, jako DSM-1V)
+
+`lines set <port> baud|charset|xmodem <hodnota>` v konzoli (i MCP `console`) a na webu u karty na stránce Emulované
+karty: rychlost (přepínač SA3 / SA4: 9600, 4800, 2400, 1200, 600, 300 nebo 200 Bd při ×16, do `DPI.INI` jako
+`rate_x2` / `rate_x3` = N), čeština UTF-8 / binary (jen na telnetu) a rozpoznávání XMODEMu (`charset_x2/_x3`,
+`xmodem_x2/_x3`; popis v `karty/dsm1.md`). Platí hned bez restartu DPI a zapíše se do `DPI.INI`. Na panelu v obrázku
+rámu je u konektorů X2 a X3 port, rychlost a převod. Ověřeno na DPI-1 (DSP-1 na zkoušku zapnutá, X2 telnet 2325).
+Bez klíčů jako skutečná karta: bajty beze změny, bez rozpoznávání.
+
 ## Jak to emuluje DPI
 
 - **Registry 8251** jsou na jádru 1, **linka** na jádru 0 jako u DSM-1. Znak trvá podle rychlosti a formátu

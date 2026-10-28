@@ -211,8 +211,15 @@ static void status(jb_t *j) {
         jb_str(j, dsm1_card_name(k));
     }
     jb_raw(j, "]},");
-    dsp1_lines(lp, lb);
-    jb_fmt(j, "\"dsp\":[[%u,%lu],[%u,%lu]],\"cards\":[", lp[0], (unsigned long)lb[0], lp[1], (unsigned long)lb[1]);
+    dsp1_lines(lp, lb);                 // [port, baud, charset, XMODEM, a transfer now] of X2 and X3 (2026-10-28)
+    jb_raw(j, "\"dsp\":[");
+    for (int i = 0; i < 2; i++) {
+        int cs;
+        bool xm, bin;
+        dsp1_line_state(lp[i], &cs, &xm, &bin);
+        jb_fmt(j, "%s[%u,%lu,%d,%d,%d]", i ? "," : "", lp[i], (unsigned long)lb[i], cs, xm, bin);
+    }
+    jb_raw(j, "],\"cards\":[");
     const char *name[24];
     uint8_t first[24];
     int n = devio_cards(name, first, 24);

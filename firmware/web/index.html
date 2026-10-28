@@ -777,7 +777,10 @@ function panelFace(type, badge, port, emu) {
     case 'AND': case 'CGA': return [l('K2'), P.dsub(52), l('VGA'), B];
     case 'MPH': return [l('K4', 'OVL'), P.dsub(44), l('K3'), P.jack(), l('ZVUK'), P.dsub(44), l('K2', 'MYŠ'), B];
     case 'IDE': return [l('HDD'), P.idc(78), h('div', { class: 'pr' }, P.led('#e5484d'), B), P.dsub(66), l('PMD32')];
-    case 'DSP': return [tag(line(dsp[0]), P.frb30()), B, tag(line(dsp[1]), P.frb30(), true)];    // X2, X3
+    case 'DSP': {                                                 // X2, X3: port, speed, conversion (2026-10-28)
+      const lab = x => x && x[0] ? ['#' + hex2(x[0]) + 'h', String(x[1]), csShort(dspLine(x))] : '';
+      return [tag(lab(dsp[0]), P.frb30()), B, tag(lab(dsp[1]), P.frb30(), true)];
+    }
     case 'RPD': case 'DPP': return [P.frb30(), B, P.frb30()];   // two FRB30 each
     case 'ZRD': return [B, h('div', { class: 'ledl' }, l('ZAM'), P.led('#e5484d')), h('div', { class: 'ledl' }, l('DSK'), P.led('#3fb950', true))];
     case 'RTC': return /^RTC-1/i.test(badge)                     // RTC-1: one FRB30, as high as the upper one of the others
@@ -968,28 +971,38 @@ async function restartDPI() {
 }
 
 // ---- cards
-// the lines of an emulated DSM-1 card at once (lines set, saved in DPI.INI; 2026-10-28)
+// the lines of an emulated DSM-1 or DSP-1 card at once (lines set, saved in DPI.INI; 2026-10-28). A line as the
+// status gives DSM-1 lines: [port, baud, card, charset (0 no telnet, 1 binary, 2 UTF-8), XMODEM recognized, a transfer]
 const BAUDS = [1200, 2400, 4800, 9600, 19200, 38400, 57600, 115200, 230400, 460800];   // 921600 only in DPI.INI
-function dsmControls(name, redo) {
-  const k = S && S.dsm ? (S.dsm.names || []).indexOf(name) : -1;
-  const mine = k < 0 ? [] : S.dsm.lines.filter(x => x[2] === k);
+const DSP_BAUDS = [200, 300, 600, 1200, 2400, 4800, 9600];      // the switch SA3 / SA4 at x16
+const dspLine = x => x && x[0] ? [x[0], x[1], -1, x[2], x[3], x[4]] : null;    // a DSP-1 line in the DSM-1 form
+function lineControls(mine, bauds, redo) {
   if (!mine.length) return null;
   const set = async (x, what, v) => {
     const t = (await cmd('lines set ' + hex2(x[0]) + ' ' + what + ' ' + v, { quiet: true })).trim();
-    const bad = !/ line [AB]/.test(t) || /not saved|only|usage|no emulated/.test(t);
+    const bad = !/applies now and saved/.test(t);
     toast(bad ? t.split('\n')[0] : T('{}h: saved in DPI.INI, applies now', hex2(x[0])), bad ? 'bad' : 'ok');
     await redo();
   };
   const two = (x, utf) => [['UTF-8', 'utf-8', true], ['binary', 'binary', false]].map(([lbl, v, on]) =>
     h('button', { class: 'btn sm' + (utf === on ? ' primary' : ''), onclick: () => utf !== on && set(x, 'charset', v) }, lbl));
-  return h('div', { style: 'margin-top:10px' }, mine.map((x, i) => h('div', { class: 'row', style: 'margin-top:6px;align-items:center;gap:8px;flex-wrap:wrap' },
-    h('b', { style: 'min-width:6.5em' }, T('line {} {}h', 'AB'[mine.length > 1 ? i : 0], hex2(x[0]))),
+  return h('div', { style: 'margin-top:10px' }, mine.map(([x, label]) => h('div', { class: 'row', style: 'margin-top:6px;align-items:center;gap:8px;flex-wrap:wrap' },
+    h('b', { style: 'min-width:6.5em' }, label),
     h('select', { class: 'f dsmbaud', title: T('the speed of the line (the jumpers of a real card)'), onchange: e => set(x, 'baud', e.target.value) },
-      [...new Set([...BAUDS, x[1]])].sort((a, b) => a - b).map(v => h('option', { value: v, selected: v === x[1] || null }, v + ' Bd'))),
+      [...new Set([...bauds, x[1]])].sort((a, b) => a - b).map(v => h('option', { value: v, selected: v === x[1] || null }, v + ' Bd'))),
     x[3] ? [h('span', { class: 'sub' }, 'telnet'), two(x, x[3] === 2)] : h('span', { class: 'sub' }, 'no telnet side: bytes as they are'),
     h('label', { class: 'sub', style: 'display:flex;align-items:center;gap:4px', title: T('during a transfer the conversion is off and only the protocol goes to the PC (the text of the program between the packets is dropped)') },
       h('input', { type: 'checkbox', checked: x[4] || null, onchange: e => set(x, 'xmodem', e.target.checked ? 'on' : 'off') }), 'recognize XMODEM'),
     x[5] ? h('span', { class: 'badge sel' }, 'XMODEM now') : null)));
+}
+function dsmControls(name, redo) {
+  const k = S && S.dsm ? (S.dsm.names || []).indexOf(name) : -1;
+  const mine = k < 0 ? [] : S.dsm.lines.filter(x => x[2] === k);
+  return lineControls(mine.map((x, i) => [x, T('line {} {}h', 'AB'[mine.length > 1 ? i : 0], hex2(x[0]))]), BAUDS, redo);
+}
+function dspControls(redo) {
+  const mine = ((S && S.dsp) || []).map((x, i) => [dspLine(x), 'X' + (i + 2) + ' ' + hex2(x[0]) + 'h']).filter(m => m[0]);
+  return lineControls(mine, DSP_BAUDS, redo);
 }
 function pageCards(root) {
   const box = h('div', { class: 'grid wide' }), lines = h('div', { class: 'grid wide', style: 'margin-top:16px' });
@@ -1014,7 +1027,7 @@ function pageCards(root) {
       const can = !/^(Repository|PMD32-SD|Tape)$/i.test(b.name) && !done.has(b.name);
       done.add(b.name);
       box.append(blockCard(b, { id: 'card-' + b.name, chip: b.name === 'Repository' ? '' : 'emu',
-        after: [/^DSM-1/.test(b.name) ? dsmControls(b.name, redo) : null, can ? h('div', { class: 'row', style: 'margin-top:10px;justify-content:flex-end' },
+        after: [/^DSM-1/.test(b.name) ? dsmControls(b.name, redo) : b.name === 'DSP-1' ? dspControls(redo) : null, can ? h('div', { class: 'row', style: 'margin-top:10px;justify-content:flex-end' },
           h('button', { class: 'btn sm', onclick: () => cardSwitch(b.name, false) }, 'Disable'),
           h('button', { class: 'btn sm danger', onclick: () => cardRemove(b.name) }, 'Remove')) : null] }));
     }

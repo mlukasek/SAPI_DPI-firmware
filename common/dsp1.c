@@ -10,6 +10,7 @@
 #include "dpi_lock.h"
 #include "warm.h"
 #include "config.h"
+#include "repo_fs.h"
 #include "usb.h"
 #include "serline.h"
 #include "dsp1.h"
@@ -308,9 +309,73 @@ void dsp1_print(void) {
     if (mask_port && sh_detail()) sh_line("mask", "%02Xh: %X (INT0 not emulated)", mask_port, mask);
 }
 
+static uint32_t rate_baud(int rate) {  // SA3 / SA4: 153.6 kHz / 2^N, at x16
+    return (rate >= 6 ? 3200u : 153600u >> rate) / 16;
+}
+
+static chan_t *chan_at(uint8_t port) {
+    for (int i = 0; i < 2; i++) {
+        if (on && ch[i].on && ch[i].port == port) return &ch[i];
+    }
+    return NULL;
+}
+
+// 'lines set <port> baud|charset|xmodem <value>' and the web (2026-10-28, as dsm1_line_set): at once, into DPI.INI.
+// The speed is that of the switch SA3 / SA4: 9600, 4800 ... 300, 200 Bd at x16 (N = 0..6, rate_x2 / rate_x3).
+const char *dsp1_line_set(uint8_t port, const char *what, const char *value) {
+    static char why[64];
+    chan_t *c = chan_at(port);
+    if (!c) return "no emulated serial line there";
+    int x = c == &ch[0] ? 2 : 3;
+    char key[12], v[16];
+    uint32_t n;
+    if (!strcasecmp(what, "baud")) {
+        int rate = -1;
+        if (config_num(value, 9600, &n)) {
+            for (int r = 0; r <= 6; r++) {
+                if (rate_baud(r) == n) rate = r;
+            }
+        }
+        if (rate < 0) return "DSP-1: 9600, 4800, 2400, 1200, 600, 300 or 200 Bd (the switch SA3 / SA4)";
+        c->rate = rate;                 // the next character on its new time (core 0, as the line)
+        serline_set_hold_ms(&c->line, 30000u / rate_baud(rate) + 10u);
+        snprintf(key, sizeof(key), "rate_x%d", x);
+        snprintf(v, sizeof(v), "%d", rate);
+    } else if (!strcasecmp(what, "charset")) {
+        bool utf8 = !strcasecmp(value, "utf-8") || !strcasecmp(value, "utf8");
+        if (!utf8 && strcasecmp(value, "none") && strcasecmp(value, "binary") && strcasecmp(value, "bin")) {
+            return "charset utf-8 or binary";
+        }
+        const char *e = serline_set_charset(&c->line, utf8);
+        if (e) return e;
+        snprintf(key, sizeof(key), "charset_x%d", x);
+        snprintf(v, sizeof(v), "%s", utf8 ? "utf-8" : "none");
+    } else if (!strcasecmp(what, "xmodem")) {
+        bool xm = !strcmp(value, "1") || !strcasecmp(value, "on");
+        if (!xm && strcmp(value, "0") && strcasecmp(value, "off")) return "xmodem on or off";
+        serline_set_xmodem(&c->line, xm);
+        snprintf(key, sizeof(key), "xmodem_x%d", x);
+        snprintf(v, sizeof(v), "%s", xm ? "1" : "0");
+    } else {
+        return "baud, charset or xmodem";
+    }
+    if (config_set_now(SECTION, key, v) != 0) {
+        snprintf(why, sizeof(why), "set now, but DPI.INI [" SECTION "] %s=%s not saved", key, v);
+        return why;
+    }
+    return NULL;
+}
+
+void dsp1_line_state(uint8_t port, int *charset, bool *xmodem, bool *binary) {
+    chan_t *c = chan_at(port);
+    *charset = !c || !serline_can_convert(&c->line) ? 0 : serline_utf8(&c->line) ? 2 : 1;
+    *xmodem = c && c->line.xm_auto;
+    *binary = c && serline_binary(&c->line);
+}
+
 void dsp1_lines(uint8_t port[2], uint32_t baud[2]) {
     for (int i = 0; i < 2; i++) {
         port[i] = on && ch[i].on ? ch[i].port : 0;
-        baud[i] = (ch[i].rate >= 6 ? 3200u : 153600u >> ch[i].rate) / 16;     // at x16
+        baud[i] = rate_baud(ch[i].rate);     // at x16
     }
 }

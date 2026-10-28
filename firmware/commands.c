@@ -35,6 +35,7 @@
 #include "benchcheck.h"
 #include "benchtest.h"
 #include "dsm1.h"
+#include "dsp1.h"
 #include "ramdisk.h"
 #include "systime.h"
 #include "ntp.h"
@@ -1119,6 +1120,7 @@ static void c_lines_set(int argc, char **argv, char *raw) {
         return;
     }
     const char *e = dsm1_line_set((uint8_t)port, argv[1], argv[2]);
+    if (e && !strcmp(e, "no emulated DSM-1 line there")) e = dsp1_line_set((uint8_t)port, argv[1], argv[2]);
     if (e) {
         printf("%s\n", e);
         if (strncmp(e, "set now", 7)) return;
@@ -2198,7 +2200,7 @@ static const sh_cmd_t cmds[] = {
     {"usb", NULL, "USB: the two COM ports, the SD card as a USB disk", U, c_usb, NULL},
     {"lines", NULL, "who is on each serial line (USB, telnet), DCD", U, c_lines, NULL},
     {"lines set", "<port> baud <n> | charset utf-8|binary | xmodem on|off",
-     "an emulated DSM-1 line at once, saved in DPI.INI (XMODEM: telnet with UTF-8 recognizes it)", U, c_lines_set,
+     "an emulated DSM-1 or DSP-1 line at once, saved in DPI.INI (DSP-1: 9600 ... 200 Bd)", U, c_lines_set,
      "lines set 10 charset binary"},
     {"printer", "[on [port] | off]", "printer LST: jobs into /PRINT, listened on JPR port 03h", U, c_printer,
      "printer on 03"},

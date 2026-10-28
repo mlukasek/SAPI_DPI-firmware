@@ -29,3 +29,6 @@ void dsp1_poll(void);                   // core 0: the lines
 void dsp1_reset(void);                  // SAPI reset: both 8251s and the mask
 void dsp1_print(void);
 void dsp1_lines(uint8_t port[2], uint32_t baud[2]);    // for the web: X2 and X3, port 0 = none
+// as dsm1_line_set / dsm1_line_state (lines set, the web): baud of SA3/SA4 (9600..200), charset, xmodem
+const char *dsp1_line_set(uint8_t port, const char *what, const char *value);
+void dsp1_line_state(uint8_t port, int *charset, bool *xmodem, bool *binary);
