@@ -517,8 +517,8 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
        v rámu místo K3/K2. Ověřeno na DPI-1 i DPI-1L (matice XMODEM, Tera Term s Martinem, `docs/karty/dsm1.md`);
        případně DSP-1 na webu.
     7. ☐ **Vydání 0.5.3** (28. 10.): firmware hotový a ověřený na DPI-1L; čeká se, až se Martin podívá na vzorovou kartu
-       (nový `DPI_SD_DEMO-0.5.3.zip`: `xmodem=1`, `dpi.local`). DPI-1: nahrát finální 0.5.3 a v jejím `DPI.INI` opravit
-       komentář u `name=dpi1`.
+       (nový `DPI_SD_DEMO-0.5.3.zip`: `xmodem=1`, `dpi.local`). DPI-1 má finální 0.5.3 a opravený komentář u `name=dpi1`
+       (28. 10. odpoledne).
     5. ☐ **Víc RAM pro cache emulovaného RAM disku** (nápad 27. 10. večer z měření PoP, `docs/mereni.md`): s emulovanou
        RAM-1V (64 KB z poolu) zbude cache 80 KB (úsporně 92 KB) a PoP pak čeká na SD 17–19 % času (40–60 výpadků/s);
        se 128 KB jen 7 % (14/s). Statická data 293 KB: lwIP 59 KB (pool paketů 36 KB, halda 16 KB), web 50 KB
