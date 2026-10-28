@@ -3543,3 +3543,19 @@ nic, brána WAIT 300 ms.
   jako budoucnost a kontrola se ~25 dní nespouštěla). Ověřeno: po `sapi reset` kontrola za ~2 s.
 - `usb_disk_write_ago_ms`, `rpd1_poll`: čas posledního zápisu se čte před hodinami (přerušení / jádro 1 mohlo zapsat
   novější a rozdíl přetekl); RPD-1 `track_ready` bez `t0 | 1`; RAM disk po `ramdisk_sd_back` maže `load_failed`.
+
+## 2026-10-28 odpoledne: 0.5.3 na DPI-1L, zkoušky (Martin u SAPI)
+
+DPI-1L v rámu (DPI-1 venku s 0.5.3 bez opravy níže), nahrána 0.5.3, v `DPI.INI` na lince 10h doplněno `xmodem=1`
+(`charset=utf-8` už měla; jinak beze změny). Test funkcí (`l_full053.py`): 72 PASS, 3 FAIL záměrně jako dřív.
+Regrese CP/M (`l_regr053.py`): `DPI INFO` v0.5.3, 40 KB SD → B: → D: → SD shodné, 5× reset `A>`, `bench check`.
+XMODEM (`xm_l.py c2 115200`): linka A přes telnet s UTF-8 a rozpoznáváním (při 0.5.2 selhala), linka B přes telnet,
+linka A přes USB, vše 32 paketů tam, 4096 B zpět, 0 opakování. Hlídač 0.
+
+Tera Term napřímo (Martin): DOCPM10 prošel, DOPC10 po 2 paketech spadl; přes prostředníka (`tools/hwtest/tproxy.py`)
+prošel (DOPC10 poslal paket 1 4× před startem Receive, pak NAK a 40 paketů bez textu mezi nimi). Slabé místo
+v kódu: délku paketu (součet 1 B nebo CRC 2 B) filtr bral z posledního C/NAK od PC; zastaralý údaj (C z dřívějška,
+Receive s volbou CRC, přenos začatý před NAK) = o bajt delší paket, první bajt textu za paketem šel do PC a Tera Term
+zahodil buffer. Oprava (`serline_pkt_t`, `pkt_byte`): za daty se počítá součet i CRC-16 a konec paketu určí bajt, který
+sedí; žádost přijímače rozhodne jen při shodě obou (model na PC: 20 000 náhodných paketů bez chyby, 64 nejednoznačných
+= 1/256). Pak Tera Term napřímo několikrát tam i zpět v pořádku (Martin), `xm_l.py` dál vše v pořádku.

@@ -144,8 +144,37 @@ static uint32_t hold_ms(const serline_t *l) {
     return l->hold_ms > SERLINE_XM_HOLD_MS ? l->hold_ms : SERLINE_XM_HOLD_MS;
 }
 
-static uint16_t packet_len(uint8_t start, bool crc) {   // after the header: data and the check
-    return (uint16_t)((start == STX ? 1024 : 128) + (crc ? 2 : 1));
+static void pkt_begin(serline_pkt_t *p, uint8_t start) {
+    p->data = start == STX ? 1024 : 128;
+    p->sum = 0;
+    p->crc = 0;
+    p->chk = 0;
+}
+
+static bool pkt_busy(const serline_pkt_t *p) {
+    return p->data || p->chk;
+}
+
+// one byte of the packet after its header. The check after the data: the arithmetic sum (1 byte) or CRC-16 (2 bytes,
+// the high one first); which one by the byte that fits (2026-10-28: the length taken from the receiver's last C or NAK
+// was a byte off when that was stale, and the byte after the packet, text, made Tera Term empty its buffer). Only when
+// both fit (1 in 256) the receiver's request decides.
+static void pkt_byte(serline_pkt_t *p, uint8_t b, bool crc_asked) {
+    if (p->data) {
+        p->data--;
+        p->sum = (uint8_t)(p->sum + b);
+        uint16_t c = p->crc ^ (uint16_t)(b << 8);
+        for (int i = 0; i < 8; i++) c = c & 0x8000u ? (uint16_t)(c << 1 ^ 0x1021u) : (uint16_t)(c << 1);
+        p->crc = c;
+        if (!p->data) p->chk = 1;
+        return;
+    }
+    if (p->chk == 1) {
+        bool is_sum = b == p->sum, is_crc = b == (uint8_t)(p->crc >> 8);
+        p->chk = is_crc && (!is_sum || crc_asked) ? 2 : 0;
+        return;
+    }
+    p->chk = 0;                         // the low byte of CRC: done
 }
 
 // to the terminal: a KOI-8cs2 letter as UTF-8
@@ -183,15 +212,16 @@ static void xm_start(serline_t *l, uint8_t mode) {
 
 static void xm_end(serline_t *l) {
     l->xm = 0;
-    l->pkt_out = l->pkt_in = 0;
+    memset(&l->po, 0, sizeof(l->po));
+    memset(&l->pi, 0, sizeof(l->pi));
     l->eot = false;
 }
 
 // a byte from SAPI that does not start a packet header: the protocol only while a transfer runs
 static void out_byte(serline_t *l, uint8_t b) {
     if (l->xm == XM_SEND) {
-        if (l->pkt_out) {
-            l->pkt_out--;
+        if (pkt_busy(&l->po)) {
+            pkt_byte(&l->po, b, l->pc_crc);
         } else if (b == EOT || b == CAN) {
             if (b == EOT) l->eot = true;
             if (b == CAN) {             // the sender gives up
@@ -235,7 +265,7 @@ static void wr_flush(serline_t *l) {
 
 // a byte from SAPI through the window of three: SOH/STX n ~n starts a packet
 static void wr_feed(serline_t *l, uint8_t b) {
-    if (l->xm == XM_SEND && l->pkt_out && !l->wr_n) {   // inside a packet: as it comes
+    if (l->xm == XM_SEND && pkt_busy(&l->po) && !l->wr_n) {     // inside a packet: as it comes
         out_byte(l, b);
         return;
     }
@@ -249,7 +279,7 @@ static void wr_feed(serline_t *l, uint8_t b) {
         } else if (l->wr[2] == (uint8_t)~l->wr[1]) {
             xm_start(l, XM_SEND);
             l->xm_confirmed = true;
-            l->pkt_out = packet_len(l->wr[0], l->pc_crc);
+            pkt_begin(&l->po, l->wr[0]);
             for (int i = 0; i < 3; i++) out_pc(l, l->wr[i]);
             l->wr_n = 0;
             return;
@@ -264,8 +294,8 @@ static void wr_feed(serline_t *l, uint8_t b) {
 // a byte from the PC, as SAPI takes it: a packet header, EOT, the ACK of EOT, the receiver's NAK or C
 static void xm_from_pc(serline_t *l, uint8_t b) {
     if (!l->xm_auto) return;
-    if (l->pkt_in) {                    // the data of a packet
-        l->pkt_in--;
+    if (pkt_busy(&l->pi)) {             // the data of a packet
+        pkt_byte(&l->pi, b, l->sapi_crc);
         l->xm_ms = now_ms();
         return;
     }
@@ -276,7 +306,7 @@ static void xm_from_pc(serline_t *l, uint8_t b) {
     if (l->ph_n == 3 && header_start(l->ph[0]) && l->ph[2] == (uint8_t)~l->ph[1]) {
         xm_start(l, XM_RECV);
         l->xm_confirmed = true;
-        l->pkt_in = packet_len(l->ph[0], l->sapi_crc);
+        pkt_begin(&l->pi, l->ph[0]);
         l->ph_n = 0;
         return;
     }

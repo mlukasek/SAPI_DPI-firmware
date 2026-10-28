@@ -26,6 +26,13 @@
 
 #include "tcpser.h"
 
+// an XMODEM packet passing after its header: data bytes left, their checksum and CRC-16, the check bytes (chk 1: the
+// first, 2: the second of CRC); its end is told by the check that fits, not by what the receiver asked for
+typedef struct {
+    uint16_t data, crc;
+    uint8_t sum, chk;
+} serline_pkt_t;
+
 typedef struct {
     bool usb;                           // the second USB COM port
     tcpser_t *tcp;                      // a TCP server, NULL = none
@@ -38,7 +45,7 @@ typedef struct {
     bool eot;                           // the sender gave EOT: the next ACK ends the transfer
     bool pc_crc, sapi_crc;              // the receiver asked for CRC ('C', else NAK): the length of a packet
     uint32_t xm_ms, xm_since;           // the last byte of the transfer either way, its start
-    uint16_t pkt_out, pkt_in;           // bytes of the packet still to come (SAPI sends / the PC sends)
+    serline_pkt_t po, pi;               // the packet passing (SAPI sends / the PC sends)
     uint8_t ph[3], ph_n;                // the last bytes from the PC, for a header
     uint32_t n_bin, n_dropped;          // transfers seen, bytes of text dropped
     uint16_t hold_ms;                   // how long the start of a possible header is held (0: SERLINE_XM_HOLD_MS)

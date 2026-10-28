@@ -65,6 +65,9 @@ Během přenosu:
   prostředníkem mezi Tera Termem a DPI, `docs/mereni.md`). Programy J. Bíby píšou „Vysilam paket NN“ před každým
   paketem, nejen při chybě.
 
+Konec paketu DPI pozná podle kontroly, která sedí: za daty (128 nebo 1024 B) buď součet (1 B), nebo CRC-16 (2 B);
+co si přijímač vyžádal (C nebo NAK), rozhodne jen při shodě obou (1 z 256). Dřív se délka brala z posledního C/NAK
+od PC a když byl zastaralý, prošel do PC první bajt textu za paketem (Tera Term na DPI-1L po 2 paketech spadl).
 Přenos končí potvrzeným EOT, CAN (zrušení), 6 s bez bajtu (víc než 4 s opakování DOPC10/DOCPM10), nebo když po NAK
 od SAPI do 10 s nepřijde paket (nebyl to XMODEM). Aby hlavičku viděla včas, podrží DPI první dva bajty možné
 hlavičky: na straně PC aspoň 30 ms, na straně SAPI tři znaky linky (Ctrl-A nebo Ctrl-B napsané samotné jdou dál po
