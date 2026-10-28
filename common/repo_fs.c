@@ -11,6 +11,7 @@
 // (letters KOI-8cs2 does not have, cut to 31 bytes in a FILINFO record) is found again by comparing the converted
 // forms of the directory entries ("look-up"), the exact name always wins.
 // /DPI/SECRET.INI (passwords) is never listed, opened, renamed or deleted; /DPI itself is never renamed or deleted.
+// Hidden and system entries (System Volume Information) are not listed.
 
 #include <stdio.h>
 #include <string.h>
@@ -264,6 +265,8 @@ static void dir_next(uint8_t dir_cmd, repo_res_t *res) {
             return;
         }
         if (strcmp(fno.fname, ".") == 0) continue;
+        // hidden and system entries (System Volume Information of Windows) as on the web and in PMD32-SD
+        if (fno.fattrib & (AM_HID | AM_SYS)) continue;
         if (dir_is_dpi && strcasecmp(fno.fname, "SECRET.INI") == 0) continue;
         if (dir_is_root && strcasecmp(fno.fname, "DPI.INI") == 0) continue;
         res->rec_len = (dir_cmd == 0x42) ? text_record(&fno, res->data) : record(&fno, res->data);
