@@ -197,9 +197,14 @@ static void status(jb_t *j) {
     }
     uint8_t lp[4], lc[4];                                            // the lines for the panels of the rack
     uint32_t lb[4];
-    int nl = dsm1_lines(lp, lb, lc);                                 // [port, baud, card] (two DSM cards, 2026-10-19)
+    int nl = dsm1_lines(lp, lb, lc);                                 // [port, baud, card, ...] (two DSM cards, 2026-10-19)
     jb_fmt(j, "],\"dsm\":{\"tape\":%u,\"lines\":[", dsm1_tape_port());
-    for (int i = 0; i < nl; i++) jb_fmt(j, "%s[%u,%lu,%u]", i ? "," : "", lp[i], (unsigned long)lb[i], lc[i]);
+    for (int i = 0; i < nl; i++) {      // + charset (0 no telnet, 1 binary, 2 UTF-8), XMODEM recognized, a transfer now
+        int cs;
+        bool xm, bin;
+        dsm1_line_state(lp[i], &cs, &xm, &bin);
+        jb_fmt(j, "%s[%u,%lu,%u,%d,%d,%d]", i ? "," : "", lp[i], (unsigned long)lb[i], lc[i], cs, xm, bin);
+    }
     jb_raw(j, "],\"names\":[");                                    // card k of the lines: its type and number
     for (int k = 0; dsm1_card_name(k); k++) {
         if (k) jb_raw(j, ",");

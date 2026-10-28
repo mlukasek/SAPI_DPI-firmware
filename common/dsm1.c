@@ -15,6 +15,7 @@
 #include "dpi_lock.h"
 #include "warm.h"
 #include "config.h"
+#include "repo_fs.h"
 #include "cards.h"
 #include "pool.h"
 #include "usb.h"
@@ -51,6 +52,7 @@ typedef struct {
 struct dsm {
     bool dsm1v;
     char name[12], tag[24];
+    char section[24];                   // its DPI.INI section, for the settings changed at once
     chan_t ch[2];
 };
 
@@ -324,6 +326,7 @@ bool dsm1_init(const char *section, int n) {
         return false;
     }
     d->dsm1v = dsm1v;
+    snprintf(d->section, sizeof(d->section), "%s", section);
     if (n) snprintf(d->name, sizeof(d->name), "%s #%d", dsm1v ? "DSM-1V" : "DSM-1", n + 1);
     else snprintf(d->name, sizeof(d->name), "%s", dsm1v ? "DSM-1V" : "DSM-1");
     for (int i = 0; i < 2; i++) {
@@ -361,6 +364,9 @@ bool dsm1_init(const char *section, int n) {
         static char cs[16];
         if (!config_get(section, i ? "charset_b" : "charset", cs, sizeof(cs))) cs[0] = 0;
         serline_charset(&c->line, section, i ? "charset_b" : "charset", cs);
+        if (!config_get(section, i ? "xmodem_b" : "xmodem", cs, sizeof(cs))) cs[0] = 0;
+        serline_xmodem(&c->line, section, i ? "xmodem_b" : "xmodem", cs);
+        serline_set_hold_ms(&c->line, 3 * char_us(c) / 1000u + 10u);
         devio_map(c->base, (uint8_t)(c->base + 3), dsm_read, dsm_write, DEVIO_WRITE_WAIT);
         serline_side(&c->line, s, sizeof(s));
         config_log("%s channel %c on %02Xh-%02Xh, %lu Bd, PC side: %s", d->name, 'A' + i, c->base, c->base + 3,
@@ -442,6 +448,59 @@ void dsm1_tape_command(char *args) {
 // emulated DSM-1V had the two FRB connectors of a DSM-1 in the rack)
 const char *dsm1_card_name(int k) {
     return k >= 0 && k < n_card ? card[k]->name : NULL;
+}
+
+static chan_t *chan_at(uint8_t port) {
+    chan_t *c = chan[(port >> 2) & 3];
+    return c && c->on && c->base == port ? c : NULL;
+}
+
+// 'lines set <port> baud|charset|xmodem <value>' and the web (2026-10-28): at once, and into DPI.INI
+const char *dsm1_line_set(uint8_t port, const char *what, const char *value) {
+    static char why[64];
+    chan_t *c = chan_at(port);
+    if (!c) return "no emulated DSM-1 line there";
+    const char *section = c->card->section;
+    bool b = c->ab != 0;
+    char v[16];
+    const char *key;
+    uint32_t n;
+    if (!strcasecmp(what, "baud")) {
+        if (!config_num(value, 230400, &n) || n < 50) return "a speed of 50-230400 Bd";
+        c->baud = n;                    // the next character on its new time (core 0, as the line)
+        serline_set_hold_ms(&c->line, 3 * char_us(c) / 1000u + 10u);
+        key = b ? "baud_b" : "baud";
+        snprintf(v, sizeof(v), "%lu", (unsigned long)n);
+    } else if (!strcasecmp(what, "charset")) {
+        bool utf8 = !strcasecmp(value, "utf-8") || !strcasecmp(value, "utf8");
+        if (!utf8 && strcasecmp(value, "none") && strcasecmp(value, "binary") && strcasecmp(value, "bin")) {
+            return "charset utf-8 or binary";
+        }
+        const char *e = serline_set_charset(&c->line, utf8);
+        if (e) return e;
+        key = b ? "charset_b" : "charset";
+        snprintf(v, sizeof(v), "%s", utf8 ? "utf-8" : "none");
+    } else if (!strcasecmp(what, "xmodem")) {
+        bool on = !strcmp(value, "1") || !strcasecmp(value, "on");
+        if (!on && strcmp(value, "0") && strcasecmp(value, "off")) return "xmodem on or off";
+        serline_set_xmodem(&c->line, on);
+        key = b ? "xmodem_b" : "xmodem";
+        snprintf(v, sizeof(v), "%s", on ? "1" : "0");
+    } else {
+        return "baud, charset or xmodem";
+    }
+    if (config_set_now(section, key, v) != 0) {
+        snprintf(why, sizeof(why), "set now, but DPI.INI [%s] %s=%s not saved", section, key, v);
+        return why;
+    }
+    return NULL;
+}
+
+void dsm1_line_state(uint8_t port, int *charset, bool *xmodem, bool *binary) {
+    chan_t *c = chan_at(port);
+    *charset = !c || !serline_can_convert(&c->line) ? 0 : serline_utf8(&c->line) ? 2 : 1;
+    *xmodem = c && c->line.xm_auto;
+    *binary = c && serline_binary(&c->line);
 }
 
 int dsm1_lines(uint8_t port[4], uint32_t baud[4], uint8_t which[4]) {

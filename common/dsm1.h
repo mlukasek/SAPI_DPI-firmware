@@ -33,5 +33,9 @@ void dsm1_print(void);
 bool dsm1_has_tape(void);              // a DSM-1 with the cassette (not DSM-1V)
 uint8_t dsm1_tape_port(void);           // its base, 0 = none
 int dsm1_lines(uint8_t port[4], uint32_t baud[4], uint8_t card[4]);    // for the web: all lines, the card of each
+// a line set at once and saved in DPI.INI: baud <50-230400>, charset utf-8|binary, xmodem on|off; NULL or why not
+const char *dsm1_line_set(uint8_t port, const char *what, const char *value);
+// charset 0 = no telnet side (bytes as they are), 1 = binary, 2 = UTF-8; xmodem: recognized; binary: a transfer now
+void dsm1_line_state(uint8_t port, int *charset, bool *xmodem, bool *binary);
 const char *dsm1_card_name(int k);      // card k as configured: "DSM-1V", "DSM-1 #2" (NULL past the last)
 void dsm1_tape_command(char *args);     // console 'tape ...' (DSM-1 only)

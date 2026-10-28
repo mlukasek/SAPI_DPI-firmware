@@ -273,6 +273,11 @@ bool dsp1_init(void) {
         static char cs[16];
         if (!config_get(SECTION, cs_keys[i], cs, sizeof(cs))) cs[0] = 0;
         serline_charset(&c->line, SECTION, cs_keys[i], cs);
+        static const char *const xm_keys[2] = {"xmodem_x2", "xmodem_x3"};
+        if (!config_get(SECTION, xm_keys[i], cs, sizeof(cs))) cs[0] = 0;
+        serline_xmodem(&c->line, SECTION, xm_keys[i], cs);
+        uint32_t bd = (c->rate >= 6 ? 3200u : 153600u >> c->rate) / 16;
+        serline_set_hold_ms(&c->line, 30000u / (bd ? bd : 1) + 10u);   // three characters of 10 bits
         devio_map(c->port, (uint8_t)(c->port + 1), dsp_read, dsp_write, DEVIO_WRITE_WAIT);
         serline_side(&c->line, s, sizeof(s));
         config_log("DSP-1 %s on %02Xh-%02Xh, %lu Bd at x16, PC side %s", c->name, c->port, c->port + 1,

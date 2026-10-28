@@ -63,6 +63,8 @@ void repo_net_reset(void);              // RESET 00h: close the TCP connection, 
 // "no section" / NOT_IMPLEMENTED. repo_config_set returns a FatFs result (FRESULT).
 bool repo_config_record(const char *section, unsigned n, uint8_t rec[80]);
 int repo_config_set(const char *section, const char *key, const char *value);
+// the same for a setting that applies at once (lines set, 2026-10-28): only the line in LOG.TXT differs
+int config_set_now(const char *section, const char *key, const char *value);
 
 // Core 0: SDCARD B0h (DPI extension), the SD card as a USB disk on the PC (common/usb.c, step 16). Called after the
 // repository's file and directory are closed. The default answers NOT_IMPLEMENTED.

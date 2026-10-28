@@ -364,17 +364,25 @@ bool repo_config_record(const char *section, unsigned n, uint8_t rec[80]) {
     return true;
 }
 
-// SETCONFIG: an empty value deletes the key. The new value applies at the next start (as MZPico).
-// Returns the FatFs result; FR_INVALID_NAME for a section or key that would break the file.
-int repo_config_set(const char *section, const char *key, const char *value) {
+// A key of DPI.INI written: an empty value deletes it. Returns the FatFs result; FR_INVALID_NAME for a section or key
+// that would break the file. SETCONFIG of the Repository API applies at the next start (as MZPico), lines set at once.
+static int set_key(const char *section, const char *key, const char *value, const char *what, const char *done) {
     if (!have_sd) return FR_NOT_READY;
     if (!*section || !*key || strpbrk(section, "[]\r\n") || strpbrk(key, "=;#[\r\n") || strpbrk(value, "\r\n") ||
         key[0] == ' ' || strlen(section) > 32 || strlen(key) > 15 || strlen(value) > 63) {
         return FR_INVALID_NAME;
     }
     FRESULT fr = ini_set(CONFIG_PATH, section, key, value);
-    config_log("SETCONFIG [%s] %s=%s: %s", section, key, value, fr == FR_OK ? "saved, applies at the next start" : "failed");
+    config_log("%s [%s] %s=%s: %s", what, section, key, value, fr == FR_OK ? done : "failed");
     return fr;
+}
+
+int repo_config_set(const char *section, const char *key, const char *value) {
+    return set_key(section, key, value, "SETCONFIG", "saved, applies at the next start");
+}
+
+int config_set_now(const char *section, const char *key, const char *value) {
+    return set_key(section, key, value, "DPI.INI", "applies now and saved");
 }
 
 void config_print_file(bool log) {

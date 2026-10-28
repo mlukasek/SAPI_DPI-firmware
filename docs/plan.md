@@ -507,6 +507,11 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
        bránou, k Z80 nic); rozhodne doplněný zápis. Návrh „při x = 3 uvolnit v jádru 1“ má souběh (pořadí DMA:
        bajt do TX dřív než slovo do kruhu), nedělat. Ověřit pár zapnutími před a po. Tatáž odpověď hlídače i při
        **vypnutí** SAPI (27. 10. ~21:35, 42 s před zapnutím).
+    6. ✔ **XMODEM přes telnet i s češtinou** (2026-10-28, Martin: lidé to zkusí jako jedno z prvního): s `charset=utf-8`
+       se hlavička paketu pozná a převod se na přenos vypne (`xmodem=1`, výchozí; jde vypnout); vzorová karta dál
+       `charset=utf-8`. Rychlost, převod a rozpoznávání linek DSM-1V za běhu (`lines set`, web Cards) a na panelu
+       v rámu místo K3/K2. Ověřeno na DPI-1 (matice XMODEM, `docs/karty/dsm1.md`). Na 0.5.3: zkontrolovat web od oka,
+       DPI-1L (linka A má `utf-8`), případně DSP-1 na webu.
     5. ☐ **Víc RAM pro cache emulovaného RAM disku** (nápad 27. 10. večer z měření PoP, `docs/mereni.md`): s emulovanou
        RAM-1V (64 KB z poolu) zbude cache 80 KB (úsporně 92 KB) a PoP pak čeká na SD 17–19 % času (40–60 výpadků/s);
        se 128 KB jen 7 % (14/s). Statická data 293 KB: lwIP 59 KB (pool paketů 36 KB, halda 16 KB), web 50 KB

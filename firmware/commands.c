@@ -1105,6 +1105,26 @@ static void c_lines(int argc, char **argv, char *raw) {
         sh_line("console tel.", "telnet %u (%s%s)", telnet_port(), p[0] ? (telnet_connected() ? "" : "password? ") : "nobody", p);
     }
 }
+// lines set <port> baud <n> | charset utf-8|binary | xmodem on|off: an emulated DSM-1 line at once, saved in DPI.INI
+static void c_lines_set(int argc, char **argv, char *raw) {
+    UNUSED;
+    if (argc < 3) {
+        printf("usage: lines set <port> baud <50-230400> | charset utf-8|binary | xmodem on|off\n");
+        return;
+    }
+    char *end;
+    unsigned long port = strtoul(argv[0], &end, 16);
+    if (end == argv[0] || (*end && *end != 'h' && *end != 'H') || port > 0xFF) {
+        printf("usage: lines set <port> ...: the port in hex (10, 14h)\n");
+        return;
+    }
+    const char *e = dsm1_line_set((uint8_t)port, argv[1], argv[2]);
+    if (e) {
+        printf("%s\n", e);
+        if (strncmp(e, "set now", 7)) return;
+    }
+    serline_print_all();
+}
 static void c_config_file(int argc, char **argv, char *raw) { UNUSED; config_print_file(false); }
 static void c_config_log(int argc, char **argv, char *raw) { UNUSED; config_print_file(true); }
 static void c_sapi(int argc, char **argv, char *raw) {
@@ -2176,6 +2196,9 @@ static const sh_cmd_t cmds[] = {
 
     {"usb", NULL, "USB: the two COM ports, the SD card as a USB disk", U, c_usb, NULL},
     {"lines", NULL, "who is on each serial line (USB, telnet), DCD", U, c_lines, NULL},
+    {"lines set", "<port> baud <n> | charset utf-8|binary | xmodem on|off",
+     "an emulated DSM-1 line at once, saved in DPI.INI (XMODEM: telnet with UTF-8 recognizes it)", U, c_lines_set,
+     "lines set 10 charset binary"},
     {"printer", "[on [port] | off]", "printer LST: jobs into /PRINT, listened on JPR port 03h", U, c_printer,
      "printer on 03"},
     {"usb reconnect", NULL, "a new enumeration (both COM ports blink)", E, c_usb_reconnect, NULL},

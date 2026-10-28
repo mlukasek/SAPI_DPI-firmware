@@ -44,8 +44,25 @@ SAPI píše česká písmena v KOI-8čs2 (C0h–FFh: jména souborů z `DPI DIR`
 (Tera Term, PuTTY) čeká UTF-8 a bez převodu je vynechá. `charset=utf-8` u linky (`charset_b` pro DSM-1V B,
 u DSP-1 `charset_x2`, `charset_x3`) převádí na straně **telnetu** oběma směry: písmeno KOI-8čs2 jde do terminálu
 jako UTF-8, napsané písmeno z terminálu do SAPI v KOI-8čs2, a které KOI-8čs2 nemá, v ASCII podobě (ß jako ss).
-USB COM port a raw zůstávají bajt po bajtu (XMODEM). Semigrafika 80h–BFh přijde jako `_`. V terminálu nastavit
+USB COM port a raw zůstávají bajt po bajtu. Semigrafika 80h–BFh přijde jako `_`. V terminálu nastavit
 kódování UTF-8 (Tera Term: Setup → General → Language UTF-8 a Terminal → Coding UTF-8).
+
+**XMODEM se pozná sám (2026-10-28, `xmodem=1`, výchozí; `xmodem_b` pro linku B, u DSP-1 `xmodem_x2/_x3`):**
+převod mění bajty od 80h výš, a tím by binární přenos rozbil. Každý paket XMODEMu (i XMODEM-1K a YMODEM) začíná
+SOH (01h) nebo STX (02h), číslem bloku n a FFh − n; jakmile tuhle trojici DPI uvidí v kterémkoli směru, převod
+vypne a zapne ho zase, až budou obě strany 2 s potichu (opakování paketu po delší pauze začne zase hlavičkou).
+Aby trojici viděla dřív, než by bajty převedla, podrží první dva bajty možné hlavičky: na straně PC aspoň 30 ms,
+na straně SAPI tři znaky linky (Ctrl-A nebo Ctrl-B napsané samotné jdou dál po té chvilce). ZMODEM se nepozná.
+Ověřeno 2026-10-28 na DPI-1: matice XMODEM přes telnet s `charset=utf-8` na obou linkách prošla (DOCPM10/DOPC10,
+DOCPM/DOPC), s `xmodem=0` selže jako dřív, česká jména z `DPI DIR` dál v UTF-8.
+
+**Nastavení za běhu (2026-10-28):** `lines set <port> baud <50-230400> | charset utf-8|binary | xmodem on|off`
+v konzoli (i MCP `console`) a na webu u karty na stránce Cards (rychlost, UTF-8 / binary, poznat XMODEM). Platí
+hned bez restartu DPI a zapíše se do `DPI.INI` (`LOG.TXT`: „DPI.INI [card.dsm] … applies now and saved“). Na
+panelu emulované DSM-1V v obrázku rámu je u každé linky místo K3/K2 port, rychlost a převod (`UTF-8`, `UTF-8 XM`
+= s rozpoznáváním, `BIN`; při přenosu oranžově `BIN`). `lines` ukáže „telnet 2323 UTF-8, XMODEM auto“, při
+přenosu „binary (XMODEM now)“. Rychlost odpovídá propojkám skutečné karty: jak rychle Z80 znaky dostává a posílá;
+na straně PC (telnet, USB) nehraje roli.
 
 ### Telnet nebo raw
 
@@ -59,7 +76,8 @@ převede na CR. **Raw** je pro přenos souborů (XMODEM, `tools/xmodem_tcp.py`),
 - Do 2026-10-17 předával telnet CR LF beze změny a PuTTY mělo stejný problém jako v raw (oprava v `tcpser.c`).
 
 **XMODEM přes telnet** (DOCPM10/DOPC10 na 10h, DOCPM/DOPC na 14h; ověřeno 2026-10-21 na 1200–115200 Bd, `mereni.md`)
-funguje jen s **`charset=none`** (UTF-8 mění bajty 80h a výš) a s klientem, který dodržuje telnet: CR posílá jako
+funguje s **`charset=none`**, nebo s `charset=utf-8` a `xmodem=1` (výše; UTF-8 bez rozpoznávání mění bajty 80h
+a výš), a s klientem, který dodržuje telnet: CR posílá jako
 CR NUL (DPI bere CR NUL i CR LF jako CR a NUL/LF zahodí) a FFh dvakrát (DPI posílá FFh také dvakrát). Jinak raw nebo
 USB. Programy J. Bíby píšou průběh na tutéž linku a mezi pakety ji nečtou: paket poslat až po chvíli ticha.
 **Linka z PC je bezztrátová:** další znak jde do přijímače, až Z80 přečte předchozí, nic se nepřepíše. Co PC pošle
@@ -82,6 +100,7 @@ base=18h                ; kanál A: 10h, 14h, 18h, 1Ch
 baud=9600               ; DSM-1 výchozí 600, DSM-1V 115200
 backend=usb             ; usb | telnet:2323 | raw:2324 | none | usb,telnet:2323 (obojí)
 charset=utf-8           ; telnet strana: KOI-8čs2 <-> UTF-8 (výchozí none: bajty, jak jsou)
+xmodem=1                ; výchozí: XMODEM přes telnet se pozná a převod se na přenos vypne (charset_b, xmodem_b)
 base_b=1Ch              ; DSM-1V kanál B (bez něj vypnutý)
 baud_b=115200
 backend_b=telnet:2323   ; USB má jen jeden kanál; jen DSM-1V, u DSM-1 se nečte

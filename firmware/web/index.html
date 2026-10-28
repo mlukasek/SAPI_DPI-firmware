@@ -179,6 +179,7 @@ table.files tr:hover td { background: var(--panel2); }
 .pnl .ps { font-size: 9.5px; color: #3b4148; }
 .pnl .pm { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: space-evenly; gap: 3px; }
 .pnl .pl { font-size: 9.5px; line-height: 1.15; color: #2a2f35; text-align: center; white-space: nowrap; }
+.pnl .pl.xm { color: #b4491d; font-weight: 700; }   /* an XMODEM transfer now: binary */
 .pnl .pr { display: flex; align-items: center; gap: 4px; }
 .pnl svg { display: block; flex: none; }
 .pnl .tagged { position: relative; }
@@ -747,6 +748,12 @@ const PART = {
   sd: () => SV('<svg width="9" height="30" viewBox="0 0 9 30"><rect x="1" y="1" width="7" height="28" rx="1.5" fill="#9ca1a8" stroke="#5b6168"/><rect x="3" y="3" width="3" height="24" fill="#15181b"/></svg>'),   // the slot stands upright
   btn: () => SV('<svg width="14" height="14" viewBox="0 0 14 14"><rect x="1" y="1" width="12" height="12" rx="2" fill="#2b2f34"/><circle cx="7" cy="7" r="3.4" fill="#6a6d73"/></svg>'),
 };
+// a line of an emulated DSM-1 from the status: [port, baud, card, charset (0 no telnet, 1 binary, 2 UTF-8),
+// XMODEM recognized, a transfer now]
+const csShort = x => x[3] === 2 && !x[5] ? (x[4] ? 'UTF-8 XM' : 'UTF-8') : 'BIN';
+const lineTitle = x => T('{}h: {} Bd, {}', hex2(x[0]), x[1], x[3] === 0 ? T('no telnet side, bytes as they are')
+  : x[5] ? T('binary now (an XMODEM transfer)') : x[3] === 1 ? T('binary (no conversion)')
+  : x[4] ? T('Czech letters as UTF-8 on telnet, XMODEM recognized') : T('Czech letters as UTF-8 on telnet'));
 function panelFace(type, badge, port, emu) {
   const l = (...t) => h('div', { class: 'pl' }, t.map((x, i) => [i ? h('br') : null, x])), B = h('div', { class: 'badge' }, badge), P = PART;
   // a connector with its line above it (port and speed): placed over it, so the connectors stay as high as on the others
@@ -759,9 +766,13 @@ function panelFace(type, badge, port, emu) {
     case 'JPR': return [l('K3'), P.hdr(84), h('div', { class: 'pr' }, P.led('#e5484d'), B), P.hdr(84), l('K2')];
     case 'DSM': {                                                 // lines [port, baud, card]: two cards (2026-10-19)
       const mine = dsm.find(x => x[0] === port), own = mine ? dsm.filter(x => x[2] === mine[2]) : [];
-      return /V( #\d)?$/i.test(badge)                            // DSM-1V has D-sub connectors, DSM-1 two FRB30
-        ? [l('#' + hex2(port), 'K3', '"A"'), P.dsub(56), B, P.dsub(56), l('K2', '"B"')]
-        : [tag(line(own[0]), P.frb30()), B, tag(emu && S.dsm && S.dsm.tape === port ? 'KAZ' : line(own[1]), P.frb30(), true)];
+      if (/V( #\d)?$/i.test(badge)) {                            // DSM-1V has D-sub connectors, DSM-1 two FRB30
+        // emulated: each line's port, speed and conversion instead of K3 and K2 (2026-10-28)
+        const lab = (x, k, ab) => !emu || !x ? l(k, ab) : h('div', { class: 'pl' + (x[5] ? ' xm' : ''), title: lineTitle(x) },
+          ['#' + hex2(x[0]), String(x[1]), csShort(x)].map((t, i) => [i ? h('br') : null, t]));
+        return [emu && own[0] ? lab(own[0]) : l('#' + hex2(port), 'K3', '"A"'), P.dsub(56), B, P.dsub(56), lab(own[1], 'K2', '"B"')];
+      }
+      return [tag(line(own[0]), P.frb30()), B, tag(emu && S.dsm && S.dsm.tape === port ? 'KAZ' : line(own[1]), P.frb30(), true)];
     }
     case 'AND': case 'CGA': return [l('K2'), P.dsub(52), l('VGA'), B];
     case 'MPH': return [l('K4', 'OVL'), P.dsub(44), l('K3'), P.jack(), l('ZVUK'), P.dsub(44), l('K2', 'MYŠ'), B];
@@ -957,6 +968,29 @@ async function restartDPI() {
 }
 
 // ---- cards
+// the lines of an emulated DSM-1 card at once (lines set, saved in DPI.INI; 2026-10-28)
+const BAUDS = [1200, 2400, 4800, 9600, 19200, 38400, 57600, 115200];
+function dsmControls(name, redo) {
+  const k = S && S.dsm ? (S.dsm.names || []).indexOf(name) : -1;
+  const mine = k < 0 ? [] : S.dsm.lines.filter(x => x[2] === k);
+  if (!mine.length) return null;
+  const set = async (x, what, v) => {
+    const t = (await cmd('lines set ' + hex2(x[0]) + ' ' + what + ' ' + v, { quiet: true })).trim();
+    const bad = !/ line [AB]/.test(t) || /not saved|only|usage|no emulated/.test(t);
+    toast(bad ? t.split('\n')[0] : T('{}h: saved in DPI.INI, applies now', hex2(x[0])), bad ? 'bad' : 'ok');
+    await redo();
+  };
+  const two = (x, utf) => [['UTF-8', 'utf-8', true], ['binary', 'binary', false]].map(([lbl, v, on]) =>
+    h('button', { class: 'btn sm' + (utf === on ? ' primary' : ''), onclick: () => utf !== on && set(x, 'charset', v) }, lbl));
+  return h('div', { style: 'margin-top:10px' }, mine.map((x, i) => h('div', { class: 'row', style: 'margin-top:6px;align-items:center;gap:8px;flex-wrap:wrap' },
+    h('b', { style: 'min-width:6.5em' }, T('line {} {}h', 'AB'[mine.length > 1 ? i : 0], hex2(x[0]))),
+    h('select', { class: 'f dsmbaud', title: T('the speed of the line (the jumpers of a real card)'), onchange: e => set(x, 'baud', e.target.value) },
+      [...new Set([...BAUDS, x[1]])].sort((a, b) => a - b).map(v => h('option', { value: v, selected: v === x[1] || null }, v + ' Bd'))),
+    x[3] ? [h('span', { class: 'sub' }, 'telnet'), two(x, x[3] === 2)] : h('span', { class: 'sub' }, 'no telnet side: bytes as they are'),
+    x[3] === 2 ? h('label', { class: 'sub', style: 'display:flex;align-items:center;gap:4px', title: T('a packet header (SOH, n, FFh - n) turns the conversion off for the transfer') },
+      h('input', { type: 'checkbox', checked: x[4] || null, onchange: e => set(x, 'xmodem', e.target.checked ? 'on' : 'off') }), 'recognize XMODEM') : null,
+    x[5] ? h('span', { class: 'badge sel' }, 'XMODEM now') : null)));
+}
 function pageCards(root) {
   const box = h('div', { class: 'grid wide' }), lines = h('div', { class: 'grid wide', style: 'margin-top:16px' });
   root.append(h('div', { class: 'row', style: 'margin-bottom:14px;align-items:center' },
@@ -966,7 +1000,9 @@ function pageCards(root) {
     h('span', { class: 'sub' }, 'the same as the switch "expert" at the top right')), lines);
   const want = decodeURIComponent(location.hash.split('/')[1] || '');
   let first = true;
+  const redo = async () => { await refreshStatus(); if (current.tick) await current.tick(); };
   every(async () => {
+    if (document.activeElement && document.activeElement.classList.contains('dsmbaud')) return;   // a speed being chosen
     const [v, l] = await Promise.all([view('cards', expert).catch(e => { toast(e.message, 'bad'); return null; }), view('lines').catch(() => [])]);
     if (!v) return;
     lines.innerHTML = '';
@@ -978,9 +1014,9 @@ function pageCards(root) {
       const can = !/^(Repository|PMD32-SD|Tape)$/i.test(b.name) && !done.has(b.name);
       done.add(b.name);
       box.append(blockCard(b, { id: 'card-' + b.name, chip: b.name === 'Repository' ? '' : 'emu',
-        after: can ? h('div', { class: 'row', style: 'margin-top:10px;justify-content:flex-end' },
+        after: [/^DSM-1/.test(b.name) ? dsmControls(b.name, redo) : null, can ? h('div', { class: 'row', style: 'margin-top:10px;justify-content:flex-end' },
           h('button', { class: 'btn sm', onclick: () => cardSwitch(b.name, false) }, 'Disable'),
-          h('button', { class: 'btn sm danger', onclick: () => cardRemove(b.name) }, 'Remove')) : null }));
+          h('button', { class: 'btn sm danger', onclick: () => cardRemove(b.name) }, 'Remove')) : null] }));
     }
     const off = (S && S.off) || [];
     if (off.length) {                                       // kept settings, folded (2026-10-19)
@@ -2445,7 +2481,8 @@ const CS = {
   'Floppy drives': 'Disketové mechaniky', 'Cassette': 'Kazeta', 'empty': 'prázdná', 'selected': 'vybraná',
   'changes not on the SD card yet': 'změny ještě nejsou na SD kartě', '{} · changes not on the SD card yet': '{} · změny ještě nejsou na SD kartě',
   'Change': 'Vyměnit', 'Eject': 'Vysunout', 'Take {} out of drive {}?': 'Vysunout {} z mechaniky {}?',
-  'Write changes now': 'Zapsat změny hned', 'no floppy controller emulated (DPI.INI)': 'žádný emulovaný řadič disket (DPI.INI)',
+  'Write changes now': 'Zapsat změny hned', 'recognize XMODEM': 'poznat XMODEM', 'XMODEM now': 'právě XMODEM',
+  'no telnet side: bytes as they are': 'bez telnetu: bajty beze změny', 'no floppy controller emulated (DPI.INI)': 'žádný emulovaný řadič disket (DPI.INI)',
   'no DSM-1 with a cassette (DPI.INI [card.dsm] type=DSM-1)': 'žádná DSM-1 s kazetou (DPI.INI [card.dsm] type=DSM-1)',
   'Load a tape': 'Vložit kazetu', 'Load': 'Načíst', 'Rewind': 'Převinout', 'Unprotect': 'Odemknout', 'Protect': 'Chránit',
   'A new empty tape': 'Nová prázdná kazeta', 'a file in /TAPE': 'soubor v /TAPE', 'Create': 'Vytvořit', 'New': 'Nová',
@@ -2594,7 +2631,12 @@ const CS = {
 };
 
 // keys only for T() in the code: as patterns over every text they would catch too much
-const CS_T = { '{} drive {}': '{} mechanika {}' };
+const CS_T = { '{} drive {}': '{} mechanika {}', 'line {} {}h': 'linka {} {}h', '{}h: {} Bd, {}': '{}h: {} Bd, {}',
+  '{}h: saved in DPI.INI, applies now': '{}h: uloženo v DPI.INI, platí hned',
+  'no telnet side, bytes as they are': 'bez telnetu, bajty beze změny', 'binary now (an XMODEM transfer)': 'teď binárně (přenos XMODEM)',
+  'binary (no conversion)': 'binary (bez převodu)', 'Czech letters as UTF-8 on telnet, XMODEM recognized': 'čeština jako UTF-8 na telnetu, XMODEM se pozná sám',
+  'Czech letters as UTF-8 on telnet': 'čeština jako UTF-8 na telnetu', 'the speed of the line (the jumpers of a real card)': 'rychlost linky (propojky skutečné karty)',
+  'a packet header (SOH, n, FFh - n) turns the conversion off for the transfer': 'hlavička paketu (SOH, n, FFh - n) vypne převod na dobu přenosu' };
 
 const I18N_SKIP = '.kv, pre, .term, .hexv, textarea, .fw, script, style';
 let LANG = store.get('lang', '') || (/^(cs|sk)\b/i.test((navigator.languages || [navigator.language || ''])[0] || '') ? 'cs' : 'en');

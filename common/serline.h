@@ -5,7 +5,13 @@
 //
 // The character set: SAPI writes Czech letters in KOI-8cs2 (C0h-FFh), a terminal on the PC shows UTF-8. With
 // charset=utf-8 the telnet side converts both ways (koi8.c: one KOI-8cs2 byte is 2 bytes of UTF-8; a letter that
-// KOI-8cs2 lacks comes to SAPI in its ASCII form). The USB COM port and raw stay byte for byte: XMODEM goes there.
+// KOI-8cs2 lacks comes to SAPI in its ASCII form). The USB COM port and raw stay byte for byte.
+//
+// XMODEM over a converting telnet side (2026-10-28, xmodem=1, the default): the conversion changes the bytes 80h
+// and up, so every packet header (SOH or STX, the block number n, FFh - n: XMODEM, XMODEM-1K, YMODEM) seen in either
+// direction turns it off; it comes back when both sides were quiet for SERLINE_XM_QUIET_MS (a retry starts with a
+// header again). To see a header the first two bytes of one are held a moment (hold_ms: three characters of the
+// line), a Ctrl-A or Ctrl-B typed alone goes on after that. Bytes below 80h pass the conversion unchanged anyway.
 
 #pragma once
 
@@ -21,6 +27,15 @@ typedef struct {
     uint16_t tcp_port;
     bool telnet;
     bool utf8;                          // charset=utf-8: KOI-8cs2 <-> UTF-8 on the telnet side
+    bool xm_auto;                       // xmodem=1: an XMODEM packet header turns the conversion off (above)
+    bool bin;                           // it is off now: an XMODEM transfer
+    uint32_t bin_ms;                    // the last byte either way while bin
+    uint32_t n_bin;                     // transfers seen
+    uint16_t hold_ms;                   // how long the start of a possible header is held (0: SERLINE_XM_HOLD_MS)
+    uint8_t rd[3], rd_n;                // from the terminal: bytes looked at, not given to SAPI yet
+    uint32_t rd_ms;
+    uint8_t wr[3], wr_n;                // to the terminal: the start of a possible header, held
+    uint32_t wr_ms;
     uint8_t in[4], in_n, in_need;       // a UTF-8 character from the terminal, being collected
     uint8_t out[8], out_n, out_i;       // its KOI-8cs2 bytes for SAPI
     char label[24];                     // "DSM-1 line A, 10h"
@@ -31,6 +46,17 @@ typedef struct {
 void serline_open(serline_t *l, const char *section, const char *key, const char *value, const char *label);
 // charset=<value> of the line: utf-8 (koi8 or none: as it is); after serline_open
 void serline_charset(serline_t *l, const char *section, const char *key, const char *value);
+#define SERLINE_XM_QUIET_MS 2000u
+#define SERLINE_XM_HOLD_MS 30u
+// xmodem=<value>: 1 (an empty value too) or 0; after serline_open
+void serline_xmodem(serline_t *l, const char *section, const char *key, const char *value);
+void serline_set_hold_ms(serline_t *l, uint32_t ms);  // three characters of the line (its speed)
+// At once, from the console or the web (2026-10-28). NULL, or why not (UTF-8 only on a telnet side).
+const char *serline_set_charset(serline_t *l, bool utf8);
+void serline_set_xmodem(serline_t *l, bool on);
+bool serline_can_convert(const serline_t *l);           // has a telnet side
+bool serline_utf8(const serline_t *l);                  // charset=utf-8 there
+bool serline_binary(const serline_t *l);                // an XMODEM transfer turned the conversion off now
 bool serline_connected(serline_t *l);
 void serline_write(serline_t *l, uint8_t b);
 int serline_read(serline_t *l);                         // -1 = nothing
