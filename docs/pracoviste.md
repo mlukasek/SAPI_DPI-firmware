@@ -42,6 +42,8 @@ Stav 2026-10-14. Karty v rámu se mění, před měřením ověřit.
 - **28. 10. večer: na A: (ZRMD-1) BomberNet 0.3.0** (`BOMBNET.COM`, MD5 800a0d8f…, `bus run` s `DPI.COM GET`,
   ověřeno zpětným `PUT`; Martin: „funguje to jako víno“). Záloha A: před tím `/ZRMD/A_1028.BIN` (CRC32 B3F54227);
   `/ZRMD/A_1025.BIN` je tedy starší stav. Na SD DPI-1 v kořeni `BOMBNET.COM` 0.3.0, předchozí `BOMBN020.COM`.
+  Na SD DPI-1 i `/RAMDISK/RD60.BIN` (emulovaná ZRD-1V, vypnutá) s BomberNetem 0.3.0 (CRC32 obrazu B6C722D3, původní
+  s 0.2.0 ve scratchpadu `rd60/`). DPI-1L: BomberNet na SD vyměnit, až bude v rámu.
 - **28. 10. odpoledne: na DPI-1 zapnutá DSP-1** (Martin: `[card.dsp] enable=1`, X2 a X3 raw TCP 2325 a 2326,
   `xmodem_x2=0`; DOPCP a DOCPMP tam i zpět v pořádku). Kopie `dpi1_ini_1028c.ini` ve scratchpadu `pop/`.
 - **28. 10. ~14 h: v rámu zase DPI-1 s finální 0.5.3** (`dpi1.local`; v `DPI.INI` opravený komentář u `name=dpi1`,
