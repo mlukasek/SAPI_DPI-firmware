@@ -39,6 +39,13 @@ Stav 2026-10-14. Karty v rámu se mění, před měřením ověřit.
   a přesunout). `DPI.INI` = varianta A: web **`dpi.local`** (ne `dpi1.local`, MCP `dpi1` do návratu INI nedosáhne;
   IP 192.168.1.173), D: `DEMO.2MB`, E: `SLUZEB_A.8SD`, B:/C: nové prázdné IDE, DSM-1V 10h `usb,telnet:2323` UTF-8.
   Martinova ZRMD-1 má zase jeho data (záloha `/ZRMD/MARTIN_1022.HEX`, CRC32 `3AD67FE0`).
+- **28. 10. ~21 h: na SD DPI-1 vzorová karta 0.5.3** (Martin ji chce prohlédnout před vydáním; `make_demo_sd.py`,
+  113 souborů, 64,5 MB, zkopírováno přes `sd pc` a porovnáno, 0 rozdílů). **Původní obsah je v `/_PUVODNI`** (celý kořen
+  včetně `/_DEMO` se starou vzorovou kartou a `/_KOS`, z `/DPI` vše kromě `SECRET.INI`, `LOG.*` a `SDWEAR.TXT`, které
+  zůstaly na místě). `dpi restart` bez chyb v konfiguraci, web **`dpi.local`** (IP 192.168.1.173, MCP `dpi1` dosáhne),
+  D: `DEMO.2MB`, E: `SLUZEB_A.8SD`, B:/C: nový prázdný `/IDE/SAPI_HDD.IMG`, DSP-1 vypnutá. A: je dál Martinova ZRMD-1.
+  Zpět: `sd pc`, obsah kořene (kromě `/DPI/SECRET.INI`, logů) do `/_DEMO`, `/_PUVODNI/*` do kořene, `sd sapi`,
+  `dpi restart`.
 - **28. 10. večer: na A: (ZRMD-1) BomberNet 0.3.0** (`BOMBNET.COM`, MD5 800a0d8f…, `bus run` s `DPI.COM GET`,
   ověřeno zpětným `PUT`; Martin: „funguje to jako víno“). Záloha A: před tím `/ZRMD/A_1028.BIN` (CRC32 B3F54227);
   `/ZRMD/A_1025.BIN` je tedy starší stav. Na SD DPI-1 v kořeni `BOMBNET.COM` 0.3.0, předchozí `BOMBN020.COM`.
