@@ -21,6 +21,8 @@ První start
 3. Hry a dema na D: (potřebují CGA-1V a MPH-1V, joystick v K4 na MPH-1V nebo klávesnici):
    FLAPPY, BOMBER, FXS4 (hudba), BKP (textová hra, stačí AND-1V), Y1STDEMO, SNDDEMON,
    SPLAY BUBBLE.VGM (a další .VGM), RAT HUBBARD.RAD (a další .RAD), CASTLE, REMBRAN1, CGATEST, MPHTEST.
+   BOMBNET: síťový BomberNet přes DPI a Wi-Fi (relay api.mzpico.com, [net] v DPI.INI), hraje se s MZ-800,
+   ZX Spectrem, SAPIemu a dalšími počítači.
 4. Bad Apple!! a všechny hry najednou jsou na RAM disku /RAMDISK/HRY.HEX (Intel HEX se součty, jako zálohy
    RAM disku). DPI ho nahraje do fyzické karty, nejdřív zálohu, v konzoli DPI:
        ramdisk save /ZRMD/MOJE.HEX
@@ -89,6 +91,7 @@ Flappy pro DGD-1V, BKP pro SAPI (původně R. Bořík), převody skladeb VGM.
 Jiří Bíba (SAPIMAN): ECMON, BIOS a systémy CP/M, diskety; historický archiv, s poděkováním.
 Petr Všijanský (sapi.cz, EC1045): archiv software SAPI-1.
 Fuxoft Soundtrack IV: František Fuka a autoři skladeb. Flappy: dB-SOFT 1984. Bomberman: Hudson Soft 1983.
+BomberNet: Martin Matyáš (MZPico); port pro SAPI-1 Martin Lukášek, https://github.com/mlukasek/SAPI-BomberNet.
 Bad Apple!!: hudba ZUN (Team Shanghai Alice). Moduly RAD: 3eality.com. Skladby VGM: autoři her.
 CP/M: Digital Research. ZPS-4: R. Peřina (1988), ELIS. Programy 80. let na disketách patří jejich autorům.
 Obsah je stejný jako média emulátoru SAPIemu (https://github.com/mlukasek/SAPIemu).

@@ -46,6 +46,8 @@ Stav 2026-10-14. Karty v rámu se mění, před měřením ověřit.
   D: `DEMO.2MB`, E: `SLUZEB_A.8SD`, B:/C: nový prázdný `/IDE/SAPI_HDD.IMG`, DSP-1 vypnutá. A: je dál Martinova ZRMD-1.
   Zpět: `sd pc`, obsah kořene (kromě `/DPI/SECRET.INI`, logů) do `/_DEMO`, `/_PUVODNI/*` do kořene, `sd sapi`,
   `dpi restart`.
+  Týž večer na kartě i **BomberNet 0.3.0** (Martin: „Martin Matyáš s tím nebude mít problém“; D:, `/HRY`, `HRY.HEX`,
+  6 souborů vyměněno přes `sd pc`); PoP ne.
 - **28. 10. večer: na A: (ZRMD-1) BomberNet 0.3.0** (`BOMBNET.COM`, MD5 800a0d8f…, `bus run` s `DPI.COM GET`,
   ověřeno zpětným `PUT`; Martin: „funguje to jako víno“). Záloha A: před tím `/ZRMD/A_1028.BIN` (CRC32 B3F54227);
   `/ZRMD/A_1025.BIN` je tedy starší stav. Na SD DPI-1 v kořeni `BOMBNET.COM` 0.3.0, předchozí `BOMBN020.COM`.

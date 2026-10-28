@@ -12,6 +12,7 @@ Hry a dema na D: (CGA-1V, MPH-1V, joystick v K4 nebo klávesnice):
   SPLAY BUBBLE.VGM  (TYRIAN, MONKISLA, SUPAPLEX ...)
   RAT HUBBARD.RAD   (ZAP, ORK, ERGOS ...)
   CGATEST  MPHTEST  testy karet
+  BOMBNET           BomberNet po siti (Wi-Fi DPI, [net] v DPI.INI)
 Bad Apple!! je na RAM disku /RAMDISK/HRY.HEX (README.TXT).
 
 Web: http://dpi.local/  (Wi-Fi v /DPI/SECRET.INI)

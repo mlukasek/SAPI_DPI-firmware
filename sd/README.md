@@ -10,7 +10,9 @@ firmwaru). `sd/out/` není v gitu.
 - **Fyzický RAM disk ZRD-1V/ZRMD-1 na 60h zůstává v rámu** (A:), **DSM-1V emuluje DPI** (fyzická ven): bez DSM na
   10h ECMON čte FFh jako znaky. Emulovaný RAM disk je varianta B.
 - **Licence úplně jako SAPIemu** (`..\SAPIemu\docs\vydani\souhlasy.md`): CP/M a systémy J. Bíby s poděkováním,
-  komerční programy 80. let ponechat, **bez Prince of Persia**; BomberNet až se souhlasem M. Matyáše.
+  komerční programy 80. let ponechat, **bez Prince of Persia**. **BomberNet 0.3.0 od 2026-10-28 na kartě** (Martin:
+  „Martin Matyáš s tím nebude mít problém“; souhlas autora i v `souhlasy.md` SAPIemu) na D:, v `HRY/` i v `HRY.HEX`.
+  PoP zatím ne (Martin váhá).
 - Jedna karta pro obě desky; skript a texty tady v `sd/`, binárky se skládají ze sousedních rep.
 
 ## Co je na kartě

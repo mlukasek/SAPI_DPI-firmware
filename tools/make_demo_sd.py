@@ -6,9 +6,10 @@
 The text files are in sd/card/ (README.TXT, CTIMNE.TXT, DPI/DPI.INI = variant A); the variants in /DPI/VARIANTY are
 DPI.INI with the changes in VARIANTS below. The binaries come from next to this repo: the media of SAPIemu (the same
 sources and consents, ..\\SAPIemu\\docs\\vydani\\souhlasy.md; never Prince of Persia), the game list of SAPIemu
-(tools/make_hry_disk.py), DPI.COM and HELLO.COM from cpm/. Made here:
+(tools/make_hry_disk.py) with BomberNet (..\\SAPI-BomberNet\\build, the network game over NET A0h, Martin 2026-10-28),
+DPI.COM and HELLO.COM from cpm/. Made here:
   /RAMDISK/HRY.HEX   hry-a-dema.bin of SAPIemu (CP/M, the games, Bad Apple!!) with the system of _fixMFC (MFC8 needs
-                     it), DPI.COM, HELLO.COM, CTIMNE.TXT
+                     it), DPI.COM, HELLO.COM, CTIMNE.TXT, BOMBNET.COM
   /RAMDISK/CPM.HEX   CP/M of Martin 2019 (_fixMFC) with DPI.COM, HELLO.COM, CTIMNE.TXT
                      (Intel HEX as 'ramdisk save' writes it, docs/funkce/ramdisk_hex.md: with checksums, for
                      'ramdisk load' into the physical card or the emulated one, and for the tools of the real hardware)
@@ -79,7 +80,7 @@ VARIANTS = [
      [('card.ram1v', 'enable', '1'), ('bench', 'write', None)]),
 ]
 NOT_ON_CARD = re.compile(r'(?i)(secret\.ini|log\.txt|log\.old|sdwear|warm\.bin|dpi\.bak|pop|prince|martin_se|'
-                         r'rano\d|noc\d|bombnet)')
+                         r'rano\d|noc\d)')
 
 
 def ascii_cs(text):
@@ -205,7 +206,7 @@ def version():
 
 
 def main():
-    sources = [src for _, src in CPM_COMS] + [src for _, src, _ in make_hry_disk.FILES]
+    sources = [src for _, src in CPM_COMS] + [src for _, src, _ in make_hry_disk.FILES] + [make_hry_disk.BOMBERNET]
     sources += [os.path.join(ZRMD, n) for n in ('hry-a-dema.bin', 'SAPI_CPM_Martin_2019-10-07_fixMFC.bin')]
     sources += [os.path.join(MEDIA, 'rpd-1', n) for n in RPD]
     sources += [os.path.join(EMU, 'roms', p) for p in ROMS.values()]
@@ -231,11 +232,13 @@ def main():
 
     extra = [(n, open(s, 'rb').read()) for n, s in CPM_COMS] + [('CTIMNE.TXT', ctimne)]
     games = [(n, make_hry_disk.load(s)) for n, s, _ in make_hry_disk.FILES]
+    bombnet = ('BOMBNET.COM', open(make_hry_disk.BOMBERNET, 'rb').read())
+    games.append(bombnet)
 
     fix = open(os.path.join(ZRMD, 'SAPI_CPM_Martin_2019-10-07_fixMFC.bin'), 'rb').read()
     hry = bytearray(open(os.path.join(ZRMD, 'hry-a-dema.bin'), 'rb').read())
     hry[:0x8000] = fix[:0x8000]            # the same systems, only the RET of MFC8 fixed
-    for n, d in extra:
+    for n, d in extra + [bombnet]:
         cpmdisk.add(hry, d, n)
     put('RAMDISK/HRY.HEX', intel_hex(bytes(hry)))
     cpm = bytearray(fix)
