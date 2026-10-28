@@ -352,7 +352,7 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
 ## Kde co je
 
 - `firmware/`: jediný firmware, CMake projekt `dpi` (Pico SDK 2.3.1, `PICO_BOARD pico2_w`), výstup
-  `firmware/build/dpi.elf`. Verze (0.5.3 od 2026-10-28, nevydaná; 0.5.2 od 2026-10-27 večer, vydaná; 0.5.1 od 2026-10-26 večer; 0.5.0 od 2026-10-25 večer; 0.4.3 od 2026-10-24 večer, 0.4.2 od 2026-10-22 večer, 0.4.1 od 2026-10-22, 0.4.0 od 2026-10-20, 0.3.0 od 2026-10-18) v `firmware/CMakeLists.txt` (`DPI_VERSION`) a `common/repo.h`
+  `firmware/build/dpi.elf`. Verze (0.5.3 od 2026-10-28, vydaná týž večer; 0.5.2 od 2026-10-27 večer, vydaná; 0.5.1 od 2026-10-26 večer; 0.5.0 od 2026-10-25 večer; 0.4.3 od 2026-10-24 večer, 0.4.2 od 2026-10-22 večer, 0.4.1 od 2026-10-22, 0.4.0 od 2026-10-20, 0.3.0 od 2026-10-18) v `firmware/CMakeLists.txt` (`DPI_VERSION`) a `common/repo.h`
   (`DPI_VERSION_MAJOR/MINOR/PATCH`, text `DPI_VERSION_TEXT` pro REV, konzoli a web; REVD nese jen major a minor).
   Historie verzí v README (Verze).
   `.vscode/` pro rozšíření Pico. Moduly v `common/` (knihovny CMake v `common/CMakeLists.txt`):
@@ -545,7 +545,8 @@ cmake -S . -B build -G Ninja && cmake --build build
   nebude mít problém“; D:, `/HRY`, `HRY.HEX`), **PoP dál ne** (Martin váhá). Repository API `DIR` nevypisuje skryté
   a systémové položky (`System Volume Information`, jako web a PMD32-SD; `9890bf8`), na DPI-1 nahráno a ověřeno
   (`DPI DIR /` přes `bus run`). **~21:45 v rámu DPI-1L** s finální 0.5.3 a BomberNetem 0.3.0 na SD
-  (`docs/pracoviste.md`). **Zbývá:** vydání 0.5.3 se zipem vzorové karty (plán 12.7), až Martin řekne.
+  (`docs/pracoviste.md`), v kořeni její SD vzorová karta 0.5.3 s `name=dpi1l`. **~22 h vydáno 0.5.3** (`v0.5.3`:
+  `.uf2` obou desek, `DPI_SD_DEMO-0.5.3.zip`, `DPI.COM`, `RAMTEST.COM`, `RDBENCH.COM`, `SHA256SUMS.txt`; plán 12.7).
 - **Testy RAM (2026-10-24):** `tools/ramx.py` + `tests/z80/ramx.asm` (přes web DPI, přepíše paměť SAPI, běh
   náhodného kódu ověřený emulátorem) a `tests/z80/RAMTEST.COM` (`tools/gen_ramtest.py`, pod CP/M bez DPI, režimy
   běžný, H, L, rozsah, tečky, past `RST 38h`, `docs/funkce/ramtest.md`). Vadu čipu RAM-1V najde jen režim L.

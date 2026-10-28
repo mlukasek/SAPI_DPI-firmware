@@ -2,7 +2,7 @@
 
 Skripty, se kterými se měřila a zkoušela brána při startu SAPI (`docs/plan.md` 9f, `docs/mereni.md`) a regrese
 0.5.1. Vznikly v pracovní složce relace (scratchpad), tady jsou kvůli práci z jiného PC a pro zkoušky DPI-1L před
-vydáním 0.5.2. Jsou to pracovní nástroje, ne hotový test: adresy a cesty jsou natvrdo.
+vydáním 0.5.2 a 0.5.3. Jsou to pracovní nástroje, ne hotový test: adresy a cesty jsou natvrdo.
 
 - **Adresy:** DPI-1 `192.168.1.173` (USB COM8/COM19), DPI-1L `192.168.1.184` (COM14/COM18). Pro DPI-1L u skriptů
   s `.173` změnit adresu (`xm_l.py` je `xm_matrix.py` s HOST a USB DPI-1L).
