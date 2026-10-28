@@ -35,7 +35,7 @@ Kazeta je v souborech `.DTP` (formát „bajty s mezerami“, rozhodl Martin 202
 - **`usb,telnet:port`** (nebo `usb,raw:port`, 2026-10-17): obojí naráz (`common/serline.c`). Co SAPI pošle, jde
   na USB i do TCP, přijímá se z obou, DCD je aktivní, když je připojené aspoň jedno. S USB kabelem tedy COM18,
   bez něj telnet přes Wi-Fi, nic se nepřepíná. DSP-1 umí totéž.
-- **Kdo je na lince:** příkaz `lines` (i na webu na stránkách Cards a Network) ukáže u každé linky TCP port
+- **Kdo je na lince:** příkaz `lines` (i na webu na stránkách Emulované karty a Síť) ukáže u každé linky TCP port
   s adresou klienta a dobou spojení, stav USB COM portu a DCD.
 
 ### Čeština: `charset=utf-8`
@@ -85,7 +85,7 @@ té chvilce). ZMODEM se nepozná. `lines` ukáže „XMODEM auto“, během pře
   (TD.MAC tam a zpět).
 
 **Nastavení za běhu (2026-10-28):** `lines set <port> baud <50-230400> | charset utf-8|binary | xmodem on|off`
-v konzoli (i MCP `console`) a na webu u karty na stránce Cards (rychlost, UTF-8 / binary, poznat XMODEM). Platí
+v konzoli (i MCP `console`) a na webu u karty na stránce Emulované karty (Emulated cards) (rychlost, UTF-8 / binary, poznat XMODEM). Platí
 hned bez restartu DPI a zapíše se do `DPI.INI` (`LOG.TXT`: „DPI.INI [card.dsm] … applies now and saved“). Na
 panelu emulované DSM-1V v obrázku rámu je u každé linky místo K3/K2 port, rychlost a převod (`UTF-8` nebo `BIN`,
 s rozpoznáváním XMODEMu `… XM`; při přenosu oranžově `XMODEM`). Rychlost odpovídá propojkám skutečné karty: jak

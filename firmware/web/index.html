@@ -633,7 +633,7 @@ const uptime = s => (s >= 86400 ? Math.floor(s / 86400) + ' d ' : '') + Math.flo
 // ---------------------------------------------------------------- pages
 const PAGES = [
   { id: 'overview', title: 'Overview', icon: 'home', render: pageOverview },
-  { id: 'cards', title: 'Cards', icon: 'cards', render: pageCards },
+  { id: 'cards', title: 'Emulated cards', icon: 'cards', render: pageCards },    // #cards kept for the links
   { id: 'media', title: 'Disks & tape', icon: 'media', render: pageMedia },
   { id: 'memory', title: 'Memory', icon: 'mem', render: pageMemory },
   { id: 'debug', title: 'Debug', icon: 'bug', render: pageDebug },
@@ -2405,7 +2405,7 @@ const CS = {
   'not answering': 'neodpovídá', '{} errors': 'chyby: {}', '{} free': 'volno {}', 'none': 'žádná',
   'starting': 'startuje', 'connecting': 'připojuje se', 'not connected': 'nepřipojeno', 'error': 'chyba',
   'password set': 'heslo nastavené', 'no password': 'bez hesla',
-  'Overview': 'Přehled', 'Cards': 'Karty', 'Disks & tape': 'Disky a kazeta', 'Memory': 'Paměť', 'Debug': 'Ladění',
+  'Overview': 'Přehled', 'Cards': 'Karty', 'Emulated cards': 'Emulované karty', 'Disks & tape': 'Disky a kazeta', 'Memory': 'Paměť', 'Debug': 'Ladění',
   'Files': 'Soubory', 'Ports': 'Porty', 'Rack': 'Rám', 'Network': 'Síť', 'SD card & USB': 'SD karta a USB',
   'Configuration': 'Konfigurace', 'Console': 'Konzole',
   '{}: done': '{}: hotovo',

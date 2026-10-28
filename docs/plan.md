@@ -511,7 +511,7 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
        (hlavička paketu, NAK od SAPI), převod se na jeho dobu vypne a do PC jde jen protokol (texty programů mezi
        pakety mátly Tera Term); bez klíčů jako skutečná karta, vzorová karta a konfigurace autora na 10h `charset=utf-8`
        a `xmodem=1` (DPI-1L doplnit `xmodem=1`, až bude v rámu). U DOCPM10
-       Send až po „Cekam paket #01“ (výjimku na ten text Martin nechce: může být v návodu). Rychlost, převod a rozpoznávání linek DSM-1V za běhu (`lines set`, web Cards) a na panelu
+       Send až po „Cekam paket #01“ (výjimku na ten text Martin nechce: může být v návodu). Rychlost, převod a rozpoznávání linek DSM-1V za běhu (`lines set`, web Emulované karty) a na panelu
        v rámu místo K3/K2. Ověřeno na DPI-1 (matice XMODEM, `docs/karty/dsm1.md`). Na 0.5.3: zkontrolovat web od oka,
        DPI-1L (linka A má `utf-8`), případně DSP-1 na webu.
     5. ☐ **Víc RAM pro cache emulovaného RAM disku** (nápad 27. 10. večer z měření PoP, `docs/mereni.md`): s emulovanou
