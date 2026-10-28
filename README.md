@@ -231,14 +231,14 @@ z <code>[bench]</code> vpravo, na panelu DPI-1 svítí LED D3 (Wi-Fi) a 3V3.</su
 ## Jak to funguje
 
 ```
-         SAPI-1 (procesor)                            Raspberry Pi Pico 2 W (RP2350, 250 MHz)
- ┌──────────────────────┐   /IOR, /IOW, A0-A7    ┌───────────────────────────────────────────────┐
- │ ECMON, CP/M, programy│ ────────────────────► │ PIO + DMA: tabulka 256 portů, RDY (WAIT)      │
- │                      │ ◄──────────────────── │ jádro 1: odpovědi na portech emulovaných      │
- │  IN/OUT na porty     │   D0-D7, RDY          │          zařízení (z RAM, bez čekání na flash) │
- └──────────────────────┘                        │ jádro 0: microSD (FatFs), Wi-Fi (lwIP), USB,  │
-                                                 │          pomalá práce karet, konzole          │
-                                                 └───────────────────────────────────────────────┘
+         SAPI-1 (procesor)                          Raspberry Pi Pico 2 W (RP2350, 250 MHz)
+ ┌────────────────────────┐  /IOR, /IOW, A0-A7     ┌────────────────────────────────────────────────┐
+ │ ECMON, CP/M, programy  │ ─────────────────────> │ PIO + DMA: tabulka 256 portů, RDY (WAIT)       │
+ │                        │ <───────────────────── │ jádro 1: odpovědi na portech emulovaných       │
+ │ IN/OUT na porty        │  D0-D7, RDY            │          zařízení (z RAM, bez čekání na flash) │
+ └────────────────────────┘                        │ jádro 0: microSD (FatFs), Wi-Fi (lwIP), USB,   │
+                                                   │          pomalá práce karet, konzole           │
+                                                   └────────────────────────────────────────────────┘
 ```
 
 - Cizí porty PIO ignoruje, procesor na nich nečeká. Na vlastních portech ho drží ve WAIT, dokud jádro 1 neodpoví.
