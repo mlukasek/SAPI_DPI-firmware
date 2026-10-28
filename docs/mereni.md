@@ -3497,7 +3497,8 @@ obou směrů s časem) a podle zdrojáku Tera Termu (`ttpfile/xmodem.c`):
 Oprava ve firmwaru (`common/serline.c`, `docs/karty/dsm1.md`): přenos se pozná (hlavička paketu v kterémkoli směru,
 NAK od SAPI), na jeho dobu je převod vypnutý a do PC jde jen protokol (SAPI posílá: pakety, EOT, CAN; SAPI přijímá:
 ACK, NAK, CAN), text programu mezi tím se zahodí; konec po ACK na EOT, CAN, 6 s ticha, nebo bez paketu do 10 s po
-NAK. Platí pro binary i UTF-8, telnet i USB (`xmodem=1` výchozí, tiskárna ne); `charset=utf-8` výchozí na telnetu.
+NAK. Platí pro binary i UTF-8, telnet i USB. Výchozí (Martin): bez klíčů jako skutečná karta (bez převodu i
+rozpoznávání); vzorová karta a konfigurace autora mají na 10h `charset=utf-8` a `xmodem=1`.
 Výjimku na text „Cekam paket #“ Martin nechce (může být v návodu): u DOCPM10 spustit Send až po té hlášce.
 
 Ověřeno s Martinem (Tera Term přes prostředníka): DOPC10 a DOCPM10 tam a zpět na 9600 i 115200 Bd, binary i UTF-8,

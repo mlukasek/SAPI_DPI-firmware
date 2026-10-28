@@ -109,8 +109,8 @@ type=DSM-1              ; DSM-1V: dva kanály, bez kazety
 base=10h
 baud=9600
 backend=usb             ; usb (druhý COM port) | telnet:2323 | raw:2324 | none | usb,telnet:2323; DCD = PC připojené
-charset=utf-8           ; telnet: KOI-8čs2 <-> UTF-8 pro terminál (výchozí na telnetu od 2026-10-28; none = bajty)
-xmodem=1                ; výchozí: XMODEM se pozná, převod se vypne a do PC jde jen protokol (karty/dsm1.md)
+charset=utf-8           ; telnet: KOI-8čs2 <-> UTF-8 pro terminál (bez klíče bajty beze změny, jako skutečná karta)
+xmodem=1                ; XMODEM se pozná, převod se vypne a do PC jde jen protokol (bez klíče 0; karty/dsm1.md)
 tape=/TAPE/TOOL80.DTP   ; kazeta (jen DSM-1), tape_wp=1
 
 [card.zrd]              ; ZRD-1V / ZRMD-1 (karty/ramdisk.md)

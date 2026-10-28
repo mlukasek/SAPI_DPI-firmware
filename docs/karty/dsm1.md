@@ -38,18 +38,22 @@ Kazeta je v souborech `.DTP` (formát „bajty s mezerami“, rozhodl Martin 202
 - **Kdo je na lince:** příkaz `lines` (i na webu na stránkách Cards a Network) ukáže u každé linky TCP port
   s adresou klienta a dobou spojení, stav USB COM portu a DCD.
 
-### Čeština: `charset=utf-8` (výchozí na telnetu od 2026-10-28)
+### Čeština: `charset=utf-8`
 
 SAPI píše česká písmena v KOI-8čs2 (C0h–FFh: jména souborů z `DPI DIR`, texty programů), terminál na PC
 (Tera Term, PuTTY) čeká UTF-8 a bez převodu je vynechá. `charset=utf-8` u linky (`charset_b` pro DSM-1V B,
 u DSP-1 `charset_x2`, `charset_x3`) převádí na straně **telnetu** oběma směry: písmeno KOI-8čs2 jde do terminálu
 jako UTF-8, napsané písmeno z terminálu do SAPI v KOI-8čs2, a které KOI-8čs2 nemá, v ASCII podobě (ß jako ss).
 USB COM port a raw zůstávají bajt po bajtu. Semigrafika 80h–BFh přijde jako `_`. V terminálu nastavit
-kódování UTF-8 (Tera Term: Setup → General → Language UTF-8 a Terminal → Coding UTF-8). Bez klíče `charset` je
-od 2026-10-28 na telnetu UTF-8 (dřív bajty beze změny); `charset=none` (nebo `binary`) převod vypne.
+kódování UTF-8 (Tera Term: Setup → General → Language UTF-8 a Terminal → Coding UTF-8).
 
-**XMODEM se pozná sám (2026-10-28, `xmodem=1`, výchozí; `xmodem_b` pro linku B, u DSP-1 `xmodem_x2/_x3`; telnet
-i USB, s převodem i bez něj):** přenos DPI pozná podle hlavičky paketu (SOH 01h nebo STX 02h, číslo bloku n,
+**Výchozí hodnoty (Martin 2026-10-28):** bez klíčů v `DPI.INI` se linka chová jako skutečná karta: bajty beze
+změny (`charset` none) a bez rozpoznávání XMODEMu (`xmodem=0`). Vzorová karta (`sd/card/DPI/DPI.INI`) a konfigurace
+autora mají na lince 10h výslovně `charset=utf-8` a `xmodem=1`, aby to fungovalo všem a bylo vidět, že je to
+zapnuté.
+
+**XMODEM se pozná sám (2026-10-28, `xmodem=1`, bez klíče vypnuto; `xmodem_b` pro linku B, u DSP-1
+`xmodem_x2/_x3`; telnet i USB, s převodem i bez něj):** přenos DPI pozná podle hlavičky paketu (SOH 01h nebo STX 02h, číslo bloku n,
 FFh − n; i XMODEM-1K a YMODEM) v kterémkoli směru, nebo podle NAK, který pošle SAPI (přijímač žádá o první paket).
 Během přenosu:
 - **převod češtiny je vypnutý** (mění bajty od 80h výš);
@@ -123,8 +127,8 @@ type=DSM-1V             ; DSM-1 (kanál a kazeta) nebo DSM-1V (dva kanály)
 base=18h                ; kanál A: 10h, 14h, 18h, 1Ch
 baud=9600               ; DSM-1 výchozí 600, DSM-1V 115200
 backend=usb             ; usb | telnet:2323 | raw:2324 | none | usb,telnet:2323 (obojí)
-charset=utf-8           ; telnet strana: KOI-8čs2 <-> UTF-8 (výchozí na telnetu; none / binary: bajty, jak jsou)
-xmodem=1                ; výchozí: XMODEM se pozná, převod se vypne a do PC jde jen protokol (charset_b, xmodem_b)
+charset=utf-8           ; telnet strana: KOI-8čs2 <-> UTF-8 (bez klíče, none, binary: bajty, jak jsou)
+xmodem=1                ; XMODEM se pozná, převod se vypne a do PC jde jen protokol (bez klíče 0; charset_b, xmodem_b)
 base_b=1Ch              ; DSM-1V kanál B (bez něj vypnutý)
 baud_b=115200
 backend_b=telnet:2323   ; USB má jen jeden kanál; jen DSM-1V, u DSM-1 se nečte

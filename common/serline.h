@@ -7,7 +7,7 @@
 // charset=utf-8 the telnet side converts both ways (koi8.c: one KOI-8cs2 byte is 2 bytes of UTF-8; a letter that
 // KOI-8cs2 lacks comes to SAPI in its ASCII form). The USB COM port and raw stay byte for byte.
 //
-// XMODEM (2026-10-28, xmodem=1, the default; USB and TCP sides, binary or UTF-8). A transfer is recognized by a packet
+// XMODEM (2026-10-28, xmodem=1; off without the key, as a real card; USB and TCP sides, binary or UTF-8). A transfer is recognized by a packet
 // header (SOH or STX, the block number n, FFh - n: XMODEM, XMODEM-1K, YMODEM) in either direction, or by a NAK that
 // SAPI sends (a receiver asking). Meanwhile the conversion is off (it changes the bytes 80h and up), and the PC gets
 // only the protocol: when SAPI sends, whole packets, EOT and CAN; when SAPI receives, ACK, NAK and CAN. The text that
@@ -54,13 +54,12 @@ typedef struct {
 // The DPI.INI value: usb | telnet:<port> | raw:<port> | none, or usb with one TCP side ("usb,telnet:2323").
 // Opens what it can; a config_problem for what not (the USB port taken, a TCP port used twice, a wrong value).
 void serline_open(serline_t *l, const char *section, const char *key, const char *value, const char *label);
-// charset=<value> of the line: utf-8 (koi8, none or binary: as it is; empty: utf-8 on a telnet side); after
-// serline_open
+// charset=<value> of the line: utf-8 (koi8, none, binary or no key: as it is); after serline_open
 void serline_charset(serline_t *l, const char *section, const char *key, const char *value);
 #define SERLINE_XM_QUIET_MS 6000u     // over the 4 s of a retry of DOPC10/DOCPM10
 #define SERLINE_XM_CONFIRM_MS 10000u
 #define SERLINE_XM_HOLD_MS 30u
-// xmodem=<value>: 1 (an empty value too) or 0; after serline_open
+// xmodem=<value>: 1 or 0 (no key: 0); after serline_open
 void serline_xmodem(serline_t *l, const char *section, const char *key, const char *value);
 void serline_set_hold_ms(serline_t *l, uint32_t ms);  // three characters of the line (its speed)
 // At once, from the console or the web (2026-10-28). NULL, or why not (UTF-8 only on a telnet side).

@@ -63,7 +63,6 @@ static bool side_value(serline_t *l, const char *section, const char *key, const
 void serline_open(serline_t *l, const char *section, const char *key, const char *value, const char *label) {
     memset(l, 0, sizeof(*l));
     snprintf(l->label, sizeof(l->label), "%s", label);
-    l->xm_auto = true;
     if (n_lines < (int)(sizeof(lines) / sizeof(lines[0]))) lines[n_lines++] = l;
     if (!value || !value[0] || !strcasecmp(value, "none")) return;
     static char v[48];
@@ -84,11 +83,10 @@ void serline_open(serline_t *l, const char *section, const char *key, const char
 
 void serline_charset(serline_t *l, const char *section, const char *key, const char *value) {
     l->utf8 = false;
-    if (!value || !value[0]) {          // the default since 2026-10-28: Czech on a telnet side (XMODEM is recognized)
-        l->utf8 = l->telnet && l->tcp_port;
+    // no key: bytes as they are, as a real card (Martin 2026-10-28); DPI.INI of the sample card sets utf-8 on 10h
+    if (!value || !value[0] || !strcasecmp(value, "koi8") || !strcasecmp(value, "none") || !strcasecmp(value, "binary")) {
         return;
     }
-    if (!strcasecmp(value, "koi8") || !strcasecmp(value, "none") || !strcasecmp(value, "binary")) return;
     if (!strcasecmp(value, "utf-8") || !strcasecmp(value, "utf8")) {
         l->utf8 = true;
         if (!l->telnet || !l->tcp_port) {
@@ -100,13 +98,13 @@ void serline_charset(serline_t *l, const char *section, const char *key, const c
 }
 
 void serline_xmodem(serline_t *l, const char *section, const char *key, const char *value) {
-    l->xm_auto = true;
-    if (!value || !value[0] || !strcmp(value, "1") || !strcasecmp(value, "on")) return;
-    if (!strcmp(value, "0") || !strcasecmp(value, "off")) {
-        l->xm_auto = false;
+    l->xm_auto = false;                 // no key: off, as a real card; the sample DPI.INI sets xmodem=1 on 10h
+    if (!value || !value[0] || !strcmp(value, "0") || !strcasecmp(value, "off")) return;
+    if (!strcmp(value, "1") || !strcasecmp(value, "on")) {
+        l->xm_auto = true;
         return;
     }
-    config_problem("DPI.INI [%s] %s=%s: 1 or 0, 1 kept", section, key, value);
+    config_problem("DPI.INI [%s] %s=%s: 1 or 0, 0 kept", section, key, value);
 }
 
 void serline_set_hold_ms(serline_t *l, uint32_t ms) {
