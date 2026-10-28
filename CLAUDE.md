@@ -535,6 +535,13 @@ cmake -S . -B build -G Ninja && cmake --build build
   460800 (INI 921600; CP/M stihne ~1,8 KB/s). Hlídač při zapnutí a vypnutí SAPI zvlášť (12.4), opravy časových razítek
   (12.3, RTC-1 v 64 bitech). DPI-1L s 0.5.3 v rámu (`dpi1l.local`), zkoušky prošly; DPI-1 venku (0.5.3 bez opravy
   délky paketu). Vydání 0.5.3 a nová vzorová karta čekají, až se na kartu Martin podívá.
+  **28. 10. večer:** DPI-1 zpět v rámu s finální 0.5.3 (`dpi1.local`); DSP-1 má stejné nastavení linek za běhu jako
+  DSM-1V (`lines set` na 48h/4Ah, rychlost SA3/SA4 9600–200 Bd, web, panel; Martin DOPCP/DOCPMP tam i zpět OK), na
+  DPI-1 teď zapnutá (raw 2325/2326). BomberNet 0.3.0 na A: (ZRMD-1, `bus run` + `DPI.COM GET`), v kořeni SD a v
+  `/RAMDISK/RD60.BIN` (`..\SAPI-Prince-of-Persia\tools\cpmdisk.py`); záloha A: `/ZRMD/A_1028.BIN`.
+  **Zbývá:** DPI-1L nahrát finální 0.5.3 (se změnou DSP-1) a na její SD dát BomberNet 0.3.0; vydání 0.5.3 s novou
+  vzorovou kartou po Martinově kontrole (plán 12.7). Lokálně nepushnuté: firmware `4d084a8` (pracoviště),
+  BomberNet `10e9dce` (docs RD60).
 - **Testy RAM (2026-10-24):** `tools/ramx.py` + `tests/z80/ramx.asm` (přes web DPI, přepíše paměť SAPI, běh
   náhodného kódu ověřený emulátorem) a `tests/z80/RAMTEST.COM` (`tools/gen_ramtest.py`, pod CP/M bez DPI, režimy
   běžný, H, L, rozsah, tečky, past `RST 38h`, `docs/funkce/ramtest.md`). Vadu čipu RAM-1V najde jen režim L.
