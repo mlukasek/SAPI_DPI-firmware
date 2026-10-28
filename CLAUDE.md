@@ -123,7 +123,7 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
   `load.py`, `cpm_run.py`, `xmodem_send.py` to mají výchozí. Na DPI-1L chybí bus master do paměti, takže ECMON po
   zapnutí může vzít rozpadlou volbu (volba 3 a reset).
 - **Pracoviště dřív** (`docs/pracoviste.md`): **od 2026-10-18 noci zase DPI-1L v rámu** (COM14, sériové
-  `A2B45BF3FCC5DE2A`, `http://dpi.local/` 192.168.1.184, `load.py` platí beze změny; `DPI.INI` s PMD32-SD na DPP-1),
+  `A2B45BF3FCC5DE2A`, `http://dpi1l.local/` 192.168.1.184 (do 28. 10. `dpi.local`, ten má vzorová karta), `load.py` platí beze změny; `DPI.INI` s PMD32-SD na DPP-1),
   DPI-1 venku. **MPH-1V v rámu není** (`bench check`), z `[bench]` DPI-1L odebraná; na SD DPI-1 ji Martin v `[bench]`
   **nechal schválně**, ať je vidět test, který neprojde (✗). **Od 2026-10-18 v noci je v rámu zase DPI-1.** Pro DPI-1
   platí: v rámu DPI-1 (DPI-1L venku),
