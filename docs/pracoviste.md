@@ -43,7 +43,11 @@ Stav 2026-10-14. Karty v rámu se mění, před měřením ověřit.
   změnou DSP-1 a `DIR` bez skrytých položek; `dpi keep`, CP/M běží), `bench check` v pořádku. Na její SD BomberNet
   0.3.0: `/_PUVODNI/BOMBNET.COM` (stará 0.2.0 jako `/_PUVODNI/BOMBN020.COM`) a v `/_PUVODNI/RAMDISK/RD60.BIN`
   (`cpmdisk.py`, CRC32 B6C722D3, stejný obraz jako na DPI-1; starý ve scratchpadu `rd1l/`). V kořeni SD DPI-1L je dál
-  vzorová karta z 22. 10. (bez BomberNetu) s `DPI.INI` `name=dpi1l`. DPI-1 venku se vzorovou kartou 0.5.3.
+  vzorová karta z 22. 10., ve ~22 h nahrazená **vzorovou kartou 0.5.3** (12 změněných souborů přes `sd pc`, vč.
+  BomberNetu v `/HRY`, D: a `HRY.HEX`); `DPI.INI` = nový vzorový s `name=dpi1l` a `[bench]` DPI-1L (MPH-1V, CGA-1V),
+  kopie `dpi1l_ini_1028e.ini` ve scratchpadu. Zůstaly zálohy a data mimo vzorovou kartu (`/ZRMD/MARTIN_1022.HEX`,
+  `NOW_1024B.BIN`, `/IDE/SAPI_HDD.IMG`, `/RMD/RMDZPS.BIN`, `/PRINT`, `/HELLO.COM`). `dpi restart` bez problémů.
+  Martin: `DPI DIR /` bez `System Volume Information`. DPI-1 venku se vzorovou kartou 0.5.3.
 - **28. 10. ~21 h: na SD DPI-1 vzorová karta 0.5.3** (Martin ji chce prohlédnout před vydáním; `make_demo_sd.py`,
   113 souborů, 64,5 MB, zkopírováno přes `sd pc` a porovnáno, 0 rozdílů). **Původní obsah je v `/_PUVODNI`** (celý kořen
   včetně `/_DEMO` se starou vzorovou kartou a `/_KOS`, z `/DPI` vše kromě `SECRET.INI`, `LOG.*` a `SDWEAR.TXT`, které
