@@ -750,10 +750,10 @@ const PART = {
 };
 // a line of an emulated DSM-1 from the status: [port, baud, card, charset (0 no telnet, 1 binary, 2 UTF-8),
 // XMODEM recognized, a transfer now]
-const csShort = x => x[3] === 2 && !x[5] ? (x[4] ? 'UTF-8 XM' : 'UTF-8') : 'BIN';
-const lineTitle = x => T('{}h: {} Bd, {}', hex2(x[0]), x[1], x[3] === 0 ? T('no telnet side, bytes as they are')
-  : x[5] ? T('binary now (an XMODEM transfer)') : x[3] === 1 ? T('binary (no conversion)')
-  : x[4] ? T('Czech letters as UTF-8 on telnet, XMODEM recognized') : T('Czech letters as UTF-8 on telnet'));
+const csShort = x => x[5] ? 'XMODEM' : (x[3] === 2 ? 'UTF-8' : 'BIN') + (x[4] ? ' XM' : '');
+const lineTitle = x => T('{}h: {} Bd, {}', hex2(x[0]), x[1], (x[5] ? T('an XMODEM transfer now') : x[3] === 0
+  ? T('no telnet side, bytes as they are') : x[3] === 1 ? T('binary (no conversion)') : T('Czech letters as UTF-8 on telnet'))
+  + (x[4] && !x[5] ? ', ' + T('XMODEM recognized') : ''));
 function panelFace(type, badge, port, emu) {
   const l = (...t) => h('div', { class: 'pl' }, t.map((x, i) => [i ? h('br') : null, x])), B = h('div', { class: 'badge' }, badge), P = PART;
   // a connector with its line above it (port and speed): placed over it, so the connectors stay as high as on the others
@@ -987,8 +987,8 @@ function dsmControls(name, redo) {
     h('select', { class: 'f dsmbaud', title: T('the speed of the line (the jumpers of a real card)'), onchange: e => set(x, 'baud', e.target.value) },
       [...new Set([...BAUDS, x[1]])].sort((a, b) => a - b).map(v => h('option', { value: v, selected: v === x[1] || null }, v + ' Bd'))),
     x[3] ? [h('span', { class: 'sub' }, 'telnet'), two(x, x[3] === 2)] : h('span', { class: 'sub' }, 'no telnet side: bytes as they are'),
-    x[3] === 2 ? h('label', { class: 'sub', style: 'display:flex;align-items:center;gap:4px', title: T('a packet header (SOH, n, FFh - n) turns the conversion off for the transfer') },
-      h('input', { type: 'checkbox', checked: x[4] || null, onchange: e => set(x, 'xmodem', e.target.checked ? 'on' : 'off') }), 'recognize XMODEM') : null,
+    h('label', { class: 'sub', style: 'display:flex;align-items:center;gap:4px', title: T('during a transfer the conversion is off and only the protocol goes to the PC (the text of the program between the packets is dropped)') },
+      h('input', { type: 'checkbox', checked: x[4] || null, onchange: e => set(x, 'xmodem', e.target.checked ? 'on' : 'off') }), 'recognize XMODEM'),
     x[5] ? h('span', { class: 'badge sel' }, 'XMODEM now') : null)));
 }
 function pageCards(root) {
@@ -2633,10 +2633,11 @@ const CS = {
 // keys only for T() in the code: as patterns over every text they would catch too much
 const CS_T = { '{} drive {}': '{} mechanika {}', 'line {} {}h': 'linka {} {}h', '{}h: {} Bd, {}': '{}h: {} Bd, {}',
   '{}h: saved in DPI.INI, applies now': '{}h: uloženo v DPI.INI, platí hned',
-  'no telnet side, bytes as they are': 'bez telnetu, bajty beze změny', 'binary now (an XMODEM transfer)': 'teď binárně (přenos XMODEM)',
-  'binary (no conversion)': 'binary (bez převodu)', 'Czech letters as UTF-8 on telnet, XMODEM recognized': 'čeština jako UTF-8 na telnetu, XMODEM se pozná sám',
+  'no telnet side, bytes as they are': 'bez telnetu, bajty beze změny',
+  'binary (no conversion)': 'binary (bez převodu)', 'XMODEM recognized': 'XMODEM se pozná sám', 'an XMODEM transfer now': 'právě přenos XMODEM',
   'Czech letters as UTF-8 on telnet': 'čeština jako UTF-8 na telnetu', 'the speed of the line (the jumpers of a real card)': 'rychlost linky (propojky skutečné karty)',
-  'a packet header (SOH, n, FFh - n) turns the conversion off for the transfer': 'hlavička paketu (SOH, n, FFh - n) vypne převod na dobu přenosu' };
+  'during a transfer the conversion is off and only the protocol goes to the PC (the text of the program between the packets is dropped)':
+    'během přenosu je převod vypnutý a do PC jde jen protokol (text programu mezi pakety se zahodí)' };
 
 const I18N_SKIP = '.kv, pre, .term, .hexv, textarea, .fw, script, style';
 let LANG = store.get('lang', '') || (/^(cs|sk)\b/i.test((navigator.languages || [navigator.language || ''])[0] || '') ? 'cs' : 'en');

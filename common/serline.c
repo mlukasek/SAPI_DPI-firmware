@@ -84,7 +84,11 @@ void serline_open(serline_t *l, const char *section, const char *key, const char
 
 void serline_charset(serline_t *l, const char *section, const char *key, const char *value) {
     l->utf8 = false;
-    if (!value || !value[0] || !strcasecmp(value, "koi8") || !strcasecmp(value, "none")) return;
+    if (!value || !value[0]) {          // the default since 2026-10-28: Czech on a telnet side (XMODEM is recognized)
+        l->utf8 = l->telnet && l->tcp_port;
+        return;
+    }
+    if (!strcasecmp(value, "koi8") || !strcasecmp(value, "none") || !strcasecmp(value, "binary")) return;
     if (!strcasecmp(value, "utf-8") || !strcasecmp(value, "utf8")) {
         l->utf8 = true;
         if (!l->telnet || !l->tcp_port) {
@@ -92,7 +96,7 @@ void serline_charset(serline_t *l, const char *section, const char *key, const c
         }
         return;
     }
-    config_problem("DPI.INI [%s] %s=%s: utf-8 or none", section, key, value);
+    config_problem("DPI.INI [%s] %s=%s: utf-8, binary or none", section, key, value);
 }
 
 void serline_xmodem(serline_t *l, const char *section, const char *key, const char *value) {
@@ -122,11 +126,17 @@ bool serline_utf8(const serline_t *l) {
 }
 
 bool serline_binary(const serline_t *l) {
-    return converts(l) && l->bin;
+    return l->xm != 0;
 }
 
 #define SOH 0x01
 #define STX 0x02
+#define EOT 0x04
+#define ACK 0x06
+#define NAK 0x15
+#define CAN 0x18
+#define XM_SEND 1                       // SAPI sends the packets
+#define XM_RECV 2                       // SAPI receives them
 
 static bool header_start(uint8_t b) {
     return b == SOH || b == STX;
@@ -134,6 +144,10 @@ static bool header_start(uint8_t b) {
 
 static uint32_t hold_ms(const serline_t *l) {
     return l->hold_ms > SERLINE_XM_HOLD_MS ? l->hold_ms : SERLINE_XM_HOLD_MS;
+}
+
+static uint16_t packet_len(uint8_t start, bool crc) {   // after the header: data and the check
+    return (uint16_t)((start == STX ? 1024 : 128) + (crc ? 2 : 1));
 }
 
 // to the terminal: a KOI-8cs2 letter as UTF-8
@@ -148,55 +162,145 @@ static void put_text(serline_t *l, uint8_t b) {
     for (size_t i = 0; i < n; i++) tcpser_write(l->tcp, (uint8_t)u[i]);
 }
 
-static void wr_flush(serline_t *l, bool raw) {
-    for (int i = 0; i < l->wr_n; i++) {
-        if (raw) tcpser_write(l->tcp, l->wr[i]);
-        else put_text(l, l->wr[i]);
+// a byte to the PC sides: USB as it is, telnet converted unless a transfer runs
+static void out_pc(serline_t *l, uint8_t b) {
+    if (l->usb) usb_serial_write(b);
+    if (!l->tcp) return;
+    if (converts(l) && !l->xm) put_text(l, b);
+    else tcpser_write(l->tcp, b);
+}
+
+static void xm_start(serline_t *l, uint8_t mode) {
+    uint32_t now = now_ms();
+    if (!l->xm) {
+        l->n_bin++;
+        l->in_n = 0;                    // an unfinished UTF-8 character is dropped
+        l->xm_confirmed = false;
+        l->eot = false;
+        l->xm_since = now;
     }
+    l->xm = mode;
+    l->xm_ms = now;
+}
+
+static void xm_end(serline_t *l) {
+    l->xm = 0;
+    l->pkt_out = l->pkt_in = 0;
+    l->eot = false;
+}
+
+// a byte from SAPI that does not start a packet header: the protocol only while a transfer runs
+static void out_byte(serline_t *l, uint8_t b) {
+    if (l->xm == XM_SEND) {
+        if (l->pkt_out) {
+            l->pkt_out--;
+        } else if (b == EOT || b == CAN) {
+            if (b == EOT) l->eot = true;
+            if (b == CAN) {             // the sender gives up
+                out_pc(l, b);
+                xm_end(l);
+                return;
+            }
+        } else {
+            l->n_dropped++;             // text between the packets
+            return;
+        }
+        l->xm_ms = now_ms();
+        out_pc(l, b);
+        return;
+    }
+    if (l->xm == XM_RECV) {
+        if (b != ACK && b != NAK && b != CAN) {
+            l->n_dropped++;             // text between the answers ("Cekam paket": its C would ask for CRC)
+            return;
+        }
+        if (b == NAK) l->sapi_crc = false;
+        l->xm_ms = now_ms();
+        out_pc(l, b);
+        if (b == ACK && l->eot) xm_end(l);      // the ACK of EOT: done
+        return;
+    }
+    if (b == NAK && l->xm_auto) {       // a receiver on SAPI asks for the first packet
+        l->sapi_crc = false;
+        xm_start(l, XM_RECV);
+    }
+    out_pc(l, b);
+}
+
+static void wr_flush(serline_t *l) {
+    uint8_t w[3];
+    int n = l->wr_n;
+    memcpy(w, l->wr, sizeof(w));
     l->wr_n = 0;
+    for (int i = 0; i < n; i++) out_byte(l, w[i]);
 }
 
-static void binary_on(serline_t *l) {
-    l->bin = true;
-    l->bin_ms = now_ms();
-    l->n_bin++;
-    l->in_n = 0;                                        // an unfinished UTF-8 character is dropped
-    wr_flush(l, true);
-}
-
-// a byte to the terminal through the window of three: SOH/STX n ~n turns the conversion off
+// a byte from SAPI through the window of three: SOH/STX n ~n starts a packet
 static void wr_feed(serline_t *l, uint8_t b) {
+    if (l->xm == XM_SEND && l->pkt_out && !l->wr_n) {   // inside a packet: as it comes
+        out_byte(l, b);
+        return;
+    }
     l->wr[l->wr_n++] = b;
     while (l->wr_n) {
         if (!header_start(l->wr[0])) {
-            put_text(l, l->wr[0]);
+            out_byte(l, l->wr[0]);
         } else if (l->wr_n < 3) {
             if (l->wr_n == 1) l->wr_ms = now_ms();
             return;                                     // the rest may come
         } else if (l->wr[2] == (uint8_t)~l->wr[1]) {
-            binary_on(l);                               // sends the window as it is
+            xm_start(l, XM_SEND);
+            l->xm_confirmed = true;
+            l->pkt_out = packet_len(l->wr[0], l->pc_crc);
+            for (int i = 0; i < 3; i++) out_pc(l, l->wr[i]);
+            l->wr_n = 0;
             return;
         } else {
-            put_text(l, l->wr[0]);                      // not a header
+            out_byte(l, l->wr[0]);                      // not a header
         }
         memmove(l->wr, l->wr + 1, --l->wr_n);
         if (l->wr_n && header_start(l->wr[0])) l->wr_ms = now_ms();
     }
 }
 
+// a byte from the PC, as SAPI takes it: a packet header, EOT, the ACK of EOT, the receiver's NAK or C
+static void xm_from_pc(serline_t *l, uint8_t b) {
+    if (!l->xm_auto) return;
+    if (l->pkt_in) {                    // the data of a packet
+        l->pkt_in--;
+        l->xm_ms = now_ms();
+        return;
+    }
+    l->ph[0] = l->ph[1];
+    l->ph[1] = l->ph[2];
+    l->ph[2] = b;
+    if (l->ph_n < 3) l->ph_n++;
+    if (l->ph_n == 3 && header_start(l->ph[0]) && l->ph[2] == (uint8_t)~l->ph[1]) {
+        xm_start(l, XM_RECV);
+        l->xm_confirmed = true;
+        l->pkt_in = packet_len(l->ph[0], l->sapi_crc);
+        l->ph_n = 0;
+        return;
+    }
+    if (l->xm) l->xm_ms = now_ms();
+    if (b == NAK || b == 'C') l->pc_crc = b == 'C';    // a receiver on the PC: checksum or CRC
+    if (b == EOT && l->xm == XM_RECV) l->eot = true;
+    if (b == CAN && l->xm) xm_end(l);   // cancelled on the PC
+    if (b == ACK && l->xm == XM_SEND && l->eot) xm_end(l);
+}
+
 const char *serline_set_charset(serline_t *l, bool utf8) {
     if (utf8 && !serline_can_convert(l)) return "UTF-8 only on a telnet side";
-    if (l->tcp) wr_flush(l, !converts(l) || l->bin);
+    wr_flush(l);
     l->utf8 = utf8;
-    l->bin = false;
     l->in_n = 0;
     return NULL;
 }
 
 void serline_set_xmodem(serline_t *l, bool on) {
-    if (!on && l->tcp && converts(l) && !l->bin) wr_flush(l, false);
+    wr_flush(l);
     l->xm_auto = on;
-    if (!on) l->bin = false;
+    if (!on) xm_end(l);
 }
 
 bool serline_connected(serline_t *l) {
@@ -210,26 +314,21 @@ void serline_write(serline_t *l, uint8_t b) {
         tap.out_n++;
         tap.sent_ms = now_ms();
     }
-    if (l->usb) usb_serial_write(b);
-    if (!l->tcp) return;
-    if (!converts(l)) {
-        tcpser_write(l->tcp, b);
-    } else if (l->bin) {
-        l->bin_ms = now_ms();
-        tcpser_write(l->tcp, b);
-    } else if (l->xm_auto) {
-        wr_feed(l, b);
-    } else {
-        put_text(l, b);
-    }
+    if (l->xm_auto) wr_feed(l, b);
+    else out_pc(l, b);
 }
 
 // the next byte from the terminal: the window first
 static int read_raw(serline_t *l) {
-    if (!l->rd_n) return tcpser_read(l->tcp);
-    int b = l->rd[0];
-    memmove(l->rd, l->rd + 1, --l->rd_n);
-    if (l->rd_n && header_start(l->rd[0])) l->rd_ms = now_ms();
+    int b;
+    if (!l->rd_n) {
+        b = tcpser_read(l->tcp);
+    } else {
+        b = l->rd[0];
+        memmove(l->rd, l->rd + 1, --l->rd_n);
+        if (l->rd_n && header_start(l->rd[0])) l->rd_ms = now_ms();
+    }
+    if (b >= 0) xm_from_pc(l, (uint8_t)b);
     return b;
 }
 
@@ -238,7 +337,7 @@ static int read_raw(serline_t *l) {
 static int read_converted(serline_t *l) {
     if (l->out_i < l->out_n) return l->out[l->out_i++];
     for (;;) {
-        if (converts(l) && l->xm_auto && !l->bin) {
+        if (converts(l) && l->xm_auto && !l->xm) {
             while (l->rd_n < 3) {
                 int c = tcpser_read(l->tcp);
                 if (c < 0) break;
@@ -246,16 +345,13 @@ static int read_converted(serline_t *l) {
                 if (l->rd_n == 1) l->rd_ms = now_ms();
             }
             if (l->rd_n && header_start(l->rd[0])) {
-                if (l->rd_n == 3 && l->rd[2] == (uint8_t)~l->rd[1]) binary_on(l);
+                if (l->rd_n == 3 && l->rd[2] == (uint8_t)~l->rd[1]) xm_start(l, XM_RECV);
                 else if (l->rd_n < 3 && now_ms() - l->rd_ms < hold_ms(l)) return -1;  // the rest may come
             }
         }
         int b = read_raw(l);
         if (b < 0) return -1;
-        if (!converts(l) || l->bin) {                   // switched off meanwhile, or a transfer
-            if (l->bin) l->bin_ms = now_ms();
-            return b;
-        }
+        if (!converts(l) || l->xm) return b;            // switched off meanwhile, or a transfer
         if (b < 0x80) {
             l->in_n = 0;                                // an unfinished character is dropped
             return b;
@@ -282,32 +378,37 @@ static int read_converted(serline_t *l) {
 int serline_read(serline_t *l) {
     int b = -1;
     if (tap_here(l) && tap.in_tail != tap.in_head) return tap.in[tap.in_tail++ % TAP_IN];
-    if (l->tcp) b = converts(l) || l->rd_n || l->out_i < l->out_n ? read_converted(l) : tcpser_read(l->tcp);
-    if (b < 0 && l->usb) b = usb_serial_read();
+    if (l->tcp) b = read_converted(l);
+    if (b < 0 && l->usb) {
+        b = usb_serial_read();
+        if (b >= 0) xm_from_pc(l, (uint8_t)b);
+    }
     return b;
 }
 
 void serline_poll(serline_t *l) {
-    if (!l->tcp) return;
-    tcpser_poll(l->tcp);
-    if (l->wr_n && now_ms() - l->wr_ms >= hold_ms(l)) wr_flush(l, !converts(l) || l->bin);   // not a header
-    if (l->bin && now_ms() - l->bin_ms > SERLINE_XM_QUIET_MS) l->bin = false;               // the transfer is over
+    if (l->tcp) tcpser_poll(l->tcp);
+    uint32_t now = now_ms();
+    if (l->wr_n && now - l->wr_ms >= hold_ms(l)) wr_flush(l);                  // not a header
+    if (l->xm && now - l->xm_ms > SERLINE_XM_QUIET_MS) xm_end(l);              // quiet: the transfer is over
+    if (l->xm == XM_RECV && !l->xm_confirmed && now - l->xm_since > SERLINE_XM_CONFIRM_MS) xm_end(l);   // no packet
 }
 
 void serline_side(serline_t *l, char *b, size_t n) {
     size_t o = 0;
     b[0] = 0;
+    const char *xm = !l->xm_auto ? "" : l->xm ? ", XMODEM now" : ", XMODEM auto";
     if (l->tcp) {
         const char *peer = tcpser_peer(l->tcp);
-        const char *cs = !converts(l) ? "" : l->bin ? " binary (XMODEM now)" : l->xm_auto ? " UTF-8, XMODEM auto" : " UTF-8";
-        o += (size_t)snprintf(b + o, n - o, "%s %u%s (%s%s)", l->telnet ? "telnet" : "raw TCP", l->tcp_port, cs,
-                              peer[0] ? "connected " : "nobody", peer);
+        o += (size_t)snprintf(b + o, n - o, "%s %u%s%s (%s%s)", l->telnet ? "telnet" : "raw TCP", l->tcp_port,
+                              converts(l) ? " UTF-8" : l->telnet ? " binary" : "", xm, peer[0] ? "connected " : "nobody",
+                              peer);
     } else if (l->tcp_port) {
         o += (size_t)snprintf(b + o, n - o, "TCP %u (off)", l->tcp_port);
     }
     if (l->usb && o < n) {
-        o += (size_t)snprintf(b + o, n - o, "%sUSB COM port (%s)", o ? ", " : "",
-                              usb_serial_connected() ? "open" : usb_pc() ? "closed" : "no PC");
+        o += (size_t)snprintf(b + o, n - o, "%sUSB COM port (%s)%s", o ? ", " : "",
+                              usb_serial_connected() ? "open" : usb_pc() ? "closed" : "no PC", l->tcp ? "" : xm);
     }
     if (!o) snprintf(b, n, "none");
 }

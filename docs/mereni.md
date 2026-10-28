@@ -3475,3 +3475,32 @@ a cache 128 KB: výpadky 14 za s (~7 %), přístup ~1–1,5 µs, nejdelší ček
 jen krátká čekání ~0,35 µs (čekací takty CGA-1V a cizí cykly). Pracovní množina PoP na RAM disku je větší než
 128 KB (hra čte z RAM disku i během hry, IN 60h 17–33 tisíc za s). Emulovaná RAM-1V sama stojí málo, ale vezme 64 KB
 z poolu, a tím cache. Statická data 293 KB (lwIP 59 KB, web 50 KB, NET 16 KB…): nápad v `docs/plan.md` 12.5.
+
+## 2026-10-28 dopoledne: XMODEM s Tera Termem přes telnet (DPI-1, Martin u PC)
+
+Martin přenášel `TD.MAC` z SAPI do PC (`DOPC10`, Tera Term XMODEM Receive přes telnet 2323, konzole CP/M na téže
+lince) a nešlo to: poprvé „vysekané“, podruhé 40 B/s, pak pád po 3 paketech. Na skutečném SAPI se skutečnou DSM-1
+(9600 Bd) mu to chodí. Rozbor TCP prostředníkem (`tools/hwtest/tproxy.py`, Tera Term na `localhost:2323`, každý bajt
+obou směrů s časem) a podle zdrojáku Tera Termu (`ttpfile/xmodem.c`):
+
+- DOPC10 píše **před každým paketem** „ Vysilam paket NN“ + CR (ne jen při chybě) a DOCPM10 „Cekam paket #NN“.
+  Konzole je na téže lince, text jde do Tera Termu.
+- Tera Term při čekání na hlavičku paketu bere každý jiný bajt jako smetí a **zahodí celý přijímací buffer**
+  (`FlashReceiveBuf`), bez NAK a bez nového časovače (u TCP dlouhý `TOutVLong`). Při 115200 Bd přijde text i paket
+  v jednom kuse TCP: paket zahozen, Tera Term 29 s čeká, DOPC10 sedmkrát opakuje (všechny pakety se správným
+  součtem). Při 9600 Bd jde CR textu ~1 ms před SOH: ztratil se asi každý 8.–9. paket (zátuhy po 4 s timeoutu).
+- Při odesílání (DOCPM10) bere Tera Term „C“ před prvním paketem jako žádost o CRC; NAK a „C“ v jednom čtení
+  (NAK + „ Cekam…“) navíc postaví paket s CRC, ale opakuje ho s délkou pro součet (132 B s prvním bajtem CRC:
+  „Spatny kontrolni soucet“ pořád dokola). Telnet sám v pořádku: Tera Term posílá CR NUL LF, FFh nebylo.
+- Skutečná DSM-1 nemá dělitel, rychlost je z propojek (u Martina 9600 Bd); emulovaná linka A 115200 Bd.
+
+Oprava ve firmwaru (`common/serline.c`, `docs/karty/dsm1.md`): přenos se pozná (hlavička paketu v kterémkoli směru,
+NAK od SAPI), na jeho dobu je převod vypnutý a do PC jde jen protokol (SAPI posílá: pakety, EOT, CAN; SAPI přijímá:
+ACK, NAK, CAN), text programu mezi tím se zahodí; konec po ACK na EOT, CAN, 6 s ticha, nebo bez paketu do 10 s po
+NAK. Platí pro binary i UTF-8, telnet i USB (`xmodem=1` výchozí, tiskárna ne); `charset=utf-8` výchozí na telnetu.
+Výjimku na text „Cekam paket #“ Martin nechce (může být v návodu): u DOCPM10 spustit Send až po té hlášce.
+
+Ověřeno s Martinem (Tera Term přes prostředníka): DOPC10 a DOCPM10 tam a zpět na 9600 i 115200 Bd, binary i UTF-8,
+plynule bez zátuh. Regrese `tools/hwtest/xm_reg.py` (matice A-tel, B-tel): UTF-8, binary i bez rozpoznávání vše
+32 paketů tam, 4096 B zpět, 0 opakování. `DPI.INI` po zkouškách původní. Přitom zjištěno: `bus log port 10 in`
+u čtení emulovaného portu ukazuje 10h místo dat (sniffer nebere data, která posílá DPI), pro ladění nepoužitelné.

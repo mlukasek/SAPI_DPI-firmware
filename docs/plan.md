@@ -507,9 +507,10 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
        bránou, k Z80 nic); rozhodne doplněný zápis. Návrh „při x = 3 uvolnit v jádru 1“ má souběh (pořadí DMA:
        bajt do TX dřív než slovo do kruhu), nedělat. Ověřit pár zapnutími před a po. Tatáž odpověď hlídače i při
        **vypnutí** SAPI (27. 10. ~21:35, 42 s před zapnutím).
-    6. ✔ **XMODEM přes telnet i s češtinou** (2026-10-28, Martin: lidé to zkusí jako jedno z prvního): s `charset=utf-8`
-       se hlavička paketu pozná a převod se na přenos vypne (`xmodem=1`, výchozí; jde vypnout); vzorová karta dál
-       `charset=utf-8`. Rychlost, převod a rozpoznávání linek DSM-1V za běhu (`lines set`, web Cards) a na panelu
+    6. ✔ **XMODEM přes telnet i s češtinou** (2026-10-28, Martin: lidé to zkusí jako jedno z prvního): přenos se pozná
+       (hlavička paketu, NAK od SAPI), převod se na jeho dobu vypne a do PC jde jen protokol (texty programů mezi
+       pakety mátly Tera Term); `xmodem=1` výchozí, `charset=utf-8` výchozí na telnetu i na vzorové kartě. U DOCPM10
+       Send až po „Cekam paket #01“ (výjimku na ten text Martin nechce: může být v návodu). Rychlost, převod a rozpoznávání linek DSM-1V za běhu (`lines set`, web Cards) a na panelu
        v rámu místo K3/K2. Ověřeno na DPI-1 (matice XMODEM, `docs/karty/dsm1.md`). Na 0.5.3: zkontrolovat web od oka,
        DPI-1L (linka A má `utf-8`), případně DSP-1 na webu.
     5. ☐ **Víc RAM pro cache emulovaného RAM disku** (nápad 27. 10. večer z měření PoP, `docs/mereni.md`): s emulovanou

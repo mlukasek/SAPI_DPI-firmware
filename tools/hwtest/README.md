@@ -24,6 +24,8 @@ vydáním 0.5.2. Jsou to pracovní nástroje, ne hotový test: adresy a cesty js
 | `l_full051.py`, `l_regr051.py` | úplný test funkcí (75 zkoušek, 3 FAIL záměrně) a regrese CP/M na DPI-1L |
 | `xm_matrix.py`, `xm_l.py` | XMODEM přes emulovanou DSM-1V (telnet, USB) |
 | `stats_fix.py`, `day_mon.py` | `bus stats` s PoP z emulované ZRD-1V; celodenní hlídání |
+| `tproxy.py` | TCP prostředník `localhost:2323` → DPI s časovým záznamem obou směrů (Tera Term se připojí na localhost): rozbor XMODEM s Tera Termem 28. 10. |
+| `xm_reg.py` | matice XMODEM (`xm_matrix.py`) s UTF-8, binary a bez rozpoznávání, linky přepíná `lines set`, na konci `DPI.INI` zpět |
 | `pop/` | rychlost Prince of Persia (27. 10.): `mkpopfps.py` obraz RAM disku, který počítá snímky (`OUT (0BFh)` při přepnutí stránky), `runpop.py` (reset s telnetem, `POP`) + `fps2.py` (snímky z čítače `bus log`), `man.py` (ruční `POP`), `attr2.py` (Saleae: čekání podle druhu cyklu), `ramsum.py` (statická RAM podle modulů z mapy linkeru); výsledky v `docs/mereni.md` |
 
 Po vypnutí SAPI s DPI-1L stojí ECMON v menu (podpis nesmaže): na CP/M je potřeba „3“ na klávesnici a reset. S DPI-1

@@ -67,6 +67,7 @@ void printer_init(void) {
     if (config_get(SECTION, "charset", v, sizeof(v))) utf8 = !sh_is(v, "raw");
     if (config_get(SECTION, "line", v, sizeof(v)) && v[0] && !sh_is(v, "none")) {
         serline_open(&line, SECTION, "line", v, "printer LST:");
+        serline_set_xmodem(&line, false);     // print jobs, never a transfer
         if (config_get(SECTION, "line_charset", v, sizeof(v))) serline_charset(&line, SECTION, "line_charset", v);
         has_line = true;
     }
