@@ -149,16 +149,18 @@ static uint8_t __not_in_flash_func(reverse8)(uint8_t v) {
 // Called and returns with the lock held; false = no disk.
 static bool __not_in_flash_func(track_ready)(drive_t *d) {
     uint32_t t0 = 0;
+    bool waited = false;                // not t0 | 1: ahead of the clock, the difference wrapped (plan 12.3)
     while (d->present && !(d->ready && d->loaded == d->track)) {
-        if (!t0) {
-            t0 = time_us_32() | 1;
+        if (!waited) {
+            waited = true;
+            t0 = time_us_32();
             st_waits++;
         }
         dpi_unlock(&lock);
         tight_loop_contents();
         dpi_lock(&lock);
     }
-    if (t0) {
+    if (waited) {
         uint32_t w = time_us_32() - t0;
         if (w > st_wait_max) st_wait_max = w;
     }
@@ -539,12 +541,13 @@ static void load_track(drive_t *d, int t) {
 
 void rpd1_poll(void) {
     if (!on || away) return;
-    uint32_t us = time_us_32();
     for (int i = 0; i < DRIVES; i++) {
         drive_t *d = &drv[i];
         if (!d->present) continue;
         int want = d->track;
-        if (d->loaded >= 0 && d->gen != d->saved && (want != d->loaded || us - d->wtime >= WRITE_DELAY_US)) {
+        uint32_t w = d->wtime;          // before the clock: core 1 may write a newer one meanwhile (plan 12.3)
+        uint32_t us = time_us_32();
+        if (d->loaded >= 0 && d->gen != d->saved && (want != d->loaded || us - w >= WRITE_DELAY_US)) {
             write_back(d);
         }
         if (want != d->loaded && want < TRACKS) load_track(d, want);

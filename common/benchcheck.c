@@ -48,6 +48,7 @@ static bool pending = true;             // the first check after the start
 static uint32_t running_since;
 static bool busy_retry;                 // a memory check met the Z80 on the RAM disk (63h is shared): again in 1 s
 static uint32_t retry_at;
+static bool retry_armed;                // retry_at counts (plan 12.3: a stale one 25 days back read as the future)
 static int retries;
 static char emu_text[96];               // the emulated cards against the rack: "" = not checked
 static bool emu_pending = true;         // that check soon after SAPI runs (before the BIOS looks at its cards)
@@ -58,6 +59,7 @@ static uint32_t off_since;              // ms when SAPI stopped counting as runn
 
 void bench_check_request(void) {
     pending = true;
+    retry_armed = false;
 }
 
 static kind_t kind_of(const char *name) {
@@ -616,6 +618,7 @@ void bench_check_run(void) {
     if (!pending) retries = 0;
     busy_retry = false;
     retry_at = now + 1000u;
+    retry_armed = pending;
 }
 
 void bench_check_poll(void) {
@@ -639,7 +642,7 @@ void bench_check_poll(void) {
     }
     in_poll = true;
     if (emu_pending && !dpi_bus_power_on_held()) emu_check();      // at once (SAPI runs stable for 200 ms already)
-    if (pending && now - running_since > 2000u && (int32_t)(now - retry_at) >= 0) bench_check_run();
+    if (pending && now - running_since > 2000u && (!retry_armed || (int32_t)(now - retry_at) >= 0)) bench_check_run();
     in_poll = false;
 }
 

@@ -486,7 +486,7 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
        **27. 10.:** kontrola kódu agenty a opravy (`docs/mereni.md`): vzájemné čekání při zápisu do latche U9 na DPI-1
        (`bm_begin` ~202 ms, LED), čekání příkazů a webu obsluhují karty (`dpi_serve_ms`). Zbývá podle potřeby:
        `ramdisk flush` po blocích, obnova SD, `bm_uart_quiet`, zápis `DPI.INI` a logu za běhu, RPD-1/FDC po kouscích.
-    3. ◐ **Časová razítka a přetečení rozdílů** (27. 10. večer): `off_since = now | 1u` bylo o 1 ms napřed a rozdíl
+    3. ✔ **Časová razítka a přetečení rozdílů** (27. 10. večer; zbylé nálezy opraveny 28. 10. ve 0.5.3): `off_since = now | 1u` bylo o 1 ms napřed a rozdíl
        `now - off_since` přetekl (DPI-1L mazala `gate_ok` po každém druhém resetu); opraveno ve 0.5.2 i u `ok_since_us`
        (DPI-1L) a `busy_since` (`zrdhw.c`). Kontrola kódu agenty (3 hledači, 8 ověřovatelů) našla další místa téže
        třídy, zatím jen zapsaná: **RTC-1** (`rtc1.c` `clocks()`, střední): čítače 0/1 proti čítači 2 se ořezávají
@@ -495,7 +495,9 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
        spouštět (`retry_at`, se znaménkem); `usb_disk_write_ago_ms` a `rpd1_poll` (čas z jiného jádra/přerušení
        novější než `now`: rozdíl přeteče, zápis RPD-1 na SD dřív); `rpd1.c` `track_ready` (`t0 | 1`, jen
        statistika); RAM disk po chybě SD čeká na nový pokus až 35,8 min (`retry_at` při `ramdisk_sd_back`).
-    4. ☐ **Hlídač při zapnutí SAPI (DPI-1, na 0.5.3)** (27. 10. večer, rozbor 6 agentů, `docs/mereni.md`): zákmit
+    4. ✔ **Hlídač při zapnutí SAPI (DPI-1, opraveno 28. 10. ve 0.5.3:** odpověď zůstává, při vypnutém nebo po zapnutí
+       drženém SAPI se počítá zvlášť a nezapíše do logu; ověřeno: vypnutí a zapnutí = 2 odpovědi jen v novém
+       počítadle**)** (27. 10. večer, rozbor 6 agentů, `docs/mereni.md`): zákmit
        /IOR a /IOW na rampě napájení nechá PIO `devio1` ve `write_wait` s cyklem, na který jádro 1 neodpoví (typ
        z prvního vzorku x = 3 nebo čtení cizího portu, `jmp pin` o ~50 ns později podle /IOR); hlídač ho po 50 ms
        pustí (Z80 v resetu, RDY drží přepis padu, nic se nebudí). Odpověď nutná (jinak brána nedostane sběrnici).

@@ -77,8 +77,10 @@ void devio_quiet_reads(bool on);
 
 // Call from the core 0 main loop: if the same read or waiting write of ours has waited 50 ms for core 1, the
 // watchdog answers itself (a read gets FFh) and the Z80 goes on; a late answer from core 1 is then dropped.
-// Returns true when it had to do that.
+// Returns true when it had to do that while SAPI runs (an answer while SAPI is off or held at its power-on only
+// counts in recoveries_off).
 bool devio_watchdog(void);
+const char *devio_watchdog_detail(void);       // for the log: what waited (DPI-1; "" on the DPI-1L)
 
 typedef struct {
     uint32_t reads;             // reads answered by core 1
@@ -86,6 +88,7 @@ typedef struct {
     uint32_t recoveries;        // cycles answered by the watchdog
     uint32_t overflows;         // sniffer FIFO found full (cycles may be lost)
     uint32_t loops;             // passes of the core 1 loop (does core 1 run?)
+    uint32_t recoveries_off;    // ... answered by the watchdog while SAPI was off or held at its power-on
 } devio_stats_t;
 
 devio_stats_t devio_stats(void);

@@ -77,17 +77,32 @@ static uint16_t __not_in_flash_func(to_bcd)(uint32_t v) {
     return (uint16_t)(v % 10 | (v / 10 % 10) << 4 | (v / 100 % 10) << 8 | (v / 1000 % 10) << 12);
 }
 
+// x / n for n <= 65536 with 32-bit divisions (a Cortex-M33 instruction each, not a library call in flash): 16 bits
+// at a time, the remainder stays below n
+static uint64_t __not_in_flash_func(div64_16)(uint64_t x, uint32_t n) {
+    uint64_t q = 0;
+    uint32_t rem = 0;
+    for (int s = 48; s >= 0; s -= 16) {
+        uint32_t cur = rem << 16 | (uint32_t)((x >> s) & 0xFFFFu);
+        uint32_t d = cur / n;
+        rem = cur - d * n;
+        q = q << 16 | d;
+    }
+    return q;
+}
+
 // input clocks of a system counter since it was loaded: Phi2 for counter 2, OUT2 rising edges for 0 and 1
 static uint64_t __not_in_flash_func(clocks)(int i, uint64_t t) {
     uint64_t phi = ((t - sys[i].t_load) * phi2_q16) >> 16;
     if (i == 2) return phi;
     const ctr_t *c2 = &sys[2];
     if (!c2->loaded || (c2->mode & 3) < 2 || c2->n < 2) return 0;     // OUT2 does not oscillate
-    // Phi2 cycles since counter 2 was loaded, now and when counter i was loaded; 32 bits (they wrap after 35 min at
-    // 2 MHz, the counts are periodic) so that the division is a Cortex-M33 instruction, not a library call in flash
-    uint32_t at = (uint32_t)(((t - c2->t_load) * phi2_q16) >> 16);
-    uint32_t before = sys[i].t_load > c2->t_load ? (uint32_t)(((sys[i].t_load - c2->t_load) * phi2_q16) >> 16) : 0;
-    return at / c2->n - before / c2->n;
+    // Phi2 cycles since counter 2 was loaded, now and when counter i was loaded, in 64 bits: cut to 32 bits each
+    // (until 2026-10-28) they wrapped at different times after 35.8 min at 2 MHz, the difference went negative and
+    // a watchdog of counter 0 reset SAPI (plan 12.3)
+    uint64_t at = ((t - c2->t_load) * phi2_q16) >> 16;
+    uint64_t before = sys[i].t_load > c2->t_load ? ((sys[i].t_load - c2->t_load) * phi2_q16) >> 16 : 0;
+    return div64_16(at, c2->n) - div64_16(before, c2->n);
 }
 
 static uint32_t __not_in_flash_func(count_now)(const ctr_t *c, uint64_t k) {   // the count after k input clocks

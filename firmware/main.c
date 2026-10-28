@@ -121,7 +121,8 @@ void watchdog_log(void) {
     for (int i = 0; i < 7 && n < (int)sizeof(b); i++) {
         n += snprintf(b + n, sizeof(b) - (size_t)n, " %s %lu", loop_names[i], (unsigned long)(loop_max[i] / 1000u));
     }
-    config_log("the watchdog answered FFh (a cycle waited 50 ms for core 1); longest loop parts in ms:%s", b);
+    config_log("the watchdog answered (a cycle waited 50 ms for core 1); longest loop parts in ms:%s%s", b,
+               devio_watchdog_detail());
 }
 
 void loop_print(void) {

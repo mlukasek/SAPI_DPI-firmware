@@ -3523,3 +3523,23 @@ Brzdí Z80 (BDOS a BIOS ~550 µs, ~2200 T na znak: `TYPE`, kontrola Ctrl-S, výs
 3× na znak a pokaždé je připravený. Vyšší rychlost tedy funguje (bez chyb, XMODEM bez opakování), ale CP/M konzoli
 ani XMODEM nezrychlí. Linka zpracuje znak na průchod hlavní smyčkou jádra 0; kde by brzdila ona, CP/M nedosáhne
 (neměřeno). Přitom zjištěno: CP/M na sestavě autora stránkuje výpis po 22 řádcích.
+
+## 2026-10-28 odpoledne: opravy plánu 12.3 a 12.4, verze 0.5.3 (DPI-1)
+
+**12.4 hlídač při zapnutí a vypnutí SAPI** (`common/devio.c`, `sniffer_dpi1.c`): odpověď hlídače na fantomový cyklus
+z rampy napájení zůstává (bez ní by brána nedostala sběrnici), ale když je SAPI drženo po zapnutí
+(`dpi_bus_power_on_held`) nebo vypnuté (`!dpi1_alive`), počítá se zvlášť (`devio_stats.recoveries_off`, `bus counters`
+„the watchdog while SAPI was off or held at power-on“) a do `LOG.TXT` se nezapíše. Ke skutečné odpovědi se zapíše
+nejnovější slovo kruhu a stav PIO (`dpi1_watchdog_last`). DPI-1L totéž pro držení po zapnutí. Ověřeno s Martinem:
+vypnutí a zapnutí SAPI = 2 odpovědi (vypnutí, zapnutí) jen v novém počítadle, „answered by the watchdog“ 0, v logu
+nic, brána WAIT 300 ms.
+
+**12.3 časová razítka** (nálezy agentů z 27. 10.):
+- RTC-1 `clocks()`: Phi2 od nahrání čítače 2 v 64 bitech a dělení 64/16 po 16 bitech (32bitové dělení M33, žádná
+  knihovna ve flash); dřív se `at` a `before` ořezaly na 32 bitů zvlášť a po 35,8 min (2 MHz) vyšlo ~4,29e9 hran,
+  hlídač čítače 0 resetoval SAPI. Ověřeno na PC proti přesnému dělení (n 2–65536, x do 2^50: 0 rozdílů; případ
+  z nálezu: dřív 4 294 752 548 hran, teď 0). RTC-1 v `DPI.INI` autora vypnutá, na kartě nezkoušeno.
+- `bench check` po startu SAPI: zpoždění opakování jen při `retry_armed` (zastaralý `retry_at` 2^31 ms zpět se četl
+  jako budoucnost a kontrola se ~25 dní nespouštěla). Ověřeno: po `sapi reset` kontrola za ~2 s.
+- `usb_disk_write_ago_ms`, `rpd1_poll`: čas posledního zápisu se čte před hodinami (přerušení / jádro 1 mohlo zapsat
+  novější a rozdíl přetekl); RPD-1 `track_ready` bez `t0 | 1`; RAM disk po `ramdisk_sd_back` maže `load_failed`.

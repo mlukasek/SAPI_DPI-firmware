@@ -154,7 +154,9 @@ int usb_disk_lend(void) {
 static volatile uint32_t last_write_ms;
 
 uint32_t usb_disk_write_ago_ms(void) {
-    return to_ms_since_boot(get_absolute_time()) - last_write_ms;
+    uint32_t last = last_write_ms;      // first: the USB interrupt may store a newer time meanwhile (plan 12.3)
+    int32_t ago = (int32_t)(to_ms_since_boot(get_absolute_time()) - last);
+    return ago < 0 ? 0 : (uint32_t)ago;
 }
 
 static void disk_return(const char *why) {

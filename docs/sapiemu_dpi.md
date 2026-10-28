@@ -96,7 +96,8 @@ Fáze `PH_DONE`, `PH_PARAMRQ`, `PH_DOUTRQ`, `PH_PROGRESS` (`repo.c:26`).
 | A0–A9 | NET | §3 | §3 |
 | jiný | | | ERROR 1 |
 
-REV a REVD mají odpovídat skutečné kartě: od 2026-10-27 večer 0.5.2 (SAPIemu `17bea44`), 0.5.1 od 2026-10-26 večer
+REV a REVD mají odpovídat skutečné kartě: od 2026-10-28 0.5.3 (SAPIemu `5d7b3ae`), 0.5.2 od 2026-10-27 večer
+(SAPIemu `17bea44`), 0.5.1 od 2026-10-26 večer
 (SAPIemu `0712c1c`), REVD **00 05** od 0.5.0
 z 2026-10-25 večer (SAPIemu `a10c280`); 0.4.3 od 2026-10-24 večer (REVD 00 04; 22. 10. večer 0.4.2, ráno 0.4.1, 2026-10-20 0.4.0, 2026-10-18 0.3.0, do té doby 0.2, záznamy v §6
 jsou z ní). Protokol Repository API a NET se mezi 0.2 a 0.4.0 nezměnil, jen text a číslo verze. SAPIemu

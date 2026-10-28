@@ -1860,8 +1860,9 @@ static void c_bus_stats(int argc, char **argv, char *raw) { UNUSED; cmd_stats();
 static void c_bus_counters(int argc, char **argv, char *raw) {
     UNUSED;
     devio_stats_t s = devio_stats();
-    printf("reads answered %lu, writes handled %lu, answered by the watchdog %lu, sniffer overflows %lu\n",
-           (unsigned long)s.reads, (unsigned long)s.writes, (unsigned long)s.recoveries, (unsigned long)s.overflows);
+    printf("reads answered %lu, writes handled %lu, answered by the watchdog %lu, sniffer overflows %lu; the watchdog "
+           "while SAPI was off or held at power-on %lu\n", (unsigned long)s.reads, (unsigned long)s.writes,
+           (unsigned long)s.recoveries, (unsigned long)s.overflows, (unsigned long)s.recoveries_off);
     uint32_t d[4];
     repo_debug(d);
     printf("core 1 loops %lu, repo busy %lu, last request %02lX, queue %lu/%lu\n", (unsigned long)s.loops,

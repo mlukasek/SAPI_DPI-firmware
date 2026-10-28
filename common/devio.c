@@ -47,6 +47,7 @@ static char msg[8][112];
 static volatile bool posted_writes;     // some port has posted writes: drain the sniffer before answering
 
 static volatile uint32_t n_reads, n_writes, n_wait_writes, n_recoveries, n_loops;
+static volatile uint32_t n_recoveries_off;    // ... while SAPI was off or held at its power-on (plan 12.4)
 
 #if defined(DPI_BOARD_DPI1)
 #include "memwin.h"
@@ -130,10 +131,26 @@ void devio_start(void) {
     sniffer_start();            // only now: every I/O cycle waits for core 1
 }
 
+// The power ramp (on and off) can latch a phantom cycle in devio1 that core 1 never answers (the type from the first
+// sample, the path from /IOR 50 ns later; plan 12.4, 2026-10-27): the watchdog releases it as ever (else the gate
+// would not get the bus), but it is not an event of the running SAPI, nor counted as one (the night regressions).
 bool devio_watchdog(void) {
     bool did = dpi1_bus_watchdog();
-    if (did) n_recoveries++;
-    return did;
+    if (!did) return false;
+    if (dpi_bus_power_on_held() || !dpi1_alive) {
+        n_recoveries_off++;
+        return false;
+    }
+    n_recoveries++;
+    return true;
+}
+
+const char *devio_watchdog_detail(void) {
+    static char b[48];
+    uint32_t w, st;
+    dpi1_watchdog_last(&w, &st);
+    snprintf(b, sizeof(b), "; last cycle word %08lX, PIO %08lX", (unsigned long)w, (unsigned long)st);
+    return b;
 }
 #else
 static PIO pio;
@@ -616,14 +633,21 @@ bool devio_watchdog(void) {
     // the same cycle has been waiting for 50 ms: answer instead of core 1 (a read gets FFh), the Z80 goes on
     waiting = false;
     bool did = (flags & 1u) ? answer(0, sm_r, read_word(0xFFu)) : answer(1, sm_w, 0);
-    if (did) {
-        n_recoveries++;
+    if (!did) return false;
+    if (dpi_bus_power_on_held()) {      // held at its power-on: not an event of the running SAPI (plan 12.4)
+        n_recoveries_off++;
+        return false;
     }
-    return did;
+    n_recoveries++;
+    return true;
+}
+
+const char *devio_watchdog_detail(void) {
+    return "";
 }
 #endif
 
 devio_stats_t devio_stats(void) {
-    devio_stats_t s = {n_reads, n_writes + n_wait_writes, n_recoveries, sniffer_overflows(), n_loops};
+    devio_stats_t s = {n_reads, n_writes + n_wait_writes, n_recoveries, sniffer_overflows(), n_loops, n_recoveries_off};
     return s;
 }

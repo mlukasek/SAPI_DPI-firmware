@@ -1212,6 +1212,13 @@ static bool __noinline __not_in_flash_func(answer_slow)(uint32_t a) {
     }
 }
 
+static uint32_t wd_word, wd_state;     // the last watchdog answer: the newest word of the ring, the state machine
+
+void dpi1_watchdog_last(uint32_t *word, uint32_t *state) {
+    *word = wd_word;
+    *state = wd_state;
+}
+
 bool dpi1_bus_watchdog(void) {
     if (!pio) return false;
     if (all && (time_us_32() - all_since > all_max_us || (!trace_armed && trace_n >= trace_len))) {
@@ -1241,6 +1248,8 @@ bool dpi1_bus_watchdog(void) {
     }
     if (now - since < WATCHDOG_US) return false;
     pending = false;
+    dpi1_ring_last(&wd_word, 1);                // for the log: which cycle waited (plan 12.4, 2026-10-28)
+    wd_state = dpi1_sm_state();
     s = save_and_disable_interrupts();
     bool did = dpi1_bus_answer(0);              // release WAIT, do not drive (a read gets the floating bus)
     restore_interrupts(s);

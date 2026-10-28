@@ -591,6 +591,7 @@ void ramdisk_sd_leaving(void) {
 void ramdisk_sd_back(void) {
     if (!n_disk) return;
     drop_cache();                       // the PC may have changed the images
+    load_failed = false;                // a failure before: try again at once, not after a stale retry_at (12.3)
     for (int i = 0; i < n_disk; i++) {
         disk_t *d = disk[i];
         d->open_ = f_open(&d->fil, d->path, d->readonly ? FA_READ : (FA_READ | FA_WRITE)) == FR_OK;

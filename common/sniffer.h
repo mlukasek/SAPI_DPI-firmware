@@ -62,6 +62,7 @@ void dpi1_win_counts(uint32_t *swaps, uint32_t *lost, uint32_t *checks, int *st)
 uint8_t dpi1_ram_map(void);
 uint32_t dpi1_ram_resets(void);            // maps set back to 00 because the Z80 started at 0000h (a reset)
 int dpi1_ring_last(uint32_t *out, int n);  // the last n words of the ring (diagnostics)
+void dpi1_watchdog_last(uint32_t *word, uint32_t *state);  // at the last watchdog answer (diagnostics)
 uint32_t dpi1_ring_backlog(bool clear);    // the most words core 1 was behind (of 256)
 uint32_t dpi1_sm_state(void);              // diagnostics (see sniffer_dpi1.c)
 void dpi1_poll_gaps(uint32_t *out_max, uint32_t *in_max);  // diagnostics: core 1 cycles
