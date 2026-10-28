@@ -527,6 +527,14 @@ cmake -S . -B build -G Ninja && cmake --build build
   **27. 10. ~21–23 h: rychlost PoP (DOS build)** na skutečné a emulované sestavě (`docs/mereni.md`, skripty
   `tools/hwtest/pop/`): s emulovanou RAM-1V a ZRD-1V Z80 na 67 % (cache RAM disku jen 80–92 KB, bloky ze SD);
   nápad víc RAM pro cache v `docs/plan.md` 12.5. Kód beze změny. Pozor: `card remove` maže sekci z `DPI.INI`.
+  **28. 10.: verze 0.5.3 (nevydaná, REVD 00 05; SAPIemu hlásí 0.5.3).** XMODEM s Tera Termem přes telnet: DPI pozná
+  přenos (hlavička paketu, NAK od SAPI), vypne převod a do PC pouští jen protokol, konec paketu podle součtu nebo
+  CRC (rozbor TCP prostředníkem `tools/hwtest/tproxy.py`, `docs/karty/dsm1.md`, `docs/mereni.md`); bez klíčů linka
+  jako skutečná karta, vzorová karta a konfigurace autora na 10h `charset=utf-8`, `xmodem=1`; u DOCPM10 Send až po
+  „Cekam paket #01“. Nastavení linek za běhu (`lines set`, web „Emulované karty“, panel místo K3/K2), rychlost do
+  460800 (INI 921600; CP/M stihne ~1,8 KB/s). Hlídač při zapnutí a vypnutí SAPI zvlášť (12.4), opravy časových razítek
+  (12.3, RTC-1 v 64 bitech). DPI-1L s 0.5.3 v rámu (`dpi1l.local`), zkoušky prošly; DPI-1 venku (0.5.3 bez opravy
+  délky paketu). Vydání 0.5.3 a nová vzorová karta čekají, až se na kartu Martin podívá.
 - **Testy RAM (2026-10-24):** `tools/ramx.py` + `tests/z80/ramx.asm` (přes web DPI, přepíše paměť SAPI, běh
   náhodného kódu ověřený emulátorem) a `tests/z80/RAMTEST.COM` (`tools/gen_ramtest.py`, pod CP/M bez DPI, režimy
   běžný, H, L, rozsah, tečky, past `RST 38h`, `docs/funkce/ramtest.md`). Vadu čipu RAM-1V najde jen režim L.
