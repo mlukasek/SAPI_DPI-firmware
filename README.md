@@ -19,7 +19,9 @@ Jeden firmware se pro kartu přeloží volbou `DPI_BOARD` a při startu zkontrol
   přerušení /INT0, **okno paměti** a emulaci celé karty **RAM-1V**.
 
 Hardware karet je v repech [SAPI_DPI-1L](https://github.com/mlukasek/SAPI_DPI-1L) a
-[SAPI_DPI-1](https://github.com/mlukasek/SAPI_DPI-1) (KiCad, výrobní data).
+[SAPI_DPI-1](https://github.com/mlukasek/SAPI_DPI-1) (KiCad, výrobní data, BOM pro Mouser). Aktuální hardware obou karet
+je rev 1.2 (čtyřvrstvá deska, slot microSD push-push); firmware běží beze změny i na starších deskách (DPI-1 rev 1.0,
+DPI-1L rev 1.1).
 
 Kartu jde ovládat konzolí na USB, telnetem i z **webu** v prohlížeči (`http://dpi.local/`): stav, rám SAPI, výměna
 disket, stažení a nahrání RAM disku, správce souborů na SD, konfigurace.
