@@ -39,6 +39,8 @@ Stav 2026-10-14. Karty v rámu se mění, před měřením ověřit.
   a přesunout). `DPI.INI` = varianta A: web **`dpi.local`** (ne `dpi1.local`, MCP `dpi1` do návratu INI nedosáhne;
   IP 192.168.1.173), D: `DEMO.2MB`, E: `SLUZEB_A.8SD`, B:/C: nové prázdné IDE, DSM-1V 10h `usb,telnet:2323` UTF-8.
   Martinova ZRMD-1 má zase jeho data (záloha `/ZRMD/MARTIN_1022.HEX`, CRC32 `3AD67FE0`).
+- **4. 11. večer: na DPI-1L (rev 1.1) připájený 4k7 z /RES na GND** (zkouška pull-downu pro rev 1.2, prošla,
+  `docs/mereni.md`). Zůstává tam: /RES při vypnutém SAPI čte 0.
 - **28. 10. ~21:45: v rámu DPI-1L** (`dpi1l.local`, 192.168.1.184) s **finální 0.5.3** (`build/dpi.elf` ze 21:22, se
   změnou DSP-1 a `DIR` bez skrytých položek; `dpi keep`, CP/M běží), `bench check` v pořádku. Na její SD BomberNet
   0.3.0: `/_PUVODNI/BOMBNET.COM` (stará 0.2.0 jako `/_PUVODNI/BOMBN020.COM`) a v `/_PUVODNI/RAMDISK/RD60.BIN`

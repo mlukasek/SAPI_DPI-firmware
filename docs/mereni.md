@@ -3559,3 +3559,22 @@ Receive s volbou CRC, přenos začatý před NAK) = o bajt delší paket, první
 zahodil buffer. Oprava (`serline_pkt_t`, `pkt_byte`): za daty se počítá součet i CRC-16 a konec paketu určí bajt, který
 sedí; žádost přijímače rozhodne jen při shodě obou (model na PC: 20 000 náhodných paketů bez chyby, 64 nejednoznačných
 = 1/256). Pak Tera Term napřímo několikrát tam i zpět v pořádku (Martin), `xm_l.py` dál vše v pořádku.
+
+## 2026-11-04 večer: pull-down 4k7 na /RES (zkouška pro desky rev 1.2, DPI-1L)
+
+Na DPI-1L rev 1.1 (v rámu, 0.5.3) Martin připájel 4k7 z /RES na GND, stejně jako R2 v rev 1.2 (DPI-1 má v rev 1.2
+R7 10k do vstupu 74LVC245). Bez Saleae, podle `bus pins` a logu DPI. Firmware beze změny.
+
+- **SAPI vypnuté, DPI na USB:** `bus pins` /RES = 0 ve 20 čteních z 20 (dřív plaval a četl se jako 1). Studený start
+  DPI: „start gate: SAPI off or in reset“, WAIT puštěný po 1,8 s, bez resetu SAPI, jako dřív.
+- **Zapnutí SAPI:** „SAPI switched on: held in WAIT 309 ms; start gate: the emulated cards checked before the Z80
+  ran“ (dřív 300–301 ms). ECMON ukázal menu, po „3“ naběhlo CP/M **bez resetu** (dřív s DPI-1L bylo po vypnutí
+  potřeba „3“ a reset). Možné vysvětlení: /RES už při zapínání neplave v H a Z80 nestihne náhodné instrukce
+  (2026-10-15 a 21 Saleae: ~100–120 /M1 před power-on resetem). Neověřeno.
+- **10× `sapi reset` (/RTL) po 4 s:** 10× „SAPI stopped (reset)“, žádné falešné zapnutí, CP/M běží (konzole na
+  AND-1V a klávesnici, `bus stats` čte 01h).
+- **Tlačítko RESET a krátké vypnutí (~2 s):** reset jako „SAPI stopped“, vypnutí taky, zapnutí po 2 s poznané
+  („SAPI switched on: held in WAIT 305 ms“, brána proběhla), CP/M naběhlo samo (podpis ECMONu v RAM přežil).
+- `bench check` v pořádku, hlídač 0 odpovědí (ani při vypnutém nebo drženém SAPI), sniffer bez přetečení.
+
+Závěr: pull-down na /RES funguje a nic nerozbil, do rev 1.2 obou desek patří. 4k7 zůstává na DPI-1L připájený.
