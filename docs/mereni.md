@@ -3595,3 +3595,13 @@ IP), Martin ji restartoval přes RUN. Skripty ve scratchpadu sezení (`zrmd/mdns
 - Síť (Martin): UniFi Cloud Gateway Max a 3× AP U6 LR, od října nic neměnil (automatické aktualizace UniFi
   ověřit v historii). K prověření v UniFi Network u SSID DomaciSit: Multicast and Broadcast Control, Multicast
   Enhancement, IGMP Snooping a Multicast DNS v síti, ke kterému AP je DPI připojená.
+- **DPI nepřijímá ani broadcast:** dotaz mDNS ze zdrojového portu ≠ 5353 (legacy, lwIP na něj odpoví unicastem
+  i při cílové adrese broadcast, `mdns_recv`: `recv_unicast`, stejná podsíť) na 192.168.1.184 odpověď vždy, na
+  192.168.1.255 a 255.255.255.255 nikdy, na 224.0.0.251 nikdy (`zrmd/grp_watch.py`: 150 s po `wifi drop 3`, každé
+  ~5 s). Nedocházejí tedy žádné skupinové rámce (broadcast i multicast), unicast ano.
+- UniFi (snímky od Martina): SSID DomaciSit 2,4 + 5 GHz, WPA2, PMF vypnuté, Multicast to Unicast, Proxy ARP,
+  Multicast and Broadcast Blocker, UAPSD, Group Rekey Interval vypnuté, Auto 802.11 DTIM Period, Band Steering
+  a BSS Transition zapnuté; síť Default: IGMP Snooping vypnuté, Gateway mDNS Proxy Auto. Nic, co by skupinové rámce
+  blokovalo. Podezření: skupinový klíč (GTK) mezi AP a CYW43 (skupinové rámce šifruje AP skupinovým klíčem, při
+  nesouladu je Wi-Fi čip tiše zahodí, unicast s párovým klíčem jde dál), nebo konkrétní AP. Zjistit, ke kterému AP je
+  DPI (MAC 88:A2:9E:5D:1F:89) připojená, a historii aktualizací UniFi.
