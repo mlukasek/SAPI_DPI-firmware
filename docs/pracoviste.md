@@ -48,6 +48,8 @@ Stav 2026-10-14. Karty v rámu se mění, před měřením ověřit.
   beze změny), `ramdisk load` 16,7 s, `ramdisk verify` 0 rozdílů. Hodiny 72421 ukazovaly 11. 11. 17:21:03 a běžely
   (CF 4); nastavené bus masterem podle PC (NTP), po 5 s shodné s PC (16. 11. 22:57:13, pondělí W 1). Po `sapi reset`
   ECMON v menu (bez podpisu v RAM po vypnutí), CP/M volbou 3 na klávesnici SAPI.
+  Pak na A: přidán `MPH.COM` (MPH-test 0.99 L. Lasoty, `..\SAPI-karty\MPH-1V\MPH-test\mph.com`, i na SD
+  `/MPH.COM`) → `/ZRMD/A_1116C.BIN` (CRC32 1192B2CC), load + verify 0 rozdílů; `A_1116B.BIN` = stav před tím.
 - **4. 11. večer: na DPI-1L (rev 1.1) připájený 4k7 z /RES na GND** (zkouška pull-downu pro rev 1.2, prošla,
   `docs/mereni.md`). Zůstává tam: /RES při vypnutém SAPI čte 0.
 - **28. 10. ~21:45: v rámu DPI-1L** (`dpi1l.local`, 192.168.1.184) s **finální 0.5.3** (`build/dpi.elf` ze 21:22, se
