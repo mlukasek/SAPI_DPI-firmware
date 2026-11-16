@@ -3592,3 +3592,6 @@ IP), Martin ji restartoval přes RUN. Skripty ve scratchpadu sezení (`zrmd/mdns
 - Síť DomaciSit má víc přístupových bodů (`wifi scan`: kanál 1 několikrát, −49 až −55 dBm, a 9 a 11 kolem −83 dBm).
   2026-10-17 DPI multicast přijímala (`mdns_claim.py`: přejmenování na `dpi-2` za běhu). Podezření: přístupový bod
   nebo mesh nepouští multicast z drátové sítě k DPI (IGMP snooping, převod multicastu), ověřit u routeru.
+- Síť (Martin): UniFi Cloud Gateway Max a 3× AP U6 LR, od října nic neměnil (automatické aktualizace UniFi
+  ověřit v historii). K prověření v UniFi Network u SSID DomaciSit: Multicast and Broadcast Control, Multicast
+  Enhancement, IGMP Snooping a Multicast DNS v síti, ke kterému AP je DPI připojená.
