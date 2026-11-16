@@ -39,6 +39,15 @@ Stav 2026-10-14. Karty v rámu se mění, před měřením ověřit.
   a přesunout). `DPI.INI` = varianta A: web **`dpi.local`** (ne `dpi1.local`, MCP `dpi1` do návratu INI nedosáhne;
   IP 192.168.1.173), D: `DEMO.2MB`, E: `SLUZEB_A.8SD`, B:/C: nové prázdné IDE, DSM-1V 10h `usb,telnet:2323` UTF-8.
   Martinova ZRMD-1 má zase jeho data (záloha `/ZRMD/MARTIN_1022.HEX`, CRC32 `3AD67FE0`).
+- **16. 11. večer: ZRMD-1 po ~2 týdnech vypnutí bez dat** (superkapacitor nevydržel, Martin). V rámu DPI-1L s 0.5.3
+  (192.168.1.184; `dpi1l.local` chvíli nešlo přeložit, IP ano). Nejnovější záloha A: na SD DPI-1L byla
+  `/ZRMD/NOW_1024B.BIN` (24. 10., CRC32 96E704AD); novější `A_1025.BIN` a `A_1028.BIN` jsou jen na SD DPI-1
+  (`/_PUVODNI/ZRMD/`), po 28. 10. záloha není. Martin: „dej tam cokoli relativně nového … aby šlo SAPI spustit“.
+  Do kopie `NOW_1024B.BIN` přidán `cpmdisk.py` nový `DPI.COM` (13 309 B, `cpm/dpi.com`) a BomberNet 0.3.0
+  (`SAPI-BomberNet/build/bombnet.com`, MD5 800a0d8f) → **`/ZRMD/A_1116.BIN`** (CRC32 7ABA421D, systémová oblast
+  beze změny), `ramdisk load` 16,7 s, `ramdisk verify` 0 rozdílů. Hodiny 72421 ukazovaly 11. 11. 17:21:03 a běžely
+  (CF 4); nastavené bus masterem podle PC (NTP), po 5 s shodné s PC (16. 11. 22:57:13, pondělí W 1). Po `sapi reset`
+  ECMON v menu (bez podpisu v RAM po vypnutí), CP/M volbou 3 na klávesnici SAPI.
 - **4. 11. večer: na DPI-1L (rev 1.1) připájený 4k7 z /RES na GND** (zkouška pull-downu pro rev 1.2, prošla,
   `docs/mereni.md`). Zůstává tam: /RES při vypnutém SAPI čte 0.
 - **28. 10. ~21:45: v rámu DPI-1L** (`dpi1l.local`, 192.168.1.184) s **finální 0.5.3** (`build/dpi.elf` ze 21:22, se
