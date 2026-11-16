@@ -3578,3 +3578,17 @@ R7 10k do vstupu 74LVC245). Bez Saleae, podle `bus pins` a logu DPI. Firmware be
 - `bench check` v pořádku, hlídač 0 odpovědí (ani při vypnutém nebo drženém SAPI), sniffer bez přetečení.
 
 Závěr: pull-down na /RES funguje a nic nerozbil, do rev 1.2 obou desek patří. 4k7 zůstává na DPI-1L připájený.
+
+## 2026-11-16 ~23:10: `dpi1l.local` nejde, IP ano (DPI-1L, 0.5.3)
+
+Martin: web na `http://dpi1l.local/` nejde, na `http://192.168.1.184/` ano. Předtím DPI neodpovídala vůbec (ani na
+IP), Martin ji restartoval přes RUN. Skripty ve scratchpadu sezení (`zrmd/mdns_*.py`).
+- PC (Ethernet 192.168.1.188) se ptá multicastem 224.0.0.251:5353 na A i AAAA `dpi1l.local`, ostatní zařízení
+  v síti na mDNS odpovídají (jejich pakety PC vidí), **od DPI za 8 s nic**.
+- **Dotaz unicastem přímo na 192.168.1.184:5353: DPI hned odpoví** A záznamem 192.168.1.184. Odpovídač lwIP běží.
+- Po `wifi drop 3` DPI pošle multicastem 3 sondy (`dpi1l.local`, `DPI-1L dpi1l._http._tcp`) a 2 ohlášení, PC je
+  vidí. **DPI multicast vysílá, ale nepřijímá:** na multicastové dotazy (QM ani QU) neodpoví ani po znovupřipojení.
+- Jméno přes DNS routeru jde: `http://dpi1l/` (→ `dpi1l.localdomain`, 192.168.1.184).
+- Síť DomaciSit má víc přístupových bodů (`wifi scan`: kanál 1 několikrát, −49 až −55 dBm, a 9 a 11 kolem −83 dBm).
+  2026-10-17 DPI multicast přijímala (`mdns_claim.py`: přejmenování na `dpi-2` za běhu). Podezření: přístupový bod
+  nebo mesh nepouští multicast z drátové sítě k DPI (IGMP snooping, převod multicastu), ověřit u routeru.
