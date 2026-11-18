@@ -35,6 +35,7 @@
 #include "ntp.h"
 #include "commands.h"
 #include "filecopy.h"
+#include "ftpd.h"
 #include "telnet.h"
 #include "serline.h"
 #include "notice.h"
@@ -310,6 +311,7 @@ int main(void) {
     commands_init(sd);              // the console: its commands, DPI.INI [console] color
     telnet_init();                  // the console over telnet, DPI.INI [console] telnet
     web_api_init();                 // the web page, DPI.INI [web]
+    ftpd_init();                    // FTP for the SD card, DPI.INI [ftp] (2026-11-18)
     if (sd) {
         wifi_auto();                // connect in the background with the SD card settings
     }
@@ -369,6 +371,7 @@ int main(void) {
         telnet_poll();
         web_poll();
         filecopy_poll();            // a copy on the SD card: one step of 2 KB (filecopy.h)
+        ftpd_poll();                // FTP: commands, one step of each transfer (ftpd.h)
         serline_tap_poll();         // the DPI's own terminal: its page of RAM back when unused
         loop_mark(6, t);
         static bool told;

@@ -81,6 +81,9 @@ name=dpi                ; jméno v síti: dpi.local (mDNS), dpi (DHCP); obsazen�
 [mcp]                   ; MCP server POST /mcp pro Claude Code (funkce/mcp.md), heslo jako [web]
 enable=1                ; 0 = /mcp vrací 404
 
+[ftp]                   ; FTP pro soubory SD karty (funkce/ftp.md, 2026-11-18), heslo jako [web]
+port=21                 ; 0 = vypnuto; pasivní data na 50000-50019
+
 [bench]                 ; fyzické karty v rámu (kontrola kolizí, funkce/konfigurace.md)
 ports=JPR-1V:00-02,DSM-1V:10-17,ZRD-1V:60-63
 write=RAM-1V:63

@@ -171,6 +171,7 @@ add_library(dpi_remote INTERFACE)
 target_sources(dpi_remote INTERFACE
     ${CMAKE_CURRENT_LIST_DIR}/telnet.c     # DPI.INI [console] telnet: the shell over tcpser
     ${CMAKE_CURRENT_LIST_DIR}/web.c        # HTTP/1.0 server, lwIP raw API, answers from the main loop
+    ${CMAKE_CURRENT_LIST_DIR}/ftpd.c       # FTP server for the SD card (from Unicard mk4), DPI.INI [ftp]
 )
 target_link_libraries(dpi_remote INTERFACE
     dpi_cards              # tcpser

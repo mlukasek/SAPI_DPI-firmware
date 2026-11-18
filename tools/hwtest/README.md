@@ -33,3 +33,5 @@ vydáním 0.5.2 a 0.5.3. Jsou to pracovní nástroje, ne hotový test: adresy a 
 
 Po vypnutí SAPI s DPI-1L stojí ECMON v menu (podpis nesmaže): na CP/M je potřeba „3“ na klávesnici a reset. S DPI-1
 po bráně taky menu, dokud se nevybere volba.
+| `webfiles_test.py [IP]` | soubory na webu (2026-11-18): kopie souboru 4 MB a složky (CRC32, přepsání, zastavení), přesuny, `SECRET.INI`, složka s obrazem v použití; pracuje v `/ZRMD/CPT.BIN`, `/CPT1`, `/CPT2`, `/DPICPT` a uklidí |
+| `ftptest_dpi.py [IP] [heslo]` | FTP (2026-11-18): zkoušky Unicardu mk4 a pravidla DPI, české názvy, rychlost; pracuje v `/FTPTEST` a uklidí; potřebuje vloženou disketu v `/PMD32` pro zkoušky `450` |

@@ -3681,3 +3681,29 @@ Zkoušky na rev 1.2 (SAPI vypnuté, 2026-11-18 09:30–09:46):
 - Na PC běží hlídání (`scratchpad wifi/bcast_watch.py`): každé 2 min dotaz mDNS na DPI unicastem, broadcastem
   a multicastem; zatím vše zodpovězené. Pokud DPI skupinové rámce zase přestane přijímat, je vidět kdy, a v logu DPI
   pak má být nové připojení a jestli pomohlo.
+
+## 2026-11-18 dopoledne: soubory po síti (web) a FTP, DPI-1L rev 1.2 (SAPI vypnuté)
+
+Plán `docs/plan.md` bod 13 (Martin: „začni bodem 1 a pak plynule pokračuj dál“). Zkoušky skripty proti DPI
+(`tools/hwtest/webfiles_test.py`, `ftptest_dpi.py`) a stránka v headless Chrome přes `tools/web_proxy.py`.
+- **Kopie na kartě** (`/api/v1/copy`): 17 zkoušek v pořádku. Obraz 4 MB za 12,0 s i s kontrolním čtením (karta čte
+  2× a zapisuje 1×, 340 KB/s), CRC32 shodné; přepsání jen s `overwrite`, zastavení uprostřed nenechá soubor ani
+  `~DPICPY.TMP`; složka se složkami a českými jmény bajt po bajtu; kopie `/DPI` bez `SECRET.INI`; `SECRET.INI` ani pod
+  jiným zápisem cesty ne.
+- **Nalezeno:** složku `/PMD32` s vloženými disketami šlo přejmenovat (PMD32 drží cestu k obrazu vůči své složce,
+  kontrola ji nenašla). Opraveno (`pmd32_root()` v `sdguard.c`), teď `409` i pro `/IDE`; složku jsem hned vrátil, karty
+  jely dál (FatFs drží otevřený soubor podle položky adresáře, ne podle cesty).
+- **Stránka:** přetažení řádku na složku (přesun), výběr a Kopírovat do (kopie s průběhem), soubor z PC na seznam
+  i na složku, složka přetažená na cestu nahoře; prohlížeč text (KOI-8 pozná sám), hex po 8 KB; adresář CP/M:
+  RAM disk 4 MB (145 souborů, 1,3 MB; poškozené položky uživatelů 4, 10 a 11 se jmény s `*` a `:` daly napřed 59 MB,
+  velikost je teď omezená bloky), disketa 8" `.8SD` (35 souborů, prokládání 6), PMD32 2MB (139 souborů), obraz FDC
+  256 256 B (30 souborů), RMD-1 1 MB J. Bíby (37 souborů); RMD-1 256 KB vzorové karty je prázdný (celý E5h).
+- **FTP:** 63 zkoušek, 0 chyb (Unicard + pravidla DPI). RETR 4 MB 6,2 s (660 KB/s), STOR 4 MB 5,0 s (820 KB/s).
+  Nalezeno při oživení: (1) čas začátku přenosu nastaví příkaz až po tom, co si smyčka vzala „teď“: rozdíl bez znaménka
+  vyšel obrovský a každý přenos byl hned „zaseknutý“ (`older()` se znaménkem); (2) RETR se zastavil po 5840 B: kus do
+  konce kruhu kratší než segment se zaokrouhlil na nulu a kruh se už nevyprázdnil (kus do konce kruhu jde, jak je).
+  Datové spojení, které nepřijde: `425` po 30,0 s. Hlavní smyčka při FTP nejvýš 15–20 ms, 28 ms při smazání 4 MB
+  souboru, 33 ms u nové složky (jako web).
+- **RAM:** statická 261 → 270 KB (hlídání Wi-Fi, kopie, FTP; jedna společná `FILINFO` a cesta pro příkazy FTP ušetřily
+  3,4 KB); FTP si během přenosu půjčí 2 nebo 4 stránky z poolu. Stránka 65,7 → 73,4 KB gzip.
+- Souběh s CP/M (PMD32-SD, RAM disk) neověřen: SAPI bylo vypnuté (Martin remote).

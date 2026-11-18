@@ -27,6 +27,7 @@
 #include "repo_fs.h"
 #include "koi8.h"
 #include "wifi.h"
+#include "ftpd.h"
 #include "netgame.h"
 #include "sdhealth.h"
 #include "config.h"
@@ -991,6 +992,7 @@ static void c_wifi_watch(int argc, char **argv, char *raw) {    // wifi watch [<
 }
 
 static void c_net(int argc, char **argv, char *raw) { UNUSED; netgame_print(); }
+static void c_ftp(int argc, char **argv, char *raw) { UNUSED; ftpd_print(); }
 static void c_net_relay(int argc, char **argv, char *raw) {      // net relay <host> [port] [ws|tcp]
     (void)raw;
     if (argc < 1) {
@@ -2087,6 +2089,7 @@ static const sh_cmd_t cmds[] = {
     {"auto", NULL, "= wifi connect", U | A, c_wifi_connect, NULL},
 
     {"net", NULL, "network game (NET A0h-A9h): relay, room, frames", U, c_net, NULL},
+    {"ftp", NULL, "FTP server for the SD card: sessions, transfers", U, c_ftp, NULL},
     {"net relay", "<host> [port] [ws|tcp]", "another relay (tcp: relay.py, 8766)", E, c_net_relay,
      "net relay 192.168.1.10 8766 tcp"},
     {"net get", "<host> [path]", "HTTP GET through the repository TCP", E, c_net_get, "net get example.com /"},
@@ -2228,6 +2231,7 @@ static const sh_group_t groups[] = {
     {"time", "system time, NTP, RTC card"},
     {"wifi", "Wi-Fi state, access points"},
     {"net", "network game NET: relay, room"},
+    {"ftp", "FTP server for the SD card"},
     {"sd", "SD card: errors, lend it to the PC"},
     {"config", "configuration: DPI.INI, LOG.TXT"},
     {"sapi", "SAPI: running, reset"},

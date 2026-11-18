@@ -23,7 +23,9 @@ bool sdg_hidden(const char *dir, const char *name) {
 }
 
 bool sdg_temp_name(const char *name) {
-    return !strcasecmp(name, SDG_UPLOAD_TMP) || !strcasecmp(name, SDG_COPY_TMP);
+    size_t n = strlen(name), l = strlen(SDG_FTP_TMP);
+    return !strcasecmp(name, SDG_UPLOAD_TMP) || !strcasecmp(name, SDG_COPY_TMP) ||
+           (n == l + 5 && !strncasecmp(name, SDG_FTP_TMP, l) && !strcasecmp(name + l + 1, ".TMP"));
 }
 
 bool sdg_clean_path(const char *in, char *out, size_t size) {

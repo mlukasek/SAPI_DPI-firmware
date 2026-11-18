@@ -562,6 +562,11 @@ cmake -S . -B build -G Ninja && cmake --build build
   (`common/wifi.c`, `docs/funkce/sit.md`): skupinové rámce a ping na bránu, nové připojení, restart jen z pingu
   a při vypnutém SAPI; `LOG.TXT` 256 KB s datem, `config log [all]`, test `wifi watch`. Ověřeno na rev 1.2, na PC
   běží `bcast_watch.py` (scratchpad `wifi/`), výsledek noci zapsat do `docs/mereni.md`.
+- **2026-11-18 dopoledne: soubory po síti** (plán bod 13, Martin remote, „rozhoduj se sám“): web Files s výběrem,
+  přesunem a kopií (`common/filecopy.c`, `/api/v1/copy`), prohlížeč (`/api/v1/peek`) a adresář CP/M obrazů v JS,
+  pravidla cest sdílená (`common/sdguard.c`), FTP server z Unicardu mk4 (`common/ftpd.c`, `[ftp] port=21`,
+  `docs/funkce/ftp.md`). Testy `tools/hwtest/webfiles_test.py` (17), `ftptest_dpi.py` (63). Nevydáno, souběh
+  s CP/M neověřen (SAPI vypnuté).
 - **Testy RAM (2026-10-24):** `tools/ramx.py` + `tests/z80/ramx.asm` (přes web DPI, přepíše paměť SAPI, běh
   náhodného kódu ověřený emulátorem) a `tests/z80/RAMTEST.COM` (`tools/gen_ramtest.py`, pod CP/M bez DPI, režimy
   běžný, H, L, rozsah, tečky, past `RST 38h`, `docs/funkce/ramtest.md`). Vadu čipu RAM-1V najde jen režim L.

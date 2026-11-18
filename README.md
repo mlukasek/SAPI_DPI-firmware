@@ -196,6 +196,10 @@ z <code>[bench]</code> vpravo, na panelu DPI-1 svítí LED D3 (Wi-Fi) a 3V3.</su
 - **Kontrola celého přenosu:** každé stažení i nahrání má CRC32 celého souboru, které spočítá DPI i prohlížeč.
   Při neshodě se stažený soubor neuloží a web to ohlásí červeně. Wi-Fi, TCP, řádky Intel HEX i bloky SD karty
   (CRC16) mají navíc vlastní kontroly ([docs/funkce/web.md](docs/funkce/web.md)).
+- **FTP** (2026-11-18): `ftp://dpi.local/` pro Total Commander, Salamander, FileZillu i Průzkumník; heslo jako web,
+  české názvy (UTF-8), pasivní i aktivní režim, nejvýš 2 relace, stejná pravidla jako web (`SECRET.INI` nikdy,
+  obraz v použití ne, nahrávání přes dočasný soubor). Asi 660 KB/s ze DPI, 820 KB/s do DPI. `[ftp] port`
+  ([docs/funkce/ftp.md](docs/funkce/ftp.md)).
 - **Jméno v síti** `[web] name` v `DPI.INI` (výchozí `dpi`). Když jsou v síti dvě DPI-1L se stejným jménem, druhé
   si samo vezme `dpi-2`, `dpi-3` …, zapíše to do logu a ukáže na webu.
 - **Telnet** `telnet dpi.local`: stejná konzole jako na USB, s nápovědou, Tabem, historií a barvami. Na konzoli
@@ -533,6 +537,7 @@ Verze jdou od nejstarší. U každé je nahoře tučně souhrn, pod ním podrobn
 | 0.5.3 | 2026-10-28 | **Vzorová SD karta 0.5.3** (`DPI_SD_DEMO-0.5.3.zip`): na lince 10h `charset=utf-8` a `xmodem=1`, **BomberNet 0.3.0** na D:, v `/HRY` a v `HRY.HEX` (síťová hra přes Wi-Fi DPI), jinak varianty A–F jako v 0.5.0; prohlédnutá s autorem na DPI-1, nahraná i na DPI-1L ([sd/README.md](sd/README.md)) |
 | po 0.5.3 | 2026-11-18 | **Hlídání zapnutí podle /RES jednou** (obě desky, zatím nevydáno): dlouho stažený /RES (SAPI držené v resetu, nebo pull-down R2 desky DPI-1L rev 1.2 na stole bez SAPI) spustil hlídání zapnutí a WAIT znovu každé 3 s a zapsal to do `LOG.TXT`; teď jednou, další až po návratu /RES do 1. Ověřeno na DPI-1L rev 1.2 na stole i v SAPI (zapnutí, krátké vypnutí, resety, regrese) ([docs/mereni.md](docs/mereni.md)) |
 | po 0.5.3 | 2026-11-18 | **Hlídání spojení Wi-Fi** (zatím nevydáno): DPI pozná spojení, které visí, i když Wi-Fi hlásí připojení (žádný broadcast ani multicast déle než 10 min a než desetinásobek obvyklé mezery, nebo brána neodpovídá na ping), znovu se připojí a jen při vypnutém SAPI se po třech marných pokusech restartuje. Do `LOG.TXT` jdou ztráty a návraty spojení, log má datum a čas a až 256 KB, `config log` ukazuje konec ([docs/funkce/sit.md](docs/funkce/sit.md)) |
+| po 0.5.3 | 2026-11-18 | **Soubory po síti** (zatím nevydáno): na webu výběr položek, **přesun a kopie** (přetažením na složku nebo na cestu, s Ctrl kopie, nebo Move to / Copy to), nahrání celých složek z PC, **prohlížeč** (text KOI-8 / UTF-8, hex) a **adresář CP/M obrazů disků** (RAM disk, PMD32 2MB, 8", RMD-1); kopie běží na DPI s kontrolním čtením a CRC32. **FTP server** (z Unicardu mk4) se stejnými pravidly jako web. Složku s obrazem v použití už nejde přesunout ([docs/funkce/web.md](docs/funkce/web.md), [docs/funkce/ftp.md](docs/funkce/ftp.md)) |
 
 Nápady do budoucna (odposlech obrazovky AND-1V, výkon her z fyzického a emulovaného RAM disku) jsou
 v [docs/plan.md](docs/plan.md), sekce „Nápady do budoucna“. Debugger a důkladnější test paměti karet už jsou hotové.

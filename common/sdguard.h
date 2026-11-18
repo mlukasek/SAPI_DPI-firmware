@@ -16,6 +16,7 @@
 
 #define SDG_UPLOAD_TMP "~DPIUPL.TMP"    // an upload until it has all come (web_api.c)
 #define SDG_COPY_TMP   "~DPICPY.TMP"    // a copy until it reads back right (filecopy.c)
+#define SDG_FTP_TMP    "~DPIFTP"        // ~DPIFTP0.TMP, ~DPIFTP1.TMP: STOR of an FTP session (ftpd.c)
 
 // "/A/B" from the network into out: no empty parts, no "." or "..", no name ending in a dot or a space, none of
 // the characters FatFs does not take; false = refuse
