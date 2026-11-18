@@ -3605,3 +3605,22 @@ IP), Martin ji restartoval přes RUN. Skripty ve scratchpadu sezení (`zrmd/mdns
   blokovalo. Podezření: skupinový klíč (GTK) mezi AP a CYW43 (skupinové rámce šifruje AP skupinovým klíčem, při
   nesouladu je Wi-Fi čip tiše zahodí, unicast s párovým klíčem jde dál), nebo konkrétní AP. Zjistit, ke kterému AP je
   DPI (MAC 88:A2:9E:5D:1F:89) připojená, a historii aktualizací UniFi.
+
+## 2026-11-18 noc: první DPI-1L rev 1.2 na stole (jen USB a Debug Probe, mimo SAPI)
+
+Desky rev 1.2 přišly z výroby, Martin jednu osadil. Pico 2 W prázdné (BOOTSEL), `picotool info`: **RP2350 A2**
+(zase, erratum E9 platí), flash devinfo 0x0C00. Nahraná 0.5.3 (`firmware/build/dpi.uf2` z 28. 10. 21:22, stejná jako
+na rev 1.1), COM22 (konzole) a COM23 (linka DSM-1). V novém slotu (push-push Hirose DM3AT) karta Patriot
+„DPILPAT16GB“ ze staré desky.
+- `dpi`: kontrola desky OK, board pins `1C0000` (na stole GP18–20 = 1, **GP21 /RES = 0 proti vnitřnímu pull-upu: R2
+  4k7**, GP8–11 a GP22 = 0), VSYS z USB 4,41–4,56 V.
+- `bus pins`: D=00 A=00 /IOR=0 /IOW=0 RDY=0 /INT0=1 /INTA=1 /RES=0 /RTL=0 (na stole vše kromě R2 plave).
+- Wi-Fi hned (6,9 s, 192.168.1.173, −53 dBm), NTP, web.
+- SD 24 MHz: `sd stress 60` bez chyb (`sd`: errors none, 43,2 MB zapsáno), 2× stažení 4 MB přes web
+  (`/ZRMD/A_1116C.BIN`, 5,5–5,7 s), CRC32 1192B2CC, shodné s obrazem na PC.
+- **Falešné „SAPI switched on: not out of reset within 3 s, WAIT released“ každé 3 s** (i do `LOG.TXT`): na stole
+  čte /INT0|/HOLD (GP19) plovoucí 1, takže monitor bere sběrnici jako napájenou, a /RES drží R2 v 0. `res_low_ms`
+  zůstává na `DPI_PON_RES_MS`, podmínka `==` platí dál a po každém puštění WAIT se hlídání spustí znovu
+  (`common/dpi_bus_dpi1l.c`, `monitor_callback`). Rev 1.1 bez R2 to na stole neměla (/RES plaval do 1). V SAPI
+  vypnutém je GP19 na mrtvém pull-upu v 0, v zapnutém /RES v 1, takže v rámu se to neukáže; stejně se to ale opakuje,
+  když SAPI drží reset déle než 3 s. Oprava (jednorázové spuštění, dokud /RES nepůjde do 1) čeká na Martina.
