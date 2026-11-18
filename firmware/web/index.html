@@ -2272,7 +2272,7 @@ function parseDir(recs, dk) {
   return { files: [...files.values()].sort((a, b) => a.u - b.u || a.name.localeCompare(b.name)), score };
 }
 function diskView(path, dk, total) {
-  const out = h('div', {}, h('p', { class: 'sub' }, dk.label + ' · reading the directory …'));
+  const out = h('div', {}, h('p', { class: 'sub' }, T('{} · reading the directory …', T(dk.label))));
   (async () => {
     try {
       if (!dk.cache) {
@@ -2288,7 +2288,7 @@ function diskView(path, dk, total) {
       out.innerHTML = '';
       const good = files.filter(f => !f.bad), bad = files.length - good.length;
       const bytes = good.reduce((a, f) => a + f.bytes, 0);
-      out.append(h('p', { class: 'sub' }, dk.label + ' · ' + plural(good.length, 'file', 'files', 'soubor', 'soubory', 'souborů') + ', ' + size(bytes) +
+      out.append(h('p', { class: 'sub' }, T(dk.label) + ' · ' + plural(good.length, 'file', 'files', 'soubor', 'soubory', 'souborů') + ', ' + size(bytes) +
           (bad ? ' · ' + T('{} damaged entries (a name CP/M can not make)', bad) : '')),
         files.length ? h('table', { class: 't files cpm' }, h('tr', {}, h('th', {}, 'user'), h('th', {}, 'name'), h('th', { class: 'r' }, 'size'), h('th', {}, 'attributes')),
           files.map(f => h('tr', { class: f.bad ? 'dim' : null }, h('td', { class: 'm' }, f.u), h('td', { class: 'm' }, f.name), h('td', { class: 'm r' }, size(f.bytes)),
