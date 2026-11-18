@@ -245,19 +245,22 @@ static bool monitor_callback(repeating_timer_t *t) {
     bool good = !strobes_all_low && (st & DPI1_S_RES) != 0;
     if (pon_held && !strobes_all_low && !(st & DPI1_S_RES)) pon_res = true;
     static uint32_t res_low_ms, res_good;   // /RES low with power, ms in a row (DPI_PON_RES_MS); good ones after
+    static bool res_fired;                  // this low /RES has had its power-on hold (once, dpi_bus.h)
     if (!strobes_all_low && !(st & DPI1_S_RES)) {
         res_good = 0;
         if (res_low_ms < DPI_PON_RES_MS) res_low_ms++;
-        if (res_low_ms == DPI_PON_RES_MS && pon_watch && !pon_held && !wait_held) {
+        if (res_low_ms == DPI_PON_RES_MS && !res_fired && pon_watch && !pon_held && !wait_held) {
             gpio_set_outover(DPI_PIN_WAIT, GPIO_OVERRIDE_HIGH);     // a power-on reset: hold as at a power-on
             gpio_set_oeover(DPI_PIN_WAIT, GPIO_OVERRIDE_HIGH);
             pon_us = time_us_32();
             pon_res = true;
             pon_long = true;
             pon_held = true;
+            res_fired = true;
         }
     } else if (++res_good >= MONITOR_BAD_MS) {  // one good sample is not believed either
         res_low_ms = 0;
+        res_fired = false;
     }
     // One sample saying "no power" or "/RES low" is not believed, MONITOR_BAD_MS of them in a row are (2026-10-21:
     // about once an hour one such sample made the main loop reset the cards, the 8255 of the DPP-1 fell back to

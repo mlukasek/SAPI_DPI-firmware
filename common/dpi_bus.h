@@ -82,6 +82,8 @@ bool dpi_bus_wait_held(void);
 // the RESET button and /RTL give one pulse of 6 us. Catches a power-off too short for the strobes to fall. 150 ms:
 // far from both, and still 139 ms before the reset ends (stage 2 review: a false start costs the ECMON signature
 // of a running program on the DPI-1). Every hold of a power-on goes after DPI_PON_LIMIT_US anyway (the 1 ms timer).
+// Once per low /RES: it must go high again before the next one. Else a /RES low for good (SAPI held in reset, or the
+// rev 1.2 pull-down R2 of the DPI-1L on the desk with GP19 floating high) held RDY again every 3 s (2026-11-18).
 #define DPI_PON_RES_MS 150u
 #define DPI_PON_LIMIT_US 4000000u
 void dpi_bus_power_on_watch(bool on);

@@ -3623,4 +3623,9 @@ na rev 1.1), COM22 (konzole) a COM23 (linka DSM-1). V novém slotu (push-push Hi
   zůstává na `DPI_PON_RES_MS`, podmínka `==` platí dál a po každém puštění WAIT se hlídání spustí znovu
   (`common/dpi_bus_dpi1l.c`, `monitor_callback`). Rev 1.1 bez R2 to na stole neměla (/RES plaval do 1). V SAPI
   vypnutém je GP19 na mrtvém pull-upu v 0, v zapnutém /RES v 1, takže v rámu se to neukáže; stejně se to ale opakuje,
-  když SAPI drží reset déle než 3 s. Oprava (jednorázové spuštění, dokud /RES nepůjde do 1) čeká na Martina.
+  když SAPI drží reset déle než 3 s.
+- **Opraveno (Martin: „udělej tu opravu“):** hlídání dlouhého /RES se spustí jednou za jeden low /RES (`res_fired`),
+  znovu až po návratu /RES do 1 (DPI-1L i DPI-1, `common/dpi_bus_dpi1l.c`, `dpi_bus_dpi1.c`, popis v `dpi_bus.h`).
+  Obě desky přeložené bez varování. Na rev 1.2 na stole: po startu jediný řádek (4 s), pak 80 s nic (dřív každé 3 s).
+  Zapnutí a resety v SAPI ověřit regresí.
+- Karta je z DPI-1L rev 1.1, jen přehozená; push-push slot vysouvá a zasouvá dobře (Martin).

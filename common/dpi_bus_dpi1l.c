@@ -69,12 +69,17 @@ static bool monitor_callback(repeating_timer_t *t) {
         off_ms = 0;
     }
     static uint32_t res_low_ms, res_good;   // /RES low with power, ms in a row (DPI_PON_RES_MS); good ones after
+    static bool res_fired;                  // this low /RES has had its power-on watch (once, dpi_bus.h)
     if (!lines_low && !((pins >> DPI_PIN_RES) & 1u)) {
         res_good = 0;
         if (res_low_ms < DPI_PON_RES_MS) res_low_ms++;
-        if (res_low_ms == DPI_PON_RES_MS && pon_watch && !pon_held && !wait_held) pon_wait_ms = 1;   // below
+        if (res_low_ms == DPI_PON_RES_MS && !res_fired && pon_watch && !pon_held && !wait_held) {
+            pon_wait_ms = 1;                // below
+            res_fired = true;
+        }
     } else if (++res_good >= 3u) {     // one good sample is not believed (as the DPI-1 monitor)
         res_low_ms = 0;
+        res_fired = false;
     }
     if (pon_wait_ms) {                  // a power-on only with its reset: else a long WAIT with GP19 low (/INT0)
         if (!((pins >> DPI_PIN_RES) & 1u)) {
