@@ -3646,4 +3646,7 @@ Martin dal rev 1.2 do rámu místo rev 1.1 (karta Patriot z rev 1.1, JP1/JP2 v B
 - **Regrese CP/M** (telnet 2323): boot s DCD, `DPI INFO` v0.5.3, 40 KB SD → B: → D: → SD shodné, 5× reset `A>`,
   XMODEM linka A i B přes telnet 115200: 32 paketů tam, 4096 B zpět, 0 opakování, 0 NAK. `status` bez problémů.
   Skript přepsal `D:DPI.COM` (obraz `DEMO.2MB`) tím z A: (25. 10.), jako 28. 10.
+- **Krátké vypnutí SAPI (~2 s, Martin):** „SAPI stopped“ (402 s), po zapnutí „held in WAIT 302 ms; start gate: the
+  emulated cards checked before the Z80 ran“ (404 s), žádné falešné hlášení. CP/M po volbě 3 na klávesnici naběhlo ze
+  ZRMD-1 (320 zápisů Z80 na 61h), `bench check` v pořádku.
 - Závěr: **rev 1.2 se v SAPI chová jako rev 1.1**, oprava hlídání /RES zapnutí ani resety nezměnila.
