@@ -3629,3 +3629,21 @@ na rev 1.1), COM22 (konzole) a COM23 (linka DSM-1). V novém slotu (push-push Hi
   Obě desky přeložené bez varování. Na rev 1.2 na stole: po startu jediný řádek (4 s), pak 80 s nic (dřív každé 3 s).
   Zapnutí a resety v SAPI ověřit regresí.
 - Karta je z DPI-1L rev 1.1, jen přehozená; push-push slot vysouvá a zasouvá dobře (Martin).
+
+## 2026-11-18 ~01:40–01:48: DPI-1L rev 1.2 v SAPI (místo rev 1.1), firmware s opravou hlídání /RES (`15bb761`)
+
+Martin dal rev 1.2 do rámu místo rev 1.1 (karta Patriot z rev 1.1, JP1/JP2 v BM, USB a Debug Probe připojené),
+192.168.1.173, COM22/COM23. Skripty `tools/hwtest/l_full051.py` a `l_regr051.py` s adresou, COM a verzí 0.5.3
+(scratchpad `r12/`).
+- **Zapnutí SAPI:** „held in WAIT 309 ms; start gate: the emulated cards checked before the Z80 ran“ (rev 1.1
+  305–309 ms). `bus pins` v chodu: /RES=1, RDY=1, /INT0=1, /HLDA=1. `bench check` v pořádku (JPR-1V, MPH-1V).
+- **Bus master:** `ramdisk verify /ZRMD/A_1116C.BIN` (fyzická ZRMD-1): 4 MB, 0 rozdílů, 10,3 s (rev 1.1 10,1 s);
+  /HOLD → /HLDA 1,2 µs.
+- **Úplný test funkcí:** 72 PASS a 3 FAIL záměrně jako 28. 10. na rev 1.1 (`view ports`, `view tape`, MCP 13 nástrojů:
+  DPI-1L je nemá). Čtvrtý FAIL jen ve staré kopii skriptu (`DPI GET /CTIMNE.TXT` čeká 768 B, soubor vzorové karty
+  0.5.3 má 896 B, přenos správný). Prošly web a soubory, MCP, telnet a USB konzole, CP/M s DPI.COM (MD, CD, GET,
+  PUT, REN, DIR, DEL), tiskárna (TCP 9100 a `/PRINT`), `DPI SDCARD PC` a zpět, `dpi restart` s CP/M běžícím dál.
+- **Regrese CP/M** (telnet 2323): boot s DCD, `DPI INFO` v0.5.3, 40 KB SD → B: → D: → SD shodné, 5× reset `A>`,
+  XMODEM linka A i B přes telnet 115200: 32 paketů tam, 4096 B zpět, 0 opakování, 0 NAK. `status` bez problémů.
+  Skript přepsal `D:DPI.COM` (obraz `DEMO.2MB`) tím z A: (25. 10.), jako 28. 10.
+- Závěr: **rev 1.2 se v SAPI chová jako rev 1.1**, oprava hlídání /RES zapnutí ani resety nezměnila.
