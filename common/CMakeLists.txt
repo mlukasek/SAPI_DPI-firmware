@@ -144,6 +144,8 @@ target_sources(dpi_cards INTERFACE
     ${CMAKE_CURRENT_LIST_DIR}/dsp1.c       # DSP-1 two channel serial board (2x 8251), DPI.INI [card.dsp]
     ${CMAKE_CURRENT_LIST_DIR}/zrdhw.c      # the real ZRD-1V as bus master: SD files (bin, HEX), PC protocol
     ${CMAKE_CURRENT_LIST_DIR}/benchcheck.c # are the cards of [bench] in the rack? (bus master reads)
+    ${CMAKE_CURRENT_LIST_DIR}/sdguard.c    # which paths of the SD card the network may touch (web, MCP, copy)
+    ${CMAKE_CURRENT_LIST_DIR}/filecopy.c   # a file or a folder copied on the SD card in the background
 )
 target_link_libraries(dpi_cards INTERFACE
     dpi_net

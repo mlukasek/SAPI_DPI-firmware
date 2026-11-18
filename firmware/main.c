@@ -34,6 +34,7 @@
 #include "systime.h"
 #include "ntp.h"
 #include "commands.h"
+#include "filecopy.h"
 #include "telnet.h"
 #include "serline.h"
 #include "notice.h"
@@ -367,6 +368,7 @@ int main(void) {
         pool_poll();                // the heap could not give: into LOG.TXT once
         telnet_poll();
         web_poll();
+        filecopy_poll();            // a copy on the SD card: one step of 2 KB (filecopy.h)
         serline_tap_poll();         // the DPI's own terminal: its page of RAM back when unused
         loop_mark(6, t);
         static bool told;

@@ -71,6 +71,8 @@
 #include "debug.h"
 #include "tape.h"
 #include "mcp.h"
+#include "sdguard.h"
+#include "filecopy.h"
 #include "term.h"
 
 extern const unsigned char web_index_gz[];
@@ -235,71 +237,8 @@ static void status(jb_t *j) {
 
 // ---- /api/v1/files ----
 
-// SECRET.INI (the passwords) and the old /DPI.INI (could have them) are never listed nor read. The names are
-// compared on a clean path, and a file opened for a download is compared with them as a directory entry too:
-// FatFs would also open "/DPI/./SECRET.INI", "//DPI/SECRET.INI" or "/DPI/SECRET.INI." (found 2026-10-17).
-static const char *const secret_files[] = {"0:/DPI/SECRET.INI", "0:/DPI.INI"};
-
-static bool hidden(const char *dir, const char *name) {
-    bool root = !strcmp(dir, "/") || !dir[0];
-    return (!strcasecmp(dir, "/DPI") && !strcasecmp(name, "SECRET.INI")) || (root && !strcasecmp(name, "DPI.INI"));
-}
-
-// "/A/B" from the request into out: no empty parts, no "." or "..", no name ending in a dot or a space, none of
-// the characters FatFs does not take; false = refuse
-static bool clean_path(const char *in, char *out, size_t size) {
-    size_t n = strlen(in);
-    if (in[0] != '/' || n >= size || n > 90) return false;
-    if (n == 1) {
-        strcpy(out, "/");
-        return true;
-    }
-    for (const char *p = in + 1;; p++) {
-        const char *e = strchr(p, '/');
-        size_t l = e ? (size_t)(e - p) : strlen(p);
-        if (!l || (l == 1 && p[0] == '.') || (l == 2 && p[0] == '.' && p[1] == '.') || p[l - 1] == '.' || p[l - 1] == ' ') {
-            return false;
-        }
-        for (size_t i = 0; i < l; i++) {
-            if ((unsigned char)p[i] < 0x20 || strchr("\\:*?\"<>|", p[i])) return false;
-        }
-        if (!e) break;
-        p = e;
-    }
-    strcpy(out, in);
-    return true;
-}
-
-// the same directory entry as one of secret_files
-static bool secret_file(FIL *f) {
-    static FIL h;
-    for (size_t i = 0; i < sizeof(secret_files) / sizeof(secret_files[0]); i++) {
-        if (f_open(&h, secret_files[i], FA_READ) != FR_OK) continue;
-        bool same = h.dir_sect == f->dir_sect && h.dir_ptr - h.obj.fs->win == f->dir_ptr - f->obj.fs->win;
-        f_close(&h);
-        if (same) return true;
-    }
-    return false;
-}
-
-// the file names (without the folder) of the images the emulated cards have open
-static int open_images(const char **out, int max) {
-    const char *p[] = {pmd32_image(0), pmd32_image(1), pmd32_image(2), pmd32_image(3), rpd1_image(0), rpd1_image(1),
-                       ide1_image(0), ide1_image(1), ramdisk_image(0), ramdisk_image(1),
-                       ramdisk_image(2), ramdisk_image(3), tape_image(),
-#if defined(DPI_BOARD_DPI1)
-                       fdc_image(0), fdc_image(1), fdc_image(2), fdc_image(3),
-#endif
-                       };
-    int n = 0;
-    for (size_t i = 0; i < sizeof(p) / sizeof(p[0]) && n < max; i++) {
-        if (!p[i] || !p[i][0]) continue;
-        const char *b = strrchr(p[i], '/');
-        if (!b) b = strrchr(p[i], ':');
-        out[n++] = b ? b + 1 : p[i];
-    }
-    return n;
-}
+// The rules which paths the network may touch (clean paths, SECRET.INI, open images) are in common/sdguard.c,
+// shared with the MCP server, the copy and FTP (2026-11-18).
 
 static bool name_in(const char *name, const char **names, int n) {
     for (int i = 0; i < n; i++) {
@@ -310,7 +249,7 @@ static bool name_in(const char *name, const char **names, int n) {
 
 static int files(jb_t *j, const char *rdir) {
     static char dir[96];
-    if (!clean_path(rdir, dir, sizeof(dir))) return 400;
+    if (!sdg_clean_path(rdir, dir, sizeof(dir))) return 400;
     if (usb_disk_state() == USB_DISK_PC) return 503;
     static char path[100];
     snprintf(path, sizeof(path), "0:%s", dir);
@@ -328,9 +267,14 @@ static int files(jb_t *j, const char *rdir) {
     // loop, which also serves the emulated disks, waits meanwhile: trying all 22 files of /PMD32 took 46 ms,
     // close to the 50 ms after which core 1 gives up on core 0. So only the names the cards have open are tried.
     const char *imgs[8];
-    int n_imgs = open_images(imgs, 8);
-    while (f_readdir(&dp, &fi) == FR_OK && fi.fname[0] && j->n + 200 < j->size) {
-        if (fi.fattrib & (AM_HID | AM_SYS) || hidden(dir, fi.fname)) continue;
+    int n_imgs = sdg_open_images(imgs, 8);
+    bool more = false;
+    while (f_readdir(&dp, &fi) == FR_OK && fi.fname[0]) {
+        if (fi.fattrib & (AM_HID | AM_SYS) || sdg_hidden(dir, fi.fname)) continue;
+        if (j->n + 200 >= j->size) {        // the answer is full: the page says that more are there
+            more = true;
+            break;
+        }
         bool in_use = false;
         if (!(fi.fattrib & AM_DIR) && name_in(fi.fname, imgs, n_imgs)) {
             snprintf(fpath, sizeof(fpath), "0:%s/%s", strcmp(dir, "/") ? dir : "", fi.fname);
@@ -346,7 +290,7 @@ static int files(jb_t *j, const char *rdir) {
                fi.ftime >> 5 & 63, in_use ? ",\"u\":1" : "");
     }
     f_closedir(&dp);
-    jb_raw(j, "]}");
+    jb_raw(j, more ? "],\"more\":1}" : "]}");
     return 200;
 }
 
@@ -389,11 +333,11 @@ static void dl_done(void) {
 static int download(const char *rpath, web_resp_t *r, const char **msg) {
     static char path[96], dir[96];
     *msg = "bad path";
-    if (!clean_path(rpath, path, sizeof(path))) return 400;
+    if (!sdg_clean_path(rpath, path, sizeof(path))) return 400;
     const char *slash = strrchr(path, '/');
     if (!slash[1]) return 400;
     snprintf(dir, sizeof(dir), "%.*s", (int)(slash - path), path);
-    if (hidden(dir[0] ? dir : "/", slash + 1)) return 404;
+    if (sdg_hidden(dir[0] ? dir : "/", slash + 1)) return 404;
     *msg = "the SD card is on the PC";
     if (usb_disk_state() == USB_DISK_PC) return 503;
     *msg = "another download is running";
@@ -407,7 +351,7 @@ static int download(const char *rpath, web_resp_t *r, const char **msg) {
     }
     *msg = "no such file";
     if (fr != FR_OK) return 404;
-    if (secret_file(&dl)) {
+    if (sdg_secret_file(&dl)) {
         f_close(&dl);
         return 404;
     }
@@ -430,7 +374,7 @@ static int download(const char *rpath, web_resp_t *r, const char **msg) {
 // the old file as it was. Not SECRET.INI nor /DPI.INI (also not by another way of writing the path), not a file
 // an emulated card has open, an existing one only with overwrite=1.
 
-#define UP_TMP "~DPIUPL.TMP"
+#define UP_TMP SDG_UPLOAD_TMP
 static void json(web_resp_t *r, int status, char *buf, size_t n);
 static FIL up;
 static bool up_open;
@@ -483,12 +427,12 @@ static int upload(const web_req_t *q, const char *rpath, bool overwrite, web_res
     *msg = "Content-Length needed (a chunked body is not taken)";
     if (!q->has_length) return 411;
     *msg = "bad path";
-    if (!clean_path(rpath, path, sizeof(path))) return 400;
+    if (!sdg_clean_path(rpath, path, sizeof(path))) return 400;
     const char *slash = strrchr(path, '/');
-    if (!slash[1] || !strcasecmp(slash + 1, UP_TMP)) return 400;
+    if (!slash[1] || sdg_temp_name(slash + 1)) return 400;
     snprintf(dir, sizeof(dir), "%.*s", (int)(slash - path), path);
     *msg = "this file can not be written from the web";
-    if (hidden(dir[0] ? dir : "/", slash + 1)) return 403;
+    if (sdg_hidden(dir[0] ? dir : "/", slash + 1)) return 403;
     *msg = "the SD card is on the PC";
     if (usb_disk_state() == USB_DISK_PC) return 503;
     *msg = "another upload is running";
@@ -501,7 +445,7 @@ static int upload(const web_req_t *q, const char *rpath, bool overwrite, web_res
         if (fi.fattrib & AM_DIR) return 409;
         FRESULT fr = f_open(&up, up_path, FA_READ);             // in use, or SECRET.INI under another name
         if (fr == FR_OK) {
-            bool secret = secret_file(&up);
+            bool secret = sdg_secret_file(&up);
             f_close(&up);
             *msg = "this file can not be written from the web";
             if (secret) return 403;
@@ -547,20 +491,22 @@ static int fresult_status(FRESULT fr, const char **msg) {
 static int changeable(const char *rpath, char *fpath, size_t size, const char **msg) {
     static char path[96], dir[96];
     *msg = "bad path";
-    if (!clean_path(rpath, path, sizeof(path))) return 400;
+    if (!sdg_clean_path(rpath, path, sizeof(path))) return 400;
     const char *slash = strrchr(path, '/');
-    if (!slash[1] || !strcasecmp(slash + 1, UP_TMP)) return 400;
+    if (!slash[1] || sdg_temp_name(slash + 1)) return 400;
     snprintf(dir, sizeof(dir), "%.*s", (int)(slash - path), path);
     *msg = "this can not be changed from the web";
-    if (hidden(dir[0] ? dir : "/", slash + 1) || !strcasecmp(path, "/DPI")) return 403;
+    if (sdg_hidden(dir[0] ? dir : "/", slash + 1) || !strcasecmp(path, "/DPI")) return 403;
     *msg = "the SD card is on the PC";
     if (usb_disk_state() == USB_DISK_PC) return 503;
     *msg = "an upload is running";
     if (up_open) return 503;
+    *msg = "a copy is running";
+    if (filecopy_busy()) return 503;
     snprintf(fpath, size, "0:%s", path);
     static FIL f;
     if (f_open(&f, fpath, FA_READ) == FR_OK) {                  // SECRET.INI by another name
-        bool secret = secret_file(&f);
+        bool secret = sdg_secret_file(&f);
         f_close(&f);
         *msg = "this can not be changed from the web";
         if (secret) return 403;
@@ -582,6 +528,12 @@ static int file_rename(const char *rfrom, const char *rto, const char **msg) {
     int st = changeable(rfrom, from, sizeof(from), msg);
     if (!st) st = changeable(rto, to, sizeof(to), msg);
     if (st) return st;
+    size_t l = strlen(from);
+    *msg = "a folder can not go into itself";
+    if (!strncasecmp(to, from, l) && to[l] == '/') return 400;
+    static FILINFO fi;
+    *msg = "a disk image in this folder is in use by an emulated card: eject it first";
+    if (f_stat(from, &fi) == FR_OK && (fi.fattrib & AM_DIR) && sdg_image_under(from)) return 409;
     st = fresult_status(f_rename(from, to), msg);
     if (!st) config_log("web: %s renamed to %s", from + 2, to + 2);
     return st;
@@ -594,6 +546,48 @@ static int folder_new(const char *rpath, const char **msg) {
     st = fresult_status(f_mkdir(p), msg);
     if (!st) config_log("web: folder %s made", p + 2);
     return st;
+}
+
+// ---- /api/v1/copy: a file or a folder copied on the card (common/filecopy.c, 2026-11-18) ----
+
+static int copy_start(const char *rfrom, const char *rto, bool overwrite, const char **msg) {
+    static char from[100], dir[96], to[100];
+    *msg = "bad path";
+    if (!sdg_clean_path(rfrom, from + 2, sizeof(from) - 2) || !strcmp(from + 2, "/")) return 400;
+    const char *slash = strrchr(from + 2, '/');
+    snprintf(dir, sizeof(dir), "%.*s", (int)(slash - (from + 2)), from + 2);
+    *msg = "this can not be copied";
+    if (sdg_hidden(dir[0] ? dir : "/", slash + 1) || sdg_temp_name(slash + 1)) return 403;
+    memcpy(from, "0:", 2);
+    static FIL f;
+    if (f_open(&f, from, FA_READ) == FR_OK) {                   // SECRET.INI by another name
+        bool secret = sdg_secret_file(&f);
+        f_close(&f);
+        if (secret) return 403;
+    }
+    int st = changeable(rto, to, sizeof(to), msg);
+    if (st) return st;
+    return filecopy_start(from, to, overwrite, msg);
+}
+
+static void copy_json(jb_t *j) {
+    static const char *const names[] = {"idle", "copying", "copying", "verifying", "done", "error"};
+    filecopy_info_t i;
+    filecopy_info(&i);
+    jb_raw(j, "{");
+    jb_kv(j, "state", i.state < 6 ? names[i.state] : "?");
+    jb_raw(j, ",");
+    jb_kv(j, "from", i.from);
+    jb_raw(j, ",");
+    jb_kv(j, "to", i.to);
+    jb_raw(j, ",");
+    jb_kv(j, "now", i.now);
+    if (i.error) {
+        jb_raw(j, ",");
+        jb_kv(j, "error", i.error);
+    }
+    jb_fmt(j, ",\"files\":%lu,\"bytes\":%lu,\"file_bytes\":%lu,\"file_size\":%lu,\"ms\":%lu}", (unsigned long)i.files,
+           (unsigned long)i.bytes, (unsigned long)i.file_bytes, (unsigned long)i.file_size, (unsigned long)i.ms);
 }
 
 // ---- for the MCP server (mcp.c) ----
@@ -618,12 +612,12 @@ int web_api_read(const char *rpath, int32_t from, char *out, size_t size, size_t
     *total = 0;
     out[0] = 0;
     *msg = "bad path";
-    if (!clean_path(rpath, path, sizeof(path))) return 400;
+    if (!sdg_clean_path(rpath, path, sizeof(path))) return 400;
     const char *slash = strrchr(path, '/');
     if (!slash[1]) return 400;
     snprintf(dir, sizeof(dir), "%.*s", (int)(slash - path), path);
     *msg = "no such file";
-    if (hidden(dir[0] ? dir : "/", slash + 1)) return 404;
+    if (sdg_hidden(dir[0] ? dir : "/", slash + 1)) return 404;
     *msg = "the SD card is on the PC";
     if (usb_disk_state() == USB_DISK_PC) return 503;
     *msg = "a download is running, try again";
@@ -636,7 +630,7 @@ int web_api_read(const char *rpath, int32_t from, char *out, size_t size, size_t
     }
     *msg = "no such file";
     if (fr != FR_OK) return 404;
-    if (secret_file(&dl)) {
+    if (sdg_secret_file(&dl)) {
         f_close(&dl);
         return 404;
     }
@@ -843,6 +837,21 @@ static void handler(const web_req_t *q, web_resp_t *r, char *buf, size_t size) {
         web_query(q->query, "to", to, sizeof(to));
         const char *msg;
         done_json(&j, r, buf, file_rename(arg, to, &msg), msg);
+    } else if (post && !strcmp(q->path, "/api/v1/copy")) {
+        static char to[160];
+        char o[4];
+        web_query(q->query, "from", arg, sizeof(arg));
+        web_query(q->query, "to", to, sizeof(to));
+        bool over = web_query(q->query, "overwrite", o, sizeof(o)) && o[0] == '1';
+        const char *msg;
+        done_json(&j, r, buf, copy_start(arg, to, over, &msg), msg);
+    } else if (get && !strcmp(q->path, "/api/v1/copy")) {
+        copy_json(&j);
+        json(r, 200, buf, j.n);
+    } else if (del && !strcmp(q->path, "/api/v1/copy")) {
+        filecopy_stop();
+        copy_json(&j);
+        json(r, 200, buf, j.n);
     } else if (post && !strcmp(q->path, "/api/v1/mkdir")) {
         web_query(q->query, "path", arg, sizeof(arg));
         const char *msg;

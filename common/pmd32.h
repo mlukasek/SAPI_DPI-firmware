@@ -35,4 +35,5 @@ const char *pmd32_result_text(int result);
 // Called when the Z80 changes a drive with command H (insert, eject, write protect): the card keeps it in DPI.INI,
 // as the real device keeps it in its EEPROM. Weak default: nothing.
 void pmd32_drive_changed(int drive, const char *path, bool wp);
-const char *pmd32_image(int drive);    // the open image of a drive, NULL = none
+const char *pmd32_image(int drive);    // the open image of a drive, NULL = none (relative to pmd32_root)
+const char *pmd32_root(void);          // the folder of the images, "0:/PMD32"

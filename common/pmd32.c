@@ -835,6 +835,10 @@ void pmd32_list(void) {
 }
 
 // the image open in it (as given when mounted), NULL = none; the web marks it "in use" (firmware/web_api.c)
+const char *pmd32_root(void) {
+    return root;
+}
+
 const char *pmd32_image(int drive) {
     return drive >= 0 && drive < PMD32_DRIVES && drives[drive].open ? drives[drive].path : NULL;
 }

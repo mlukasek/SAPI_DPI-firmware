@@ -32,6 +32,7 @@
 #include "bm.h"
 #include "pool.h"
 #include "sdhealth.h"
+#include "filecopy.h"
 #if defined(DPI_BOARD_DPI1)
 #include "fdc.h"
 #endif
@@ -852,6 +853,7 @@ void cards_print(void) {
 
 // the SD card goes to the PC as a USB disk and comes back (common/usb.c)
 void dpi_sd_leaving(void) {
+    filecopy_sd_leaving();              // a copy on the card closes its files and drops its half file
     if (pmd_on) pmd32_sd_leaving();
     ide1_sd_leaving();
     tape_sd_leaving();
