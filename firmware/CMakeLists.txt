@@ -118,7 +118,7 @@ target_link_libraries(dpi
 # besides .elf also produce .uf2 (drag-and-drop flashing) and .bin/.hex
 pico_add_extra_outputs(dpi)
 
-# named copies for a release, DPI-1L_v0.5.4_pico2w.uf2 and .elf (release_name.cmake); runs at every build, so the
+# named copies for a release, SAPI_DPI-1L_v0.5.4.uf2 and .elf (release_name.cmake); runs at every build, so the
 # name follows a new commit or tag even when dpi itself is up to date
 if(DPI_BOARD STREQUAL "DPI1L")
     set(DPI_CARD_NAME DPI-1L)

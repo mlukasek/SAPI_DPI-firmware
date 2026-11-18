@@ -1,7 +1,7 @@
 # Named copies of the build for a release (cmake -P after every build, firmware/CMakeLists.txt):
-#   <card>_v<version>_pico2w.uf2 and .elf, e.g. DPI-1L_v0.5.4_pico2w.uf2
+#   SAPI_<card>_v<version>.uf2 and .elf, e.g. SAPI_DPI-1L_v0.5.4.uf2
 # Only a build of the release itself gets the clean name: HEAD exactly at the tag v<version> and no uncommitted
-# changes. Any other build adds the commit and -dirty (DPI-1L_v0.5.3-fd41cb9-dirty_pico2w.uf2), so a test build is
+# changes. Any other build adds the commit and -dirty (SAPI_DPI-1L_v0.5.3-fd41cb9-dirty.uf2), so a test build is
 # never taken for the release. dpi.uf2 and dpi.elf stay as they are (scripts, picotool, OpenOCD).
 # Parameters: SRC (the repository), BIN (the build folder), CARD (DPI-1L, DPI-1), VERSION (0.5.4).
 
@@ -21,10 +21,10 @@ elseif(NOT tag STREQUAL "v${VERSION}" OR NOT changes STREQUAL "")
         string(APPEND ver "-dirty")
     endif()
 endif()
-set(name "${CARD}_${ver}_pico2w")
+set(name "SAPI_${CARD}_${ver}")
 
 # only the newest named copy of this card in the build folder
-file(GLOB old "${BIN}/${CARD}_v*_pico2w.uf2" "${BIN}/${CARD}_v*_pico2w.elf")
+file(GLOB old "${BIN}/SAPI_${CARD}_v*.uf2" "${BIN}/SAPI_${CARD}_v*.elf")
 list(REMOVE_ITEM old "${BIN}/${name}.uf2" "${BIN}/${name}.elf")
 if(old)
     file(REMOVE ${old})

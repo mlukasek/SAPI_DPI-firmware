@@ -281,9 +281,9 @@ cmake --build build-dpi1
 ```
 
 Vedle `dpi.uf2` a `dpi.elf` vznikne při každém překladu jejich kopie se jménem karty a verze, jako jsou soubory ve
-vydání: `DPI-1L_v0.5.4_pico2w.uf2`, `DPI-1_v0.5.4_pico2w.uf2` (a `.elf`). Čisté jméno má jen překlad přesně na tagu
+vydání: `SAPI_DPI-1L_v0.5.4.uf2`, `SAPI_DPI-1_v0.5.4.uf2` (a `.elf`). Čisté jméno má jen překlad přesně na tagu
 vydání `v<verze>` bez necommitnutých změn; jinak je ve jméně i commit a případně `-dirty`
-(`DPI-1L_v0.5.3-fd41cb9-dirty_pico2w.uf2`), aby se zkušební překlad nedal splést s vydáním
+(`SAPI_DPI-1L_v0.5.3-fd41cb9-dirty.uf2`), aby se zkušební překlad nedal splést s vydáním
 (`firmware/release_name.cmake`).
 
 Firmware pro jinou desku se při startu pozná podle odporů na kartě a sběrnice nechá být. Bez `--recurse-submodules` je potřeba dodatečně

@@ -390,8 +390,8 @@ cmake -S . -B build -G Ninja && cmake --build build
 ```
 
 - `--ser`: na USB je i PicoROM (RP2040), bez něj picotool odmítne. Volby výběru zařízení až za jménem souboru.
-- Soubory pro vydání: každý překlad udělá i `build/DPI-1L_v<verze>_pico2w.uf2` a `.elf` (DPI-1:
-  `build-dpi1/DPI-1_v…`), `firmware/release_name.cmake`. Čisté jméno jen na tagu `v<verze>` bez změn, jinak s commitem
+- Soubory pro vydání: každý překlad udělá i `build/SAPI_DPI-1L_v<verze>.uf2` a `.elf` (DPI-1:
+  `build-dpi1/SAPI_DPI-1_v…`), `firmware/release_name.cmake`. Čisté jméno jen na tagu `v<verze>` bez změn, jinak s commitem
   a `-dirty`. Postup vydání: zvýšit `DPI_VERSION` (`firmware/CMakeLists.txt`) a `common/repo.h`, commit, tag `v<verze>`,
   pak přeložit obě desky a do vydání dát tyto soubory (jméno bez commitu = správný překlad).
   Když Pico zamrzne (lockup), nahrát přes Debug Probe: `openocd -s scripts -f interface/cmsis-dap.cfg
