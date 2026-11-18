@@ -3707,3 +3707,10 @@ Plán `docs/plan.md` bod 13 (Martin: „začni bodem 1 a pak plynule pokračuj d
 - **RAM:** statická 261 → 270 KB (hlídání Wi-Fi, kopie, FTP; jedna společná `FILINFO` a cesta pro příkazy FTP ušetřily
   3,4 KB); FTP si během přenosu půjčí 2 nebo 4 stránky z poolu. Stránka 65,7 → 73,4 KB gzip.
 - Souběh s CP/M (PMD32-SD, RAM disk) neověřen: SAPI bylo vypnuté (Martin remote).
+
+## 2026-11-18 09:26–20:57: skupinové rámce na rev 1.2 přes den
+
+`bcast_watch.py` (scratchpad `wifi/`) každé 2 min dotaz mDNS na DPI-1L rev 1.2 (192.168.1.173) unicastem, broadcastem
+(192.168.1.255) a multicastem (224.0.0.251): **346 zkoušek za 11,5 h, všechny zodpovězené**, včetně doby nahrávání
+firmwaru a zkoušek FTP. Výpadek z noci 17./18. 11. se přes den nezopakoval. Večer Martin DPI vypnul (Debug Probe
+a zkouška DPI-1S jinde), noční zkouška s hlídáním spojení tedy zatím neproběhla.
