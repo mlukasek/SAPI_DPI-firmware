@@ -21,7 +21,7 @@ i tmavý vzhled podle systému (přepínač vpravo nahoře), **česky nebo angli
 | Memory | jen DPI-1: paměť SAPI jako bus master, výpis hex a text s KOI-8 (RAM, obrazovka AND-1V, stránka CGA-1V), zápis bajtu kliknutím, stažení BIN/HEX, nahrání souboru a spuštění; **Screen:** obraz AND-1V a CGA-1V z videopaměti, uložení PNG ([sapimem.md](sapimem.md)) |
 | Debug | jen DPI-1: lehký debugger, program SAPI zastavený přes NMI, registry (změna kliknutím), pokračování, Step a Over, body přerušení (klik na řádek kódu), kód od PC nebo od adresy s mnemonikami Zilog nebo Intel 8080, zásobník ([debug.md](debug.md)) |
 | Disks & tape | mechaniky PMD32-SD A–D, RPD-1 A–B a FDC-1 / MFC-1A A–D (DPI-1): vložit (výběr ze souborů na SD, ochrana proti zápisu), vyměnit, vysunout; kazeta DSM-1: nahrát, převinout, chránit, vysunout, nová; RAM disk: zapsat změny, u fyzické ZRD-1V záloha, nahrání, porovnání |
-| Files | soubory na SD kartě: procházení složek (adresa `#files/DPI/...`, funguje Zpět), velikost a datum, stažení s průběhem a zrušením. Soubor, který má emulovaná karta otevřený pro zápis (vložená disketa, disk IDE, RAM disk, kazeta), má místo tlačítka značku „in use“ (nejdřív vysunout; obraz s ochranou proti zápisu stáhnout jde). **Nahrání** tlačítkem Upload (i víc souborů) nebo přetažením na seznam, s průběhem a zrušením; existující soubor jen po potvrzení „Replace“. U každé položky přejmenování (tužka) a smazání (koš, s potvrzením; složka jen prázdná), nahoře New folder. Složka `/DPI` tlačítka nemá |
+| Files | soubory na SD kartě: procházení složek (adresa `#files/DPI/...`, funguje Zpět), velikost a datum, stažení s průběhem a zrušením. Soubor, který má emulovaná karta otevřený pro zápis (vložená disketa, disk IDE, RAM disk, kazeta), má místo tlačítka značku „in use“ (nejdřív vysunout; obraz s ochranou proti zápisu stáhnout jde). **Nahrání** tlačítkem Upload (i víc souborů) nebo přetažením na seznam, s průběhem a zrušením; existující soubor jen po potvrzení „Replace“. U každé položky přejmenování (tužka) a smazání (koš, s potvrzením; složka jen prázdná), nahoře New folder. Složka `/DPI` tlačítka nemá. **Od 2026-11-18:** zaškrtnutím víc položek a lišta **Move to / Copy to / Delete** (výběr cílové složky v okně); řádky jdou **přetáhnout** na složku, na `..` nebo na cestu nahoře (přesun, s Ctrl kopie); soubory i **celé složky z PC** jdou pustit na seznam nebo na složku (složky se založí); při více nahrazeních Přeskočit vše / Nahradit vše. Kopie běží na DPI s průběhem a zrušením |
 | Ports | mapa všech 256 portů 16 × 16: emulované, fyzické, jen zápis, kolize; pod ní rozsahy |
 | Rack | fyzické karty (`bench`): přidat, změnit, odebrat, restart DPI pro použití; sloupec „in the rack“ (`bench check`: ✓ odpovídá, ✗ neodpovídá, ? nejde ověřit; na DPI-1 i paměťové karty RAM-1V, AND-1V, CGA-1V) a tlačítko Check now. Stejné fajfky jsou na přehledu pod fyzickými kartami v rámu |
 | Network | `wifi` a `net`, hledání sítí, nové připojení |
@@ -64,10 +64,13 @@ zařízení), Minnow Server (celá aplikace v čistém HTML/CSS/JS do 40 KB).
 | `GET /api/v1/view?cmd=X[&detail=1]` | bloky čtecího příkazu konzole jako JSON (`status`, `cards`, `ports`, `bench`, `disk`, `tape`, `ramdisk`, `time`, `wifi`, `net`, `sd`, `config`, `usb`, `sapi`, `dpi`) |
 | `GET /api/v1/ports` | mapa portů: rozsahy s emulovanou kartou pro čtení a zápis a fyzickou kartou |
 | `GET /api/v1/catalog` | karty, které DPI umí emulovat: jméno, sekce, typy, popis, báze (pevná?), stav (`on`, `off`, `none`), RAM; cache RAM disku a její minimum (2026-10-19) |
-| `GET /api/v1/files?dir=/X` | adresář SD karty: `n` jméno, `s` velikost, `d` složka, `t` datum, `u` 1 = otevřený emulovanou kartou pro zápis (FatFs ho podruhé neotevře; zkouší se jen u jmen, která mají karty otevřená: otevřít všech 22 souborů `/PMD32` drželo hlavní smyčku 46 ms) (`SECRET.INI` a staré `/DPI.INI` nikdy) |
+| `GET /api/v1/files?dir=/X` | adresář SD karty (`more` 1 = víc položek, než se vešlo do odpovědi 16 KB, asi 230): `n` jméno, `s` velikost, `d` složka, `t` datum, `u` 1 = otevřený emulovanou kartou pro zápis (FatFs ho podruhé neotevře; zkouší se jen u jmen, která mají karty otevřená: otevřít všech 22 souborů `/PMD32` drželo hlavní smyčku 46 ms) (`SECRET.INI` a staré `/DPI.INI` nikdy) |
 | `PUT /api/v1/file?path=/X/Y[&overwrite=1]` | nahrání: tělo je soubor. 409 = existuje (bez `overwrite`), otevřený kartou, nebo je to složka; 403 = `SECRET.INI`, `/DPI.INI`; 404 = složka není; 503 = běží jiné nahrávání nebo je karta v PC; 507 = plná karta. Odpověď `{"ok","path","size","ms"}` |
 | `DELETE /api/v1/file?path=/X` | smazání souboru nebo prázdné složky (409 = složka není prázdná nebo soubor otevřený kartou) |
-| `POST /api/v1/rename?from=/X&to=/Y` | přejmenování nebo přesun souboru či složky (409 = cíl existuje nebo je otevřený) |
+| `POST /api/v1/rename?from=/X&to=/Y` | přejmenování nebo přesun souboru či složky (409 = cíl existuje nebo je otevřený, nebo je ve složce obraz otevřený kartou; 400 = složka do sebe) |
+| `POST /api/v1/copy?from=/X&to=/Y[&overwrite=1]` | kopie souboru nebo celé složky na kartě na pozadí (2026-11-18, `common/filecopy.c`); 409 = cíl existuje (soubor jen bez `overwrite`, složka vždy), 400 = do sebe, 403 = `SECRET.INI`, 503 = běží jiná kopie nebo nahrávání, karta v PC, nebo pool nedal stránku |
+| `GET /api/v1/copy` | stav kopie: `state` (`idle`, `copying`, `verifying`, `done`, `error`), `from`, `to`, `now`, `files`, `bytes`, `file_bytes`, `file_size`, `ms`, `error` |
+| `DELETE /api/v1/copy` | zastavit kopii: co je hotové, zůstane, rozpracovaný soubor zmizí |
 | `POST /api/v1/mkdir?path=/X` | nová složka (409 = existuje) |
 | `GET /api/v1/xfer?id=N` | CRC32 a počet bajtů, které poslal stream N (hlavička `X-Stream` u stažení souboru a RAM disku) |
 | `GET /api/v1/ramdisk[?format=bin]` | obsah emulovaného RAM disku jako Intel HEX (nebo binárně), jak ho vidí Z80 ([ramdisk_hex.md](ramdisk_hex.md)) |
@@ -155,6 +158,15 @@ i při startu, po skončení skriptu a restartu zpět na `dpi.local`; Windows si
 - Mazání, přejmenování a nová složka (2026-10-17) hlídají totéž co nahrání (`changeable`): čistá cesta, nikdy
   `SECRET.INI` ani `/DPI.INI` (ani jako nové jméno, ani pod jiným zápisem), ne složka `/DPI`, ne `~DPIUPL.TMP`;
   soubor otevřený kartou odmítne zámek FatFs (`FR_LOCKED`). Každá změna jde do logu.
+- **Pravidla cest jsou sdílená** (`common/sdguard.c`, 2026-11-18): web, MCP, kopie a později FTP. Navíc: složku, ve které
+  je obraz otevřený emulovanou kartou, nejde přesunout ani přejmenovat (FatFs zamyká jen samotný soubor a karta by
+  zůstala s cestou, která už neexistuje; PMD32 drží cestu vůči své složce, `pmd32_root()`).
+- **Kopie** (`common/filecopy.c`, 2026-11-18): jedna naráz, 2 KB za průchod hlavní smyčky. Soubor jde do `~DPICPY.TMP`
+  v cílové složce, pak se přečte zpět a porovná CRC32 s originálem a teprve potom přejmenuje; zastavení, plná karta
+  nebo odevzdání karty do PC (`dpi_sd_leaving`) nenechají půlku souboru pod správným jménem. Složka se kopíruje celá
+  (nejvýš 8 úrovní), skryté a systémové položky a `SECRET.INI` ne. Buffer a oba soubory jsou ve stránce půjčené
+  z poolu jen po dobu kopie; při kopii nejde nic měnit (503). Naměřeno: 4 MB za 12 s i s kontrolním čtením
+  (340 KB/s; karta čte 2× a zapisuje 1×), složka se složkami a českými jmény shodná bajt po bajtu.
 - **`PICO_MALLOC_PANIC=0`** (`firmware/CMakeLists.txt`): FatFs si u `f_mkdir` (`dir_clear`) říká o 32 KB a při
   neúspěchu zkusí menší kus. SDK ale při nedostatku paměti volá `panic("Out of memory")`: první nová složka
   z webu DPI zastavila (jádro na `bkpt`, nalezeno přes Debug Probe: registry, text `panic` ze zásobníku). Teď

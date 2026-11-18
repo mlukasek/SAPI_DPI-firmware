@@ -137,6 +137,12 @@ table.files .btn.ic { padding: 3px 6px; }
 textarea.ini { width: 100%; min-height: 62vh; font: 12.5px/1.5 var(--mono); background: var(--bg2); color: var(--text);
                border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; resize: vertical; tab-size: 8; }
 table.files tr:hover td { background: var(--panel2); }
+table.files .ckc { width: 22px; padding-right: 0; }
+table.files tr[draggable=true] { cursor: grab; }
+table.files tr.dropto td, .crumbs a.dropto { background: color-mix(in srgb, var(--accent) 22%, var(--panel)); }
+.selbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 10px; }
+.selbar .btn { display: inline-flex; align-items: center; gap: 5px; }
+.selbar .btn svg { width: 15px; height: 15px; }
 #xfer { position: fixed; left: 236px; bottom: 16px; width: min(360px, calc(100vw - 32px));   /* left: the toasts are right */ display: flex; flex-direction: column;
         gap: 8px; z-index: 30; }
 #xfer .xf { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; box-shadow: var(--shadow);
@@ -413,6 +419,8 @@ const ICON = {
   edit: 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4',
   trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6',
   up: 'M12 19V6M7 11l5-5 5 5',
+  mv: 'M4 12h13M13 7l5 5-5 5M4 5v14',
+  cp: 'M9 9h11v11H9zM5 15H4V4h11v1',
   mem: 'M7 4h10v16H7zM4 8h3M4 12h3M4 16h3M17 8h3M17 12h3M17 16h3',
   tty: 'M3 4h18v12H3zM8 20h8M12 16v4M6 8h2M6 11h6',
   bug: 'M9 9h6v8a3 3 0 0 1-6 0zM10 6h4a1 1 0 0 1 1 1v2H9V7a1 1 0 0 1 1-1zM5 13h4M15 13h4M6 9l3 2M18 9l-3 2M6 19l3-2M18 19l-3-2',
@@ -1839,32 +1847,206 @@ function pageSD(root) {
 // The directory is in the address (#files/DPI/...), so Back works. A download goes through fetch (it needs the
 // X-DPI header and the password), into memory, then the browser saves it; its box stays at the bottom right
 // while the pages change.
+// 2026-11-18: rows can be selected (Move to, Copy to, Delete) and dragged onto a folder or onto the path above
+// (with Ctrl: a copy); files and whole folders from the PC can be dropped on the list or on a folder. A move is a
+// rename on the card (/api/v1/rename), a copy runs on the DPI (/api/v1/copy: read back and CRC32 before it counts).
+const DT_PATHS = 'application/x-dpi-paths';
+const joinPath = (d, n) => (d === '/' ? '' : d) + '/' + n;
+const parentOf = p => p.slice(0, p.lastIndexOf('/')) || '/';
+const baseOf = p => p.slice(p.lastIndexOf('/') + 1);
+const sleep = ms => new Promise(res => setTimeout(res, ms));
+const enc = encodeURIComponent;
+
+// a folder of the SD card to move or copy into; null: cancelled
+function pickFolder(title, start, label) {
+  let cur = start;
+  const where = h('p', { class: 'sub' }), list = h('div', { class: 'files' });
+  async function show(d) {
+    cur = d;
+    where.textContent = d;
+    list.innerHTML = '';
+    if (d !== '/') list.append(h('div', { onclick: () => show(parentOf(d)) }, '..', h('span', {})));
+    try {
+      const fs = (await getJSON('/api/v1/files?dir=' + enc(d))).files.filter(f => f.d)
+        .sort((a, b) => a.n.localeCompare(b.n, undefined, { numeric: true }));
+      for (const f of fs) list.append(h('div', { onclick: () => show(joinPath(d, f.n)) }, f.n + '/', h('span', {})));
+    } catch (e) { list.append(h('div', {}, e.message)); }
+  }
+  show(start);
+  return dialog(title, h('div', {}, where, list), [{ label: 'Cancel', value: null }, { label, cls: 'primary', get: () => cur }]);
+}
+
+// one copy on the DPI, followed in a box at the bottom; true = done
+async function copyOne(from, to, isDir) {
+  const name = baseOf(to);
+  const url = '/api/v1/copy?from=' + enc(from) + '&to=' + enc(to);
+  let r = await api(url, { method: 'POST' });
+  if (r.status === 409 && !isDir) {
+    const e = (await r.json().catch(() => ({}))).error;
+    if (e !== 'exists') { toast(name + ': ' + e, 'bad'); return false; }
+    if (!await dialog(T('Replace {}?', name), h('p', {}, T('{} is in {} already. Replace it with the copy?', name, parentOf(to))),
+      [{ label: 'Skip', value: false }, { label: 'Replace', value: true, cls: 'danger' }])) return false;
+    r = await api(url + '&overwrite=1', { method: 'POST' });
+  }
+  if (!r.ok) { toast(name + ': ' + ((await r.json().catch(() => ({}))).error || 'HTTP ' + r.status), 'bad'); return false; }
+  let stopped = false;
+  const xb = xferBox(T('copy: {}', name), () => { stopped = true; api('/api/v1/copy', { method: 'DELETE' }); });
+  try {
+    for (;;) {
+      await sleep(300);
+      const c = await getJSON('/api/v1/copy');
+      xb.bar.style.width = (c.file_size ? 100 * c.file_bytes / c.file_size : 0) + '%';
+      xb.info.textContent = (isDir ? plural(c.files, 'file', 'files', 'soubor', 'soubory', 'souborů') + ', ' + size(c.bytes) + ' · ' + baseOf(c.now) + ' · ' : '') +
+        (c.state === 'verifying' ? T('checking the copy …') : T('{} of {}', size(c.file_bytes), size(c.file_size)));
+      if (c.state === 'done') {
+        toast(T('{}: copied, {} in {} s · CRC32 ok', name, size(c.bytes), (c.ms / 1000).toFixed(1)), 'ok');
+        return true;
+      }
+      if (c.state === 'error') { if (!stopped) toast(name + ': ' + c.error, 'bad', true); return false; }
+    }
+  } catch (e) { toast(name + ': ' + e.message, 'bad'); return false; }
+  finally { xb.end(); }
+}
+
+// the files and folders the PC dropped: [{file, rel}] and the folders to make first (DataTransferItem entries;
+// a browser without them gives only the files)
+async function droppedFiles(dt) {
+  const out = [], dirs = [];
+  const entries = [...(dt.items || [])].map(i => i.webkitGetAsEntry && i.webkitGetAsEntry()).filter(Boolean);
+  if (!entries.length) return { files: [...dt.files].map(f => ({ file: f, rel: f.name })), dirs };
+  async function walk(e, rel) {
+    if (e.isFile) { out.push({ file: await new Promise((res, rej) => e.file(res, rej)), rel }); return; }
+    dirs.push(rel);
+    const rd = e.createReader();
+    for (;;) {
+      const batch = await new Promise((res, rej) => rd.readEntries(res, rej));
+      if (!batch.length) break;
+      for (const c of batch) await walk(c, rel + '/' + c.name);
+    }
+  }
+  for (const e of entries) await walk(e, e.name);
+  return { files: out, dirs };
+}
+
 function pageFiles(root) {
   const dir = decodeURIComponent(location.hash.slice('#files'.length)) || '/';
   const at = d => '#files' + (d === '/' ? '' : d.split('/').map(encodeURIComponent).join('/'));
   const parts = dir.split('/').filter(Boolean);
-  const crumbs = h('div', { class: 'crumbs' }, h('a', { href: at('/') }, 'SD card'),
-    parts.map((p, i) => [h('span', {}, '/'), h('a', { href: at('/' + parts.slice(0, i + 1).join('/')) }, p)]));
+  const path = n => joinPath(dir, n);
+  const sel = new Set();                                      // the selected names here
+  let have = new Map();                                       // the names here (upper case) -> the file
   const box = h('div', { class: 'card', style: 'padding:0;overflow:auto' }, h('p', { class: 'empty', style: 'padding:14px 16px;margin:0' }, 'reading …'));
   const foot = h('p', { class: 'note' });
-  const path = n => (dir === '/' ? '' : dir) + '/' + n;
-  let have = new Map();                                       // the names here (upper case) -> the file
-  const pick = h('input', { type: 'file', multiple: true, style: 'display:none', onchange: () => { put([...pick.files]); pick.value = ''; } });
-  async function put(list) {                                  // one after the other; asks before replacing
-    let done = 0;
-    for (const f of list) {
-      const old = have.get(f.name.toUpperCase());
-      if (old && old.d) { toast(f.name + ': a folder has this name', 'bad'); continue; }
-      if (old && old.u) { toast(f.name + ': in use by an emulated drive, eject it first', 'bad'); continue; }
-      if (old && !await dialog('Replace ' + old.n + '?', h('p', {}, old.n + ' (' + size(old.s) + ') is here already. Replace it with the new one (' + size(f.size) + ')?'),
-        [{ label: 'Skip', value: false }, { label: 'Replace', value: true, cls: 'danger' }])) continue;
-      if (await upload(f, path(old ? old.n : f.name), !!old)) done++;
-    }
-    if (done && current.id === 'files') go();                  // the list again
+  const selInfo = h('b', {});
+  const selBar = h('div', { class: 'selbar', style: 'display:none' }, selInfo,
+    h('button', { class: 'btn sm', onclick: () => moveSel(false) }, icon('mv'), 'Move to …'),
+    h('button', { class: 'btn sm', onclick: () => moveSel(true) }, icon('cp'), 'Copy to …'),
+    h('button', { class: 'btn sm danger', onclick: deleteSel }, icon('trash'), 'Delete'),
+    h('button', { class: 'btn sm', onclick: () => { sel.clear(); box.querySelectorAll('input.ck').forEach(c => { c.checked = false; }); selShow(); } }, 'Clear'));
+  function selShow() {
+    selBar.style.display = sel.size ? '' : 'none';
+    selInfo.textContent = T('{} selected', sel.size);
   }
-  box.addEventListener('dragover', e => { e.preventDefault(); box.classList.add('drop'); });
+  const pick = h('input', { type: 'file', multiple: true, style: 'display:none', onchange: () => { put([...pick.files].map(f => ({ file: f, rel: f.name })), [], dir); pick.value = ''; } });
+
+  // uploads into tdir, folders made first; asks before replacing (one by one, or all at once)
+  async function put(list, dirs, tdir) {
+    let names = have;
+    if (tdir !== dir) {
+      try { names = new Map((await getJSON('/api/v1/files?dir=' + enc(tdir))).files.map(f => [f.n.toUpperCase(), f])); }
+      catch (e) { toast(tdir + ': ' + e.message, 'bad'); return; }
+    }
+    for (const d of dirs) {                                   // made in order: a folder before what is in it
+      const r = await api('/api/v1/mkdir?path=' + enc(joinPath(tdir, d)), { method: 'POST' });
+      if (!r.ok && r.status !== 409) { toast(d + ': ' + ((await r.json().catch(() => ({}))).error || 'HTTP ' + r.status), 'bad'); return; }
+    }
+    let done = 0, all = null;                                 // all: 'skip' / 'replace' for the rest
+    for (const { file: f, rel } of list) {
+      const top = !rel.includes('/');
+      const old = top ? names.get(f.name.toUpperCase()) : null;  // in a new folder: asked by the DPI (409)
+      if (old && old.d) { toast(T('{}: a folder has this name', f.name), 'bad'); continue; }
+      if (old && old.u) { toast(T('{}: in use by an emulated drive, eject it first', f.name), 'bad'); continue; }
+      if (old && all === 'skip') continue;
+      if (old && all !== 'replace') {
+        const a = await dialog(T('Replace {}?', old.n), h('p', {}, T('{} ({}) is here already. Replace it with the new one ({})?', old.n, size(old.s), size(f.size))),
+          [{ label: 'Skip all', value: 'skip all' }, { label: 'Skip', value: 'skip' }, { label: 'Replace all', value: 'replace all', cls: 'danger' }, { label: 'Replace', value: 'replace', cls: 'danger' }]);
+        if (a === 'skip all' || a === 'replace all') all = a.split(' ')[0];
+        if (!a || a.startsWith('skip')) continue;
+      }
+      if (await upload(f, joinPath(tdir, top && old ? old.n : rel), !!old)) done++;
+    }
+    if (done && current.id === 'files') go();
+  }
+
+  // move (rename) or copy of the paths into the folder tdir
+  async function transfer(paths, tdir, copy) {
+    let changed = 0;
+    for (const p of paths) {
+      const f = parentOf(p) === dir ? have.get(baseOf(p).toUpperCase()) : null;
+      let to = joinPath(tdir, baseOf(p));
+      if (parentOf(p) === tdir) {                             // into its own folder: only a copy, under a new name
+        if (!copy) continue;
+        const n = baseOf(p), dot = f && !f.d ? n.lastIndexOf('.') : -1;
+        const name = await ask('Copy as', 'a new name in the same folder', dot > 0 ? n.slice(0, dot) + ' copy' + n.slice(dot) : n + ' copy', 'Copy');
+        if (!name || name === n) continue;
+        to = joinPath(tdir, name);
+      }
+      if (copy ? await copyOne(p, to, f ? !!f.d : false) : await op('POST', '/api/v1/rename?from=' + enc(p) + '&to=' + enc(to))) changed++;
+    }
+    sel.clear();
+    if (changed && current.id === 'files') go();
+  }
+  async function moveSel(copy) {
+    const tdir = await pickFolder(copy ? 'Copy to' : 'Move to', dir, copy ? 'Copy here' : 'Move here');
+    if (tdir) transfer([...sel].map(path), tdir, copy);
+  }
+  async function deleteSel() {
+    const names = [...sel];
+    const yes = await dialog(T('Delete the {} selected?', names.length), h('div', {},
+      h('p', {}, 'They go away from the SD card; this can not be undone. Folders have to be empty.'),
+      h('p', { class: 'sub' }, names.slice(0, 12).join(', ') + (names.length > 12 ? ' …' : ''))),
+      [{ label: 'Cancel', value: false }, { label: 'Delete', value: true, cls: 'danger' }]);
+    if (!yes) return;
+    for (const n of names) await op('DELETE', '/api/v1/file?path=' + enc(path(n)));
+    sel.clear();
+    go();
+  }
+
+  // a place to drop on: rows of folders, '..', the path above
+  function dropTarget(el, tdir) {
+    const ok = e => e.dataTransfer.types.includes(DT_PATHS) || e.dataTransfer.types.includes('Files');
+    el.addEventListener('dragover', e => {
+      if (!ok(e)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      box.classList.remove('drop');
+      e.dataTransfer.dropEffect = e.dataTransfer.types.includes(DT_PATHS) && !e.ctrlKey ? 'move' : 'copy';
+      el.classList.add('dropto');
+    });
+    el.addEventListener('dragleave', () => el.classList.remove('dropto'));
+    el.addEventListener('drop', async e => {
+      el.classList.remove('dropto');
+      if (!ok(e)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.dataTransfer.types.includes(DT_PATHS)) transfer(JSON.parse(e.dataTransfer.getData(DT_PATHS)), tdir, e.ctrlKey);
+      else { const d = await droppedFiles(e.dataTransfer); put(d.files, d.dirs, tdir); }
+    });
+  }
+  const crumbs = h('div', { class: 'crumbs' }, [['/', 'SD card'], ...parts.map((p, i) => ['/' + parts.slice(0, i + 1).join('/'), p])].map(([d, label], i) => {
+    const a = h('a', { href: at(d) }, label);
+    if (d !== dir) dropTarget(a, d);
+    return i ? [h('span', {}, '/'), a] : a;
+  }));
+  box.addEventListener('dragover', e => { if (!e.dataTransfer.types.includes('Files')) return; e.preventDefault(); box.classList.add('drop'); });
   box.addEventListener('dragleave', () => box.classList.remove('drop'));
-  box.addEventListener('drop', e => { e.preventDefault(); box.classList.remove('drop'); put([...e.dataTransfer.files]); });
+  box.addEventListener('drop', async e => {
+    box.classList.remove('drop');
+    if (!e.dataTransfer.types.includes('Files')) return;
+    e.preventDefault();
+    const d = await droppedFiles(e.dataTransfer);
+    put(d.files, d.dirs, dir);
+  });
   // the folder /DPI keeps the configuration: it stays where it is
   const fixed = f => dir === '/' && f.d && f.n.toUpperCase() === 'DPI';
   const op = async (method, url) => {
@@ -1875,41 +2057,63 @@ function pageFiles(root) {
   };
   async function renameIt(f) {
     const n = await ask('Rename', f.d ? 'the folder ' + f.n : f.n, f.n, 'Rename');
-    if (n && n !== f.n && await op('POST', '/api/v1/rename?from=' + encodeURIComponent(path(f.n)) + '&to=' + encodeURIComponent(path(n)))) go();
+    if (n && n !== f.n && await op('POST', '/api/v1/rename?from=' + enc(path(f.n)) + '&to=' + enc(path(n)))) go();
   }
   async function deleteIt(f) {
     const yes = await dialog('Delete ' + f.n + '?', h('p', {}, f.d ? 'The folder ' + f.n + ' goes away; it has to be empty.' : f.n + ' (' + size(f.s) + ') goes away from the SD card; this can not be undone.'),
       [{ label: 'Cancel', value: false }, { label: 'Delete', value: true, cls: 'danger' }]);
-    if (yes && await op('DELETE', '/api/v1/file?path=' + encodeURIComponent(path(f.n)))) go();
+    if (yes && await op('DELETE', '/api/v1/file?path=' + enc(path(f.n)))) go();
   }
   async function newFolder() {
     const n = await ask('New folder', 'in ' + dir, '', 'Create');
-    if (n && await op('POST', '/api/v1/mkdir?path=' + encodeURIComponent(path(n)))) go();
+    if (n && await op('POST', '/api/v1/mkdir?path=' + enc(path(n)))) go();
   }
   root.append(h('div', { class: 'ftools' }, crumbs, h('div', { class: 'row' },
     h('button', { class: 'btn', onclick: newFolder }, icon('files'), 'New folder'),
-    h('button', { class: 'btn primary', onclick: () => pick.click() }, icon('upl'), 'Upload'))), pick, box, foot,
-    h('p', { class: 'note' }, 'Upload: the button, or drop files on the list. A file that is here already is replaced only when you say so; ' +
-      'until an upload has all come, the old file stays as it was. Files in use are open in an emulated drive (a diskette, the IDE disk, ' +
-      'the RAM disk, the tape): eject one to download or replace it.'));
-  getJSON('/api/v1/files?dir=' + encodeURIComponent(dir)).then(list => {
+    h('button', { class: 'btn primary', onclick: () => pick.click() }, icon('upl'), 'Upload'))), pick, selBar, box, foot,
+    h('p', { class: 'note' }, 'Upload: the button, or drop files or whole folders from the PC on the list or on a folder. Move: drag files onto a folder ' +
+      'or onto the path above (with Ctrl: copy), or select them and use Move to or Copy to. A copy is read back and checked on the DPI before it counts. ' +
+      'A file that is here already is replaced only when you say so; until an upload or a copy has all come, the old file stays as it was. ' +
+      'Files in use are open in an emulated drive (a diskette, the IDE disk, the RAM disk, the tape): eject one to download, replace or move it.'));
+  getJSON('/api/v1/files?dir=' + enc(dir)).then(list => {
     const files = list.files.sort((a, b) => b.d - a.d || a.n.localeCompare(b.n, undefined, { numeric: true }));
     have = new Map(files.map(f => [f.n.toUpperCase(), f]));
-    const rows = files.map(f => h('tr', {},
-      h('td', {}, f.d ? h('a', { class: 'fn', href: at(path(f.n)) }, icon('files'), f.n) : h('span', { class: 'fn' }, icon('file'), f.n)),
-      h('td', { class: 'm r' }, f.d ? '' : size(f.s)), h('td', { class: 'm dim' }, f.t && !f.t.startsWith('1980-00') ? f.t : ''),   // 1980-00-00: no date
-      h('td', { class: 'r acts' }, f.u ? h('span', { class: 'chip use', title: 'open in an emulated drive: eject it (Disks & tape) to download or change it' }, 'in use') : [
-        f.d ? null : h('button', { class: 'btn sm', title: 'Download ' + f.n, onclick: () => download(path(f.n), f.n, f.s) }, icon('down'), 'Download'),
-        fixed(f) ? null : h('button', { class: 'btn sm ic', title: 'Rename ' + f.n, onclick: () => renameIt(f) }, icon('edit')),
-        fixed(f) ? null : h('button', { class: 'btn sm ic danger', title: 'Delete ' + f.n, onclick: () => deleteIt(f) }, icon('trash'))])));
+    const selectable = files.filter(f => !fixed(f) && !f.u);
+    const all = h('input', { type: 'checkbox', class: 'ck', title: 'Select all', onchange: () => {
+      sel.clear();
+      if (all.checked) selectable.forEach(f => sel.add(f.n));
+      box.querySelectorAll('input.ck[data-n]').forEach(c => { c.checked = sel.has(c.dataset.n); });
+      selShow();
+    } });
+    const rows = files.map(f => {
+      const can = !fixed(f) && !f.u;
+      const ck = can ? h('input', { type: 'checkbox', class: 'ck', 'data-n': f.n, title: 'Select', onchange: () => { if (ck.checked) sel.add(f.n); else sel.delete(f.n); selShow(); } }) : null;
+      const tr = h('tr', { draggable: can ? 'true' : null },
+        h('td', { class: 'ckc' }, ck),
+        h('td', {}, f.d ? h('a', { class: 'fn', href: at(path(f.n)), draggable: 'false' }, icon('files'), f.n) : h('span', { class: 'fn' }, icon('file'), f.n)),
+        h('td', { class: 'm r' }, f.d ? '' : size(f.s)), h('td', { class: 'm dim' }, f.t && !f.t.startsWith('1980-00') ? f.t : ''),   // 1980-00-00: no date
+        h('td', { class: 'r acts' }, f.u ? h('span', { class: 'chip use', title: 'open in an emulated drive: eject it (Disks & tape) to download or change it' }, 'in use') : [
+          f.d ? null : h('button', { class: 'btn sm', title: 'Download ' + f.n, onclick: () => download(path(f.n), f.n, f.s) }, icon('down'), 'Download'),
+          fixed(f) ? null : h('button', { class: 'btn sm ic', title: 'Rename ' + f.n, onclick: () => renameIt(f) }, icon('edit')),
+          fixed(f) ? null : h('button', { class: 'btn sm ic danger', title: 'Delete ' + f.n, onclick: () => deleteIt(f) }, icon('trash'))]));
+      if (can) tr.addEventListener('dragstart', e => {
+        const names = sel.has(f.n) ? [...sel] : [f.n];
+        e.dataTransfer.setData(DT_PATHS, JSON.stringify(names.map(path)));
+        e.dataTransfer.setData('text/plain', names.join('\n'));
+        e.dataTransfer.effectAllowed = 'copyMove';
+      });
+      if (f.d) dropTarget(tr, path(f.n));
+      return tr;
+    });
+    const upRow = dir !== '/' ? h('tr', {}, h('td', {}), h('td', { colspan: 4 }, h('a', { class: 'fn', href: at(parentOf(dir)) }, icon('up'), '..'))) : null;
+    if (upRow) dropTarget(upRow, parentOf(dir));
     box.innerHTML = '';
     box.append(h('table', { class: 't files' },
-      h('tr', {}, h('th', {}, 'name'), h('th', { class: 'r' }, 'size'), h('th', {}, 'changed'), h('th', {})),
-      dir !== '/' ? h('tr', {}, h('td', { colspan: 4 }, h('a', { class: 'fn', href: at('/' + parts.slice(0, -1).join('/')) }, icon('up'), '..'))) : null,
-      rows.length ? rows : h('tr', {}, h('td', { colspan: 4, class: 'empty' }, 'empty'))));
+      h('tr', {}, h('th', { class: 'ckc' }, selectable.length ? all : null), h('th', {}, 'name'), h('th', { class: 'r' }, 'size'), h('th', {}, 'changed'), h('th', {})),
+      upRow, rows.length ? rows : h('tr', {}, h('td', { colspan: 5, class: 'empty' }, 'empty'))));
     const n = files.filter(f => !f.d), dirs = files.length - n.length;
     foot.textContent = plural(n.length, 'file', 'files', 'soubor', 'soubory', 'souborů') + ', ' + size(n.reduce((a, f) => a + f.s, 0)) +
-      (dirs ? ', ' + plural(dirs, 'folder', 'folders', 'složka', 'složky', 'složek') : '');
+      (dirs ? ', ' + plural(dirs, 'folder', 'folders', 'složka', 'složky', 'složek') : '') + (list.more ? ' ' + T('… and more: the list is too long for the DPI') : '');
   }).catch(e => { box.innerHTML = ''; box.append(h('p', { class: 'empty', style: 'padding:14px 16px;margin:0' }, dir + ': ' + e.message)); });
 }
 const size = b => b < 1024 ? b + ' B' : b < 2 ** 20 ? (b / 1024).toFixed(1) + ' KB' : b < 2 ** 30 ? (b / 2 ** 20).toFixed(1) + ' MB' : (b / 2 ** 30).toFixed(2) + ' GB';
@@ -2601,8 +2805,18 @@ const CS = {
   'Delete {}?': 'Smazat {}?', 'The folder {} goes away; it has to be empty.': 'Složka {} zmizí; musí být prázdná.',
   '{} ({}) goes away from the SD card; this can not be undone.': '{} ({}) zmizí ze SD karty; nejde to vrátit.',
   'Delete': 'Smazat', 'New folder': 'Nová složka', 'in /{}': 'v /{}',
-  'Upload: the button, or drop files on the list. A file that is here already is replaced only when you say so; until an upload has all come, the old file stays as it was. Files in use are open in an emulated drive (a diskette, the IDE disk, the RAM disk, the tape): eject one to download or replace it.':
-    'Nahrání: tlačítkem, nebo přetažením souborů na seznam. Soubor, který tu už je, se nahradí jen na potvrzení; dokud nedorazí celý, zůstává starý, jak byl. Používané soubory jsou otevřené v emulované mechanice (disketa, disk IDE, RAM disk, kazeta): pro stažení nebo nahrazení je vysuňte.',
+  'Upload: the button, or drop files or whole folders from the PC on the list or on a folder. Move: drag files onto a folder or onto the path above (with Ctrl: copy), or select them and use Move to or Copy to. A copy is read back and checked on the DPI before it counts. A file that is here already is replaced only when you say so; until an upload or a copy has all come, the old file stays as it was. Files in use are open in an emulated drive (a diskette, the IDE disk, the RAM disk, the tape): eject one to download, replace or move it.':
+    'Nahrání: tlačítkem, nebo přetažením souborů či celých složek z PC na seznam nebo na složku. Přesun: přetáhněte soubory na složku nebo na cestu nahoře (s Ctrl kopie), nebo je vyberte a použijte Přesunout do či Kopírovat do. Kopii DPI přečte zpět a zkontroluje, než platí. Soubor, který tu už je, se nahradí jen na potvrzení; dokud nahrání nebo kopie nedoběhne celá, zůstává starý, jak byl. Používané soubory jsou otevřené v emulované mechanice (disketa, disk IDE, RAM disk, kazeta): pro stažení, nahrazení nebo přesun je vysuňte.',
+  'Move to …': 'Přesunout do …', 'Copy to …': 'Kopírovat do …', 'Clear': 'Zrušit výběr', '{} selected': 'vybráno: {}',
+  'Move to': 'Přesunout do', 'Copy to': 'Kopírovat do', 'Move here': 'Přesunout sem', 'Copy here': 'Kopírovat sem',
+  'Select all': 'Vybrat vše', 'Select': 'Vybrat', 'Skip all': 'Přeskočit vše', 'Replace all': 'Nahradit vše',
+  'Delete the {} selected?': 'Smazat vybrané ({})?', 'They go away from the SD card; this can not be undone. Folders have to be empty.':
+    'Zmizí ze SD karty; nejde to vrátit. Složky musí být prázdné.',
+  'Copy as': 'Kopírovat jako', 'a new name in the same folder': 'nové jméno ve stejné složce', 'Copy': 'Kopírovat',
+  '{} is in {} already. Replace it with the copy?': '{} už v {} je. Nahradit ho kopií?', 'copy: {}': 'kopie: {}',
+  'checking the copy …': 'kontroluji kopii …', '{} of {}': '{} z {}',
+  '{}: copied, {} in {} s · CRC32 ok': '{}: zkopírováno, {} za {} s · CRC32 v pořádku',
+  '… and more: the list is too long for the DPI': '… a další: seznam je pro DPI příliš dlouhý',
   'open in an emulated drive: eject it (Disks & tape) to download or change it': 'otevřený v emulované mechanice: pro stažení nebo změnu ho vysuňte (Disky a kazeta)',
   'in use': 'používá se', 'Download {}': 'Stáhnout {}', 'Download': 'Stáhnout', 'Rename {}': 'Přejmenovat {}', 'Delete {}': 'Smazat {}',
   'name': 'jméno', 'size': 'velikost', 'changed': 'změněno',
