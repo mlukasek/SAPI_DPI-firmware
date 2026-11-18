@@ -20,8 +20,8 @@ Jeden firmware se pro kartu přeloží volbou `DPI_BOARD` a při startu zkontrol
 
 Hardware karet je v repech [SAPI_DPI-1L](https://github.com/mlukasek/SAPI_DPI-1L) a
 [SAPI_DPI-1](https://github.com/mlukasek/SAPI_DPI-1) (KiCad, výrobní data, BOM pro Mouser). Aktuální hardware obou karet
-je rev 1.2 (čtyřvrstvá deska, slot microSD push-push); firmware běží beze změny i na starších deskách (DPI-1 rev 1.0,
-DPI-1L rev 1.1).
+je rev 1.2 (čtyřvrstvá deska, slot microSD push-push); DPI-1L rev 1.2 je vyrobená a od 2026-11-18 ověřená v SAPI.
+Firmware běží beze změny i na starších deskách (DPI-1 rev 1.0, DPI-1L rev 1.1).
 
 Kartu jde ovládat konzolí na USB, telnetem i z **webu** v prohlížeči (`http://dpi.local/`): stav, rám SAPI, výměna
 disket, stažení a nahrání RAM disku, správce souborů na SD, konfigurace.
@@ -453,6 +453,8 @@ nápověda neukazuje.
   [docs/funkce/sd.md](docs/funkce/sd.md)). Od 2026-10-20 DPI počítá, kolik se na kartu zapsalo (`sd`).
 - **Druhý COM port USB** (linka DSM-1) „po hodinách bez dat“: nejspíš vyřešeno 2026-10-17. Znak z PC v DSM-1
   a DSP-1 po 35,8 minutách klidu na lince čekal až dalších 36 minut (čas příjmu porovnaný se znaménkem); opraveno.
+- **mDNS** (2026-11-16): DPI-1L rev 1.1 v síti UniFi nepřijímala broadcast ani multicast (`dpi1l.local` nešlo,
+  IP a `http://dpi1l/` ano), rev 1.2 ve stejné síti ano. Rozbor v [docs/mereni.md](docs/mereni.md).
 - Nastavení pro sestavy s DRAM, kde procesor nesmí čekat dlouho (`[bus] dram`).
 - Další karty podle [docs/emulace_karet.md](docs/emulace_karet.md): RKD-1 … (FDC-1 a MFC-1A ne: potřebují DMA).
   RMD-1 hotová a ověřená se všemi systémy, které ji používají (J. Bíba, R. Peřina, ELIS).
@@ -523,6 +525,7 @@ Verze jdou od nejstarší. U každé je nahoře tučně souhrn, pod ním podrobn
 | 0.5.3 | 2026-10-28 | **Opravy časových razítek** (kontrola kódu agenty, [docs/plan.md](docs/plan.md) 12.3): RTC-1 počítá čítače 0/1 proti čítači 2 v 64 bitech (dřív po 35,8 min falešně vypršel hlídač 8253 a resetoval SAPI); automatický `bench check` po startu SAPI se po ~25 dnech nepřestane spouštět; čas posledního zápisu USB disku a RPD-1 se čte před hodinami; RAM disk po vrácení SD z PC zkusí chybějící blok hned |
 | 0.5.3 | 2026-10-28 | **Skryté položky SD i v Repository API:** `DPI DIR` pod CP/M už nevypisuje skryté a systémové soubory a adresáře (atributy H, S; hlavně `System Volume Information` z Windows), stejně jako web, MCP a výpis PMD32-SD |
 | 0.5.3 | 2026-10-28 | **Vzorová SD karta 0.5.3** (`DPI_SD_DEMO-0.5.3.zip`): na lince 10h `charset=utf-8` a `xmodem=1`, **BomberNet 0.3.0** na D:, v `/HRY` a v `HRY.HEX` (síťová hra přes Wi-Fi DPI), jinak varianty A–F jako v 0.5.0; prohlédnutá s autorem na DPI-1, nahraná i na DPI-1L ([sd/README.md](sd/README.md)) |
+| po 0.5.3 | 2026-11-18 | **Hlídání zapnutí podle /RES jednou** (obě desky, zatím nevydáno): dlouho stažený /RES (SAPI držené v resetu, nebo pull-down R2 desky DPI-1L rev 1.2 na stole bez SAPI) spustil hlídání zapnutí a WAIT znovu každé 3 s a zapsal to do `LOG.TXT`; teď jednou, další až po návratu /RES do 1. Ověřeno na DPI-1L rev 1.2 na stole i v SAPI (zapnutí, krátké vypnutí, resety, regrese) ([docs/mereni.md](docs/mereni.md)) |
 
 Nápady do budoucna (odposlech obrazovky AND-1V, výkon her z fyzického a emulovaného RAM disku) jsou
 v [docs/plan.md](docs/plan.md), sekce „Nápady do budoucna“. Debugger a důkladnější test paměti karet už jsou hotové.

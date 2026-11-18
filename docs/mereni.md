@@ -3650,3 +3650,7 @@ Martin dal rev 1.2 do rámu místo rev 1.1 (karta Patriot z rev 1.1, JP1/JP2 v B
   emulated cards checked before the Z80 ran“ (404 s), žádné falešné hlášení. CP/M po volbě 3 na klávesnici naběhlo ze
   ZRMD-1 (320 zápisů Z80 na 61h), `bench check` v pořádku.
 - Závěr: **rev 1.2 se v SAPI chová jako rev 1.1**, oprava hlídání /RES zapnutí ani resety nezměnila.
+- **mDNS a broadcast na rev 1.2** (jiné Pico, stejná síť, 2026-11-18 ~01:55): dotaz na 192.168.1.255
+  i 255.255.255.255 zodpovězený, `http://dpi1l.local/` jde. Problém z 16. 11. (rev 1.1 nepřijímala skupinové rámce)
+  tedy není obecné nastavení UniFi; zbývá stará deska nebo její tehdejší připojení k AP. Ověřit, až bude rev 1.1
+  zase v síti.

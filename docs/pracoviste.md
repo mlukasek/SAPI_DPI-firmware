@@ -39,6 +39,12 @@ Stav 2026-10-14. Karty v rámu se mění, před měřením ověřit.
   a přesunout). `DPI.INI` = varianta A: web **`dpi.local`** (ne `dpi1.local`, MCP `dpi1` do návratu INI nedosáhne;
   IP 192.168.1.173), D: `DEMO.2MB`, E: `SLUZEB_A.8SD`, B:/C: nové prázdné IDE, DSM-1V 10h `usb,telnet:2323` UTF-8.
   Martinova ZRMD-1 má zase jeho data (záloha `/ZRMD/MARTIN_1022.HEX`, CRC32 `3AD67FE0`).
+- **18. 11. noc: v rámu DPI-1L rev 1.2** (první kus z výroby, Pico RP2350 A2, sériové číslo A9349EB97ED566C7)
+  místo rev 1.1: **192.168.1.173**, `dpi1l.local` (mDNS na ní funguje), USB konzole **COM22**, linka DSM-1 **COM23**,
+  Debug Probe COM15 na ní. Firmware z `main` po 0.5.3 (oprava hlídání /RES `15bb761`). SD karta Patriot přehozená
+  z rev 1.1 (stejný `DPI.INI`, vzorová karta 0.5.3 s `name=dpi1l`). CP/M ze ZRMD-1 (A: = `/ZRMD/A_1116C.BIN`).
+  **Rev 1.1 venku** bez SD karty, s 0.5.3 bez opravy (nahrát při další výměně). Regresní skripty pro rev 1.2
+  (adresa, COM, verze) ve scratchpadu sezení `r12/`.
 - **16. 11. večer: ZRMD-1 po ~2 týdnech vypnutí bez dat** (superkapacitor nevydržel, Martin). V rámu DPI-1L s 0.5.3
   (192.168.1.184; `dpi1l.local` chvíli nešlo přeložit, IP ano). Nejnovější záloha A: na SD DPI-1L byla
   `/ZRMD/NOW_1024B.BIN` (24. 10., CRC32 96E704AD); novější `A_1025.BIN` a `A_1028.BIN` jsou jen na SD DPI-1

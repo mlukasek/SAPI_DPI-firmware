@@ -547,6 +547,13 @@ cmake -S . -B build -G Ninja && cmake --build build
   (`DPI DIR /` přes `bus run`). **~21:45 v rámu DPI-1L** s finální 0.5.3 a BomberNetem 0.3.0 na SD
   (`docs/pracoviste.md`), v kořeni její SD vzorová karta 0.5.3 s `name=dpi1l`. **~22 h vydáno 0.5.3** (`v0.5.3`:
   `.uf2` obou desek, `DPI_SD_DEMO-0.5.3.zip`, `DPI.COM`, `RAMTEST.COM`, `RDBENCH.COM`, `SHA256SUMS.txt`; plán 12.7).
+- **2026-11-16 až 18:** ZRMD-1 po 2 týdnech vypnutí bez dat, obnovená z `NOW_1024B.BIN` + `DPI.COM` + BomberNet 0.3.0
+  + `MPH.COM` (`/ZRMD/A_1116C.BIN`, `cpmdisk.py` na PC, `ramdisk load`; hodiny 72421 bus masterem). DPI-1L rev 1.1
+  nepřijímala broadcast ani multicast (mDNS), rev 1.2 ve stejné síti ano (`mereni.md`). **DPI-1L rev 1.2 vyrobená**,
+  první kus (RP2350 A2) ověřený na stole i v SAPI (úplný test funkcí, regrese CP/M, XMODEM, bus master, zapnutí
+  a krátké vypnutí jako rev 1.1) a teď v rámu: 192.168.1.173, COM22/COM23 (`docs/pracoviste.md`). Na stole R2 držel
+  /RES v 0 a hlídání zapnutí se spouštělo každé 3 s: **opraveno** (`res_fired` v `dpi_bus_dpi1l.c` i `dpi_bus_dpi1.c`,
+  `15bb761`, nevydáno). Rev 1.1 venku s 0.5.3 bez opravy.
 - **Testy RAM (2026-10-24):** `tools/ramx.py` + `tests/z80/ramx.asm` (přes web DPI, přepíše paměť SAPI, běh
   náhodného kódu ověřený emulátorem) a `tests/z80/RAMTEST.COM` (`tools/gen_ramtest.py`, pod CP/M bez DPI, režimy
   běžný, H, L, rozsah, tečky, past `RST 38h`, `docs/funkce/ramtest.md`). Vadu čipu RAM-1V najde jen režim L.

@@ -4,7 +4,9 @@ Skripty, se kterými se měřila a zkoušela brána při startu SAPI (`docs/plan
 0.5.1. Vznikly v pracovní složce relace (scratchpad), tady jsou kvůli práci z jiného PC a pro zkoušky DPI-1L před
 vydáním 0.5.2 a 0.5.3. Jsou to pracovní nástroje, ne hotový test: adresy a cesty jsou natvrdo.
 
-- **Adresy:** DPI-1 `192.168.1.173` (USB COM8/COM19), DPI-1L `192.168.1.184` (COM14/COM18). Pro DPI-1L u skriptů
+- **Adresy:** DPI-1 `192.168.1.173` (USB COM8/COM19), DPI-1L `192.168.1.184` (COM14/COM18). DPI-1L rev 1.2
+  (2026-11-18): `192.168.1.173`, COM22/COM23; `l_full051.py` čeká u `DPI GET /CTIMNE.TXT` 768 B, vzorová karta 0.5.3
+  má 896 B (FAIL navíc), výpis s češtinou spouštět s `PYTHONIOENCODING=utf-8`. Pro DPI-1L u skriptů
   s `.173` změnit adresu (`xm_l.py` je `xm_matrix.py` s HOST a USB DPI-1L).
 - **Saleae** (Logic 2, automatizace na portu 10430, `tools/logic_capture.py`): kanály 1 RDY, 2 /HLDA, 3 /INTA,
   4 /RES (DPI-1: lišta J5, DPI-1L: lišta J3/J4), 6 /MR, 8 /HOLD, 11 /INT0, 13 /M1. Výstup záznamů jde do proměnné
