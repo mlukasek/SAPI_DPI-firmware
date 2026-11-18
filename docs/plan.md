@@ -686,7 +686,9 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
         `docs/navrh.md`.
 
 13. **Soubory na SD po síti: web a FTP** (Martin 2026-11-18: „zatím to nedělej, pojď zvážit možnosti … a naplánovat
-    to“; plán schválený, práce až na pokyn). Rozhodnuto: nejdřív web, pak FTP; FTP se stejným heslem jako web
+    to“; plán schválený, práce až na pokyn). **Hotovo 2026-11-18 dopoledne** (A1–A4 a B; `docs/funkce/web.md`,
+    `docs/funkce/ftp.md`, měření `docs/mereni.md`; nevydáno; souběh s CP/M zbývá ověřit se zapnutým SAPI; stažení
+    souboru CP/M z obrazu zatím ne). Rozhodnuto: nejdřív web, pak FTP; FTP se stejným heslem jako web
     (`[web] password`, bez hesla volně); prohlížeč text, hex a obsah obrazu disku; klienti Total Commander, Altap
     Salamander, občas FileZilla, stačí základní funkce jako v Unicardu.
     - **Už je:** přetažení souborů z Windows do seznamu (nahraje do aktuální složky), `/api/v1/rename` (`f_rename`)
