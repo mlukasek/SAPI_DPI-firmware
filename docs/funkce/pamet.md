@@ -27,7 +27,7 @@ Martin chtěl, aby vypnuté a nepoužité karty nezabíraly RAM (karet bude při
 okolností a aby cache RAM disku byla dostatečná, ne co největší, a nezvětšovala se na úkor SD karty nebo webu.
 
 ```
-0x20000000  vektory, stav karet přes restart (warm.c), .data (kód v RAM), .bss   ~277 KB (DPI-1), ~261 KB (DPI-1L)
+0x20000000  vektory, stav karet přes restart (warm.c), .data (kód v RAM), .bss   ~277 KB (DPI-1), ~270 KB (DPI-1L)
 end         halda: pevně POOL_HEAP = 32 KB (zarovnáno na 4 KB)
             pool: stránky po 4 KB až do __HeapLimit (0x2007C000)               172 KB (DPI-1), 204 KB (DPI-1L)
 0x2007C000  zásobník jádra 0, 16 KB (MSPLIM na dně)                                16 KB
@@ -82,6 +82,11 @@ zvětšuje haldu po 4 KB stránkách) z 34,6 KB.
 | konzole | 22 KB | 3 terminály 7 KB, `bus log` 4 KB |
 | emulované karty | ~30 KB | PMD32-SD, IDE, kazeta, tiskárna, DSM, mapa bloků RAM disku 2,5 KB |
 | ~30 objektů FIL | 18 KB | každý s vlastním bufferem sektoru (`FF_FS_TINY=0`; sdílený buffer by zpomalil SD) |
+
+**2026-11-18:** statická RAM DPI-1L 261 → 270 KB (hlídání Wi-Fi, kopie souborů `filecopy.c`, FTP `ftpd.c` 2 × 1,3 KB
+relace, lwIP 20 bloků TCP a 10 naslouchacích). Kopie si na dobu běhu půjčí 1 stránku poolu, FTP 2 (RETR, LIST)
+nebo 4 (STOR); příkazy FTP sdílejí jednu `FILINFO` a cestu (každý vlastní by stál 3,4 KB). Flash 822 KB ze 4 MB
+(stránka webu 73 KB gzip), volné 3,2 MB.
 
 ## Flash (667 KB ze 4 MB, volné 3,3 MB; 2026-10-17)
 

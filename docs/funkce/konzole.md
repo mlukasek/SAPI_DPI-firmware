@@ -71,6 +71,7 @@ color=0
 | `time` | `sync`, `set YYYY-MM-DD HH:MM[:SS]`, `rtc` | systémový čas, NTP, karta RTC |
 | `wifi` | `scan`, `connect`; expert `drop <s>`, `watch [<ip>\|deaf [s]]` | Wi-Fi, hlídání spojení |
 | `net` | expert `relay <host> [port] [ws\|tcp]`, `get <host> [cesta]` | síťová hra NET, HTTP GET přes TCP Repository |
+| `ftp` | | FTP server: port, relace (adresa, složka, přenos), počty od startu ([ftp.md](ftp.md), 2026-11-18) |
 | `sd` | `pc`, `sapi`; expert `spi`, `reinit`, `test`, `probe`, `stress` | SD karta ([sd.md](sd.md)) |
 | `config` | `file`, `log [all]` | konfigurace, `DPI.INI`, konec `LOG.TXT` (`all` celý) |
 | `sapi` | `reset` | běží SAPI, reset přes /RTL |

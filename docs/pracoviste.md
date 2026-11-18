@@ -39,6 +39,11 @@ Stav 2026-10-14. Karty v rámu se mění, před měřením ověřit.
   a přesunout). `DPI.INI` = varianta A: web **`dpi.local`** (ne `dpi1.local`, MCP `dpi1` do návratu INI nedosáhne;
   IP 192.168.1.173), D: `DEMO.2MB`, E: `SLUZEB_A.8SD`, B:/C: nové prázdné IDE, DSM-1V 10h `usb,telnet:2323` UTF-8.
   Martinova ZRMD-1 má zase jeho data (záloha `/ZRMD/MARTIN_1022.HEX`, CRC32 `3AD67FE0`).
+- **18. 11. dopoledne:** na DPI-1L rev 1.2 firmware z `main` po 0.5.3 s hlídáním Wi-Fi, soubory na webu (kopie, přesun,
+  prohlížeč) a **FTP na portu 21** (`[ftp]` v `DPI.INI` vzorové karty není, platí výchozí 21). SAPI vypnuté (Martin
+  remote), večer zkouška se zapnutým SAPI (přetahování v Edge a Firefoxu, Total Commander, Salamander, přenos za běhu
+  CP/M). Na PC v sezení běží `wifi/bcast_watch.py` (scratchpad), každé 2 min dotaz na DPI unicastem, broadcastem
+  a multicastem; do 11:12 vše zodpovězené.
 - **18. 11. noc: v rámu DPI-1L rev 1.2** (první kus z výroby, Pico RP2350 A2, sériové číslo A9349EB97ED566C7)
   místo rev 1.1: **192.168.1.173**, `dpi1l.local` (mDNS na ní funguje), USB konzole **COM22**, linka DSM-1 **COM23**,
   Debug Probe COM15 na ní. Firmware z `main` po 0.5.3 (oprava hlídání /RES `15bb761`). SD karta Patriot přehozená
