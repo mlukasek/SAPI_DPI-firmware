@@ -685,6 +685,33 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
         (druhé NMI jen restartuje program, vadí jen programu končícímu `RETN`), `bus nmi` holý puls. Změřit Saleae na /INT1 (analogově) a `debug stop` ve smyčce; HW stránka v repu DPI-1
         `docs/navrh.md`.
 
+13. **Soubory na SD po síti: web a FTP** (Martin 2026-11-18: „zatím to nedělej, pojď zvážit možnosti … a naplánovat
+    to“; plán schválený, práce až na pokyn). Rozhodnuto: nejdřív web, pak FTP; FTP se stejným heslem jako web
+    (`[web] password`, bez hesla volně); prohlížeč text, hex a obsah obrazu disku; klienti Total Commander, Altap
+    Salamander, občas FileZilla, stačí základní funkce jako v Unicardu.
+    - **Už je:** přetažení souborů z Windows do seznamu (nahraje do aktuální složky), `/api/v1/rename` (`f_rename`)
+      umí přesun i mezi složkami, stránka ho nabízí jen jako přejmenování.
+    - **A1 přesun:** řádky přetáhnout na složku nebo drobečkovou navigaci, soubor z Windows na řádek složky, výběr více
+      položek a akce Přesunout do / Kopírovat do / Smazat. Server odmítne přesun složky s obrazem otevřeným kartou
+      (FatFs zamyká jen soubor; `open_images()` podle předpony cesty).
+    - **A2 kopie:** `POST /api/v1/copy`, úloha po 2 KB v `web_poll`, do `~DPICPY.TMP` a přejmenovat, CRC32 zdroje
+      a kontrolní čtení cíle, buffer 1 stránka z poolu (`pool_lend`) jen po dobu kopie; složky rekurzivně.
+    - **A3 prohlížeč:** `GET /api/v1/peek?path=&from=&len=` (do 16 KB, na `web_api_read`), text UTF-8 / KOI-8čs2, hex
+      jako stránka Memory, listování.
+    - **A4 obraz disku:** adresář CP/M v JS přes `peek` (ZRMD-1 podle `cpmdisk.py`, RMD-1, `.8SD`, PMD32); DPB napřed
+      ověřit na skutečných obrazech.
+    - **B FTP:** port `ftpd.c` + `vfs.c` z `E:\SHARP_GIT\unicard-mk4\fw\src\` (BSD; lwIP raw API, NO_SYS). Na Pico
+      běží callbacky lwIP v přerušení: příkazy a data až v `ftpd_poll()` z hlavní smyčky (jako `web.c`); jen
+      absolutní cesty (Repository API používá aktuální adresář FatFs); ochrana cest z `web_api.c` do sdíleného
+      `common/sdguard.c`; `sd pc` ukončí přenosy; `OPTS UTF8`; `[ftp] port=21`, pasivní 50000–50019; nejvýš 2 relace;
+      buffery přenosu 2 stránky z poolu jen po dobu přenosu; lwIP listen 8 → 10, PCB 16 → 20; opravit časový limit
+      zaseknutého datového spojení; log jen změn (STOR, DELE, RNFR, MKD, RMD) a příkaz `ftp`.
+    - **Cena:** web flash ~+3 KB firmware a ~+10 KB stránka (gzip), RAM jen 1 stránka poolu při kopii; FTP ~+12–15 KB
+      flash, ~2–3 KB statické RAM a 8 KB z poolu během přenosu. Čekaná rychlost jako web (~700 KB/s).
+    - **Ověření:** skripty proti API (kopie 4 MB s CRC, přesuny, 409, `peek`), `web_eval.mjs`, `web_i18n_check.mjs`,
+      `ftptest.py` z Unicardu (33 kontrol) a `curl`, přenosy za běhu CP/M (bez „R/W err!“, hlídač 0), `sd pc` uprostřed
+      přenosu, Total Commander / Salamander / FileZilla (Martin), regrese DPI-1L.
+
 ## Ověření fáze 1 jako celku
 
 - `iotest.py` hlásí PASS pro všech 18 vstupů.
