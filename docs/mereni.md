@@ -3654,3 +3654,30 @@ Martin dal rev 1.2 do rámu místo rev 1.1 (karta Patriot z rev 1.1, JP1/JP2 v B
   i 255.255.255.255 zodpovězený, `http://dpi1l.local/` jde. Problém z 16. 11. (rev 1.1 nepřijímala skupinové rámce)
   tedy není obecné nastavení UniFi; zbývá stará deska nebo její tehdejší připojení k AP. Ověřit, až bude rev 1.1
   zase v síti.
+
+## 2026-11-18 ráno: DPI-1L rev 1.2 přes noc nedostupná, hlídání spojení
+
+DPI-1L rev 1.2 byla celou noc na USB ve vypnutém SAPI; ráno nešlo připojení, Martin ji vypnul a zapnul (ping ani USB
+konzoli nezkoušel). `LOG.TXT` po posledním záznamu (vypnutí SAPI ~02:13) nic: firmware psal jen první připojení
+k Wi-Fi a první NTP. **UniFi (události klienta 88:A2:9E:60:88:D8):** připojená 01:45:09 k U6 LR Hala, kanál 1,
+−54 dBm, odpojená až 09:16:14 („Time Connected 7h 31m“, 1,29 MB nahoru, 1,73 MB dolů), znovu 09:16:35. Wi-Fi tedy
+celou noc držela; podezření jako 16. 11.: DPI přestala přijímat skupinové rámce, ARP z PC (broadcast) pak nedojde.
+Ping na bránu by to nepoznal (bránu si DPI ptá sama, odpověď je unicast).
+
+Úpravy firmwaru (`common/wifi.c`, `common/config.c`, `docs/funkce/sit.md`):
+- **Log:** `LOG.TXT` až 256 KB (s `LOG.OLD` asi 10 000 řádků), od nastavení hodin s datem a časem; `config log`
+  ukazuje konec, `config log all` celý.
+- **Události Wi-Fi:** ztráta, návrat (doba, pokusy, signál, IP), změna IP, hodinově během výpadku.
+- **Hlídání:** skupinové rámce (ticho ≥ 10 min a ≥ 10× obvyklá mezera, jen v síti, kde chodí) a ping na bránu (5×
+  za sebou); pak nové připojení se zdvojnásobením čekání, z pingu po 3 marných restart DPI jen při vypnutém SAPI.
+
+Zkoušky na rev 1.2 (SAPI vypnuté, 2026-11-18 09:30–09:46):
+- normál: brána odpovídá za 1 ms, skupinových rámců 494 za první ~90 s (obvyklá mezera 170 ms), hranice ticha 600 s;
+- `wifi watch 192.168.1.99 5` (adresa mimo DHCP, nikdo): po 5, 10 a 20 nezodpovězených pingách nové připojení, vždy
+  za 4 s se stejnou IP a −48 až −49 dBm; po 40 „also after 3 new connections: restarting the DPI“, restart se stavem
+  karet z RAM, Wi-Fi za 6 s, hlídání zpět v normálu;
+- `wifi watch deaf 30`: po 30 s ticha nové připojení, pak po 60 s znovu (zdvojnásobení), restart žádný; `wifi watch`
+  vrátí normál.
+- Na PC běží hlídání (`scratchpad wifi/bcast_watch.py`): každé 2 min dotaz mDNS na DPI unicastem, broadcastem
+  a multicastem; zatím vše zodpovězené. Pokud DPI skupinové rámce zase přestane přijímat, je vidět kdy, a v logu DPI
+  pak má být nové připojení a jestli pomohlo.

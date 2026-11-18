@@ -17,7 +17,11 @@ enum {
 bool wifi_init(void);                   // CYW43 on, station mode; false = no Wi-Fi (state NOT_SUPPORTED)
 bool wifi_auto(void);                   // connect in the background with the SSID and password from the SD card
 void wifi_poll(void);                   // main loop: state; after a failure or a lost access point it connects again
-                                        // (3 times 2 s apart, then once a minute)
+                                        // (3 times 2 s apart, then once a minute); checks a link that is up
+                                        // (group frames, ping of the gateway) and connects again when it is dead
+void wifi_watch(const char *what, uint32_t s);  // test of the checks: "<ip>" pings it every s seconds (default 10),
+                                        // "deaf" ignores group frames, quiet after s seconds (60); NULL = as normal
+bool wifi_take_restart(void);           // the checks want a restart of the DPI (main loop: 'dpi restart')
 void wifi_drop(uint32_t s);             // test: leave the access point and pretend for s seconds it is gone
 uint8_t wifi_state(void);               // safe from core 1 (one volatile byte)
 const char *wifi_ssid(void);            // SSID being used ("" = none)

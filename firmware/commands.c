@@ -984,6 +984,11 @@ static void c_wifi_drop(int argc, char **argv, char *raw) {
     wifi_drop((uint32_t)strtoul(argv[0], NULL, 10));
     wifi_print_status();
 }
+static void c_wifi_watch(int argc, char **argv, char *raw) {    // wifi watch [<ip>|deaf [s]]: test of the checks
+    (void)raw;
+    wifi_watch(argc ? argv[0] : NULL, argc > 1 ? (uint32_t)strtoul(argv[1], NULL, 10) : 0);
+    wifi_print_status();
+}
 
 static void c_net(int argc, char **argv, char *raw) { UNUSED; netgame_print(); }
 static void c_net_relay(int argc, char **argv, char *raw) {      // net relay <host> [port] [ws|tcp]
@@ -1128,7 +1133,10 @@ static void c_lines_set(int argc, char **argv, char *raw) {
     serline_print_all();
 }
 static void c_config_file(int argc, char **argv, char *raw) { UNUSED; config_print_file(false); }
-static void c_config_log(int argc, char **argv, char *raw) { UNUSED; config_print_file(true); }
+static void c_config_log(int argc, char **argv, char *raw) {
+    (void)raw;
+    config_print_log(true, argc && sh_is(argv[0], "all"));
+}
 static void c_sapi(int argc, char **argv, char *raw) {
     UNUSED;
     sh_head("SAPI", "%s", sapi_short());
@@ -2073,6 +2081,8 @@ static const sh_cmd_t cmds[] = {
     {"wifi scan", NULL, "access points in range (up to 10 s)", U, c_wifi_scan, NULL},
     {"wifi connect", NULL, "connect again with the SD card settings", U, c_wifi_connect, NULL},
     {"wifi drop", "<s>", "test: the access point gone for s seconds", E, c_wifi_drop, "wifi drop 30"},
+    {"wifi watch", "[<ip>|deaf [s]]", "test of the link checks: ping <ip> every s seconds, or no group frames; "
+     "nothing = as normal", E, c_wifi_watch, "wifi watch 192.168.1.250"},
     {"scan", NULL, "= wifi scan", U | A, c_wifi_scan, NULL},
     {"auto", NULL, "= wifi connect", U | A, c_wifi_connect, NULL},
 
@@ -2095,7 +2105,7 @@ static const sh_cmd_t cmds[] = {
 
     {"config", NULL, "the configuration in use", U, c_config, NULL},
     {"config file", NULL, "/DPI/DPI.INI as it is", U, c_config_file, NULL},
-    {"config log", NULL, "/DPI/LOG.TXT", U, c_config_log, NULL},
+    {"config log", "[all]", "/DPI/LOG.TXT: its end, or all of it", U, c_config_log, NULL},
 
     {"sapi", NULL, "is SAPI running", U, c_sapi, NULL},
     {"sapi reset", NULL, "reset SAPI (/RTL for 100 ms)", U, c_sapi_reset, NULL},

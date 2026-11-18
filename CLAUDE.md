@@ -558,6 +558,10 @@ cmake -S . -B build -G Ninja && cmake --build build
   a krátké vypnutí jako rev 1.1) a teď v rámu: 192.168.1.173, COM22/COM23 (`docs/pracoviste.md`). Na stole R2 držel
   /RES v 0 a hlídání zapnutí se spouštělo každé 3 s: **opraveno** (`res_fired` v `dpi_bus_dpi1l.c` i `dpi_bus_dpi1.c`,
   `15bb761`, nevydáno). Rev 1.1 venku s 0.5.3 bez opravy.
+- **2026-11-18 ráno:** rev 1.2 přes noc nedostupná, UniFi: připojená celou noc (7 h 31 min). **Hlídání spojení**
+  (`common/wifi.c`, `docs/funkce/sit.md`): skupinové rámce a ping na bránu, nové připojení, restart jen z pingu
+  a při vypnutém SAPI; `LOG.TXT` 256 KB s datem, `config log [all]`, test `wifi watch`. Ověřeno na rev 1.2, na PC
+  běží `bcast_watch.py` (scratchpad `wifi/`), výsledek noci zapsat do `docs/mereni.md`.
 - **Testy RAM (2026-10-24):** `tools/ramx.py` + `tests/z80/ramx.asm` (přes web DPI, přepíše paměť SAPI, běh
   náhodného kódu ověřený emulátorem) a `tests/z80/RAMTEST.COM` (`tools/gen_ramtest.py`, pod CP/M bez DPI, režimy
   běžný, H, L, rozsah, tečky, past `RST 38h`, `docs/funkce/ramtest.md`). Vadu čipu RAM-1V najde jen režim L.

@@ -13,7 +13,30 @@ Wi-Fi a Repository API běží současně, takt 250 MHz. Návrh NET je v [net.md
   `CYW43_PIO_CLOCK_DIV_INT=3` (asi 42 MHz) v knihovně `dpi_net`.
 - **Úsporný režim vypnutý** (`CYW43_NONE_PM`, nastavit znovu po každém připojení): ping z PC průměr 2 ms místo 71 ms.
 - Repository API: WIFISTATUS 93h (číslování MZPico), INFO 95h bajt 3 bit 01h.
-- Konzole: `wifi`, `wifi scan`, `wifi connect`, po `expert` i `wifi drop <s>`.
+- Konzole: `wifi`, `wifi scan`, `wifi connect`, po `expert` i `wifi drop <s>` a `wifi watch`.
+
+## Hlídání spojení (2026-11-18, `common/wifi.c`)
+
+Spojení může viset, i když Wi-Fi hlásí připojení. DPI-1L byla podle UniFi k AP připojená celou noc (7 h 31 min),
+a ráno přesto nešla dosáhnout; 16. 11. stará deska přijímala unicast, ale žádný broadcast ani multicast (ARP z PC
+a mDNS pak nefungují). Firmware proto při připojení hlídá dvě věci:
+
+- **Skupinové rámce** (broadcast, multicast; ARP, mDNS): počítá je na vstupu lwIP (`count_input` před
+  `ethernet_input`, bit I/G cílové MAC). Hlídání se zapne jen v síti, kde chodí (aspoň 20 za jedno připojení).
+  Ticho delší než 10 min **a** než desetinásobek obvyklé mezery v té síti = DPI je nedostává. V síti u autora chodí
+  kolem pěti za sekundu (obvyklá mezera 170 ms), hranice je tedy 10 min; v tiché síti s jedním za 5 min by byla 50 min.
+- **Ping na bránu** jednou za minutu (vlastní ICMP echo přes raw pcb, identifikátor D1A1h): 5 nezodpovězených za
+  sebou = nic neprojde.
+
+Při zjištění DPI zapíše důvod do logu, odpojí se od AP a připojí znovu (nové klíče, obvykle za 4 s). Každé další
+připojení bez zlepšení zdvojnásobí čekání (až osmkrát). Jen ping smí DPI restartovat (jako `dpi restart`, karty si
+drží stav): po třech marných připojeních a jen při vypnutém SAPI; při běžícím SAPI se jen znovu připojuje. Ticho
+DPI nikdy nerestartuje: zbytečné nové připojení stojí jen pár sekund bez Wi-Fi.
+
+Log: řádek při ztrátě spojení, při návratu (za jak dlouho, kolik pokusů, signál, IP), při změně IP a jednou za hodinu,
+dokud spojení není. `wifi` ukazuje ping (odezva, před kolika s), skupinové rámce (počet, poslední), ztráty a návraty;
+po `expert` i počitadla a hranici ticha. Test (expert): `wifi watch <ip> [s]` pinguje jinou adresu (třeba nepoužitou,
+mimo DHCP), `wifi watch deaf [s]` nepočítá skupinové rámce, `wifi watch` vrátí normál (stejně jako restart DPI).
 
 ## TCP a DNS 80h–89h (`common/net.c`)
 

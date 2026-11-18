@@ -27,7 +27,7 @@ Každé nové připojení začíná v běžném režimu, se zapnutým echem a s 
 | Výzva | Režim | Příkazy |
 |---|---|---|
 | `DPI>` | běžný | `status`, `cards`, `ports`, `bench`, `disk`, `tape`, `ramdisk`, `time`, `wifi`, `net`, `sd`, `config`, `sapi`, `dpi`, `usb`, `help`, `expert`, `color` |
-| `DPI#` | expert (po `expert`, zpět `user`) | navíc `repo`, `bus`, `sd spi\|reinit\|test\|probe\|stress`, `wifi drop`, `net relay\|get`, `usb reconnect`; ve výpisech registry a čítače |
+| `DPI#` | expert (po `expert`, zpět `user`) | navíc `repo`, `bus`, `sd spi\|reinit\|test\|probe\|stress`, `wifi drop\|watch`, `net relay\|get`, `usb reconnect`; ve výpisech registry a čítače |
 
 Jako u Cisco IOS: `enable` = `expert`, `exit` a `disable` = `user`. Vývojářský příkaz v běžném režimu skončí hláškou
 „is a developer command: type 'expert' first“.
@@ -69,10 +69,10 @@ color=0
 | `tape` | `load <soubor> [wp]`, `new`, `eject`, `rewind`, `wp on\|off` | kazeta DSM-1 |
 | `ramdisk` | `flush`; `save [soubor] [addr len]`, `load <soubor> [addr]`, `verify <soubor> [addr]`, `stop` | emulovaný RAM disk ZRD-1V / ZRMD-1; `save`, `load`, `verify` pracují s fyzickou ZRD-1V jako bus master ([zrd_bm.md](zrd_bm.md)), nebo s emulovaným, když sedí na portu fyzické karty ([ramdisk_hex.md](ramdisk_hex.md)) |
 | `time` | `sync`, `set YYYY-MM-DD HH:MM[:SS]`, `rtc` | systémový čas, NTP, karta RTC |
-| `wifi` | `scan`, `connect`; expert `drop <s>` | Wi-Fi |
+| `wifi` | `scan`, `connect`; expert `drop <s>`, `watch [<ip>\|deaf [s]]` | Wi-Fi, hlídání spojení |
 | `net` | expert `relay <host> [port] [ws\|tcp]`, `get <host> [cesta]` | síťová hra NET, HTTP GET přes TCP Repository |
 | `sd` | `pc`, `sapi`; expert `spi`, `reinit`, `test`, `probe`, `stress` | SD karta ([sd.md](sd.md)) |
-| `config` | `file`, `log` | konfigurace, `DPI.INI`, `LOG.TXT` |
+| `config` | `file`, `log [all]` | konfigurace, `DPI.INI`, konec `LOG.TXT` (`all` celý) |
 | `sapi` | `reset` | běží SAPI, reset přes /RTL |
 | `card` | `on <karta>`, `off <karta>` | vypnout nebo zapnout emulovanou kartu (`enable=` v její sekci `DPI.INI`, nastavení zůstane), platí po `dpi restart` |
 | `lines` | | kdo je na které lince: DSM-1, DSP-1, tiskárna (TCP port, adresa klienta, jak dlouho, USB COM port, DCD) a konzole (USB, telnet) |

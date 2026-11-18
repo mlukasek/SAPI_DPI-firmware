@@ -15,10 +15,13 @@
 #include "board.h"
 #include "shell.h"
 #include "usb.h"
+#include "systime.h"
 
 #define OLD_SECRET  "0:/DPI.INI"            // step 12 kept the Wi-Fi password here
 #define LOG_OLD     "0:/DPI/LOG.OLD"
-#define LOG_MAX     65536u                  // then LOG.TXT becomes LOG.OLD and a new one starts
+#define LOG_MAX     262144u                 // then LOG.TXT becomes LOG.OLD and a new one starts (both ~5000 lines;
+                                            // 64 KB until 2026-11-18, too little for a night of Wi-Fi events)
+#define LOG_TAIL    12288u                  // 'config log' shows the end of it (~120 lines), 'config log all' all
 
 dpi_config_t dpi_config = {
     .dram = false,
@@ -76,9 +79,20 @@ void config_log(const char *fmt, ...) {
         f_rename(LOG_PATH, LOG_OLD);
     }
     if (f_open(&f, LOG_PATH, FA_WRITE | FA_OPEN_APPEND) != FR_OK) return;
-    static char out[224];
-    uint32_t s = to_ms_since_boot(get_absolute_time()) / 1000;  // no wall clock yet (NTP comes later)
-    int n = snprintf(out, sizeof(out), "%5lu s  %s\r\n", (unsigned long)s, line);
+    static char out[248];
+    uint32_t s = to_ms_since_boot(get_absolute_time()) / 1000;  // seconds since the start of the DPI
+    int n;
+    if (systime_source() != SYSTIME_NONE) {     // and the local date and time once a source has set the clock
+        uint32_t sec, us;                       // (2026-11-18: to compare with the log of the Wi-Fi network)
+        int y, mo, d;
+        systime_local(&sec, &us);
+        systime_civil_from_days((int32_t)(sec / 86400u), &y, &mo, &d);
+        n = snprintf(out, sizeof(out), "%04d-%02d-%02d %02lu:%02lu:%02lu %5lu s  %s\r\n", y, mo, d,
+                     (unsigned long)(sec / 3600u % 24u), (unsigned long)(sec / 60u % 60u), (unsigned long)(sec % 60u),
+                     (unsigned long)s, line);
+    } else {
+        n = snprintf(out, sizeof(out), "%5lu s  %s\r\n", (unsigned long)s, line);
+    }
     UINT bw;
     f_write(&f, out, (UINT)n, &bw);
     f_close(&f);
@@ -386,12 +400,21 @@ int config_set_now(const char *section, const char *key, const char *value) {
 }
 
 void config_print_file(bool log) {
+    config_print_log(log, true);
+}
+
+void config_print_log(bool log, bool all) {
     static FIL f;
-    static char line[160];
+    static char line[200];
     const char *path = log ? LOG_PATH : CONFIG_PATH;     // never SECRET.INI
     if (!have_sd || f_open(&f, path, FA_READ) != FR_OK) {
         printf("no %s\n", path);
         return;
+    }
+    if (log && !all && f_size(&f) > LOG_TAIL) {         // the end only, from the next whole line
+        f_lseek(&f, f_size(&f) - LOG_TAIL);
+        f_gets(line, sizeof(line), &f);
+        printf("(the end of %s, 'config log all' shows all %lu KB)\n", path, (unsigned long)(f_size(&f) / 1024u));
     }
     while (f_gets(line, sizeof(line), &f)) {
         line[strcspn(line, "\r\n")] = 0;

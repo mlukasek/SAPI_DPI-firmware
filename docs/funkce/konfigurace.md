@@ -9,7 +9,7 @@ karet jsou popsané u karet ([karty/](../karty/)), `[time]` u [hodin](../karty/r
 |---|---|---|
 | `DPI.INI` | nastavení: `[bus]`, `[repo]`, `[net]` (později `[bench]`, `[card.*]`) | číst i zapsat (GETCONFIG/SETCONFIG nebo jako soubor) |
 | `SECRET.INI` | `[wifi] ssid, password` | skrytý: nevypíše, neotevře, nepřejmenuje, nesmaže |
-| `LOG.TXT` | start, chyby v `DPI.INI`, SETCONFIG; nad 64 KB se přejmenuje na `LOG.OLD` | číst |
+| `LOG.TXT` | start, chyby v `DPI.INI`, SETCONFIG, události Wi-Fi; nad 256 KB (do 2026-11-18 64 KB) se přejmenuje na `LOG.OLD`; řádky mají od nastavení hodin datum a čas | číst |
 
 ## Start (`config_load`)
 
@@ -49,7 +49,7 @@ Komentář za hodnotou (`;` nebo `#` po mezeře) se ignoruje.
 
 - `config`: použité hodnoty, jestli je `SECRET.INI` a jestli zůstal starý `/DPI.INI` (jen ano/ne).
 - `config file`: `DPI.INI` tak, jak je na SD (`SECRET.INI` nikdy).
-- `config log`: `/DPI/LOG.TXT`.
+- `config log`: konec `/DPI/LOG.TXT` (asi 120 řádků), `config log all` celý. Web (Configuration, Log) ukazuje celý.
 - Ostatní příkazy: `repo`, `repo dir`, `wifi`, `net`, `net get` … (`help`).
 
 ## Zajímavá místa v kódu

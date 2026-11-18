@@ -13,7 +13,11 @@
 #include "shell.h"
 #include "config.h"
 #include "lwip/apps/mdns.h"
+#include "lwip/raw.h"
+#include "lwip/icmp.h"
+#include "lwip/inet_chksum.h"
 #include "cards.h"
+#include "dpi_bus.h"
 
 #define RETRY_FAST_MS 2000              // the first 3 retries
 #define RETRY_SLOW_MS 60000             // then once a minute, for as long as it takes
@@ -148,16 +152,260 @@ bool wifi_auto(void) {
     return err == 0;
 }
 
+// ---- keeping the connection (2026-11-18) ----
+// UniFi showed the DPI-1L associated all night (7 h 31 min), yet in the morning it could not be reached; on 16. 11.
+// the old board answered unicast but got no broadcast or multicast at all (docs/mereni.md). ARP of the PC and mDNS
+// then fail although the link says "up". Two checks while the link is up:
+// - group frames: a network normally has broadcasts and multicasts (ARP, mDNS) every few seconds (Martin's: dozens
+//   a minute). Only in a network that had them (QUIET_MIN_SEEN in one connection): none for QUIET_MS, and at least
+//   10 times the usual gap between them there (a quiet network may well have none for 10 min), = the DPI no longer
+//   gets them;
+// - the gateway answers ping, one echo request a minute; PING_MISSES unanswered in a row = nothing gets through.
+// Either one: leave the access point and connect again (new keys; the retries of wifi_poll); a few seconds without
+// Wi-Fi when it was needless. Every new connection without a healthy check after it doubles the wait (up to 8x).
+// Only the ping may restart the DPI: after RECONNECTS_MAX new connections, as 'dpi restart', and only while SAPI is
+// not running; with SAPI running it keeps connecting again.
+// The log gets one line when the connection goes, one when it is back, one an hour while it stays away.
+#define PING_EVERY_MS   60000u
+#define PING_MISSES     5
+#define QUIET_MS        600000u         // 10 min without a group frame
+#define QUIET_MIN_SEEN  20u
+#define RECONNECTS_MAX  3
+#define AWAY_LOG_MS     3600000u
+#define PING_ID         0xD1A1u         // ICMP identifier of our echo requests
+
+static netif_input_fn input_next;       // the input of the netif (ethernet_input); ours counts in front of it
+static volatile uint32_t n_group;       // frames to a group address (broadcast, multicast) since the start
+static volatile bool deaf;              // test 'wifi watch deaf': group frames are not counted
+
+static err_t count_input(struct pbuf *p, struct netif *n) {    // lwIP context
+    if (!deaf && p->len && (((const uint8_t *)p->payload)[0] & 1u)) n_group++;     // I/G bit of the destination MAC
+    return input_next(p, n);
+}
+
+static uint32_t group_last, group_at_ms, group_seen;    // n_group at the last look, when it grew, in this connection
+static bool group_net;                  // this network has group frames (QUIET_MIN_SEEN in one connection)
+static uint32_t group_gap_ms;           // the usual gap between them there (last known)
+static uint32_t quiet_ms = QUIET_MS;
+static uint32_t up_ms;                  // when the link came up (0 = it is not)
+
+static struct raw_pcb *ping_pcb;
+static ip4_addr_t ping_to;              // 0 = the gateway; 'wifi watch <ip>' for a test
+static uint32_t ping_every_ms = PING_EVERY_MS;
+static uint16_t ping_seq;
+static volatile uint16_t ping_got;      // sequence number of the last answer (lwIP context)
+static volatile uint32_t ping_got_us;
+static uint32_t ping_sent_us, ping_rtt_us, ping_ok_ms;
+static bool ping_pending;
+static absolute_time_t ping_next;
+static uint8_t ping_misses;
+
+static uint8_t reconnects;              // new connections in a row without a healthy check after them
+static bool ping_ok_since, group_since; // healthy since the last new connection
+static bool forcing;                    // the link goes down because we left
+static bool restart_wanted;
+static uint32_t n_lost, n_back, n_forced, n_answers, n_unanswered;
+static uint32_t lost_ms, lost_last_ms, away_last_ms, away_log_ms;
+static ip4_addr_t last_ip;
+
+static const char *link_name(int link) {
+    switch (link) {
+    case CYW43_LINK_DOWN: return "down";
+    case CYW43_LINK_JOIN: return "joining";
+    case CYW43_LINK_NOIP: return "no IP address";
+    case CYW43_LINK_UP: return "up";
+    case CYW43_LINK_FAIL: return "failed";
+    case CYW43_LINK_NONET: return "access point not found";
+    case CYW43_LINK_BADAUTH: return "refused";
+    default: return "?";
+    }
+}
+
+static u8_t ping_recv(void *arg, struct raw_pcb *pcb, struct pbuf *p, const ip_addr_t *addr) {   // lwIP context
+    (void)arg, (void)pcb, (void)addr;
+    uint8_t vhl;
+    struct icmp_echo_hdr e;
+    if (pbuf_copy_partial(p, &vhl, 1, 0) != 1) return 0;           // a raw pcb gets the IP header too
+    if (pbuf_copy_partial(p, &e, sizeof(e), (u16_t)((vhl & 0x0Fu) * 4u)) != sizeof(e)) return 0;
+    if (e.type != ICMP_ER || e.id != PP_HTONS(PING_ID)) return 0;  // not ours: lwIP goes on with it
+    ping_got = lwip_ntohs(e.seqno);
+    ping_got_us = time_us_32();
+    pbuf_free(p);
+    return 1;
+}
+
+static void ping_send(const ip4_addr_t *to) {
+    cyw43_arch_lwip_begin();
+    if (!ping_pcb && (ping_pcb = raw_new(IP_PROTO_ICMP)) != NULL) raw_recv(ping_pcb, ping_recv, NULL);
+    struct pbuf *p = ping_pcb ? pbuf_alloc(PBUF_IP, sizeof(struct icmp_echo_hdr) + 8, PBUF_RAM) : NULL;
+    if (p) {
+        struct icmp_echo_hdr *e = (struct icmp_echo_hdr *)p->payload;
+        memset(e, 0, p->len);
+        ICMPH_TYPE_SET(e, ICMP_ECHO);
+        e->id = PP_HTONS(PING_ID);
+        e->seqno = lwip_htons(++ping_seq);
+        e->chksum = inet_chksum(e, p->len);
+        ip_addr_t a;
+        ip_addr_copy_from_ip4(a, *to);
+        raw_sendto(ping_pcb, p, &a);
+        pbuf_free(p);
+        ping_sent_us = time_us_32();
+        ping_pending = true;
+    }
+    cyw43_arch_lwip_end();
+}
+
+static void connect_again(const char *why, bool may_restart) {
+    ping_misses = 0;
+    ping_pending = false;
+    ping_ok_since = group_since = false;
+    if (may_restart && reconnects >= RECONNECTS_MAX && !dpi_bus_sapi_running()) {
+        config_log("Wi-Fi: %s, also after %d new connections: restarting the DPI", why, reconnects);
+        reconnects = 0;
+        restart_wanted = true;
+        return;
+    }
+    if (reconnects < 255) reconnects++;
+    n_forced++;
+    config_log("Wi-Fi: %s: connecting again", why);
+    forcing = true;
+    tries = 0;
+    cyw43_arch_lwip_begin();
+    cyw43_wifi_leave(&cyw43_state, CYW43_ITF_STA);
+    cyw43_arch_lwip_end();
+}
+
+static void watch_poll(int link, uint32_t ms) {
+    struct netif *n = &cyw43_state.netif[CYW43_ITF_STA];
+    if (n->input && n->input != count_input) {      // every connection adds the netif again (cyw43_cb_tcpip_init)
+        cyw43_arch_lwip_begin();
+        input_next = n->input;
+        n->input = count_input;
+        cyw43_arch_lwip_end();
+    }
+    uint32_t g = n_group;
+    if (g != group_last) {
+        group_seen += g - group_last;
+        group_last = g;
+        group_at_ms = ms;
+        group_since = true;
+        if (group_seen >= QUIET_MIN_SEEN && up_ms) {
+            group_net = true;
+            group_gap_ms = (ms - up_ms) / group_seen;
+        }
+    }
+    if (ping_pending && ping_got == ping_seq) {
+        ping_pending = false;
+        ping_rtt_us = ping_got_us - ping_sent_us;
+        ping_ok_ms = ms;
+        ping_misses = 0;
+        ping_ok_since = true;
+        n_answers++;
+    }
+    if (ping_ok_since && group_since) reconnects = 0;
+    if (link != CYW43_LINK_UP) {
+        up_ms = 0;
+        ping_pending = false;
+        return;
+    }
+    if (!up_ms) {                       // a new connection
+        up_ms = ms;
+        group_at_ms = ms;
+        group_seen = 0;
+        ping_next = make_timeout_time_ms(10000);
+    }
+    uint8_t k = reconnects < 3 ? reconnects : 3;
+    static char why[112];
+    uint32_t quiet = group_gap_ms * 10u > quiet_ms ? group_gap_ms * 10u : quiet_ms;
+    if (group_net && ms - group_at_ms >= quiet << k) {
+        uint32_t q = ms - group_at_ms;
+        snprintf(why, sizeof(why), "no broadcast or multicast for %lu %s (usually one in %lu s, %lu in this connection)",
+                 (unsigned long)(q < 120000u ? q / 1000u : q / 60000u), q < 120000u ? "s" : "min",
+                 (unsigned long)((group_gap_ms + 999u) / 1000u), (unsigned long)group_seen);
+        connect_again(why, false);
+        return;
+    }
+    if (!time_reached(ping_next)) return;
+    ping_next = make_timeout_time_ms(ping_every_ms);
+    const ip4_addr_t *to = ip4_addr_isany_val(ping_to) ? netif_ip4_gw(n) : &ping_to;
+    if (ping_pending) {
+        ping_pending = false;
+        n_unanswered++;
+        if (++ping_misses >= PING_MISSES << k) {
+            snprintf(why, sizeof(why), "%s has not answered %u pings in a row", ip4addr_ntoa(to), ping_misses);
+            connect_again(why, true);
+            return;
+        }
+    }
+    if (!ip4_addr_isany(to)) ping_send(to);
+}
+
+// the link went away or came back (wifi_poll), and once an hour while it stays away
+static void link_events(int prev, int link, uint32_t ms) {
+    if (prev == CYW43_LINK_UP && link != CYW43_LINK_UP) {
+        n_lost++;
+        lost_ms = ms ? ms : 1;
+        lost_last_ms = lost_ms;
+        away_log_ms = ms;
+        if (!forcing) config_log("Wi-Fi: connection lost (%s)", link_name(link));
+        forcing = false;
+    } else if (link == CYW43_LINK_UP && lost_ms) {
+        n_back++;
+        away_last_ms = ms - lost_ms;
+        lost_ms = 0;
+        int32_t rssi = 0;
+        cyw43_wifi_get_rssi(&cyw43_state, &rssi);
+        config_log("Wi-Fi: connected again after %lu s (%d tries), %ld dBm, %s", (unsigned long)(away_last_ms / 1000u),
+                   tries + 1, (long)rssi, ip4addr_ntoa(netif_ip4_addr(&cyw43_state.netif[CYW43_ITF_STA])));
+    }
+}
+
+static void ip_check(void) {
+    const ip4_addr_t *ip = netif_ip4_addr(&cyw43_state.netif[CYW43_ITF_STA]);
+    if (ip4_addr_isany(ip) || ip4_addr_eq(ip, &last_ip)) return;
+    if (!ip4_addr_isany_val(last_ip)) {
+        char was[16];
+        snprintf(was, sizeof(was), "%s", ip4addr_ntoa(&last_ip));
+        config_log("Wi-Fi: new IP address %s (was %s)", ip4addr_ntoa(ip), was);
+    }
+    ip4_addr_copy(last_ip, *ip);
+}
+
+void wifi_watch(const char *what, uint32_t s) {
+    ip4_addr_set_zero(&ping_to);
+    ping_every_ms = PING_EVERY_MS;
+    quiet_ms = QUIET_MS;
+    deaf = false;
+    if (what && !strcmp(what, "deaf")) {            // as if the group frames stopped coming
+        deaf = true;
+        quiet_ms = (s ? s : 60) * 1000u;
+    } else if (what && ip4addr_aton(what, &ping_to)) {
+        ping_every_ms = (s ? s : 10) * 1000u;       // ping this address instead (one nobody has: no answers)
+    }
+    reconnects = 0;
+    ping_misses = 0;
+    ping_pending = false;
+    ping_next = make_timeout_time_ms(1000);
+}
+
+bool wifi_take_restart(void) {
+    bool r = restart_wanted;
+    restart_wanted = false;
+    return r;
+}
+
 void wifi_poll(void) {
     if (state == WIFI_NOT_SUPPORTED || state == WIFI_INIT || state == WIFI_STARTING) {
         return;
     }
     mdns_poll();                        // a name taken by another device: the next one
     int link = cyw43_tcpip_link_status(&cyw43_state, CYW43_ITF_STA);     // includes "got an IP address"
+    uint32_t now = to_ms_since_boot(get_absolute_time());
     if (link != last_link) {
-        uint32_t ms = to_ms_since_boot(get_absolute_time());
+        uint32_t ms = now;
         if (link == CYW43_LINK_JOIN && !join_ms) join_ms = ms;              // the phases of the first connection
         if (link == CYW43_LINK_NOIP && !noip_ms) noip_ms = ms;
+        link_events(last_link, link, ms);
         last_link = link;
         if (link == CYW43_LINK_UP) {
             state = WIFI_CONNECTED;
@@ -197,6 +445,13 @@ void wifi_poll(void) {
             if (!wifi_auto()) schedule();       // the SD card is with the PC, or the chip refused: later
         }
     }
+    if (link == CYW43_LINK_UP) ip_check();
+    if (lost_ms && now - away_log_ms >= AWAY_LOG_MS) {
+        away_log_ms = now;
+        config_log("Wi-Fi: still not connected after %lu min (%d tries, %s)", (unsigned long)((now - lost_ms) / 60000u),
+                   tries, link_name(link));
+    }
+    watch_poll(link, now);
 }
 
 void wifi_drop(uint32_t s) {
@@ -250,6 +505,26 @@ void wifi_print_status(void) {
             sh_line("signal", "%ld dBm (%s)", (long)rssi, rssi >= -60 ? "good" : rssi >= -75 ? "fair" : "weak");
         }
     }
+    uint32_t now = to_ms_since_boot(get_absolute_time());
+    if (link == CYW43_LINK_UP) {
+        const ip4_addr_t *to = ip4_addr_isany_val(ping_to) ? netif_ip4_gw(&cyw43_state.netif[CYW43_ITF_STA]) : &ping_to;
+        if (ping_misses) sh_line("ping", "%s%s: %u unanswered in a row%s", sh_red(), ip4addr_ntoa(to), ping_misses, sh_off());
+        else if (ping_ok_ms) sh_line("ping", "%s answers, %lu ms, %lu s ago", ip4addr_ntoa(to),
+                                     (unsigned long)((ping_rtt_us + 500u) / 1000u), (unsigned long)((now - ping_ok_ms) / 1000u));
+        sh_line("group", "broadcast and multicast: %lu since the connection, the last %lu s ago", (unsigned long)group_seen,
+                (unsigned long)((now - group_at_ms) / 1000u));
+    }
+    if (n_lost || n_forced) {
+        sh_line("since start", "lost %lu times, back %lu; %lu new connections because of the checks", (unsigned long)n_lost,
+                (unsigned long)n_back, (unsigned long)n_forced);
+        if (lost_ms) sh_line("away", "%s%lu s now%s", sh_red(), (unsigned long)((now - lost_ms) / 1000u), sh_off());
+        else sh_line("last lost", "%lu min ago, away %lu s", (unsigned long)((now - lost_last_ms) / 60000u),
+                     (unsigned long)(away_last_ms / 1000u));
+    }
+    if (sh_detail()) sh_line("checks", "ping every %lu s (%lu answered, %lu not), quiet after %lu s (usual gap %lu ms)%s",
+                             (unsigned long)(ping_every_ms / 1000u), (unsigned long)n_answers, (unsigned long)n_unanswered,
+                             (unsigned long)((group_gap_ms * 10u > quiet_ms ? group_gap_ms * 10u : quiet_ms) / 1000u),
+                             (unsigned long)group_gap_ms, deaf ? ", test: group frames not counted" : "");
     if (retry) sh_line("next try", "in %lld s", absolute_time_diff_us(get_absolute_time(), retry_at) / 1000000);
     if (!time_reached(gone_until)) sh_line("test", "the access point is gone ('wifi drop')");
     if (sh_detail()) sh_line("link", "%d (cyw43)", link);

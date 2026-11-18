@@ -47,6 +47,7 @@ bool config_num(const char *v, uint32_t max, uint32_t *out);
 
 void config_print(void);                        // console: the values in use
 void config_print_file(bool log);               // console: /DPI/DPI.INI, or /DPI/LOG.TXT (never SECRET.INI)
+void config_print_log(bool log, bool all);      // the same; the log only its end (~120 lines) unless all
 void config_log(const char *fmt, ...);          // console + /DPI/LOG.TXT (one line)
 // Something in DPI.INI did not work (a wrong value, a port that collides, an image that is not there): logged as
 // config_log, and kept, so that the web (a red bar) and 'status' show it until the next start.

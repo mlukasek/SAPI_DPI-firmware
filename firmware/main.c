@@ -360,6 +360,9 @@ int main(void) {
         }
         t = loop_mark(5, t);
         shell_poll();
+        if (wifi_take_restart() && usb_disk_state() != USB_DISK_PC) {
+            commands_restart_soon();    // the Wi-Fi checks found a dead link that new connections did not help
+        }
         commands_poll();            // 'dpi restart' after its answer went out
         pool_poll();                // the heap could not give: into LOG.TXT once
         telnet_poll();
