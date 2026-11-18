@@ -319,6 +319,12 @@ canvas.screen { max-width: 100%; image-rendering: pixelated; background: #000; b
 .dlg .body p:first-child { margin-top: 4px; }
 .dlg footer { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 18px; border-top: 1px solid var(--line); }
 .files { border: 1px solid var(--line); border-radius: 10px; max-height: 46vh; overflow: auto; }
+.dlg.view { width: min(1120px, 100%); height: 88vh; }
+.dlg.view .vbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; padding: 0 18px 8px; }
+.dlg.view .vbar .row { display: flex; align-items: center; gap: 6px; }
+.dlg.view .vtabs { display: flex; gap: 6px; flex-wrap: wrap; }
+.dlg.view .vbody { flex: 1; overflow: auto; padding: 6px 18px 12px; border-top: 1px solid var(--line); }
+pre.vtext { white-space: pre-wrap; word-break: break-all; font: 12.5px/1.5 var(--mono); margin: 0; tab-size: 8; }
 .files div { display: flex; justify-content: space-between; gap: 12px; padding: 7px 12px; cursor: pointer; font: 13px var(--mono); }
 .files div:hover { background: var(--panel2); }
 .files div.on { background: color-mix(in srgb, var(--accent) 18%, var(--panel)); }
@@ -421,6 +427,7 @@ const ICON = {
   up: 'M12 19V6M7 11l5-5 5 5',
   mv: 'M4 12h13M13 7l5 5-5 5M4 5v14',
   cp: 'M9 9h11v11H9zM5 15H4V4h11v1',
+  eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
   mem: 'M7 4h10v16H7zM4 8h3M4 12h3M4 16h3M17 8h3M17 12h3M17 16h3',
   tty: 'M3 4h18v12H3zM8 20h8M12 16v4M6 8h2M6 11h6',
   bug: 'M9 9h6v8a3 3 0 0 1-6 0zM10 6h4a1 1 0 0 1 1 1v2H9V7a1 1 0 0 1 1-1zM5 13h4M15 13h4M6 9l3 2M18 9l-3 2M6 19l3-2M18 19l-3-2',
@@ -2093,6 +2100,7 @@ function pageFiles(root) {
         h('td', {}, f.d ? h('a', { class: 'fn', href: at(path(f.n)), draggable: 'false' }, icon('files'), f.n) : h('span', { class: 'fn' }, icon('file'), f.n)),
         h('td', { class: 'm r' }, f.d ? '' : size(f.s)), h('td', { class: 'm dim' }, f.t && !f.t.startsWith('1980-00') ? f.t : ''),   // 1980-00-00: no date
         h('td', { class: 'r acts' }, f.u ? h('span', { class: 'chip use', title: 'open in an emulated drive: eject it (Disks & tape) to download or change it' }, 'in use') : [
+          f.d ? null : h('button', { class: 'btn sm ic', title: 'View ' + f.n, onclick: () => openViewer(path(f.n), f.n, f.s) }, icon('eye')),
           f.d ? null : h('button', { class: 'btn sm', title: 'Download ' + f.n, onclick: () => download(path(f.n), f.n, f.s) }, icon('down'), 'Download'),
           fixed(f) ? null : h('button', { class: 'btn sm ic', title: 'Rename ' + f.n, onclick: () => renameIt(f) }, icon('edit')),
           fixed(f) ? null : h('button', { class: 'btn sm ic danger', title: 'Delete ' + f.n, onclick: () => deleteIt(f) }, icon('trash'))]));
@@ -2115,6 +2123,180 @@ function pageFiles(root) {
     foot.textContent = plural(n.length, 'file', 'files', 'soubor', 'soubory', 'souborů') + ', ' + size(n.reduce((a, f) => a + f.s, 0)) +
       (dirs ? ', ' + plural(dirs, 'folder', 'folders', 'složka', 'složky', 'složek') : '') + (list.more ? ' ' + T('… and more: the list is too long for the DPI') : '');
   }).catch(e => { box.innerHTML = ''; box.append(h('p', { class: 'empty', style: 'padding:14px 16px;margin:0' }, dir + ': ' + e.message)); });
+}
+// ---- the viewer of a file (2026-11-18): text (UTF-8, or KOI-8cs2 as SAPI writes it), hex; 8 KB a page from
+// /api/v1/peek. A CP/M text ends at its first ^Z (1Ah); the rest of its last record is padding.
+const PEEK = 8192;
+const hexN = (n, w) => n.toString(16).toUpperCase().padStart(w, '0');
+function koiText(b) {
+  let out = '';
+  for (let i = 0; i < b.length; i++) {
+    const c = b[i];
+    if (c === 0x1A) return { text: out, eof: true };
+    if (c === 0x0D) { out += '\n'; if (b[i + 1] === 0x0A) i++; }
+    else if (c === 0x0A || c === 0x09) out += String.fromCharCode(c);
+    else out += c >= 0x20 && c < 0x7F ? String.fromCharCode(c) : c >= 0xC0 ? KOI8[c - 0xC0] : '·';
+  }
+  return { text: out, eof: false };
+}
+function guessKind(b) {                                       // 'hex', 'utf-8' or 'koi8'
+  let ctl = 0, high = 0;
+  for (const c of b) { if (c < 0x20 && c !== 9 && c !== 10 && c !== 13 && c !== 0x1A && c !== 12) ctl++; if (c >= 0x80) high++; }
+  if (ctl > b.length / 64) return 'hex';
+  if (!high) return 'koi8';
+  try { new TextDecoder('utf-8', { fatal: true }).decode(b); return 'utf-8'; } catch (e) { return 'koi8'; }
+}
+function hexRows(b, base) {
+  const rows = [];
+  for (let o = 0; o < b.length; o += 16) {
+    const row = b.subarray(o, o + 16);
+    const hx = [...row].map(x => hexN(x, 2)).join(' ').padEnd(47, ' ');
+    const ch = [...row].map(x => x >= 0x20 && x < 0x7F ? String.fromCharCode(x) : x >= 0xC0 ? KOI8[x - 0xC0] : '·').join('');
+    rows.push(h('div', { class: 'hr' }, h('span', { class: 'ha' }, hexN(base + o, 6)), h('span', { class: 'hb' }, hx), h('span', { class: 'hc' }, ch)));
+  }
+  return rows;
+}
+function openViewer(path, name, total) {
+  const pages = Math.max(1, Math.ceil(total / PEEK));
+  let page = 0, kind = null, bytes = null, extra = [];
+  const body = h('div', { class: 'vbody' }), where = h('span', { class: 'sub' });
+  const tabs = h('div', { class: 'vtabs' });
+  let close;
+  const veil = h('div', { class: 'veil', onclick: e => { if (e.target === veil) close(); } });
+  close = () => { veil.remove(); document.removeEventListener('keydown', key); };
+  const nav = (p) => { if (p >= 0 && p < pages && p !== page) { page = p; load(); } };
+  const key = e => {
+    if (e.key === 'Escape') close();
+    else if (e.key === 'PageDown') nav(page + 1);
+    else if (e.key === 'PageUp') nav(page - 1);
+  };
+  document.addEventListener('keydown', key);
+  function draw() {
+    tabs.innerHTML = '';
+    for (const [k, label] of [['koi8', 'KOI-8 (SAPI)'], ['utf-8', 'UTF-8'], ['hex', 'Hex'], ...extra.map(x => [x.kind, x.label])])
+      tabs.append(h('button', { class: 'btn sm' + (k === kind ? ' primary' : ''), onclick: () => { kind = k; draw(); } }, label));
+    where.textContent = T('{} of {} · bytes {}–{} of {}', page + 1, pages, hexN(page * PEEK, 6), hexN(Math.min(total, (page + 1) * PEEK) - 1, 6), size(total));
+    body.innerHTML = '';
+    if (!bytes) return;
+    const x = extra.find(e => e.kind === kind);
+    if (x) { body.append(x.render()); return; }
+    if (kind === 'hex') { body.append(h('div', { class: 'hexv' }, hexRows(bytes, page * PEEK))); return; }
+    let text, eof = false;
+    if (kind === 'utf-8') text = new TextDecoder('utf-8').decode(bytes);
+    else ({ text, eof } = koiText(bytes));
+    body.append(h('pre', { class: 'vtext' }, text), eof ? h('p', { class: 'sub' }, '^Z: the end of a CP/M text (the rest of its last record is padding)') : null);
+  }
+  async function load() {
+    body.innerHTML = '';
+    body.append(h('p', { class: 'sub' }, 'reading …'));
+    try {
+      const r = await api('/api/v1/peek?path=' + enc(path) + '&from=' + page * PEEK + '&len=' + PEEK);
+      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'HTTP ' + r.status);
+      bytes = new Uint8Array(await r.arrayBuffer());
+      if (!kind) kind = guessKind(bytes);
+    } catch (e) { bytes = null; body.innerHTML = ''; body.append(h('p', { class: 'empty' }, e.message)); }
+    draw();
+  }
+  const pager = h('div', { class: 'row' },
+    h('button', { class: 'btn sm', title: 'the first page', onclick: () => nav(0) }, '«'),
+    h('button', { class: 'btn sm', title: 'the page before (PgUp)', onclick: () => nav(page - 1) }, '‹'),
+    where,
+    h('button', { class: 'btn sm', title: 'the next page (PgDn)', onclick: () => nav(page + 1) }, '›'),
+    h('button', { class: 'btn sm', title: 'the last page', onclick: () => nav(pages - 1) }, '»'));
+  veil.append(h('div', { class: 'dlg view' },
+    h('header', {}, name, ' ', h('span', { class: 'sub' }, size(total))),
+    h('div', { class: 'vbar' }, tabs, pager),
+    body,
+    h('footer', {}, h('button', { class: 'btn', onclick: () => download(path, name, total) }, icon('down'), 'Download'),
+      h('button', { class: 'btn primary', onclick: () => close() }, 'Close'))));
+  document.body.append(veil);
+  const dk = diskKind(name, total);                           // the CP/M directory of a disk image (A4)
+  if (dk) extra = [{ kind: 'disk', label: 'CP/M directory', render: () => diskView(path, dk, total) }];
+  load();
+}
+// ---- the CP/M directory of a disk image (2026-11-18), read through /api/v1/peek: only the directory, the browser
+// puts it together. The layouts by size (SAPIemu docs/desky: ZRMD-1, PMD32-SD, RPD-1, RMD-1). A file's size comes
+// from its last directory entry (extent number and records), so the block size is not needed.
+const XLT6 = [1, 7, 13, 19, 25, 5, 11, 17, 23, 3, 9, 15, 21, 2, 8, 14, 20, 26, 6, 12, 18, 24, 4, 10, 16, 22];   // 8" skew 6
+function diskKind(name, total) {
+  const lin = (from, n) => i => from + i * 128;               // n records from an offset, one after the other
+  // n: records of the directory; block: bytes; p16: 16-bit block numbers (DSM > 255)
+  if (total === 4194304) return { label: 'RAM disk ZRD-1V / ZRMD-1 (4 MB)', n: 256, block: 4096, p16: true, layouts: [lin(0x8000)] };
+  if (total === 2088960) return { label: 'PMD32-SD 2MB', n: 64, block: 2048, p16: true, layouts: [lin(0)] };
+  if (total === 256256) return { label: '8" diskette (RPD-1, PMD32-SD 8SD, FDC-1)', n: 16, block: 1024, p16: false,
+    layouts: [i => (2 * 26 + XLT6[i] - 1) * 128, lin(2 * 26 * 128)] };    // skew 6, or without it
+  if (total === 262144) return { label: 'RMD-1 256 KB', n: 16, block: 1024, p16: false, layouts: [i => (i % 4) * 65536 + Math.floor(i / 4) * 128] };
+  if (total === 1048576) return { label: 'RMD-1 1 MB', n: 32, block: 2048, p16: true, layouts: [i => (i % 16) * 65536 + Math.floor(i / 16) * 128] };
+  return null;
+}
+async function peekRanges(path, addrs) {                      // the records at addrs (128 B each), few requests
+  const want = [...new Set(addrs)].sort((a, b) => a - b), got = new Map();
+  for (let i = 0; i < want.length;) {
+    const from = want[i];
+    let j = i;
+    while (j < want.length && want[j] + 128 - from <= PEEK) j++;
+    const len = want[j - 1] + 128 - from;
+    const r = await api('/api/v1/peek?path=' + enc(path) + '&from=' + from + '&len=' + len);
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'HTTP ' + r.status);
+    const b = new Uint8Array(await r.arrayBuffer());
+    for (let k = i; k < j; k++) got.set(want[k], b.subarray(want[k] - from, want[k] - from + 128));
+    i = j;
+  }
+  return addrs.map(a => got.get(a));
+}
+// {files, score}: entries of user 0-15 put together; the size is the smaller of what the last entry says (extent,
+// records) and the blocks the entries have (a damaged entry may say anything); a name CP/M could not make is
+// marked bad (2026-11-18: entries of users 4, 10, 11 with "*", ":" on a RAM disk said 59 MB)
+function parseDir(recs, dk) {
+  const files = new Map();
+  let score = 0;
+  for (const rec of recs) for (let o = 0; rec && o + 32 <= rec.length; o += 32) {
+    const e = rec.subarray(o, o + 32), u = e[0];
+    if (u === 0xE5) continue;
+    const nm = [...e.subarray(1, 12)].map(c => c & 0x7F);
+    if (u > 15 || nm.some(c => c < 0x20 || c > 0x7E)) { if (u !== 0x20 && u !== 0x21) score -= 4; continue; }
+    const bad = nm.some(c => '*?:;<>,=[]|.'.includes(String.fromCharCode(c)));
+    score += bad ? -1 : 1;
+    const name = String.fromCharCode(...nm.slice(0, 8)).trimEnd() + '.' + String.fromCharCode(...nm.slice(8)).trimEnd();
+    const key = u + ':' + name, ext = (e[14] & 0x3F) * 32 + (e[12] & 0x1F), recsN = ext * 128 + e[15];
+    let blocks = 0;
+    for (let k = 16; k < 32; k += dk.p16 ? 2 : 1) if (e[k] || (dk.p16 && e[k + 1])) blocks++;
+    const f = files.get(key) || { u, name: name.endsWith('.') ? name.slice(0, -1) : name, recs: 0, blocks: 0, entries: 0, bad,
+                                  ro: !!(e[9] & 0x80), sys: !!(e[10] & 0x80) };
+    f.recs = Math.max(f.recs, recsN);
+    f.blocks += blocks;
+    f.entries++;
+    files.set(key, f);
+  }
+  for (const f of files.values()) f.bytes = Math.min(f.recs * 128, f.blocks * dk.block);
+  return { files: [...files.values()].sort((a, b) => a.u - b.u || a.name.localeCompare(b.name)), score };
+}
+function diskView(path, dk, total) {
+  const out = h('div', {}, h('p', { class: 'sub' }, dk.label + ' · reading the directory …'));
+  (async () => {
+    try {
+      if (!dk.cache) {
+        let best = null;
+        for (const lay of dk.layouts) {
+          const addrs = Array.from({ length: dk.n }, (_, i) => lay(i)).filter(a => a + 128 <= total);
+          const d = parseDir(await peekRanges(path, addrs), dk);
+          if (!best || d.score > best.score) best = d;
+        }
+        dk.cache = best;
+      }
+      const { files } = dk.cache;
+      out.innerHTML = '';
+      const good = files.filter(f => !f.bad), bad = files.length - good.length;
+      const bytes = good.reduce((a, f) => a + f.bytes, 0);
+      out.append(h('p', { class: 'sub' }, dk.label + ' · ' + plural(good.length, 'file', 'files', 'soubor', 'soubory', 'souborů') + ', ' + size(bytes) +
+          (bad ? ' · ' + T('{} damaged entries (a name CP/M can not make)', bad) : '')),
+        files.length ? h('table', { class: 't files cpm' }, h('tr', {}, h('th', {}, 'user'), h('th', {}, 'name'), h('th', { class: 'r' }, 'size'), h('th', {}, 'attributes')),
+          files.map(f => h('tr', { class: f.bad ? 'dim' : null }, h('td', { class: 'm' }, f.u), h('td', { class: 'm' }, f.name), h('td', { class: 'm r' }, size(f.bytes)),
+            h('td', { class: 'm dim' }, [f.ro ? 'R/O' : '', f.sys ? 'SYS' : '', f.bad ? T('damaged') : ''].filter(Boolean).join(' '))))) :
+          h('p', { class: 'empty' }, 'no files (an empty or not initialized disk, or another format)'));
+    } catch (e) { out.innerHTML = ''; out.append(h('p', { class: 'empty' }, e.message)); }
+  })();
+  return out;
 }
 const size = b => b < 1024 ? b + ' B' : b < 2 ** 20 ? (b / 1024).toFixed(1) + ' KB' : b < 2 ** 30 ? (b / 2 ** 20).toFixed(1) + ' MB' : (b / 2 ** 30).toFixed(2) + ' GB';
 
@@ -2817,6 +2999,14 @@ const CS = {
   'checking the copy …': 'kontroluji kopii …', '{} of {}': '{} z {}',
   '{}: copied, {} in {} s · CRC32 ok': '{}: zkopírováno, {} za {} s · CRC32 v pořádku',
   '… and more: the list is too long for the DPI': '… a další: seznam je pro DPI příliš dlouhý',
+  'View {}': 'Zobrazit {}', '{} of {} · bytes {}–{} of {}': '{} z {} · bajty {}–{} z {}', 'Close': 'Zavřít',
+  'the first page': 'první stránka', 'the page before (PgUp)': 'předchozí stránka (PgUp)', 'the next page (PgDn)': 'další stránka (PgDn)',
+  'the last page': 'poslední stránka', '^Z: the end of a CP/M text (the rest of its last record is padding)': '^Z: konec textu CP/M (zbytek posledního záznamu je výplň)',
+  'CP/M directory': 'Adresář CP/M', 'user': 'uživ.', 'attributes': 'atributy', 'damaged': 'poškozená',
+  '{} damaged entries (a name CP/M can not make)': 'poškozené položky: {} (jméno, které CP/M nevytvoří)',
+  'no files (an empty or not initialized disk, or another format)': 'žádné soubory (prázdný nebo neinicializovaný disk, nebo jiný formát)',
+  '{} · reading the directory …': '{} · čtu adresář …', 'RAM disk ZRD-1V / ZRMD-1 (4 MB)': 'RAM disk ZRD-1V / ZRMD-1 (4 MB)',
+  '8" diskette (RPD-1, PMD32-SD 8SD, FDC-1)': 'disketa 8" (RPD-1, PMD32-SD 8SD, FDC-1)',
   'open in an emulated drive: eject it (Disks & tape) to download or change it': 'otevřený v emulované mechanice: pro stažení nebo změnu ho vysuňte (Disky a kazeta)',
   'in use': 'používá se', 'Download {}': 'Stáhnout {}', 'Download': 'Stáhnout', 'Rename {}': 'Přejmenovat {}', 'Delete {}': 'Smazat {}',
   'name': 'jméno', 'size': 'velikost', 'changed': 'změněno',

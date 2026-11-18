@@ -837,6 +837,25 @@ static void handler(const web_req_t *q, web_resp_t *r, char *buf, size_t size) {
         web_query(q->query, "to", to, sizeof(to));
         const char *msg;
         done_json(&j, r, buf, file_rename(arg, to, &msg), msg);
+    } else if (get && !strcmp(q->path, "/api/v1/peek")) {   // a part of a file for the viewer (2026-11-18)
+        char v[16];
+        web_query(q->query, "path", arg, sizeof(arg));
+        int32_t from = web_query(q->query, "from", v, sizeof(v)) ? (int32_t)strtol(v, NULL, 10) : 0;
+        size_t want = web_query(q->query, "len", v, sizeof(v)) ? strtoul(v, NULL, 10) : 8192u;
+        if (want < 1) want = 1;
+        if (want > size - 1) want = size - 1;
+        size_t got;
+        uint32_t total;
+        const char *msg;
+        int st = web_api_read(arg, from, buf, want + 1, &got, &total, &msg);
+        if (st) {
+            done_json(&j, r, buf, st, msg);
+        } else {
+            r->status = 200;
+            r->type = "application/octet-stream";
+            r->body = buf;
+            r->len = got;
+        }
     } else if (post && !strcmp(q->path, "/api/v1/copy")) {
         static char to[160];
         char o[4];
