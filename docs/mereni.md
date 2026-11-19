@@ -3582,7 +3582,7 @@ Závěr: pull-down na /RES funguje a nic nerozbil, do rev 1.2 obou desek patří
 ## 2026-11-16 ~23:10: `dpi1l.local` nejde, IP ano (DPI-1L, 0.5.3)
 
 Martin: web na `http://dpi1l.local/` nejde, na `http://192.168.1.184/` ano. Předtím DPI neodpovídala vůbec (ani na
-IP), Martin ji restartoval přes RUN. Skripty ve scratchpadu sezení (`zrmd/mdns_*.py`).
+IP), Martin ji restartoval přes RUN. Skripty `tools/hwtest/wifi_*.py` (2026-11-19 z pracovní složky do repa).
 - PC (Ethernet 192.168.1.188) se ptá multicastem 224.0.0.251:5353 na A i AAAA `dpi1l.local`, ostatní zařízení
   v síti na mDNS odpovídají (jejich pakety PC vidí), **od DPI za 8 s nic**.
 - **Dotaz unicastem přímo na 192.168.1.184:5353: DPI hned odpoví** A záznamem 192.168.1.184. Odpovídač lwIP běží.
@@ -3678,7 +3678,7 @@ Zkoušky na rev 1.2 (SAPI vypnuté, 2026-11-18 09:30–09:46):
   karet z RAM, Wi-Fi za 6 s, hlídání zpět v normálu;
 - `wifi watch deaf 30`: po 30 s ticha nové připojení, pak po 60 s znovu (zdvojnásobení), restart žádný; `wifi watch`
   vrátí normál.
-- Na PC běží hlídání (`scratchpad wifi/bcast_watch.py`): každé 2 min dotaz mDNS na DPI unicastem, broadcastem
+- Na PC běží hlídání (`tools/hwtest/wifi_bcast_watch.py`): každé 2 min dotaz mDNS na DPI unicastem, broadcastem
   a multicastem; zatím vše zodpovězené. Pokud DPI skupinové rámce zase přestane přijímat, je vidět kdy, a v logu DPI
   pak má být nové připojení a jestli pomohlo.
 
@@ -3710,7 +3710,7 @@ Plán `docs/plan.md` bod 13 (Martin: „začni bodem 1 a pak plynule pokračuj d
 
 ## 2026-11-18 09:26–20:57: skupinové rámce na rev 1.2 přes den
 
-`bcast_watch.py` (scratchpad `wifi/`) každé 2 min dotaz mDNS na DPI-1L rev 1.2 (192.168.1.173) unicastem, broadcastem
+`tools/hwtest/wifi_bcast_watch.py` každé 2 min dotaz mDNS na DPI-1L rev 1.2 (192.168.1.173) unicastem, broadcastem
 (192.168.1.255) a multicastem (224.0.0.251): **346 zkoušek za 11,5 h, všechny zodpovězené**, včetně doby nahrávání
 firmwaru a zkoušek FTP. Výpadek z noci 17./18. 11. se přes den nezopakoval. Večer Martin DPI vypnul (Debug Probe
 a zkouška DPI-1S jinde), noční zkouška s hlídáním spojení tedy zatím neproběhla.
