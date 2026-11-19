@@ -242,6 +242,7 @@ Stav 2026-10-14. Karty v rámu se mění, před měřením ověřit.
 | Pico na DPI-1L | 2E8A:0009 | COM14 | konzole firmwaru, autor používá Tera Term. Od kroku 16 i disk (SD karta, když je půjčená, např. F:) a reset rozhraní. „Vysunout“ ve Windows odpojí i COM14 až do přepojení kabelu. Pico je napájené ze sběrnice, přepojení ho nerestartuje. |
 | Pico na DPI-1L, druhý port | 2E8A:0009 MI_04 | COM18 | od kroku 19: linka emulované DSM-1 (`[card.dsm] backend=usb`) |
 | Pico na DPI-1 | 2E8A:0009 | COM8 | od 2026-10-18, sériové číslo `DA5F6BF6147BD3F7` (RP2350 A2), druhý port COM19; nahrávat `picotool load -x build-dpi1/dpi.elf --ser DA5F6BF6147BD3F7 -f` |
+| Pico na DPI-1S č. 1 | 2E8A:0009 | COM25 | od 2026-11-18, sériové číslo `CF38E8E7DE03ECEA` (RP2350 A2), druhý port COM24 (linka DSM-1); nahrávat `picotool load -x build-dpi1/dpi.elf --ser CF38E8E7DE03ECEA -f`; oživení v SAPI_DPI-1 `smd/docs/oziveni.md` |
 | Debug Probe | 2E8A:000C | COM15 | firmware 2.3.1, UART Probe na DPI-1L nevyužijeme (GP0/GP1 = D0/D1) |
 | PicoROM `SAPI_P28-01` | 2E8A:000A | – | |
 | MOXA na DSM-1V kanál A (10h) | – | COM17 | **115200 Bd od 2026-10-19** (dřív 9600; nástroje to mají výchozí; do 2026-10-14 COM13); od 2026-10-15 večer DSM-1V venku, COM17 nikam nevede |

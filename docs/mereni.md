@@ -3714,3 +3714,21 @@ Plán `docs/plan.md` bod 13 (Martin: „začni bodem 1 a pak plynule pokračuj d
 (192.168.1.255) a multicastem (224.0.0.251): **346 zkoušek za 11,5 h, všechny zodpovězené**, včetně doby nahrávání
 firmwaru a zkoušek FTP. Výpadek z noci 17./18. 11. se přes den nezopakoval. Večer Martin DPI vypnul (Debug Probe
 a zkouška DPI-1S jinde), noční zkouška s hlídáním spojení tedy zatím neproběhla.
+
+## 2026-11-18 večer: první DPI-1S (SMD, rev 1.2) na stole, bez SAPI a bez FRB
+
+Podrobně v SAPI_DPI-1 `smd/docs/oziveni.md`. 5 kusů z JLCPCB: **2 se ohlásí na USB, 3 ne** (podezření na pájení
+plošek TP2/TP3 pod modulem nebo USB-C). Deska č. 1: Pico 2 W RP2350 A2 `CF38E8E7DE03ECEA`, prázdná flash, nahraný
+`build-dpi1/dpi.elf` z `193d2d7` (`picotool load -x … -f`), COM25 konzole, COM24 linka DSM-1, karta „DPI1S1“ se
+vzorovým obsahem 0.5.3 bez `SECRET.INI`.
+- `dpi`: kontrola desky OK, `400F00` (jako DPI-1), VSYS 4,61 V z USB.
+- `bus pins`: U6 budí PB, `E0` (~BTN, CFG1, CFG2 = 1, /RES = 0 přes R7 10k, /HLDA, /AEN, MAP1, MAP2 plavou v 0).
+  Řádek „status U6 FF“ je mimo SAPI stará hodnota (`dpi1_status()` při běžícím rámci portů nedostane vzorek a vrátí
+  výchozí FF), `plan.md` bod 14.
+- BTN (`tools/hwtest/btn_watch.py COM25 40`): 17 stisků `E0` ↔ `C0`, RESET restartuje Pico. BOOT (SW3) nešel:
+  studený spoj zemního vývodu tlačítka, Martin propájel, pak BOOTSEL v pořádku (TP6 ve schématu Pico 2 W je uzel
+  tlačítka BOOTSEL, přes R11 1k na QSPI_SS).
+- Karta SD: `sd stress 20` 25 MB bez chyby (24 MHz), `sd pc` přes USB-C 7 547 sektorů bez chyby, `sd sapi` zpět.
+- **+5 V ze zdroje** do děr FRB (15–18, GND 19/20), bez USB: 60 mA, deska běží z +5 V přes D1, D3 bliká (`led=status`,
+  bez Wi-Fi). S USB: VSYS 4,66 V, `bus led on/off/auto`, latch U9 `80`.
+- Další krok: lupa (TSSOP, zemní vývody SW1/SW2), zapájet FRB, zkoušky v SAPI.

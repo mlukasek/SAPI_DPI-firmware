@@ -714,6 +714,11 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
       `ftptest.py` z Unicardu (33 kontrol) a `curl`, přenosy za běhu CP/M (bez „R/W err!“, hlídač 0), `sd pc` uprostřed
       přenosu, Total Commander / Salamander / FileZilla (Martin), regrese DPI-1L.
 
+14. **Drobnost z oživení DPI-1S (2026-11-18):** `bus pins` mimo SAPI ukazuje „status U6 FF“, i když U6 čte `E0`
+    (řádek „U6 drives PB“). `dpi1_status()` při běžícím rámci portů čte U6 jen ze vzorků mezi cykly (`dpi1_status_sample`),
+    a když žádný nepřijde, vrátí poslední hodnotu (výchozí FF). Mimo SAPI by mělo `bus pins` číst U6 přímo
+    (`dpi1_status_raw` jako „U6 drives PB“), nebo napsat, že vzorek chybí. Zatím jen zapsané.
+
 ## Ověření fáze 1 jako celku
 
 - `iotest.py` hlásí PASS pro všech 18 vstupů.
