@@ -40,7 +40,7 @@ Stav 2026-10-14. Karty v rámu se mění, před měřením ověřit.
   IP 192.168.1.173), D: `DEMO.2MB`, E: `SLUZEB_A.8SD`, B:/C: nové prázdné IDE, DSM-1V 10h `usb,telnet:2323` UTF-8.
   Martinova ZRMD-1 má zase jeho data (záloha `/ZRMD/MARTIN_1022.HEX`, CRC32 `3AD67FE0`).
 - **20. 11. v noci: v rámu DPI-1S č. 1** (FRB zapájený, Pico `CF38E8E7DE03ECEA`, USB-C: **COM25 konzole, COM24
-  DSM-1V A**; Wi-Fi bez `SECRET.INI`, web nedostupný, MCP `dpi1` nefunguje). Karty v rámu JPR-1V, RAM-1V, CGA-1V,
+  DSM-1V A**; od ~1:35 Wi-Fi, `SECRET.INI` doplnil Martin: web **`dpi.local`**, 192.168.1.226; MCP `dpi1` míří na `dpi1.local`, ne sem). Karty v rámu JPR-1V, RAM-1V, CGA-1V,
   AND-1V, ZRMD-1, MPH-1V. Na SD vzorová karta „DPI1S1“ (B: = IDE-1 `/IDE/SAPI_HDD.IMG`, Martin na něj nakopíroval
   `D:*.*`; D: `DEMO.2MB`, E: `SLUZEB_A.8SD`). DPI-1 (rev 1.0) i DPI-1L venku; **nová DPI-1 rev 1.2 čeká na oživení**
   (Martin chystá SD). Hardwarový test: `python tools/hwtest/board_test.py --con COM25 --line COM24` (vše PASS,

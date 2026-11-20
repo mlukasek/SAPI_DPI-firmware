@@ -3749,3 +3749,4 @@ konzole, COM24 DSM-1V A), bez Wi-Fi. Postup a pokrytí po signálech: SAPI_DPI-1
 - `sd stress 10` při běžícím SAPI: 3237 operací (12 MB), 0 chyb. Jedna FatFs 1 při prvním `DIR B:` po resetu
   (obnoveno za 38 ms, IDE-1 nechala stav 51h, BIOS visel).
 - `wifi scan` bez `SECRET.INI`: 36 odpovědí, nejsilnější −54 dBm (anténa nad výřezem v pořádku).
+- Po doplnění `/DPI/SECRET.INI` (Martin, ~1:35): připojení, NTP, web `dpi.local` (192.168.1.226) v pořádku, signál −60 dBm, ping na bránu 2 ms.
