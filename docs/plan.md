@@ -732,6 +732,29 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
       emulace IDE-1 nechala stav 51h (ERR) a 1 sektor nedočtený, BIOS pak visel ve smyčce na stavu. Po zotavení
       karty by měla IDE-1 čtení zopakovat. Zátěž `sd stress 10` při běžícím SAPI a `PIP B:=D:*.*[V]` pak bez chyby.
 
+16. **Občas „SAPI vypnuté“, i když běží: latch U9 nejspíš dostane hodnotu U6 (2026-11-20, zatím jen zapsané, důležité).**
+    Dvakrát, na dvou různých deskách, vždy na konci celé jízdy `tools/hwtest/board_test.py` (po `sd stress 10`
+    a `wifi scan`, při zavírání portů), Martin na nic nesahal:
+    - DPI-1S č. 1 (bez Wi-Fi) ~01:05:22: monitor „/RES low“ 23 179 ms, U6 `E0` (jako bez SAPI), pak „SAPI switched
+      on: held in WAIT 300 ms; start gate“, podpis ECMONu smazaný (F792h) a ECMON menu.
+    - Nová DPI-1 rev 1.2 (Wi-Fi připojená) ~01:59:29: „/RES low“ 49 327 ms, `status` „SAPI not running“, U6 `20`
+      (jako bez SAPI; CFG1/CFG2 v 0 kvůli propojkám), bus master odmítal („SAPI off or in reset“), latch podle
+      firmwaru `80`; pak opět menu ECMONu.
+    - Martin: SAPI se v resetu tak dlouho nedrží, **/RTL na JPR-1V reaguje jen na náběžnou hranu**. Vysvětlení, které
+      sedí na obě: zápis do latche U9 ve chvíli, kdy je otevřený U6 (`~OE_ST` = L, PB budí stav), uloží do latche
+      hodnotu U6 `23` / `E3` = **MASTER, HOLD, MAP1_O** (u `E3` i MAP2_O a LED). HOLD zastaví Z80 (/HLDA = 0), MASTER
+      pustí U7/U8 a U4 na sběrnici, /RES během HOLD asi nikdo nebudí a R7 ho stáhne do L, takže DPI hlásí „vypnuté“.
+      Až další řádný zápis latche (LED, `led=status`) vrátí správnou hodnotu, DPI to vezme jako zapnutí SAPI:
+      brána, smazání podpisu ECMONu a reset (proto menu).
+    - Nevyvolalo se schválně: 3× `wifi scan` se zapnutým SAPI, 3× etapa `wifi`, 2× `sd` + `wifi` (se zavřením
+      portů). Jde o souběh, ne o vadnou desku (obě desky, stejný obraz).
+    - Možná souvisí: 2 chybné vektory ze 100 v IM 2 v téže jízdě na nové DPI-1 (potom 4 × 100/100 bez chyby).
+    - Další krok: Saleae na /HOLD, /HLDA, /RES a CLK_CTL (GP21) se spouští na /HOLD bez `bus` příkazu, celé jízdy
+      `board_test.py` dokola; ve firmwaru projít všechna místa, která zapisují latch (`dpi1_latch_write`,
+      `latch_bit`, LED a stav Wi-Fi, hodiny), z jakého kontextu (jádro, přerušení, async_context CYW43) a zda je PB
+      vždy převzatá od PIO s `~OE_ST` = H. Pojistky: monitor ať „/RES low“ s /HLDA = L nebere jako vypnutí, brána
+      po „zapnutí“ jen po skutečném „no power“, a latch přepisovat pravidelně správnou hodnotou.
+
 ## Ověření fáze 1 jako celku
 
 - `iotest.py` hlásí PASS pro všech 18 vstupů.

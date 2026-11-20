@@ -15,7 +15,7 @@ Stages (default all but the manual ones, in this order):
   irq     INT0T.COM (IM 1, /INT0, /INTA) and IM2T.COM (the vector on D0-D7)
   win     WINT.COM: the memory window C000h (memory reads served by the DPI at full speed)
   disks   DIR of the emulated disks under CP/M (--drives, the author's BIOS: B C = IDE-1, D E = PMD32-SD)
-  sd      sd stress 10 with SAPI on, no new SD errors since the start of the test
+  sd      sd stress 10 (with SAPI on, or on the desk), no new SD errors since the start of the test
   wifi    wifi scan (the antenna; no SSID needed)
   led     manual: LED D3 on and off (asks y/n)
   btn     manual: press BTN (SW2)
@@ -41,6 +41,7 @@ Z80 = os.path.join(FW, 'tests', 'z80')
 PASMO = os.environ.get('PASMO', 'E:/SAPI_GIT/Tools/pasmo-0.5.3/pasmo.exe')
 STAGES = ['desk', 'idle', 'reset', 'hold', 'master', 'sniff', 'data', 'irq', 'win', 'disks', 'sd', 'wifi']
 MANUAL = ['led', 'btn']
+NO_SAPI = ('desk', 'sd', 'wifi', 'btn')           # stages that run on the desk too (USB only)
 WALK = [1 << k for k in range(8)] + [0xFF ^ (1 << k) for k in range(8)]     # data of blocks W, I
 
 RES = []            # (name, ok, detail, nets)
@@ -276,6 +277,13 @@ def st_desk(d, line, a):
     check('VSYS (ADC; USB or +5 V through D1)', v and 4.3 <= float(v.group(1)) <= 5.4, v.group(0) if v else out[-80:],
           ('VSYS',))
     print('     ' + ' '.join(re.findall(r'DPI-1 firmware v[\w.]+', out)[:1]))
+    st = d.cmd('status')
+    # 2026-11-20: the push-push slot of rev 1.2 ejects the card easily when the board goes into the rack; without the
+    # card no DPI.INI, no DSM-1V, and ECMON waits on port 11h for ever (as SAPI without a DSM-1 card)
+    sd_ok = re.search(r'SD card\s+OK', st)
+    check('SD card mounted (DPI.INI, the emulated cards)', sd_ok,
+          ' '.join(re.findall(r'SD card\s+(.*)', st))[:60] + ('' if sd_ok else ': push the card in, then dpi restart'),
+          ('SD card',))
     out = d.cmd('bus pins')
     check('U6 drives PB (status register, ~OE_ST)', 'U6 drives PB: yes' in out,
           ' '.join(re.findall(r'U6 drives PB: .*', out)), ('U6', 'GP22 ~OE_ST'))
@@ -283,6 +291,8 @@ def st_desk(d, line, a):
         m = re.search(r'charged to 00: ([0-9A-F]{2})', out)
         val = int(m.group(1), 16) if m else 0xFF
         check('without SAPI: /RES = 0 (R7 pull-down)', not val & 1, m.group(0) if m else out[-80:], ('/RES R7',))
+        print('     U6 %02X without SAPI: ~BTN %d, CFG1 %d, CFG2 %d (CFG 0 = jumper JP1/JP2 on; DPI-1S has none: 1)' % (
+            val, val >> 5 & 1, val >> 6 & 1, val >> 7 & 1))
         a.sapi = False
 
 
@@ -499,7 +509,7 @@ def st_disks(d, line, a):
 def st_sd(d, line, a):
     out = d.cmd('sd stress 10', 60)
     m = re.search(r'stress done: .*?(\d+) wrong blocks, (\d+) failures.*SD errors (\d+)', out)
-    check('SD card: stress 10 s with SAPI on', m and m.groups() == ('0', '0', '0'),
+    check('SD card: stress 10 s%s' % (' with SAPI on' if a.sapi else ' (no SAPI)'), m and m.groups() == ('0', '0', '0'),
           m.group(0)[13:] if m else ' '.join(out.split())[-100:], ('SD card',))
     e1 = num(r'errors\s+(\d+)', d.cmd('sd'), 0)           # no 'errors' line: none
     check('SD card: no errors during the test', e1 == a.sd_errors0, 'errors %d -> %d' % (a.sd_errors0, e1), ('SD card',))
@@ -606,7 +616,7 @@ def main():
     try:
         for s in stages:
             print('\n===== %s %s' % (s, time.strftime('%H:%M:%S')), flush=True)
-            if s != 'desk' and not a.sapi:
+            if s not in NO_SAPI and not a.sapi:
                 note('%s skipped: SAPI not running' % s)
                 continue
             if s in ('sniff', 'data', 'irq', 'win', 'disks') and not a.cpm:

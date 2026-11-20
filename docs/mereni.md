@@ -3750,3 +3750,16 @@ konzole, COM24 DSM-1V A), bez Wi-Fi. Postup a pokrytí po signálech: SAPI_DPI-1
   (obnoveno za 38 ms, IDE-1 nechala stav 51h, BIOS visel).
 - `wifi scan` bez `SECRET.INI`: 36 odpovědí, nejsilnější −54 dBm (anténa nad výřezem v pořádku).
 - Po doplnění `/DPI/SECRET.INI` (Martin, ~1:35): připojení, NTP, web `dpi.local` (192.168.1.226) v pořádku, signál −60 dBm, ping na bránu 2 ms.
+
+## 2026-11-20 ~01:40–02:10: nová DPI-1 rev 1.2 č. 1 (THT), hardwarový test
+
+Prázdné Pico 2 W (`0F8B9233990EF2F1`), `build-dpi1/dpi.elf` z `main`, micro USB: COM27 konzole, COM28 DSM-1V A; SD
+s kopií obsahu staré DPI-1 (Wi-Fi, `dpi.local`, 192.168.1.173). Výsledky: SAPI_DPI-1 `docs/oziveni.md`.
+
+- Stůl: `400F00`, VSYS 4,65 V, U6 `20` (CFG1/CFG2 v 0: propojky JP1/JP2 nasazené; sundání → 1), /RES = 0 (R7),
+  `sd stress 10` 0 chyb, `wifi scan` −56 dBm, BTN a RESET.
+- SAPI (rám jako u DPI-1S): `board_test.py` 29 z 30 PASS, /HOLD → /HLDA 1,9–2,1 µs (DPI-1S 1,8–4,6 µs), VSYS 4,83 V,
+  LED D3 (Martin). IM 2 v jízdě 2 chybné vektory ze 100, potom 4 × 100/100 bez chyby, /INT0 → /INTA ≤ 3 µs.
+- Push-push slot vysunul kartu SD při zasouvání do rámu: bez `DPI.INI` žádná DSM-1V a ECMON čekal na port 11h
+  (smyčka F326h `IN 11h`, `AND 40h`, `JP Z`), jako SAPI bez DSM-1 (Martin). Karta, `dpi restart`, `sapi reset`.
+- Po celé jízdě ~01:59:29 „/RES low“ 49 s a „SAPI not running“ (U6 `20`), pak reset SAPI od DPI: `plan.md` bod 16.
