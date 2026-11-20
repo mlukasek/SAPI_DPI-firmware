@@ -39,6 +39,13 @@ Stav 2026-10-14. Karty v rámu se mění, před měřením ověřit.
   a přesunout). `DPI.INI` = varianta A: web **`dpi.local`** (ne `dpi1.local`, MCP `dpi1` do návratu INI nedosáhne;
   IP 192.168.1.173), D: `DEMO.2MB`, E: `SLUZEB_A.8SD`, B:/C: nové prázdné IDE, DSM-1V 10h `usb,telnet:2323` UTF-8.
   Martinova ZRMD-1 má zase jeho data (záloha `/ZRMD/MARTIN_1022.HEX`, CRC32 `3AD67FE0`).
+- **20. 11. v noci: v rámu DPI-1S č. 1** (FRB zapájený, Pico `CF38E8E7DE03ECEA`, USB-C: **COM25 konzole, COM24
+  DSM-1V A**; Wi-Fi bez `SECRET.INI`, web nedostupný, MCP `dpi1` nefunguje). Karty v rámu JPR-1V, RAM-1V, CGA-1V,
+  AND-1V, ZRMD-1, MPH-1V. Na SD vzorová karta „DPI1S1“ (B: = IDE-1 `/IDE/SAPI_HDD.IMG`, Martin na něj nakopíroval
+  `D:*.*`; D: `DEMO.2MB`, E: `SLUZEB_A.8SD`). DPI-1 (rev 1.0) i DPI-1L venku; **nová DPI-1 rev 1.2 čeká na oživení**
+  (Martin chystá SD). Hardwarový test: `python tools/hwtest/board_test.py --con COM25 --line COM24` (vše PASS,
+  `docs/mereni.md`), postup pro další karty v SAPI_DPI-1 `docs/oziveni.md`. Po testu zůstává konzole CP/M na COM24
+  (DSM), zpět na AND-1V: reset SAPI se zavřeným COM24 a 3 v menu zavaděče.
 - **19. 11.: DPI-1L rev 1.2 vypnutá** (Martin: Debug Probe potřebuje jinde a v SAPI zkouší DPI-1S). Na ní firmware
   z `main` (hlídání Wi-Fi, soubory po síti, FTP), na SD karta Patriot se vzorovou kartou 0.5.3 (`name=dpi1l`).
   Hlídání skupinových rámců na PC zastavené: 9:26–20:57 346 zkoušek, vše zodpovězené (`docs/mereni.md`). Zbývá:
