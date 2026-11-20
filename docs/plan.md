@@ -755,6 +755,17 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
       vždy převzatá od PIO s `~OE_ST` = H. Pojistky: monitor ať „/RES low“ s /HLDA = L nebere jako vypnutí, brána
       po „zapnutí“ jen po skutečném „no power“, a latch přepisovat pravidelně správnou hodnotou.
 
+17. **`DPI.COM`: vlastní verze a Wi-Fi v `DPI INFO`** (Martin 2026-11-20: „později“, zatím jen zapsané).
+    - Martin se ptal, jak z `DPI.COM` zjistit IP adresu: zatím nejde. Repository API nemá příkaz s IP DPI (TCPSTATUS
+      vrací IP protistrany, WIFISTATUS 93h jen stav). Teď: krátký stisk BTN (IP na horním řádku AND-1V), `status`
+      nebo `wifi` v konzoli DPI.
+    - Návrh: nový příkaz Repository API (např. 94h WIFIINFO: stav, IP 4 B, signál dBm, jméno `name.local`; SSID
+      jen když to Martin chce) a v `DPI INFO` řádek „Wi-Fi: 192.168.1.173 (dpi.local), −60 dBm“; s firmwarem bez
+      příkazu chyba 5 (neimplementováno) → řádek vynechat.
+    - `DPI.COM` nevypisuje svou verzi, takže kopie na discích nejde rozlišit (2026-11-20 na nové DPI-1 vypadaly jako
+      starší, byly ale stejné jako `cpm/dpi.c` z 25. 10.). Přidat verzi (např. „DPI.COM 0.5.4“) do `DPI INFO`
+      a do nápovědy.
+
 ## Ověření fáze 1 jako celku
 
 - `iotest.py` hlásí PASS pro všech 18 vstupů.
