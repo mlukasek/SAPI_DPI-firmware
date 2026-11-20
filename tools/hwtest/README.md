@@ -18,6 +18,7 @@ vydáním 0.5.2 a 0.5.3. Jsou to pracovní nástroje, ne hotový test: adresy a 
 |---|---|
 | `dpi_con.py <COM> "příkaz" …` | příkazy do USB konzole DPI a výpis odpovědí; za příkazem `\|s` = jak dlouho čekat (výchozí 1,5 s), např. `"sd stress 20\|26"`; výstup s barvami ANSI |
 | `btn_watch.py <COM> <s>` | sledování ~BTN v U6 DPI-1 / DPI-1S přes `bus pins` (stisky a podržení), oživení DPI-1S 2026-11-18 |
+| `board_test.py [--con COM] [--line COM] [etapy]` | **hardwarový test nově osazené DPI-1 / DPI-1S** (2026-11-20): každá cesta desky (U1–U12, signály FRB) přes USB, PASS/FAIL a tabulka po signálech, log `board_test_<datum>.log`; etapy desk, idle, reset, hold, master, sniff (`tests/z80/hwbus.asm` pod `bus trace`), data, irq, win, disks, sd, wifi, ručně led a btn. Postup: SAPI_DPI-1 `docs/oziveni.md` |
 | `wire_l.py` | ověření kanálů Saleae (`bench check`: /HOLD, /HLDA; `sapi reset`: /RES) |
 | `pon_l.py <jméno> cap <s>` | záznam zapnutí, studeného startu, resetu (Martin vypne a zapne po „teď“; napřed se zeptat) a rozbor: /RES, RDY, /HOLD, /HLDA, mezery /M1 |
 | `holdtest_l.py` | `bus holdtest` (WAIT, /HOLD, puštění WAIT → /HLDA) se Saleae a s delšími WAIT |

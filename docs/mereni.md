@@ -3732,3 +3732,20 @@ vzorovým obsahem 0.5.3 bez `SECRET.INI`.
 - **+5 V ze zdroje** do děr FRB (15–18, GND 19/20), bez USB: 60 mA, deska běží z +5 V přes D1, D3 bliká (`led=status`,
   bez Wi-Fi). S USB: VSYS 4,66 V, `bus led on/off/auto`, latch U9 `80`.
 - Další krok: lupa (TSSOP, zemní vývody SW1/SW2), zapájet FRB, zkoušky v SAPI.
+
+## 2026-11-19/20 v noci: DPI-1S č. 1 v SAPI, hardwarový test `tools/hwtest/board_test.py`
+
+FRB zapájený, rám JPR-1V, RAM-1V, CGA-1V, AND-1V, ZRMD-1, MPH-1V, firmware 0.5.3+ (`193d2d7`), jen USB (COM25
+konzole, COM24 DSM-1V A), bez Wi-Fi. Postup a pokrytí po signálech: SAPI_DPI-1 `docs/oziveni.md`, výsledky karty
+`smd/docs/oziveni.md` tamtéž.
+
+- Nový program `tests/z80/hwbus.asm` (bloky R, W, I pod `bus trace`, D pro data) a skript `board_test.py`:
+  **všechny automatické etapy PASS**, ručně LED D3 a BTN; napájení jen ze SAPI (USB 22 s venku, VSYS nejníž 4,67 V).
+- `bus holdtest 20 200`: /HLDA 1,8–4,6 µs po puštění WAIT. Bus master `bus peek`: /HOLD → /HLDA ~18,6 µs (CP/M).
+- `bus int0 100` (IM 1) s `INT0T.COM`: Z80 100 přerušení, /INTA jen u 79–86 pulsů (pulsy vzaté dvakrát, `plan.md`
+  bod 15); s IM 2 (`IM2T.COM`, vektor 40h) 100/100, 0 chybných vektorů. /INT0 → /INTA průměrně 5–8 µs, nejvýš 29 µs.
+- `bus trace`: v ~1/3 záznamů chybí 40–90 cyklů, nebo je tam ~6 posledních znovu; zbytek bit po bitu správně
+  (firmware, `plan.md` bod 15). `bus cycles all` v čekání CP/M na klávesu M1 220/s při IN 139 000/s (špatně).
+- `sd stress 10` při běžícím SAPI: 3237 operací (12 MB), 0 chyb. Jedna FatFs 1 při prvním `DIR B:` po resetu
+  (obnoveno za 38 ms, IDE-1 nechala stav 51h, BIOS visel).
+- `wifi scan` bez `SECRET.INI`: 36 odpovědí, nejsilnější −54 dBm (anténa nad výřezem v pořádku).

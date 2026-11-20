@@ -719,6 +719,19 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
     a když žádný nepřijde, vrátí poslední hodnotu (výchozí FF). Mimo SAPI by mělo `bus pins` číst U6 přímo
     (`dpi1_status_raw` jako „U6 drives PB“), nebo napsat, že vzorek chybí. Zatím jen zapsané.
 
+15. **Z hardwarového testu DPI-1S v SAPI (2026-11-20, `tools/hwtest/board_test.py`):** deska v pořádku, ve firmwaru
+    0.5.3 se ukázaly čtyři věci (zatím jen zapsané, skript je obchází):
+    - `bus cycles all` v těsné smyčce I/O počítá M1 špatně: CP/M čeká na klávesu (`IN A,(11h)`, `RLA`, `JP NC`), hlásí
+      M1 220/s, MR 210/s, IN 139 000/s, přitom `bus trace any` ukáže 3 M1 a 3 MR na každé IN.
+    - `bus trace` (režim „all“) občas ztratí 40–90 cyklů uprostřed záznamu, nebo vloží znovu ~6 posledních cyklů
+      (první z nich s adresou nového cyklu a datovým bajtem staršího). Ostatní záznamy bit po bitu správně.
+    - `bus int0` bez vektoru (IM 1, `dpi_bus_int0`): čeká na /INTA s přerušeními a z flash a /INT0 pouští přes latch
+      až po několika µs. Krátká obsluha (`INT0T.COM`: EI, RET za ~25 µs) tak vezme 10–20 % pulsů dvakrát
+      (Z80 100 přerušení, /INTA u 79–86 pulsů ze 100). Cesta s vektorem (IM 2) 100/100.
+    - Jedna chyba čtení SD (FatFs 1) při `DIR B:` (IDE-1) hned po resetu SAPI: zotavení karty za 38 ms prošlo, ale
+      emulace IDE-1 nechala stav 51h (ERR) a 1 sektor nedočtený, BIOS pak visel ve smyčce na stavu. Po zotavení
+      karty by měla IDE-1 čtení zopakovat. Zátěž `sd stress 10` při běžícím SAPI a `PIP B:=D:*.*[V]` pak bez chyby.
+
 ## Ověření fáze 1 jako celku
 
 - `iotest.py` hlásí PASS pro všech 18 vstupů.
