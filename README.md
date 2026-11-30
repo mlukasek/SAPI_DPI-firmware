@@ -20,8 +20,10 @@ Jeden firmware se pro kartu přeloží volbou `DPI_BOARD` a při startu zkontrol
 
 Hardware karet je v repech [SAPI_DPI-1L](https://github.com/mlukasek/SAPI_DPI-1L) a
 [SAPI_DPI-1](https://github.com/mlukasek/SAPI_DPI-1) (KiCad, výrobní data, BOM pro Mouser). Aktuální hardware obou karet
-je rev 1.2 (čtyřvrstvá deska, slot microSD push-push); DPI-1L rev 1.2 je vyrobená a od 2026-11-18 ověřená v SAPI.
-Firmware běží beze změny i na starších deskách (DPI-1 rev 1.0, DPI-1L rev 1.1).
+je rev 1.2 (čtyřvrstvá deska, slot microSD push-push). Obě jsou vyrobené a ověřené v SAPI: DPI-1L rev 1.2 od
+2026-11-18, DPI-1 rev 1.2 od 2026-11-20. Ověřená je i **DPI-1S**, SMD varianta DPI-1 osazená v JLCPCB (repo SAPI_DPI-1,
+složka `smd/`), která má stejný firmware jako DPI-1. Firmware běží beze změny i na starších deskách (DPI-1 rev 1.0,
+DPI-1L rev 1.1).
 
 Kartu jde ovládat konzolí na USB, telnetem i z **webu** v prohlížeči (`http://dpi.local/`): stav, rám SAPI, výměna
 disket, stažení a nahrání RAM disku, správce souborů na SD, konfigurace.
@@ -35,7 +37,9 @@ disket, stažení a nahrání RAM disku, správce souborů na SD, konfigurace.
 stavový registr). Render z KiCadu, konektor FRB dole.</sub></p>
 <p align="center"><img src="docs/img/web_overview.jpg" alt="Web DPI-1L: přehled" width="620"></p>
 
-**Stav:** verze 0.5.3 (2026-10-28, [vydání s `.uf2` pro obě karty, vzorovou SD kartou `DPI_SD_DEMO-0.5.3.zip`, `DPI.COM`, `RAMTEST.COM` a `RDBENCH.COM`](https://github.com/mlukasek/SAPI_DPI-firmware/releases/tag/v0.5.3): XMODEM s Tera Termem přes telnet, nastavení linek DSM-1V a DSP-1 za běhu i na webu, opravy hlídače a časových razítek; na vzorové kartě nově BomberNet). Všechny funkce níže jsou ověřené na skutečném SAPI-1 s procesorovou deskou JPR-1V (Z80),
+**Stav:** verze 0.5.3 (2026-10-28, [vydání s `.uf2` pro obě karty, vzorovou SD kartou `DPI_SD_DEMO-0.5.3.zip`, `DPI.COM`, `RAMTEST.COM` a `RDBENCH.COM`](https://github.com/mlukasek/SAPI_DPI-firmware/releases/tag/v0.5.3): XMODEM s Tera Termem přes telnet, nastavení linek DSM-1V a DSP-1 za běhu i na webu, opravy hlídače a časových razítek; na vzorové kartě nově BomberNet). Ve vývoji po 0.5.3 (zatím nevydané, řádky
+„po 0.5.3“ v [historii](#verze)): FTP server, přesun, kopie a prohlížeč souborů na webu, hlídání spojení Wi-Fi.
+Všechny funkce níže jsou ověřené na skutečném SAPI-1 s procesorovou deskou JPR-1V (Z80),
 monitorem ECMON a CP/M, podrobnosti v [docs/mereni.md](docs/mereni.md). Emulace karet a Repository API běží na obou
 kartách. Funkce v části „DPI-1: paměť, bus master a přerušení“ jsou jen na DPI-1. SAPI-1 měl
 původně procesor 8080 (deska JPR-1), desky se Z80 přišly později. S 8080 zatím karta vyzkoušená není.
