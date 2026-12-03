@@ -23,6 +23,7 @@ vydáním 0.5.2 a 0.5.3. Jsou to pracovní nástroje, ne hotový test: adresy a 
 | `wire_l.py` | ověření kanálů Saleae (`bench check`: /HOLD, /HLDA; `sapi reset`: /RES) |
 | `pon_l.py <jméno> cap <s>` | záznam zapnutí, studeného startu, resetu (Martin vypne a zapne po „teď“; napřed se zeptat) a rozbor: /RES, RDY, /HOLD, /HLDA, mezery /M1 |
 | `holdtest_l.py` | `bus holdtest` (WAIT, /HOLD, puštění WAIT → /HLDA) se Saleae a s delšími WAIT |
+| `rd_bench_addr.py [--host] [--port 60] [--checks 5]` | zůstane adresa fyzického RAM disku (ZRD-1V, ZRMD-1) po `bench check`, kde byla? Jen čtení datového portu přes web, na konci do násobku 256; SAPI musí být v klidu (2026-12-03) |
 | `hold_cost.py <tag>` | jak dlouho drží kontroly Z80 (/HLDA) po `sapi reset` a při `bench check` |
 | `warm_mute.py` | ztlumení přes `dpi restart`: hodiny 72421 na 70h vedle ZRMD-1 (ZRMD-1:70-7F z `[bench]`), pak `DPI.INI` zpět; potřebuje kopii aktuálního `DPI.INI` jako `../dpi1_ini_1025.ini` |
 | `regr_gate.py <etapy>` | regrese DPI-1: base, cpm, win, dbg, xm, load, end (A: jen porovnává s `/ZRMD/A_1025.BIN`) |

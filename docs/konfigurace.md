@@ -174,14 +174,15 @@ hodnota se porovná s podpisem karty (SAPIemu `docs/desky`).
 | AND-1V (DPI-1) | 16 bajtů v F800h–FFFFh při mapě 00 (MAP1 = L), pomalý strobe 1,5 µs | dtto |
 | CGA-1V (DPI-1) | 16 bajtů v C000h–FFFFh při mapě C0 (MAP1 = MAP2 = H), pomalý strobe | dtto |
 | paměťové karty na DPI-1L | DPI-1L paměť nevidí | „nejde ověřit“ |
-| ZRD-1V, RMD-1 | nic: čtení jejich portů mění adresu | „nejde ověřit“ |
+| ZRD-1V (i ZRMD-1 bez rozsahu hodin) | datový port (60h) **256krát**, střídavě s nabitím 00h a FFh; čítač 61h se zalomí a adresa skončí, kde byla (od 2026-12-03) | aspoň jeden bajt jiný než nabití (na obsahu RAM disku nezáleží) |
+| RMD-1 | nic: každé čtení 42h posune 16bitovou adresu, zpět by byla až po 65 536 čteních | „nejde ověřit“ |
 
-Nikdy se nečtou data UARTu (smaže přijatý znak), 60h RAM disku (posune adresu), 42h RMD-1, čítače 8253 (přehodí
-pořadí bajtů) ani port A 8255 v módu 1 a 2. Kontrola běží sama 2 s poté, co SAPI běží (po startu DPI a po každém
+Nikdy se nečtou data UARTu (smaže přijatý znak), 42h RMD-1, čítače 8253 (přehodí pořadí bajtů) ani port A 8255
+v módu 1 a 2. 60h RAM disku jen po 256 (adresa skončí, kde byla, viz níže u kontroly emulovaných karet). Kontrola běží sama 2 s poté, co SAPI běží (po startu DPI a po každém
 zapnutí SAPI), po `bench add` a `bench remove`, a na příkaz `bench check`. Výsledek je ve výpisu `bench` (blok
 `bench check`) a na webu: fajfky pod fyzickými kartami v rámu na přehledu (✓ odpovídá, ✗ neodpovídá, ? nejde
 ověřit; podrobnosti v bublině) a sloupec „in the rack“ s tlačítkem „Check now“ na stránce Rack. Bus master drží Z80
-při kontrole asi 100 µs. Na DPI-1L musí být propojky JP1/JP2 v BM, jinak kontrola hlásí chybu bus mastera.
+při kontrole asi 100 µs, 256 čtení RAM disku ~400 µs v jedné relaci. Na DPI-1L musí být propojky JP1/JP2 v BM, jinak kontrola hlásí chybu bus mastera.
 Paměťové karty (DPI-1, `sapimem_probe`): mapu přepne jen na tu chvíli přes 63h (bity ZRMD-1 jak je nechal Z80, jako
 `bus map`) a vrátí ji; když Z80 v posledních 50 ms použil RAM disk, kontrola paměti počká a zkusí to za 1 s (nejvýš
 30×). Ručně: `bus map <b7b6>|FF probe <adresa> [n] [slow]` vypíše každý bajt s nabitím 00h/FFh, `*` = nic nebudí.

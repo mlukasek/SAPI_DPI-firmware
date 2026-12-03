@@ -3,9 +3,10 @@
 // Measured 2026-10-18 on the DPI-1L (bus in <port> <charge>): an empty port reads back exactly the charge (00, FF, 55,
 // AA), DSM-1V 11h/15h read 7Fh and the RTC 72421 of the ZRMD-1 F_h whatever the charge. The ports of JPR-1V
 // (01h-03h) do not answer a bus master: they serve its own Z80 only. Only registers without side effects are read
-// (SAPIemu docs/desky): never the data of a UART (clears the received character), 60h of a RAM disk (moves its
-// address; only emu_check reads it, 256 times, which leaves the address as it was), 42h of RMD-1, the counters of an
-// 8253 (the byte order flips), port A of an 8255 in mode 1 or 2.
+// (SAPIemu docs/desky): never the data of a UART (clears the received character), 42h of RMD-1 (every read moves
+// its 16-bit address), the counters of an 8253 (the byte order flips), port A of an 8255 in mode 1 or 2. The data
+// port of a RAM disk (60h of ZRD-1V / ZRMD-1) moves the low byte of its address: it is read 256 times, which leaves
+// the address as it was (read_ramdisk; emulated cards since 2026-10-26, the cards of [bench] since 2026-12-03).
 
 #include <stdarg.h>
 #include <stdio.h>
@@ -28,7 +29,9 @@
 #define MAX_READS 16
 
 typedef enum { R_NONE, R_OK, R_MISSING, R_CANNOT, R_ERROR } result_t;
-typedef enum { K_UNKNOWN, K_CPU, K_MEM, K_DSM, K_MPH, K_ZRMD, K_RTC1, K_DSP, K_8255, K_RPD, K_NOREAD } kind_t;
+typedef enum {
+    K_UNKNOWN, K_CPU, K_MEM, K_DSM, K_MPH, K_ZRMD, K_RTC1, K_DSP, K_8255, K_RPD, K_RAMDISK, K_NOREAD
+} kind_t;
 
 typedef struct {
     uint8_t port, a, b;                 // read with D0-D7 charged to 00h (a) and to FFh (b)
@@ -69,7 +72,7 @@ static kind_t kind_of(const char *name) {
     } t[] = {
         {"JPR-", K_CPU}, {"RAM-", K_MEM}, {"AND-", K_MEM}, {"CGA-", K_MEM}, {"ROM-", K_MEM}, {"DSM-1", K_DSM},
         {"MPH-1", K_MPH}, {"ZRMD-1", K_ZRMD}, {"RTC-1", K_RTC1}, {"DSP-1", K_DSP}, {"IDE-1", K_8255},
-        {"DPP-1", K_8255}, {"RPD-1", K_RPD}, {"ZRD-1", K_NOREAD}, {"RMD-1", K_NOREAD},
+        {"DPP-1", K_8255}, {"RPD-1", K_RPD}, {"ZRD-1", K_RAMDISK}, {"RMD-1", K_NOREAD},
     };
     for (size_t i = 0; i < sizeof(t) / sizeof(t[0]); i++) {
         if (!strncasecmp(name, t[i].prefix, strlen(t[i].prefix))) return t[i].k;
@@ -132,6 +135,9 @@ static int plan(kind_t k, const uint8_t lo[], const uint8_t hi[], int nr, uint8_
         break;
     case K_RPD:                         // status 25h: D1-D0 always 0
         ports[n++] = (uint8_t)(b + 5);
+        break;
+    case K_RAMDISK:                     // ZRD-1V (a ZRMD-1 without its clock range too): the data port, 256 reads
+        ports[n++] = b;
         break;
     default:
         break;
@@ -203,6 +209,13 @@ static void judge(int i, kind_t k, const rd_t *rd, int n) {
         if (sig(&rd[0], 0x03, 0x00)) set(i, R_OK, "status %02Xh: %02X", rd[0].port, rd[0].a);
         else set(i, R_MISSING, "%02Xh (status) does not answer", rd[0].port);
         break;
+    case K_RAMDISK:                     // any byte of the RAM differs from one of the charges at least
+        if (rd[0].a != 0x00 || rd[0].b != 0xFF) {
+            set(i, R_OK, "data %02Xh answers (256 reads, the address as it was)", rd[0].port);
+        } else {
+            set(i, R_MISSING, "data %02Xh does not answer (256 reads)", rd[0].port);
+        }
+        break;
     default:
         break;
     }
@@ -255,8 +268,25 @@ static void mem_check(int j, const char *name) {
 }
 #endif
 
-// the ports of one card, each with the bus charged to 00h and FFh, in one short bus master session
-static const char *read_ports(rd_t *rd, int n) {
+// The data port of a RAM disk (ZRD-1V, ZRMD-1) moves the low byte of its address at every read: 256 reads, as the
+// counter of 61h wraps at 256 without a carry into 62h on both cards (SAPIemu docs/desky/ZRMD-1.md), end where the
+// Z80 had it, whatever it was (/RES does not clear it, and the check can come in the middle of a sector). By turns
+// charged to 00h and FFh: the first byte that is not the charge, for each (a stays 00h, b FFh: nothing answered).
+// ~400 us (mereni.md 2026-10-26), within one bus master session. Nothing is written: 62h (the lock of ZRD-1V rev 2.1)
+// and 63h (MAP1, MAP2) are not touched.
+static void read_ramdisk(rd_t *d) {
+    d->a = 0x00;
+    d->b = 0xFF;
+    for (int i = 0; i < 256; i++) {
+        uint8_t q = i & 1 ? 0xFF : 0x00, v = bm_in_charged(d->port, q);
+        if (!q && v != q && d->a == 0x00) d->a = v;
+        if (q && v != q && d->b == 0xFF) d->b = v;
+    }
+}
+
+// the ports of one card, each with the bus charged to 00h and FFh (a RAM disk: read_ramdisk), in one short bus
+// master session
+static const char *read_ports(rd_t *rd, int n, bool ramdisk) {
     if (!dpi_bus_sapi_running()) return "SAPI is off";
 #if !defined(DPI_BOARD_DPI1)
     // as emu_check: with JP1/JP2 in INT a session pulls /INT0 and takes /INTA for /HLDA (stage 2 review)
@@ -266,6 +296,10 @@ static const char *read_ports(rd_t *rd, int n) {
     if (err) return err;
     for (int r = 0; r < n; r++) {
         if (bm_port_emulated(rd[r].port)) continue;     // the DPI itself: not read
+        if (ramdisk) {
+            read_ramdisk(&rd[r]);
+            continue;
+        }
         rd[r].a = bm_in_charged(rd[r].port, 0x00);
         rd[r].b = bm_in_charged(rd[r].port, 0xFF);
     }
@@ -284,8 +318,7 @@ static const char *read_ports(rd_t *rd, int n) {
 // ZRMD-1) has only its data port to read and every read moves the low byte of its address (2026-10-26: the emulated
 // ZRD-1V on 60h was not muted beside the ZRMD-1): read 256 times, as the counter of 61h wraps at 256 without a carry
 // into 62h on both cards (SAPIemu docs/desky/ZRMD-1.md), it ends where the Z80 had it, whatever it was (/RES does not
-// clear it, and the check can come in the middle of a sector). Nothing is written: 62h (the lock of ZRD-1V rev 2.1)
-// and 63h (MAP1, MAP2) are not touched.
+// clear it, and the check can come in the middle of a sector): read_ramdisk.
 // Two safeguards (plan 9f, the review of 2026-10-26): a wrongly muted card leaves a floating bus (the lesson of
 // 2026-10-24), so the reads count only when a free port read its charge back in the same session, and a card counts
 // as present only when a second round of reads says so too.
@@ -329,14 +362,8 @@ static int emu_read(emu_card_t *e) {
     int hit = -1;
     for (int r = 0; r < e->np; r++) {   // not bm_port_emulated: the DPI does not answer itself (above)
         rd_t *d = &e->rd[r];
-        if (e->ramdisk) {               // 256 reads (above), by turns charged to 00h and FFh: the first byte that is
-            d->a = 0x00;                // not the charge, for each
-            d->b = 0xFF;
-            for (int i = 0; i < 256; i++) {
-                uint8_t q = i & 1 ? 0xFF : 0x00, v = bm_in_charged(d->port, q);
-                if (!q && v != q && d->a == 0x00) d->a = v;
-                if (q && v != q && d->b == 0xFF) d->b = v;
-            }
+        if (e->ramdisk) {
+            read_ramdisk(d);
         } else {
             d->a = bm_in_charged(d->port, 0x00);
             d->b = bm_in_charged(d->port, 0xFF);
@@ -582,6 +609,10 @@ void bench_check_run(void) {
             if (c[k].key == 0 && !strcasecmp(c[k].name, c[i].name)) nr += ranges(c[k].ports, lo + nr, hi + nr, 8 - nr);
         }
         int np = plan(kind, lo, hi, nr, ports);
+        if (kind == K_ZRMD && !np && nr) {      // a ZRMD-1 listed without its clock (70h-7Fh): its RAM disk
+            kind = K_RAMDISK;
+            np = plan(kind, lo, hi, nr, ports);
+        }
         switch (kind) {
         case K_CPU:
             if (dpi_bus_sapi_running()) set(j, R_OK, "the processor card, SAPI runs");
@@ -594,7 +625,7 @@ void bench_check_run(void) {
             mem_check(j, res[j].name);
 #endif
             break;
-        case K_NOREAD:
+        case K_NOREAD:                  // RMD-1: back only after 65536 reads
             set(j, R_CANNOT, "reading its ports changes it (RAM disk address)");
             break;
         case K_UNKNOWN:
@@ -603,10 +634,12 @@ void bench_check_run(void) {
         default: {
             rd_t rd[MAX_READS];
             for (int r = 0; r < np; r++) rd[r] = (rd_t){ports[r], 0, 0};
-            const char *err = np ? read_ports(rd, np) : NULL;
+            const char *err = np ? read_ports(rd, np, kind == K_RAMDISK) : NULL;
             if (!np) set(j, R_CANNOT, "no readable port in [bench]");
             else if (err) set(j, R_ERROR, "bus master: %s", err);
-            else judge(j, kind, rd, np);
+            else if (kind == K_RAMDISK && bm_port_emulated(rd[0].port)) {
+                set(j, R_CANNOT, "the DPI emulates %02Xh itself", rd[0].port);
+            } else judge(j, kind, rd, np);
             break;
         }
         }

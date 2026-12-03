@@ -570,6 +570,10 @@ cmake -S . -B build -G Ninja && cmake --build build
 - **2026-11-19:** DPI-1L rev 1.2 vypnutá (Martin zkouší DPI-1S, Debug Probe jinde). Další krok: Martinova zkouška
   webu a FTP se zapnutým SAPI, noc s hlídáním Wi-Fi, pak vydání (soubory `SAPI_DPI-1L_v<verze>.uf2`, postup výše).
   Skripty dne jsou v `tools/hwtest/` (README tam), ne ve scratchpadu.
+- **2026-12-03:** `bench check` ověří i fyzickou ZRD-1V v `[bench]` (256 čtení 60h, `read_ramdisk` v
+  `common/benchcheck.c`, společné s kontrolou emulovaných karet; ZRMD-1 bez rozsahu hodin taky, RMD-1 dál „nejde
+  ověřit“). Ověřeno na DPI-1 rev 1.2 (Debug Probe, `tools/hwtest/rd_bench_addr.py`). DPI-1 a DPI-1L mají stejný
+  firmware (po 0.5.3, s FTP a hlídáním Wi-Fi). Vydání a public počkají na další změny ve firmwaru (Martin).
 - **Testy RAM (2026-10-24):** `tools/ramx.py` + `tests/z80/ramx.asm` (přes web DPI, přepíše paměť SAPI, běh
   náhodného kódu ověřený emulátorem) a `tests/z80/RAMTEST.COM` (`tools/gen_ramtest.py`, pod CP/M bez DPI, režimy
   běžný, H, L, rozsah, tečky, past `RST 38h`, `docs/funkce/ramtest.md`). Vadu čipu RAM-1V najde jen režim L.

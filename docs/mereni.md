@@ -3763,3 +3763,23 @@ s kopií obsahu staré DPI-1 (Wi-Fi, `dpi.local`, 192.168.1.173). Výsledky: SAP
 - Push-push slot vysunul kartu SD při zasouvání do rámu: bez `DPI.INI` žádná DSM-1V a ECMON čekal na port 11h
   (smyčka F326h `IN 11h`, `AND 40h`, `JP Z`), jako SAPI bez DSM-1 (Martin). Karta, `dpi restart`, `sapi reset`.
 - Po celé jízdě ~01:59:29 „/RES low“ 49 s a „SAPI not running“ (U6 `20`), pak reset SAPI od DPI: `plan.md` bod 16.
+
+## 2026-12-03 dopoledne: `bench check` ověří i fyzickou ZRD-1V (256 čtení 60h), DPI-1 rev 1.2
+
+Martin: na webu v Rámu u ZRD-1V „? cannot check: reading its ports changes it“, i když kontrola emulovaných karet
+čte RAM disk 256krát (od 0.5.1, viz 2026-10-26). Kontrola fyzických karet z `[bench]` ten způsob neměla. Teď ho má
+(`read_ramdisk` v `common/benchcheck.c`, společné s kontrolou emulovaných karet): ZRD-1V, a ZRMD-1 bez rozsahu hodin,
+čte datový port 256krát s nabitím střídavě 00h a FFh; odpovídá, když je aspoň jeden bajt jiný než nabití. RMD-1
+zůstává „nejde ověřit“ (adresa 16 bitů, SAPIemu `docs/desky/RMD-1.md`).
+
+DPI-1 rev 1.2 č. 1 v rámu (JPR-1V, fyzická ZRD-1V na 60h, RAM-1V, AND-1V), CP/M na výzvě, nahráno přes Debug Probe
+(`dpi keep` napřed, CP/M běží dál). `bench check`: „ZRD-1V ok: data 60h answers (256 reads, the address as it was)“.
+
+Adresa po kontrole (`tools/hwtest/rd_bench_addr.py`, jen čtení 60h bus masterem přes web, nic se nezapisuje):
+
+| Zkouška | Výsledek |
+|---|---|
+| 256 čtení, pak další 4 | totéž jako prvních 4 (`00 00 00 E5`): čítač 61h se u této karty zalomí po 256 bez přenosu do 62h |
+| 10× `bench check`, za každou 4 čtení | navazují přesně (stránka ale skoro celá E5, posun by se ukázal jen u začátku) |
+| 5× `bench check` na místech, kde se 16 bajtů liší od všech posunutých kromě ±128, za každou 16 čtení | vše přesně (`+00`, `+52`, `+77`, `+C9`, `+DB`) |
+| na konci čtení do násobku 256 | adresa zpět, kde ji nechal Z80 |
