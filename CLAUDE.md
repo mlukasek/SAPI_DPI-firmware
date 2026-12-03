@@ -574,7 +574,8 @@ cmake -S . -B build -G Ninja && cmake --build build
   `common/benchcheck.c`, společné s kontrolou emulovaných karet; ZRMD-1 bez rozsahu hodin taky, RMD-1 dál „nejde
   ověřit“). Ověřeno na DPI-1 rev 1.2 (Debug Probe, `tools/hwtest/rd_bench_addr.py`). Čte se jen v bráně při startu
   a na pokyn (`rd_seen` v `benchcheck.c`, v teplém stavu), kontrola sama po resetu bere poslední čtení. Brána ověřená
-  `dpi restart cold`; **zbývá Martinovo skutečné vypnutí a zapnutí SAPI (večer 3. 12.)**. Týž den popisky (tooltipy)
+  `dpi restart cold`; **zbývá Martinovo skutečné vypnutí a zapnutí SAPI (večer 3. 12.)**. DPI-1 rev 1.2 se od
+  3. 12. jmenuje `dpi1` (`http://dpi1.local/`, MCP `dpi1` funguje, 192.168.1.173), PMD32-SD na DPP-1 kanál 2. Týž den popisky (tooltipy)
   tlačítek na webu (`docs/funkce/web.md`), na DPI-1 nahrané. Odpoledne FTP podle Unicardu (MLSD, MLST, MFMT přes
   `--wrap=get_fattime`, MDTM v UTC, QUIT 10 s, dlouhé segmenty příkazů), obraz v použití čitelný přes kartu
   (`sdg_open_read`: FTP, web, kopie), krok FTP 4 KB a kruh 16 KB (RETR 1,0 MB/s), `ftp` měří kroky; `ftptest_dpi.py`
