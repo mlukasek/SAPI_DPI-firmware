@@ -1,0 +1,39 @@
+// The cards of the author's SAPI-1 V that the DPI does not know (tools/sapisync.py, docs/funkce/sapisync.md): the CPU
+// card with its ROM, the jumpers and the slots. sapisync takes the JPR-1V always and the other cards only when
+// DPI.INI [bench] names them (ports=, write=, other=); the cards the DPI emulates come from DPI.INI and get the free
+// slots. Jumpers as in SAPIemu machines/sapi1v.sapi. Paths are relative to the data folder of SAPIemu.
+{
+    "name": "SAPI-1 V (the author's rack with the DPI)",
+    "bus": { "type": "ARB-1C-8", "jp3": "2-3" },
+    "cards": [
+        {
+            "slot": 1,
+            "type": "JPR-1V",
+            // the ECMON in the PicoROM (PMD32-SD on the DPP-1, 2Ch; = E:/SAPI_GIT/PicoROM/ECMON_2k_Martin.bin):
+            // sapisync repeats a 2 KB image over the 8 KB of the 28C64 as the PicoROM does (--rom: another one)
+            "rom": "roms/jpr-1zi/JPR-1ZI_ECMON_2k_Martin.bin",
+            "bios": "open",
+            "turbo": true,
+            "osc_hz": 8000000,
+            "keyboard": { "type": "Consul 262.3", "latch_mod": false }
+        },
+        {
+            "slot": 2,
+            "type": "RAM-1V",
+            "sram_a": true, "sram_b": true, "sram_c": "none", "c_select": "never",
+            "hole16_base": "C000h", "hole16_map1": "h", "hole16_map2": "ignore",
+            "hole2_base": "F800h", "hole2_map1": "l",
+            "map_port": "63h", "map1_enable": true, "map1_bit": 6, "map2_enable": true, "map2_bit": 7
+        },
+        { "slot": 3, "type": "AND-1V", "base": "F800h", "map": "map1_l", "color": "amber",
+          "font": "roms/and-1v/font_and1v22_1024.bin" },
+        // the RAM disk: one of the two is in the rack; its content comes from the card with sapisync config --zrmd
+        { "slot": 5, "type": "ZRD-1V", "revision": "1.1", "image": "media/zrmd-1/SAPI_CPM_Martin_2019-10-07.bin",
+          "mode": "nosave" },
+        { "slot": 5, "type": "ZRMD-1", "image": "media/zrmd-1/SAPI_CPM_Martin_2019-10-07.bin", "mode": "nosave",
+          "write_enable": [true, true, true, true], "rtc": true, "rtc_int": "none", "map_jp2": false },
+        { "slot": 7, "type": "CGA-1V", "base": "C000h", "map1": "h", "map2": "h", "wait_states": true,
+          "frame_blend": true },
+        { "slot": 8, "type": "MPH-1V", "base": "50h", "k4": "joystick", "k2": "mouse_atari" }
+    ]
+}

@@ -584,6 +584,13 @@ cmake -S . -B build -G Ninja && cmake --build build
   `ini_set`, `move`, `mkdir`, `copy` (`mcp_files_test.py` 26/26; nové nástroje vidí až nové sezení Claude Code).
   DPI-1 a DPI-1L mají stejný
   firmware (po 0.5.3, s FTP a hlídáním Wi-Fi). Vydání a public počkají na další změny ve firmwaru (Martin).
+  Večer **`tools/sapisync.py`** (`docs/funkce/sapisync.md`):
+  - SAPIemu podle skutečného SAPI: `config [--images] [--zrmd] [--start]`, profil rámu `tools/sapisync/rack_v.sapi`;
+  - stejný program na obou: `run X.COM`, obrazovky vedle sebe, test `cpm/sstest.asm`.
+
+  Martin chtěl jednoduše: velký návrh (testovací port, referenční výsledky, časování) odmítl. Firmware beze změny,
+  `run` na železe jen DPI-1. SAPIemu pro zkoušky bez okna: `sapiemu-cli --machine <sapi> --mcp --mcp-port 8581`
+  (z release), skript pak s `--emu-port 8581`.
 - **Testy RAM (2026-10-24):** `tools/ramx.py` + `tests/z80/ramx.asm` (přes web DPI, přepíše paměť SAPI, běh
   náhodného kódu ověřený emulátorem) a `tests/z80/RAMTEST.COM` (`tools/gen_ramtest.py`, pod CP/M bez DPI, režimy
   běžný, H, L, rozsah, tečky, past `RST 38h`, `docs/funkce/ramtest.md`). Vadu čipu RAM-1V najde jen režim L.

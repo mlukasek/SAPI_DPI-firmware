@@ -28,6 +28,12 @@ DPI SDCARD [PC|SAPI]         kde je SD karta; do PC jako USB disk; zpět pro SAP
   ~4000 T na bajt) jen ~1 KB/s na kterýkoli disk; teď 40 KB na A: (ZRMD-1) za ~3 s, na B: (IDE) ~4 s, na D:
   (PMD32-SD) ~9 s, víc nedovolí zápis na disk (BIOS). DPI samo dá přes 30 KB/s (`tests/z80/rdbench.asm`).
 
+## `SSTEST.COM`: test pro porovnání se SAPIemu
+
+Vypíše svůj příkazový řádek, verzi BDOS a soubory jednotky jako `DIR`, čtyři na řádek, a jejich počet. Je to
+program pro `tools/sapisync.py run`, kde je hned vidět, jestli jsou disky na železe a v emulátoru stejné
+([docs/funkce/sapisync.md](../docs/funkce/sapisync.md)): `sstest`, `sstest d:`, `sstest b:*.com`.
+
 ## Překlad
 
 ```sh
@@ -35,6 +41,7 @@ export ZCCCFG=E:/SAPI_GIT/Tools/z88dk-nightly/lib/config       # z88dk-nightly (
 export PATH="/e/SAPI_GIT/Tools/z88dk-nightly/bin:$PATH"
 zcc +cpm -O2 -o dpi.com dpi.c                                       # DPI.COM, asi 11 KB
 E:/SAPI_GIT/Tools/pasmo-0.5.3/pasmo.exe hello.asm hello.com         # nejmenší test přenosu
+E:/SAPI_GIT/Tools/pasmo-0.5.3/pasmo.exe sstest.asm sstest.com       # test pro tools/sapisync.py run
 ```
 
 `.com` se do gitu nedávají (`.gitignore`), vznikají překladem.
