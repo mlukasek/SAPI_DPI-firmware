@@ -47,7 +47,8 @@ Stav 2026-10-14. Karty v rámu se mění, před měřením ověřit.
   CRC32 `1192B2CC`). Konzole CP/M na konci na COM28 (DSM), zpět na AND-1V: reset SAPI a 3.
 - **2026-12-03: v rámu DPI-1 rev 1.2 č. 1** (Debug Probe na ní; web `dpi.local`, 192.168.1.173; USB k PC
   nepřipojené, nahrávat přes Debug Probe a `openocd`, napřed `dpi keep` přes web). Fyzické karty JPR-1V, ZRD-1V na 60h,
-  RAM-1V, AND-1V. Firmware `main` + `bench check` ZRD-1V (2026-12-03).
+  RAM-1V, AND-1V. Firmware `main` + `bench check` ZRD-1V (2026-12-03). Po `dpi restart cold` (~12:15) je SAPI
+  v menu ECMONu (Martin remote, volbu zmáčkne večer).
 - **20. 11. v noci: v rámu DPI-1S č. 1** (FRB zapájený, Pico `CF38E8E7DE03ECEA`, USB-C: **COM25 konzole, COM24
   DSM-1V A**; od ~1:35 Wi-Fi, `SECRET.INI` doplnil Martin: web **`dpi.local`**, 192.168.1.226; MCP `dpi1` míří na `dpi1.local`, ne sem). Karty v rámu JPR-1V, RAM-1V, CGA-1V,
   AND-1V, ZRMD-1, MPH-1V. Na SD vzorová karta „DPI1S1“ (B: = IDE-1 `/IDE/SAPI_HDD.IMG`, Martin na něj nakopíroval

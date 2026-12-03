@@ -3783,3 +3783,16 @@ Adresa po kontrole (`tools/hwtest/rd_bench_addr.py`, jen čtení 60h bus mastere
 | 10× `bench check`, za každou 4 čtení | navazují přesně (stránka ale skoro celá E5, posun by se ukázal jen u začátku) |
 | 5× `bench check` na místech, kde se 16 bajtů liší od všech posunutých kromě ±128, za každou 16 čtení | vše přesně (`+00`, `+52`, `+77`, `+C9`, `+DB`) |
 | na konci čtení do násobku 256 | adresa zpět, kde ji nechal Z80 |
+
+Potom (Martin: číst RAM disk tam, kde Z80 ještě neběžel) čte kontrola RAM disk z `[bench]` jen v bráně při startu
+a na pokyn; sama po resetu nebo restartu DPI vezme poslední čtení. Na DPI-1 (SAPI běží, Martin remote):
+
+| Zkouška | `bench` po ní |
+|---|---|
+| nahrání přes Debug Probe (restart DPI; záznam teplého stavu má novou délku, napoprvé se nepřenesl) | „cannot check: not read while the Z80 runs: 'bench check' or Check now“ |
+| ruční `bench check` | „ok: data 60h answers (256 reads, the address as it was)“ |
+| `dpi restart` | „ok: data 60h answers (read by the last 'bench check')“, teplý stav přenesl i ztlumení (`emulated cards muted`) |
+| `dpi restart cold` (jako současné zapnutí DPI a SAPI: brána, pak reset SAPI; WAIT 1282 ms) | „ok: data 60h answers (read in the start gate)“ |
+
+Skutečné vypnutí a zapnutí SAPI ověří Martin večer. Reset přes Debug Probe (openocd `reset`) je jen restart DPI
+s teplým stavem, SAPI neresetuje (log: „restart: the cards keep their state“, žádný „cold start“).

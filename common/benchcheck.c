@@ -209,13 +209,6 @@ static void judge(int i, kind_t k, const rd_t *rd, int n) {
         if (sig(&rd[0], 0x03, 0x00)) set(i, R_OK, "status %02Xh: %02X", rd[0].port, rd[0].a);
         else set(i, R_MISSING, "%02Xh (status) does not answer", rd[0].port);
         break;
-    case K_RAMDISK:                     // any byte of the RAM differs from one of the charges at least
-        if (rd[0].a != 0x00 || rd[0].b != 0xFF) {
-            set(i, R_OK, "data %02Xh answers (256 reads, the address as it was)", rd[0].port);
-        } else {
-            set(i, R_MISSING, "data %02Xh does not answer (256 reads)", rd[0].port);
-        }
-        break;
     default:
         break;
     }
@@ -304,6 +297,102 @@ static const char *read_ports(rd_t *rd, int n, bool ramdisk) {
         rd[r].b = bm_in_charged(rd[r].port, 0xFF);
     }
     return bm_end();
+}
+
+// The RAM disks of [bench] (ZRD-1V, a ZRMD-1 listed without its clock): their data port is read only where the Z80
+// has not run yet, in the start gate (SAPI switched on, a cold start), or when somebody asks ('bench check', Check
+// now on the web, bench add). The check by itself (2 s after a reset or a start of the DPI) takes the last reading.
+// The 256 reads leave the address as it was (measured 2026-10-26 and 2026-12-03), but before the Z80 runs even a
+// card that did not wrap could do no harm: the BIOS sets the address before every sector (Martin, 2026-12-03). A card
+// cannot leave the rack while SAPI runs: a reading counts until SAPI is off or in reset for 500 ms
+// (bench_check_poll), and over a restart of the DPI (the warm state).
+#define RD_SEEN 4
+enum { RD_NONE, RD_GATE, RD_ASKED };
+typedef struct {
+    uint8_t port, a, b, how;            // how: RD_GATE, RD_ASKED; RD_NONE = a free entry
+} rd_seen_t;
+static rd_seen_t rd_seen[RD_SEEN];
+
+static void rd_put(const rd_t *d, uint8_t how) {
+    int i = 0;
+    for (int k = RD_SEEN - 1; k >= 0; k--) {    // the entry of the port, else a free one, else the first
+        if (rd_seen[k].how && rd_seen[k].port == d->port) {
+            i = k;
+            break;
+        }
+        if (!rd_seen[k].how) i = k;
+    }
+    rd_seen[i] = (rd_seen_t){d->port, d->a, d->b, how};
+}
+
+static const rd_seen_t *rd_get(uint8_t port) {
+    for (int k = 0; k < RD_SEEN; k++) {
+        if (rd_seen[k].how && rd_seen[k].port == port) return &rd_seen[k];
+    }
+    return NULL;
+}
+
+// any byte of the RAM differs from one of the charges at least
+static void judge_ramdisk(int i, const rd_t *d, const char *how) {
+    if (d->a != 0x00 || d->b != 0xFF) set(i, R_OK, "data %02Xh answers (%s)", d->port, how);
+    else set(i, R_MISSING, "data %02Xh does not answer (%s)", d->port, how);
+}
+
+// a RAM disk of [bench]: read when asked, else the reading of the gate or of the last check
+static void ramdisk_check(int j, uint8_t port) {
+    if (bm_port_emulated(port)) {
+        set(j, R_CANNOT, "the DPI emulates %02Xh itself", port);
+        return;
+    }
+    rd_t d = {port, 0, 0};
+    if (!in_poll) {
+        const char *err = read_ports(&d, 1, true);
+        if (err) {
+            set(j, R_ERROR, "bus master: %s", err);
+            return;
+        }
+        rd_put(&d, RD_ASKED);
+        judge_ramdisk(j, &d, "256 reads, the address as it was");
+        return;
+    }
+    const rd_seen_t *s = rd_get(port);
+    if (!s) {
+        set(j, R_CANNOT, "not read while the Z80 runs: 'bench check' or Check now");
+        return;
+    }
+    d.a = s->a;
+    d.b = s->b;
+    judge_ramdisk(j, &d, s->how == RD_GATE ? "read in the start gate" : "read by the last 'bench check'");
+}
+
+// the kind of a [bench] card and the ports to read, from the readable ranges ('ports', key 0) of all its entries
+static kind_t card_plan(const bench_card_t *c, int n, const char *name, uint8_t ports[], int *np) {
+    kind_t kind = kind_of(name);
+    uint8_t lo[8], hi[8];
+    int nr = 0;
+    for (int k = 0; k < n; k++) {
+        if (c[k].key == 0 && !strcasecmp(c[k].name, name)) nr += ranges(c[k].ports, lo + nr, hi + nr, 8 - nr);
+    }
+    *np = plan(kind, lo, hi, nr, ports);
+    if (kind == K_ZRMD && !*np && nr) {     // a ZRMD-1 listed without its clock (70h-7Fh): its RAM disk
+        kind = K_RAMDISK;
+        *np = plan(kind, lo, hi, nr, ports);
+    }
+    return kind;
+}
+
+// the data ports of the RAM disks of [bench], for the gate (DPI.INI: before its bus master session)
+static int bench_ramdisks(uint8_t out[], int max) {
+    bench_card_t c[MAX_CARDS];          // on the stack, see res
+    int n = cards_bench_read(c, MAX_CARDS), m = 0;
+    for (int i = 0; i < n && m < max; i++) {
+        bool seen = false;              // one per name ([bench] may list a card under 'ports' and 'write')
+        for (int k = 0; k < i; k++) seen |= !strcasecmp(c[k].name, c[i].name);
+        uint8_t ports[MAX_READS];
+        int np = 0;
+        if (!seen && card_plan(c, n, c[i].name, ports, &np) == K_RAMDISK && np) out[m++] = ports[0];
+    }
+    return m;
 }
 
 // Is a physical card on the ports of an emulated card (2026-10-24: a DSM-1V put into the rack for a while, not in
@@ -500,7 +589,8 @@ typedef struct {
 typedef struct {
     emu_warm_card_t card[WARM_CARDS];
     uint8_t n, gate_ok;
-} emu_warm_t;
+    rd_seen_t rd[RD_SEEN];              // 2026-12-03: the readings of the RAM disks of [bench] (a new length: the
+} emu_warm_t;                           // first restart after that firmware keeps nothing of this record)
 
 static void emu_warm_save(void *buf) {
     emu_warm_t w;
@@ -515,6 +605,7 @@ static void emu_warm_save(void *buf) {
             w.card[w.n++].base = e[c].base;
         }
         w.gate_ok = gate_ok;
+        memcpy(w.rd, rd_seen, sizeof(w.rd));
     }
     memcpy(buf, &w, sizeof(w));
 }
@@ -538,6 +629,7 @@ static void emu_warm_restore(const void *buf) {
         }
     }
     gate_ok = w.gate_ok;
+    memcpy(rd_seen, w.rd, sizeof(rd_seen));
 }
 
 void bench_check_warm(void) {
@@ -549,6 +641,9 @@ const char *bench_check_gate(void) {
     int n = emu_cards(e, 16), hit[16];
     emu_state_t st[16];
     bool changed[16];
+    uint8_t rdp[RD_SEEN];
+    int nrd = bench_ramdisks(rdp, RD_SEEN);
+    memset(rd_seen, 0, sizeof(rd_seen));        // a new start: the rack may have changed
     gated = false;
     gate_ok = false;                    // every gate shows the jumpers again (stage 2 review)
     const char *err = bm_begin_from_wait();
@@ -559,6 +654,12 @@ const char *bench_check_gate(void) {
     bool ok = emu_charge_ok();
     for (int c = 0; c < n; c++) st[c] = ok ? emu_judge(&e[c], &hit[c]) : EMU_UNSURE;
     devio_quiet_reads(false);
+    for (int r = 0; ok && r < nrd; r++) {      // the RAM disks of [bench], before the Z80 ran (~400 us each)
+        if (bm_port_emulated(rdp[r])) continue;
+        rd_t d = {rdp[r], 0, 0};
+        read_ramdisk(&d);
+        rd_put(&d, RD_GATE);
+    }
     for (int c = 0; c < n; c++) changed[c] = ok && emu_set(&e[c], st[c]);
 #if defined(DPI_BOARD_DPI1)
     // the ECMON signature AA 55 00 at F792h (main.c ecmon_menu) in the same session: ECMON shows its menu
@@ -602,17 +703,9 @@ void bench_check_run(void) {
         snprintf(res[j].name, sizeof(res[j].name), "%s", c[i].name);
         res[j].r = R_NONE;
         res[j].text[0] = 0;
-        kind_t kind = kind_of(c[i].name);
-        uint8_t lo[8], hi[8], ports[MAX_READS];
-        int nr = 0;
-        for (int k = 0; k < n; k++) {   // the readable ranges ('ports', key 0) of this name
-            if (c[k].key == 0 && !strcasecmp(c[k].name, c[i].name)) nr += ranges(c[k].ports, lo + nr, hi + nr, 8 - nr);
-        }
-        int np = plan(kind, lo, hi, nr, ports);
-        if (kind == K_ZRMD && !np && nr) {      // a ZRMD-1 listed without its clock (70h-7Fh): its RAM disk
-            kind = K_RAMDISK;
-            np = plan(kind, lo, hi, nr, ports);
-        }
+        uint8_t ports[MAX_READS];
+        int np = 0;
+        kind_t kind = card_plan(c, n, c[i].name, ports, &np);
         switch (kind) {
         case K_CPU:
             if (dpi_bus_sapi_running()) set(j, R_OK, "the processor card, SAPI runs");
@@ -625,6 +718,10 @@ void bench_check_run(void) {
             mem_check(j, res[j].name);
 #endif
             break;
+        case K_RAMDISK:
+            if (np) ramdisk_check(j, ports[0]);
+            else set(j, R_CANNOT, "no readable port in [bench]");
+            break;
         case K_NOREAD:                  // RMD-1: back only after 65536 reads
             set(j, R_CANNOT, "reading its ports changes it (RAM disk address)");
             break;
@@ -634,12 +731,10 @@ void bench_check_run(void) {
         default: {
             rd_t rd[MAX_READS];
             for (int r = 0; r < np; r++) rd[r] = (rd_t){ports[r], 0, 0};
-            const char *err = np ? read_ports(rd, np, kind == K_RAMDISK) : NULL;
+            const char *err = np ? read_ports(rd, np, false) : NULL;
             if (!np) set(j, R_CANNOT, "no readable port in [bench]");
             else if (err) set(j, R_ERROR, "bus master: %s", err);
-            else if (kind == K_RAMDISK && bm_port_emulated(rd[0].port)) {
-                set(j, R_CANNOT, "the DPI emulates %02Xh itself", rd[0].port);
-            } else judge(j, kind, rd, np);
+            else judge(j, kind, rd, np);
             break;
         }
         }
@@ -664,6 +759,7 @@ void bench_check_poll(void) {
         if (now - off_since > 500u) {   // off or in reset for long: a gate is old news, the jumpers may change
             gated = false;
             gate_ok = false;
+            memset(rd_seen, 0, sizeof(rd_seen));    // and the rack (the RAM disks of [bench])
         }
         if (!gated) emu_pending = true; // SAPI off or reset: the rack may change, check the emulated cards again
         return;

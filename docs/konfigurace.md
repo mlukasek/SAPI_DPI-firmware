@@ -174,11 +174,17 @@ hodnota se porovná s podpisem karty (SAPIemu `docs/desky`).
 | AND-1V (DPI-1) | 16 bajtů v F800h–FFFFh při mapě 00 (MAP1 = L), pomalý strobe 1,5 µs | dtto |
 | CGA-1V (DPI-1) | 16 bajtů v C000h–FFFFh při mapě C0 (MAP1 = MAP2 = H), pomalý strobe | dtto |
 | paměťové karty na DPI-1L | DPI-1L paměť nevidí | „nejde ověřit“ |
-| ZRD-1V (i ZRMD-1 bez rozsahu hodin) | datový port (60h) **256krát**, střídavě s nabitím 00h a FFh; čítač 61h se zalomí a adresa skončí, kde byla (od 2026-12-03) | aspoň jeden bajt jiný než nabití (na obsahu RAM disku nezáleží) |
+| ZRD-1V (i ZRMD-1 bez rozsahu hodin) | datový port (60h) **256krát**, střídavě s nabitím 00h a FFh; čítač 61h se zalomí a adresa skončí, kde byla (od 2026-12-03). Čte se jen **v bráně při startu** (Z80 ještě nic neudělal) a **na pokyn** (`bench check`, Check now, `bench add`); kontrola sama po resetu nebo restartu DPI vezme poslední čtení | aspoň jeden bajt jiný než nabití (na obsahu RAM disku nezáleží) |
 | RMD-1 | nic: každé čtení 42h posune 16bitovou adresu, zpět by byla až po 65 536 čteních | „nejde ověřit“ |
 
 Nikdy se nečtou data UARTu (smaže přijatý znak), 42h RMD-1, čítače 8253 (přehodí pořadí bajtů) ani port A 8255
-v módu 1 a 2. 60h RAM disku jen po 256 (adresa skončí, kde byla, viz níže u kontroly emulovaných karet). Kontrola běží sama 2 s poté, co SAPI běží (po startu DPI a po každém
+v módu 1 a 2. 60h RAM disku jen po 256 (adresa skončí, kde byla, viz níže u kontroly emulovaných karet), a to jen
+v bráně při zapnutí SAPI nebo studeném startu, kdy Z80 ještě neběžel, a na pokyn. Kontrola, která běží sama 2 s po
+resetu SAPI nebo po startu DPI, RAM disk nečte a ukáže výsledek z brány nebo z posledního `bench check` („read in the
+start gate“, „read by the last 'bench check'“); není-li žádný, „? not read while the Z80 runs“. Výsledek platí, dokud
+SAPI není vypnuté nebo v resetu přes 500 ms (kartu z rámu za běhu vyndat nejde), a přežije restart DPI (teplý stav).
+Důvod (Martin, 2026-12-03): 256 čtení adresu vrátí (změřeno), ale v bráně by neublížila ani karta, která by se
+nezalomila, protože BIOS si adresu nastaví před každým sektorem. Kontrola běží sama 2 s poté, co SAPI běží (po startu DPI a po každém
 zapnutí SAPI), po `bench add` a `bench remove`, a na příkaz `bench check`. Výsledek je ve výpisu `bench` (blok
 `bench check`) a na webu: fajfky pod fyzickými kartami v rámu na přehledu (✓ odpovídá, ✗ neodpovídá, ? nejde
 ověřit; podrobnosti v bublině) a sloupec „in the rack“ s tlačítkem „Check now“ na stránce Rack. Bus master drží Z80
