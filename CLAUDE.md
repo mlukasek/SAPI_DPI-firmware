@@ -574,7 +574,8 @@ cmake -S . -B build -G Ninja && cmake --build build
   `common/benchcheck.c`, společné s kontrolou emulovaných karet; ZRMD-1 bez rozsahu hodin taky, RMD-1 dál „nejde
   ověřit“). Ověřeno na DPI-1 rev 1.2 (Debug Probe, `tools/hwtest/rd_bench_addr.py`). Čte se jen v bráně při startu
   a na pokyn (`rd_seen` v `benchcheck.c`, v teplém stavu), kontrola sama po resetu bere poslední čtení. Brána ověřená
-  `dpi restart cold`; **zbývá Martinovo skutečné vypnutí a zapnutí SAPI (večer 3. 12.)**. DPI-1 a DPI-1L mají stejný
+  `dpi restart cold`; **zbývá Martinovo skutečné vypnutí a zapnutí SAPI (večer 3. 12.)**. Týž den popisky (tooltipy)
+  tlačítek na webu (`docs/funkce/web.md`), na DPI-1 nahrané. DPI-1 a DPI-1L mají stejný
   firmware (po 0.5.3, s FTP a hlídáním Wi-Fi). Vydání a public počkají na další změny ve firmwaru (Martin).
 - **Testy RAM (2026-10-24):** `tools/ramx.py` + `tests/z80/ramx.asm` (přes web DPI, přepíše paměť SAPI, běh
   náhodného kódu ověřený emulátorem) a `tests/z80/RAMTEST.COM` (`tools/gen_ramtest.py`, pod CP/M bez DPI, režimy

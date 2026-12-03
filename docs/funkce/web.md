@@ -35,6 +35,17 @@ Inspirace (rešerše 2026-10-16): FujiNet (web na zařízení pro nastavení a v
 Ultimate II+ (REST API `/v1/...` v JSON, heslo v hlavičce `X-Password`), ESPHome v3 (karty seskupené podle
 zařízení), Minnow Server (celá aplikace v čistém HTML/CSS/JS do 40 KB).
 
+## Popisky tlačítek (2026-12-03)
+
+Tlačítka, u kterých z nápisu není jasné, odkud a kam jdou data, mají popisek (`title`, ukáže se po najetí myší),
+česky i anglicky přes slovník `CS`. Hlavně RAM disk, kde jsou česky vedle sebe „Načíst“ (záloha ze SD karty do
+karty) a „Nahrát“ (soubor z PC do karty) a u „Uložit“ nebylo vidět kam (Martin ráno obnovoval obsah ZRD-1V po
+vybitém superkapacitoru a nebyl si jistý). Dál disky a kazeta, zápis změn na SD, reset SAPI, restart DPI, půjčení
+SD karty do PC, karty (přidat, vypnout, odebrat), Rám (Check now, test karet), Files (nová složka, nahrání),
+`DPI.INI` (uložit, vrátit), paměť SAPI (stažení, nahrání souboru) a Wi-Fi. Kontrola `tools/web_i18n_check.mjs`:
+žádný nový popisek nezůstal anglicky. Nový popisek: `title:` u tlačítka a stejný anglický text s překladem do `CS`
+(oddíl „tooltips of the buttons“).
+
 ## Jazyk (2026-10-20)
 
 - **Česky nebo anglicky:** automaticky podle jazyka prohlížeče (cs, sk: česky, jinak anglicky), ručně tlačítkem

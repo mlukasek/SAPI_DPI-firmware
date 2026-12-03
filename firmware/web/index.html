@@ -718,11 +718,11 @@ function pageOverview(root) {
     tiles.innerHTML = '';
     tiles.append(
       tile('SAPI', S.sapi ? 'ok' : 'bad', S.sapi ? 'Running' : 'Off', S.sapi ? 'the Z80 is on the bus' : 'switched off, or held in reset',
-        [h('button', { class: 'btn', disabled: !S.sapi, onclick: resetSapi }, 'Reset SAPI')]),
+        [h('button', { class: 'btn', title: 'Reset SAPI through /RTL, like its RESET button.', disabled: !S.sapi, onclick: resetSapi }, 'Reset SAPI')]),
       tile(board(), !S.board_ok ? 'bad' : S.vsys && S.vsys[1] && S.vsys[1] < 4400 ? 'warn' : 'ok', 'v' + S.fw, 'up ' + uptime(S.up) + ' · ' + S.mhz + ' MHz' +
-        (S.vsys && S.vsys[0] ? ' · VSYS ' + (S.vsys[0] / 1000).toFixed(2) + ' V (lowest ' + (S.vsys[1] / 1000).toFixed(2) + ')' : ''), [h('button', { class: 'btn', onclick: restartDPI }, 'Restart DPI')]),
+        (S.vsys && S.vsys[0] ? ' · VSYS ' + (S.vsys[0] / 1000).toFixed(2) + ' V (lowest ' + (S.vsys[1] / 1000).toFixed(2) + ')' : ''), [h('button', { class: 'btn', title: 'Start the firmware of the DPI again; SAPI runs on and the emulated cards try to keep their state.', onclick: restartDPI }, 'Restart DPI')]),
       tile('Time', S.time_src === 'not set' ? 'warn' : 'ok', S.time.slice(11, 19), S.time.slice(0, 10) + ' · from ' + S.time_src,
-        [h('button', { class: 'btn', onclick: () => cmd('time sync') }, 'Sync now')]),
+        [h('button', { class: 'btn', title: 'Ask the NTP server for the time now.', onclick: () => cmd('time sync') }, 'Sync now')]),
       tile('Wi-Fi', S.wifi.state === 'connected' ? 'ok' : 'warn', S.wifi.ip || S.wifi.state,
         h('span', {}, S.wifi.ssid || 'no network', S.wifi.rssi ? [' · ', signal(S.wifi.rssi), ' ' + S.wifi.rssi + ' dBm'] : null)),
       sdTile(tile),
@@ -901,12 +901,12 @@ function ram1vClash() {
 function sdTile(tile) {
   const sd = S.sd;
   if (!sd.mounted) return tile('SD card', 'bad', 'None', 'no card, or it did not mount at the start');
-  if (sd.on_pc) return tile('SD card', 'warn', 'On the PC', 'lent as a USB disk', [h('button', { class: 'btn primary', onclick: () => cmd('sd sapi') }, 'Take it back')]);
+  if (sd.on_pc) return tile('SD card', 'warn', 'On the PC', 'lent as a USB disk', [h('button', { class: 'btn primary', title: 'The SD card back to the DPI and its emulated disks (not Eject in Windows: that switches off the whole USB of the DPI).', onclick: () => cmd('sd sapi') }, 'Take it back')]);
   const used = sd.size && sd.free != null ? 1 - sd.free / sd.size : null;
   return tile('SD card', sd.trouble ? 'bad' : sd.errors ? 'warn' : 'ok', sd.free != null ? gb(sd.free) + ' free' : 'OK',
     h('div', {}, (sd.label ? '"' + sd.label + '" · ' : '') + (sd.type || '') + (sd.size ? ' · ' + gb(sd.size) : ''),
       used != null ? h('div', { class: 'bar', style: 'margin-top:8px' }, h('i', { style: 'width:' + Math.max(1, used * 100).toFixed(1) + '%' })) : null),
-    [h('button', { class: 'btn', onclick: lendSD }, 'Lend to the PC')]);
+    [h('button', { class: 'btn', title: 'The SD card becomes a USB disk of this PC; the emulated disks of SAPI are away meanwhile.', onclick: lendSD }, 'Lend to the PC')]);
 }
 // Not "Eject" in Windows: it holds the whole USB device of the DPI, the COM ports too, until the cable is plugged in
 // again (problem code 47; a new connection from the DPI does not help, tried 2026-10-17)
@@ -1022,7 +1022,7 @@ function dspControls(redo) {
 function pageCards(root) {
   const box = h('div', { class: 'grid wide' }), lines = h('div', { class: 'grid wide', style: 'margin-top:16px' });
   root.append(h('div', { class: 'row', style: 'margin-bottom:14px;align-items:center' },
-    h('button', { class: 'btn primary', onclick: cardAdd }, 'Add a card'),
+    h('button', { class: 'btn primary', title: 'Add an emulated card to DPI.INI; it runs after a restart of the DPI.', onclick: cardAdd }, 'Add a card'),
     h('span', { class: 'sub' }, 'another emulated card into DPI.INI')), box, h('div', { class: 'row', style: 'margin-top:14px;align-items:center' },
     h('button', { class: 'btn sm', onclick: () => { setExpert(!expert); go(); } }, expert ? 'Hide the registers' : 'Show the registers and counters'),
     h('span', { class: 'sub' }, 'the same as the switch "expert" at the top right')), lines);
@@ -1043,8 +1043,8 @@ function pageCards(root) {
       done.add(b.name);
       box.append(blockCard(b, { id: 'card-' + b.name, chip: b.name === 'Repository' ? '' : 'emu',
         after: [/^DSM-1/.test(b.name) ? dsmControls(b.name, redo) : b.name === 'DSP-1' ? dspControls(redo) : null, can ? h('div', { class: 'row', style: 'margin-top:10px;justify-content:flex-end' },
-          h('button', { class: 'btn sm', onclick: () => cardSwitch(b.name, false) }, 'Disable'),
-          h('button', { class: 'btn sm danger', onclick: () => cardRemove(b.name) }, 'Remove')) : null] }));
+          h('button', { class: 'btn sm', title: 'The card stops answering SAPI; its settings stay in DPI.INI (enable=0).', onclick: () => cardSwitch(b.name, false) }, 'Disable'),
+          h('button', { class: 'btn sm danger', title: 'Take the card and its settings out of DPI.INI; its images on the SD card stay.', onclick: () => cardRemove(b.name) }, 'Remove')) : null] }));
     }
     const off = (S && S.off) || [];
     if (off.length) {                                       // kept settings, folded (2026-10-19)
@@ -1053,8 +1053,8 @@ function pageCards(root) {
         h('summary', {}, 'Disabled, settings kept in DPI.INI (' + off.length + ')'),
         off.map(c => h('div', { class: 'row', style: 'margin-top:8px;align-items:center;gap:10px' },
           h('b', { style: 'min-width:7em' }, c.name), h('span', { class: 'sub', style: 'flex:1' }, hex2(c.port) + 'h, [' + c.section + ']'),
-          h('button', { class: 'btn sm primary', onclick: () => cardSwitch(c.name, true) }, 'Enable'),
-          h('button', { class: 'btn sm danger', onclick: () => cardRemove(c.name, c.section) }, 'Remove'))));
+          h('button', { class: 'btn sm primary', title: 'The card answers SAPI again, with its settings in DPI.INI.', onclick: () => cardSwitch(c.name, true) }, 'Enable'),
+          h('button', { class: 'btn sm danger', title: 'Take the card and its settings out of DPI.INI; its images on the SD card stay.', onclick: () => cardRemove(c.name, c.section) }, 'Remove'))));
       box.append(d);
     }
     if (first && want) {
@@ -1108,11 +1108,11 @@ function pageMedia(root) {
           const letter = l.l.slice(-1), d = parseDrive(l.v);
           const dir = unit === 'rpd' && d && dirOf(d.img) ? dirOf(d.img) : folder;
           return driveRow(letter, d, [
-            h('button', { class: 'btn sm', onclick: () => mount(unit, letter, dir, filters[unit] || null, d) }, d ? 'Change' : 'Insert'),
-            d ? h('button', { class: 'btn sm danger', onclick: () => confirmDo('Eject', 'Take ' + d.img.split('/').pop() + ' out of drive ' + letter + '?', 'Eject', 'disk eject ' + unit + ' ' + letter).then(draw) }, 'Eject') : null]);
+            h('button', { class: 'btn sm', title: 'Choose a disk image on the SD card for this drive.', onclick: () => mount(unit, letter, dir, filters[unit] || null, d) }, d ? 'Change' : 'Insert'),
+            d ? h('button', { class: 'btn sm danger', title: 'Take the image out of the drive; the file stays on the SD card.', onclick: () => confirmDo('Eject', 'Take ' + d.img.split('/').pop() + ' out of drive ' + letter + '?', 'Eject', 'disk eject ' + unit + ' ' + letter).then(draw) }, 'Eject') : null]);
         }),
         rest.length ? h('div', { style: 'margin-top:12px' }, kv(rest)) : null,
-        unit === 'rpd' ? h('div', { class: 'row', style: 'margin-top:12px' }, h('button', { class: 'btn sm', onclick: () => cmd('disk flush') }, 'Write changes now')) : null));
+        unit === 'rpd' ? h('div', { class: 'row', style: 'margin-top:12px' }, h('button', { class: 'btn sm', title: 'Write the changed tracks of the floppy images to the SD card now.', onclick: () => cmd('disk flush') }, 'Write changes now')) : null));
     }
     if (!v.length) disks.append(h('p', { class: 'empty' }, 'no floppy controller emulated (DPI.INI)'));
 
@@ -1124,11 +1124,11 @@ function pageMedia(root) {
       const d = loaded ? { img: tl.v.split(', ')[0], wp, meta: tl.v.split(', ').slice(1).filter(x => x !== 'write protected').join(' · ') } : null;
       tape.append(h('section', { class: 'card' }, h('header', {}, h('h3', {}, 'Cassette'), h('span', { class: 'chip emu' }, b.name + ' ' + b.info)),
         driveRow('▶', d, [
-          h('button', { class: 'btn sm', onclick: async () => { const r = await pickFile('Load a tape', '/TAPE', /\.DTP$/i); if (r) { await cmd('tape load TAPE/' + r.name + (r.wp ? ' wp' : '')); draw(); } } }, loaded ? 'Change' : 'Load'),
-          loaded ? h('button', { class: 'btn sm', onclick: () => cmd('tape rewind').then(draw) }, 'Rewind') : null,
-          loaded ? h('button', { class: 'btn sm', onclick: () => cmd('tape wp ' + (wp ? 'off' : 'on')).then(draw) }, wp ? 'Unprotect' : 'Protect') : null,
-          loaded ? h('button', { class: 'btn sm danger', onclick: () => cmd('tape eject').then(draw) }, 'Eject') : null,
-          h('button', { class: 'btn sm', onclick: async () => { const n = await ask('A new empty tape', 'a file in /TAPE', 'NEW.DTP', 'Create'); if (n) { await cmd('tape new TAPE/' + n); draw(); } } }, 'New')]),
+          h('button', { class: 'btn sm', title: 'Choose a tape (.DTP) in /TAPE on the SD card.', onclick: async () => { const r = await pickFile('Load a tape', '/TAPE', /\.DTP$/i); if (r) { await cmd('tape load TAPE/' + r.name + (r.wp ? ' wp' : '')); draw(); } } }, loaded ? 'Change' : 'Load'),
+          loaded ? h('button', { class: 'btn sm', title: 'Back to the start of the tape.', onclick: () => cmd('tape rewind').then(draw) }, 'Rewind') : null,
+          loaded ? h('button', { class: 'btn sm', title: 'Write protection of the tape: SAPI can only read a protected one.', onclick: () => cmd('tape wp ' + (wp ? 'off' : 'on')).then(draw) }, wp ? 'Unprotect' : 'Protect') : null,
+          loaded ? h('button', { class: 'btn sm danger', title: 'Take the tape out; the file stays on the SD card.', onclick: () => cmd('tape eject').then(draw) }, 'Eject') : null,
+          h('button', { class: 'btn sm', title: 'Create a new empty tape in /TAPE.', onclick: async () => { const n = await ask('A new empty tape', 'a file in /TAPE', 'NEW.DTP', 'Create'); if (n) { await cmd('tape new TAPE/' + n); draw(); } } }, 'New')]),
         b.lines.filter(l => l.l !== 'tape').length ? h('div', { style: 'margin-top:12px' }, kv(b.lines.filter(l => l.l !== 'tape'))) : null));
     }
 
@@ -1143,19 +1143,19 @@ function pageMedia(root) {
       const real = b.info.includes('real card');
       const jl = b.lines.find(x => x.l === 'job');               // a job runs: only then can it be stopped
       const stop = jl && jl.v !== 'none' && !/on the web/.test(jl.v)
-        ? h('button', { class: 'btn sm danger', onclick: () => cmd('ramdisk stop').then(draw) }, 'Stop the job') : null;
+        ? h('button', { class: 'btn sm danger', title: 'Stop the job of the RAM disk that runs now (backup, write, compare).', onclick: () => cmd('ramdisk stop').then(draw) }, 'Stop the job') : null;
       rd.append(blockCard(b, { chip: real ? 'phys' : 'emu', after: h('div', { class: 'row', style: 'margin-top:12px' }, real ? [
-        h('button', { class: 'btn sm', onclick: async () => { const n = await ask('Save the ' + b.name + ' to the SD card', '.bin is raw, .hex is Intel HEX; empty: /ZRMD/ZRDnnn.BIN. The job runs in the background.', '', 'Save'); if (n !== null) cmd(('ramdisk save ' + n).trim()); } }, 'Save'),
-        h('button', { class: 'btn sm', onclick: async () => { const r = await pickFile('Load a file from the SD card into the ' + b.name, '/ZRMD', /\.(bin|hex)$/i, false); if (r) cmd('ramdisk load ZRMD/' + r.name); } }, 'Load'),
-        h('button', { class: 'btn sm', onclick: async () => { const r = await pickFile('Compare the ' + b.name + ' with a file', '/ZRMD', /\.(bin|hex)$/i, false); if (r) cmd('ramdisk verify ZRMD/' + r.name); } }, 'Verify'),
-        h('button', { class: 'btn sm', onclick: () => realDownload(b.name) }, 'Download HEX'),
-        h('button', { class: 'btn sm', onclick: () => ramUpload(true) }, 'Upload'),
+        h('button', { class: 'btn sm', title: 'Back up the card to a file in /ZRMD on the SD card (.bin or .hex): the DPI reads it as bus master. The card does not change.', onclick: async () => { const n = await ask('Save the ' + b.name + ' to the SD card', '.bin is raw, .hex is Intel HEX; empty: /ZRMD/ZRDnnn.BIN. The job runs in the background.', '', 'Save'); if (n !== null) cmd(('ramdisk save ' + n).trim()); } }, 'Save'),
+        h('button', { class: 'btn sm', title: 'Write a backup from /ZRMD on the SD card into the card (.bin: all of it, .hex: its bytes), read back after every 4 KB.', onclick: async () => { const r = await pickFile('Load a file from the SD card into the ' + b.name, '/ZRMD', /\.(bin|hex)$/i, false); if (r) cmd('ramdisk load ZRMD/' + r.name); } }, 'Load'),
+        h('button', { class: 'btn sm', title: 'Compare the card with a backup in /ZRMD on the SD card. Nothing is written.', onclick: async () => { const r = await pickFile('Compare the ' + b.name + ' with a file', '/ZRMD', /\.(bin|hex)$/i, false); if (r) cmd('ramdisk verify ZRMD/' + r.name); } }, 'Verify'),
+        h('button', { class: 'btn sm', title: 'Back up the card to this PC: saved to /ZRMD on the SD card as Intel HEX first, then downloaded. The card does not change.', onclick: () => realDownload(b.name) }, 'Download HEX'),
+        h('button', { class: 'btn sm', title: 'Write a file from this PC (.hex or .bin) into the card: stored in /ZRMD on the SD card first, then written and read back.', onclick: () => ramUpload(true) }, 'Upload'),
         stop]
-        : b.name === 'RMD-1' ? [h('button', { class: 'btn sm', onclick: () => cmd('ramdisk flush').then(draw) }, 'Write changes now')]
-        : [h('button', { class: 'btn sm', onclick: () => download(null, 'RAMDISK.HEX', 0, '/api/v1/ramdisk') }, 'Download HEX'),
-           h('button', { class: 'btn sm', onclick: () => download(null, 'RAMDISK.BIN', 0, '/api/v1/ramdisk?format=bin') }, 'Download BIN'),
-           h('button', { class: 'btn sm', onclick: () => ramUpload(false) }, 'Upload'),
-           h('button', { class: 'btn sm', onclick: () => cmd('ramdisk flush').then(draw) }, 'Write changes now'), stop]) }));
+        : b.name === 'RMD-1' ? [h('button', { class: 'btn sm', title: 'Write the changes of the RAM disk to its image on the SD card now (otherwise within 4 s).', onclick: () => cmd('ramdisk flush').then(draw) }, 'Write changes now')]
+        : [h('button', { class: 'btn sm', title: 'Download the emulated RAM disk to this PC as Intel HEX.', onclick: () => download(null, 'RAMDISK.HEX', 0, '/api/v1/ramdisk') }, 'Download HEX'),
+           h('button', { class: 'btn sm', title: 'Download the emulated RAM disk to this PC as a raw image (.bin).', onclick: () => download(null, 'RAMDISK.BIN', 0, '/api/v1/ramdisk?format=bin') }, 'Download BIN'),
+           h('button', { class: 'btn sm', title: 'Write a file from this PC (.hex or .bin) into the emulated RAM disk at once; reset SAPI afterwards if CP/M runs from it.', onclick: () => ramUpload(false) }, 'Upload'),
+           h('button', { class: 'btn sm', title: 'Write the changes of the RAM disk to its image on the SD card now (otherwise within 4 s).', onclick: () => cmd('ramdisk flush').then(draw) }, 'Write changes now'), stop]) }));
     }
     if (!rv.length) rd.append(h('p', { class: 'empty' }, 'no RAM disk'));
   }
@@ -1311,9 +1311,9 @@ function pageMemory(root) {
       h('label', { class: 'check' }, auto, 'every 5 s')),
     h('div', { style: 'margin-top:12px' }, view), info,
     h('div', { class: 'row', style: 'margin-top:12px' },
-      h('button', { class: 'btn sm', onclick: () => dl('bin') }, icon('down'), 'Download BIN'),
-      h('button', { class: 'btn sm', onclick: () => dl('hex') }, icon('down'), 'Download HEX'),
-      h('button', { class: 'btn sm', onclick: upl }, icon('upl'), 'Load a file …')),
+      h('button', { class: 'btn sm', title: 'Download the chosen region of the memory of SAPI to this PC as raw bytes (.bin).', onclick: () => dl('bin') }, icon('down'), 'Download BIN'),
+      h('button', { class: 'btn sm', title: 'Download the chosen region of the memory of SAPI to this PC as Intel HEX.', onclick: () => dl('hex') }, icon('down'), 'Download HEX'),
+      h('button', { class: 'btn sm', title: 'Write a file from this PC into the memory of SAPI (.bin, .com, .hex, .rom), and start it if you want.', onclick: upl }, icon('upl'), 'Load a file …')),
     h('p', { class: 'note' }, 'Download takes the whole region chosen above. Every read and write stops the Z80 for a moment ' +
       '(pieces of 512 B, with MAP switched 1 KB); a range read while a program runs is not one moment of the memory. ' +
       'Console: bus dump, bus poke, bus load, bus go, bus run.')));
@@ -1806,16 +1806,16 @@ function pageRack(root) {
       bt ? h('div', {}, h('p', { class: 'sub fw' }, bt.info), kv(bt.lines.filter(l => l.l !== 'question'))) : null,
       h('div', { class: 'row', style: 'margin-top:12px' },
         running ? h('button', { class: 'btn danger', onclick: () => cmd('bench stop').then(draw) }, 'Stop the test')
-                : h('button', { class: 'btn danger', disabled: !cards.length, onclick: () => startTest('all') }, 'Test all cards'))));
+                : h('button', { class: 'btn danger', title: 'A real test of all the cards in the list: SAPI stops and is reset after.', disabled: !cards.length, onclick: () => startTest('all') }, 'Test all cards'))));
     clearTimeout(again);
     if (running && current.id === 'rack') again = setTimeout(draw, 1500);
     box.append(h('div', { style: 'display:flex;align-items:center;gap:12px;margin-top:14px;flex-wrap:wrap' },
-      h('button', { class: 'btn', onclick: async () => { await cmd('bench check', { quiet: true }); draw(); } }, 'Check now'),
+      h('button', { class: 'btn', title: 'Check now whether the physical cards answer (bus master, only reads; a RAM disk 256 reads, its address stays).', onclick: async () => { await cmd('bench check', { quiet: true }); draw(); } }, 'Check now'),
       h('span', { class: 'note' }, 'Checked ' + (when || 'not yet') + '. The DPI reads only registers that do not change the card ' +
         '(the status of a UART, the clock of the ZRMD-1 …) as bus master; a card answers when its value does not depend on ' +
         'what was on the empty bus before. Memory cards (RAM-1V, AND-1V, CGA-1V): on the DPI-1 only.')));
     if (changed) box.append(h('div', { style: 'display:flex;align-items:center;gap:12px;margin-top:14px;color:var(--warn);flex-wrap:wrap' },
-      'Changed since the DPI started.', h('button', { class: 'btn', onclick: restartDPI }, 'Restart the DPI to apply')));
+      'Changed since the DPI started.', h('button', { class: 'btn', title: 'Start the firmware of the DPI again; SAPI runs on and the emulated cards try to keep their state.', onclick: restartDPI }, 'Restart the DPI to apply')));
   }
   draw();
 }
@@ -1824,8 +1824,8 @@ function pageRack(root) {
 function pageNetwork(root) {
   const box = h('div', { class: 'grid wide' }), scan = h('pre', { class: 'out', style: 'display:none;margin-top:12px' });
   root.append(box, h('div', { class: 'row', style: 'margin-top:16px' },
-    h('button', { class: 'btn', onclick: async () => { scan.style.display = ''; scan.textContent = T('scanning (up to 10 s) …'); scan.textContent = await cmd('wifi scan', { quiet: true }); } }, 'Scan for networks'),
-    h('button', { class: 'btn', onclick: () => cmd('wifi connect') }, 'Connect again')), scan);
+    h('button', { class: 'btn', title: 'List the Wi-Fi networks around (up to 10 s).', onclick: async () => { scan.style.display = ''; scan.textContent = T('scanning (up to 10 s) …'); scan.textContent = await cmd('wifi scan', { quiet: true }); } }, 'Scan for networks'),
+    h('button', { class: 'btn', title: 'Leave the Wi-Fi network and connect again.', onclick: () => cmd('wifi connect') }, 'Connect again')), scan);
   every(async () => {
     const [w, n, l] = await Promise.all([view('wifi', expert).catch(() => []), view('net', expert).catch(() => []), view('lines').catch(() => [])]);
     box.innerHTML = '';
@@ -1845,8 +1845,8 @@ function pageSD(root) {
     s.forEach(b => box.append(blockCard(b)));
     u.forEach(b => box.append(blockCard(b)));
     acts.innerHTML = '';
-    if (S && S.sd.on_pc) acts.append(h('button', { class: 'btn primary', onclick: () => cmd('sd sapi') }, 'Take the card back for SAPI'));
-    else acts.append(h('button', { class: 'btn', onclick: lendSD }, 'Lend the card to the PC'));
+    if (S && S.sd.on_pc) acts.append(h('button', { class: 'btn primary', title: 'The SD card back to the DPI and its emulated disks (not Eject in Windows: that switches off the whole USB of the DPI).', onclick: () => cmd('sd sapi') }, 'Take the card back for SAPI'));
+    else acts.append(h('button', { class: 'btn', title: 'The SD card becomes a USB disk of this PC; the emulated disks of SAPI are away meanwhile.', onclick: lendSD }, 'Lend the card to the PC'));
   });
 }
 
@@ -2076,8 +2076,8 @@ function pageFiles(root) {
     if (n && await op('POST', '/api/v1/mkdir?path=' + enc(path(n)))) go();
   }
   root.append(h('div', { class: 'ftools' }, crumbs, h('div', { class: 'row' },
-    h('button', { class: 'btn', onclick: newFolder }, icon('files'), 'New folder'),
-    h('button', { class: 'btn primary', onclick: () => pick.click() }, icon('upl'), 'Upload'))), pick, selBar, box, foot,
+    h('button', { class: 'btn', title: 'A new folder here.', onclick: newFolder }, icon('files'), 'New folder'),
+    h('button', { class: 'btn primary', title: 'Files from this PC into this folder (dropping them here works too).', onclick: () => pick.click() }, icon('upl'), 'Upload'))), pick, selBar, box, foot,
     h('p', { class: 'note' }, 'Upload: the button, or drop files or whole folders from the PC on the list or on a folder. Move: drag files onto a folder ' +
       'or onto the path above (with Ctrl: copy), or select them and use Move to or Copy to. A copy is read back and checked on the DPI before it counts. ' +
       'A file that is here already is replaced only when you say so; until an upload or a copy has all come, the old file stays as it was. ' +
@@ -2444,8 +2444,8 @@ function pageConfig(root) {
         toast('DPI.INI saved, the old one is DPI.BAK. Restart the DPI to use it.', 'ok');
         draw();
       }
-      out.append(ta, h('div', { class: 'row', style: 'margin-top:10px' }, h('button', { class: 'btn primary', onclick: save }, 'Save'),
-        h('button', { class: 'btn', onclick: draw }, 'Revert'), h('button', { class: 'btn', onclick: restartDPI }, 'Restart DPI')));
+      out.append(ta, h('div', { class: 'row', style: 'margin-top:10px' }, h('button', { class: 'btn primary', title: 'Save DPI.INI (the old one goes to DPI.BAK); it applies after a restart of the DPI.', onclick: save }, 'Save'),
+        h('button', { class: 'btn', title: 'Throw the changes away and show DPI.INI as it is on the SD card.', onclick: draw }, 'Revert'), h('button', { class: 'btn', title: 'Start the firmware of the DPI again; SAPI runs on and the emulated cards try to keep their state.', onclick: restartDPI }, 'Restart DPI')));
     }
     else out.append(h('pre', { class: 'out' }, await cmd(tabs[tab][0], { quiet: true })));
   }
@@ -3045,6 +3045,83 @@ const CS = {
     'co tu napíšete, dostane SAPI jako z terminálu na {}; telnet a USB vidí totéž',
   'Click the screen and type. The arrows send ^E ^X ^S ^D (WordStar), Ctrl+C is ^C. XMODEM goes over telnet or USB, not here.':
     'Klikněte do obrazovky a pište. Šipky posílají ^E ^X ^S ^D (WordStar), Ctrl+C je ^C. XMODEM jde přes telnet nebo USB, ne tudy.',
+  // tooltips of the buttons (2026-12-03)
+  'Download the chosen region of the memory of SAPI to this PC as raw bytes (.bin).':
+    'Stáhne zvolenou oblast paměti SAPI do tohoto PC jako surové bajty (.bin).',
+  'Download the chosen region of the memory of SAPI to this PC as Intel HEX.':
+    'Stáhne zvolenou oblast paměti SAPI do tohoto PC jako Intel HEX.',
+  'Write a file from this PC into the memory of SAPI (.bin, .com, .hex, .rom), and start it if you want.':
+    'Zapíše soubor z tohoto PC do paměti SAPI (.bin, .com, .hex, .rom) a případně ho spustí.',
+  'List the Wi-Fi networks around (up to 10 s).':
+    'Vypíše okolní sítě Wi-Fi (až 10 s).',
+  'Back up the card to a file in /ZRMD on the SD card (.bin or .hex): the DPI reads it as bus master. The card does not change.':
+    'Záloha karty do souboru v /ZRMD na SD kartě (.bin nebo .hex), DPI ji čte bus masterem. Karta se nezmění.',
+  'Write a backup from /ZRMD on the SD card into the card (.bin: all of it, .hex: its bytes), read back after every 4 KB.':
+    'Zapíše do karty zálohu z /ZRMD na SD kartě (.bin celou, .hex jen jeho bajty), po každých 4 KB přečte zpět.',
+  'Compare the card with a backup in /ZRMD on the SD card. Nothing is written.':
+    'Porovná kartu se zálohou v /ZRMD na SD kartě. Nic nezapisuje.',
+  'Back up the card to this PC: saved to /ZRMD on the SD card as Intel HEX first, then downloaded. The card does not change.':
+    'Záloha karty do tohoto PC: napřed se uloží do /ZRMD na SD kartě jako Intel HEX, pak se stáhne. Karta se nezmění.',
+  'Write a file from this PC (.hex or .bin) into the card: stored in /ZRMD on the SD card first, then written and read back.':
+    'Zapíše do karty soubor z tohoto PC (.hex nebo .bin): napřed se uloží do /ZRMD na SD kartě, pak se zapíše a přečte zpět.',
+  'Stop the job of the RAM disk that runs now (backup, write, compare).':
+    'Zastaví právě běžící úlohu RAM disku (zálohu, zápis, porovnání).',
+  'Download the emulated RAM disk to this PC as Intel HEX.':
+    'Stáhne emulovaný RAM disk do tohoto PC jako Intel HEX.',
+  'Download the emulated RAM disk to this PC as a raw image (.bin).':
+    'Stáhne emulovaný RAM disk do tohoto PC jako surový obraz (.bin).',
+  'Write a file from this PC (.hex or .bin) into the emulated RAM disk at once; reset SAPI afterwards if CP/M runs from it.':
+    'Zapíše soubor z tohoto PC (.hex nebo .bin) hned do emulovaného RAM disku; běží-li z něj CP/M, potom resetujte SAPI.',
+  'Write the changes of the RAM disk to its image on the SD card now (otherwise within 4 s).':
+    'Zapíše změny RAM disku do jeho obrazu na SD kartě hned (jinak do 4 s).',
+  'Write the changed tracks of the floppy images to the SD card now.':
+    'Zapíše změněné stopy obrazů disket na SD kartu hned.',
+  'Choose a disk image on the SD card for this drive.':
+    'Vybere obraz disku na SD kartě pro tuto mechaniku.',
+  'Take the image out of the drive; the file stays on the SD card.':
+    'Vyjme obraz z mechaniky, soubor na SD kartě zůstane.',
+  'Choose a tape (.DTP) in /TAPE on the SD card.':
+    'Vybere kazetu (.DTP) v /TAPE na SD kartě.',
+  'Back to the start of the tape.':
+    'Na začátek kazety.',
+  'Write protection of the tape: SAPI can only read a protected one.':
+    'Ochrana kazety proti zápisu: z chráněné SAPI jen čte.',
+  'Take the tape out; the file stays on the SD card.':
+    'Vyjme kazetu, soubor na SD kartě zůstane.',
+  'Create a new empty tape in /TAPE.':
+    'Vytvoří novou prázdnou kazetu v /TAPE.',
+  'Reset SAPI through /RTL, like its RESET button.':
+    'Resetuje SAPI přes /RTL, jako jeho tlačítko RESET.',
+  'Start the firmware of the DPI again; SAPI runs on and the emulated cards try to keep their state.':
+    'Spustí firmware DPI znovu. SAPI běží dál a emulované karty se snaží zachovat svůj stav.',
+  'Ask the NTP server for the time now.':
+    'Zeptá se hned NTP serveru na čas.',
+  'The SD card back to the DPI and its emulated disks (not Eject in Windows: that switches off the whole USB of the DPI).':
+    'SD karta zpět do DPI a jejích emulovaných disků (ne Vysunout ve Windows: to vypne celé USB DPI).',
+  'The SD card becomes a USB disk of this PC; the emulated disks of SAPI are away meanwhile.':
+    'SD karta se stane USB diskem tohoto PC, emulované disky SAPI do té doby nejsou.',
+  'Add an emulated card to DPI.INI; it runs after a restart of the DPI.':
+    'Přidá emulovanou kartu do DPI.INI, poběží po restartu DPI.',
+  'The card stops answering SAPI; its settings stay in DPI.INI (enable=0).':
+    'Karta přestane SAPI odpovídat, nastavení zůstane v DPI.INI (enable=0).',
+  'The card answers SAPI again, with its settings in DPI.INI.':
+    'Karta zase odpovídá SAPI, s nastavením z DPI.INI.',
+  'Take the card and its settings out of DPI.INI; its images on the SD card stay.':
+    'Odebere kartu i s nastavením z DPI.INI, její obrazy na SD kartě zůstanou.',
+  'Check now whether the physical cards answer (bus master, only reads; a RAM disk 256 reads, its address stays).':
+    'Zkontroluje hned, jestli fyzické karty odpovídají (bus master, jen čtení; RAM disk 256 čtení, adresa zůstane).',
+  'A real test of all the cards in the list: SAPI stops and is reset after.':
+    'Skutečný test všech karet ze seznamu: SAPI se zastaví a potom resetuje.',
+  'Leave the Wi-Fi network and connect again.':
+    'Odpojí se od Wi-Fi a připojí znovu.',
+  'A new folder here.':
+    'Nová složka tady.',
+  'Files from this PC into this folder (dropping them here works too).':
+    'Soubory z tohoto PC do této složky (jde i přetažením sem).',
+  'Save DPI.INI (the old one goes to DPI.BAK); it applies after a restart of the DPI.':
+    'Uloží DPI.INI (starý jako DPI.BAK), platí po restartu DPI.',
+  'Throw the changes away and show DPI.INI as it is on the SD card.':
+    'Zahodí změny a ukáže DPI.INI, jak je na SD kartě.',
 };
 
 // keys only for T() in the code: as patterns over every text they would catch too much
