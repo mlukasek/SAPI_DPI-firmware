@@ -117,7 +117,13 @@ Karta **Screen** na stránce Memory: přečte videopaměť a obraz vykreslí pro
   karta: P7–P5 barevná doména (řádek / 32), P4–P1 atribut (EGA dolní půlbajt, CGA posunutý), P0 bod (D7 vlevo).
 - **Co z CGA-1V přečíst nejde:** RAMDAC Bt476 má nezapojené /RD (SAPIemu `docs/desky/CGA-1V.md`; ověřeno, čtení
   palety vrací jen obsah SRAM pod registry) a CONFIG jde jen zapisovat. Paleta se proto volí na stránce: barvy
-  testovacího obrazce (bench test), 16 barev EGA podle atributu, nebo šedá podle čísla barvy. Čte se stránka, kterou
+  testovacího obrazce (bench test), 16 barev EGA podle atributu, šedá podle čísla barvy, nebo od 2026-12-03 paleta
+  známého programu ze zdrojáků:
+  - **Flappy:** barvy MZ-800 na začátku hry, MZ paleta n v položce (n & 1) + 16 · (n >> 1), COLMASK 11h;
+    `SAPI-Flappy/sapi/platform.asm`, `colours.asm`;
+  - **BomberNet:** jeho 32 barev, `SAPI-BomberNet/sapi/tables.c`.
+
+  Flappy na skutečné CGA-1V s ní ukazuje modré logo, červené cihly a žlutý text jako na MZ-800. Čte se stránka, kterou
   má zrovna nastavenou procesor (u programů, které kreslí do skryté stránky, to může být rozkreslený snímek).
 - **CONFIG a COLMASK ze SRAM pod registry:** každý zápis do FFC0h–FFFFh jde i do SRAM stránky procesoru a ta se
   čte (D7 je při čtení příznak VBI). Stránka proto bere **COLMASK z FFFEh** (bity 0–6) a ukáže **poslední CONFIG

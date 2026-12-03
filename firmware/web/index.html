@@ -1328,7 +1328,9 @@ function pageMemory(root) {
   // assumed: the colours of the bench test card, the 16 EGA colours by attribute (dot off black), or grey by the
   // colour number (the shapes); COLMASK from the SRAM (regs)
   const palSel = h('select', { class: 'f' }, h('option', { value: 'card' }, 'test card colours'),
-    h('option', { value: 'ega' }, '16 EGA colours by attribute'), h('option', { value: 'grey' }, 'grey by colour number'));
+    h('option', { value: 'ega' }, '16 EGA colours by attribute'), h('option', { value: 'grey' }, 'grey by colour number'),
+    h('option', { value: 'flappy' }, 'Flappy (MZ-800 colours at the start)'),
+    h('option', { value: 'bombernet' }, 'BomberNet (its 32 colours)'));
   palSel.value = store.get('cgapal', 'card');
   const cv = h('canvas', { class: 'screen', width: 640, height: 480 }), sinfo = h('p', { class: 'sub' });
   function palette(name) {                                      // 32 colours of 8 bits per gun, index = P & 1Fh
@@ -1346,6 +1348,18 @@ function pageMemory(root) {
     } else if (name === 'ega') {
       const ega = ['000', '00A', '0A0', '0AA', 'A00', 'A0A', 'A50', 'AAA', '555', '55F', '5F5', '5FF', 'F55', 'F5F', 'FF5', 'FFF'];
       for (let a = 0; a < 16; a++) set(2 * a + 1, ...[...ega[a]].map(c => parseInt(c, 16) * 17));
+    } else if (name === 'flappy') {
+      // SAPI-Flappy (sapi/platform.asm pal_write): the MZ-800 palette n goes into the Bt476 entry (n & 1) + 16 * (n >> 1),
+      // COLMASK 11h. At the start of the game palette 0-3 = MZ colours 0, 1, 2, 6 (black, blue, red, yellow; the RGB of
+      // sapi/colours.asm mz_colours); the game flashes palette 1 white for a moment now and then.
+      const mz = [[0x00, 0x00, 0x00], [0x10, 0x10, 0x2B], [0x34, 0x0D, 0x00], [0x3A, 0x35, 0x0C]];
+      [0, 1, 16, 17].forEach((e, n) => set(e, ...mz[n].map(six)));
+    } else if (name === 'bombernet') {
+      // SAPI-BomberNet (sapi/tables.c sapi_palette, loaded from entry 0, COLMASK 1Fh): attribute * 2 = background,
+      // + 1 = foreground, 8 attributes used
+      const p = [0, 0, 0, 0, 63, 0, 0, 0, 0, 63, 63, 0, 0, 0, 0, 63, 63, 63, 0, 0, 0, 0, 0, 63, 0, 0, 0, 63, 0, 0, 0, 0, 0, 63,
+                 0, 63, 0, 0, 0, 0, 63, 63];
+      for (let i = 0; i < p.length / 3; i++) set(i, six(p[3 * i]), six(p[3 * i + 1]), six(p[3 * i + 2]));
     } else {
       for (let i = 0; i < 32; i++) set(i, i * 8 + 4, i * 8 + 4, i * 8 + 4);
     }
@@ -2932,6 +2946,8 @@ const CS = {
   'yellow': 'žlutý', 'magenta': 'purpurový',
   'test card colours': 'barvy monoskopu', '16 EGA colours by attribute': '16 barev EGA podle atributu',
   'grey by colour number': 'šedá podle čísla barvy', 'ink': 'inkoust', 'mode': 'režim', 'palette': 'paleta',
+  'Flappy (MZ-800 colours at the start)': 'Flappy (barvy MZ-800 na začátku hry)',
+  'BomberNet (its 32 colours)': 'BomberNet (jeho 32 barev)',
   'AND-1V, 640 × 480, font of rev 2.3 type 1, read {}.': 'AND-1V, 640 × 480, font rev. 2.3 typ 1, čteno {}.',
   'CGA-1V, 320 × 200 shown 2 × 2, {} from CONFIG, COLMASK {} (bits 0–6), the page the CPU has now; the palette cannot be read, it is chosen here, read {}.':
     'CGA-1V, 320 × 200 zobrazeno 2 × 2, {} podle CONFIG, COLMASK {} (bity 0–6), stránka, kterou má teď CPU; paletu nejde číst, vybírá se tady, čteno {}.',
