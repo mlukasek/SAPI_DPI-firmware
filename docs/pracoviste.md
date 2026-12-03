@@ -50,6 +50,10 @@ Stav 2026-10-14. Karty v rámu se mění, před měřením ověřit.
   RAM-1V, AND-1V. Firmware `main` + `bench check` ZRD-1V a popisky webu (2026-12-03). Po `dpi restart cold` (~12:15)
   zpět v CP/M přes telnet 2323 (reset, volba 3; Martin: SAPI je pro Claude, telnet smí). Konzole CP/M teď AND-1V
   i DSM-1V 10h.
+  Odpoledne PMD32-SD zpět podle BIOSu (Martin: SD karta byla v PC kamaráda, nastavená jinak): v `DPI.INI` DPP-1 zase
+  `enable=1` (`card on DPP-1`, PMD32-SD na kanálu 2, 2Ch), `[card.ide] pmd=0`. Že BIOS (ECMON varianta DPP v PicoROM)
+  chce DPP-1, ukázal `bus log port 2F` během bootu (BBh, pak C4 09 0C), na 5Fh (IDE-1) nic. Boot „PMD32-SD OK“,
+  D: `DEMO.2MB`, E: `SLUZEB_A.8SD`.
 - **20. 11. v noci: v rámu DPI-1S č. 1** (FRB zapájený, Pico `CF38E8E7DE03ECEA`, USB-C: **COM25 konzole, COM24
   DSM-1V A**; od ~1:35 Wi-Fi, `SECRET.INI` doplnil Martin: web **`dpi.local`**, 192.168.1.226; MCP `dpi1` míří na `dpi1.local`, ne sem). Karty v rámu JPR-1V, RAM-1V, CGA-1V,
   AND-1V, ZRMD-1, MPH-1V. Na SD vzorová karta „DPI1S1“ (B: = IDE-1 `/IDE/SAPI_HDD.IMG`, Martin na něj nakopíroval
