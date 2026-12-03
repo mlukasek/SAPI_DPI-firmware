@@ -72,7 +72,7 @@ Co nejde převést, skript vypíše řádkem s `!` a pokračuje.
   - SAPIemu zapisuje přímo do kopií, proto změna v emulátoru znamená nové stažení.
   - FAT měří čas po minutách a obraz v použití ho mění jen při zápisu na SD. Při pochybnosti pomůže `--force`.
 - `--zrmd` přenese obsah fyzické ZRD-1V / ZRMD-1:
-  1. `ramdisk save /SAPISYNC/ZRD60.BIN` na DPI (bus master, 4 MB asi za 5 s);
+  1. `ramdisk save /SAPISYNC/ZRD60.BIN` na DPI (bus master, 4 MB asi za 10 s);
   2. stažení do `ramdisk/`.
 
   Čtení není okamžik: Z80 běží mezi kusy po 4 KB. Proto ho dělat, když SAPI čeká u `A>`. Bez `--zrmd` se použije
@@ -115,7 +115,7 @@ Rozdíl mezi disky na železe a v emulátoru je tak hned vidět: `sstest`, `sste
 Na DPI-1 rev 1.2 v rámu (`dpi1`, firmware po 0.5.3) a SAPIemu release 0.7.1-beta (`sapiemu-cli --mcp` i okno):
 
 - **`config --images --zrmd`** za 3 min 18 s:
-  - ZRD-1V `ramdisk save` 5,4 s;
+  - ZRD-1V `ramdisk save` 10,3 s a stažení 4 MB 5,4 s;
   - DEMO.2MB 2,7 s;
   - 128 MB IDE 177 s (0,74 MB/s).
 - **Druhý `config --images`** za 2 s, nic nestahoval.
@@ -134,7 +134,10 @@ Na SD kartě DPI po zkouškách zůstaly `/SAPISYNC/ZRD60.BIN` (obsah ZRD-1V) a 
 
 ## Možná později
 
-- V SAPIemu „Soubor → Načíst z DPI“ podle stejného převodu: předávací zadání pro Clauda SAPIemu, až se skript
-  osvědčí.
+- **V SAPIemu přímo z GUI:** předávací zadání [../sapiemu_rack.md](../sapiemu_rack.md) (2026-12-03, Martin ručně
+  skript pouštět nebude):
+  - Soubor → „Sestava podle SAPI s DPI…“;
+  - „Spustit program CP/M…“ v emulátoru i na SAPI;
+  - okno „Obrazovka SAPI (DPI)“.
 - `run` pro DPI-1L přes konzoli CP/M na emulované lince (MCP `cpm`), když je na ní konzole.
 - Přesnější porovnání (výsledek programu přes port, měření času) jen když bude potřeba.
