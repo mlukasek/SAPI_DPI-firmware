@@ -1355,9 +1355,10 @@ function pageMemory(root) {
   const optsCga = h('span', { class: 'row', style: 'align-items:center;display:none' }, 'mode', mode, 'palette', palSel);
   card.onchange = () => { optsAnd.style.display = card.value === 'and' ? '' : 'none'; optsCga.style.display = card.value === 'cga' ? '' : 'none'; shot(true); };
   ink.onchange = () => { store.set('ink', ink.value); shot(false); };
-  mode.onchange = () => shot(false);
+  mode.onchange = () => { modeAuto = false; shot(false); };
   palSel.onchange = () => { store.set('cgapal', palSel.value); shot(false); };
   let vram = null, vcard = null, regs = null;                   // regs: CONFIG and COLMASK as the SRAM keeps them
+  let modeAuto = true;                                          // the mode as CONFIG says (else chosen here)
 
   async function bin(a, n, map) {
     const r = await api('/api/v1/mem?addr=' + hex4(a) + '&len=' + n + '&format=bin' + (map ? '&map=' + map : ''));
@@ -1373,19 +1374,23 @@ function pageMemory(root) {
         if (vcard === 'and') vram = await bin(0xF800, 64 * 20);
         else {
           vram = await bin(0xC000, 16000, 'C0');
-          // Every write to the registers goes into the SRAM under them too (CGA-1V.md), so the last CONFIG (FFFBh, the
-          // one written while this page was the CPU's) and COLMASK (FFFEh) can be read; D7 reads as the VBI flag.
+          // Every write to the registers goes into the SRAM under them too (CGA-1V.md), so CONFIG (FFFBh) and COLMASK
+          // (FFFEh) can be read; D7 reads as the VBI flag. The write goes into the page the CPU had BEFORE it (SAPIemu
+          // cga1v.cpp), so the SRAM keeps the CONFIG before the last one: its mode (D2) is right, a program keeps it,
+          // but its page bits D0, D1 not (2026-12-03 in SAPIemu, FLAPPY: CPU page A, the SRAM says B): not shown.
           const r = await bin(0xFFFB, 4, 'C0');
           regs = { config: r[0] & 0x7F, mask: r[3] & 0x7F };
-          mode.value = regs.config & 4 ? 'cga' : 'ega';
+          regs.mode = regs.config & 4 ? 'cga' : 'ega';
+          for (const o of mode.options) o.textContent = o.value.toUpperCase() + (o.value === regs.mode ? ' (CONFIG)' : '');
+          mode.value = regs.mode;
+          modeAuto = true;
         }
       }
       if (vcard === 'and') drawAnd(); else drawCga();
       sinfo.textContent = (vcard === 'and' ? 'AND-1V, 640 × 480, font of rev 2.3 type 1'
-        : 'CGA-1V, 320 × 200 shown 2 × 2, ' + mode.value.toUpperCase() + ', COLMASK ' + hex2(regs.mask) + ' (bits 0–6), ' +
-          'the page the CPU has now; the last CONFIG written on it ' + hex2(regs.config) + 'h (shown page ' +
-          (regs.config & 1 ? 'B' : 'A') + ', CPU page ' + (regs.config & 2 ? 'B' : 'A') + ', ' + (regs.config & 4 ? 'CGA' : 'EGA') +
-          '); the palette cannot be read, it is chosen here') +
+        : 'CGA-1V, 320 × 200 shown 2 × 2, ' + mode.value.toUpperCase() +
+          (modeAuto ? ' from CONFIG' : ' chosen here (CONFIG: ' + regs.mode.toUpperCase() + ')') +
+          ', COLMASK ' + hex2(regs.mask) + ' (bits 0–6), the page the CPU has now; the palette cannot be read, it is chosen here') +
         ', read ' + new Date().toLocaleTimeString() + '.';
     } catch (e) { sinfo.textContent = e.message; }
   }
@@ -1450,9 +1455,9 @@ function pageMemory(root) {
       h('button', { class: 'btn sm primary', onclick: () => shot(true) }, 'Read'),
       h('button', { class: 'btn sm', onclick: png }, icon('down'), 'Save PNG')),
     h('div', { style: 'margin-top:12px' }, cv), sinfo,
-    h('p', { class: 'note' }, 'The CGA-1V has its RAMDAC write only (/RD not wired): the palette is chosen here. CONFIG and ' +
-      'COLMASK come from the SRAM under the registers, which keeps the last byte written there; the mode follows that ' +
-      'CONFIG and can be changed. The picture is the page the CPU has now.')));
+    h('p', { class: 'note' }, 'The CGA-1V has its RAMDAC write only (/RD not wired): the palette is chosen here. The mode and ' +
+      'COLMASK come from the SRAM under the registers, where every write to a register goes too (on the page the CPU had ' +
+      'then); the mode can be changed. The picture is the page the CPU has now.')));
   shot(true);
   every(() => auto.checked || !last ? read() : null);     // the first time, then only when asked
 }
@@ -2928,11 +2933,13 @@ const CS = {
   'test card colours': 'barvy monoskopu', '16 EGA colours by attribute': '16 barev EGA podle atributu',
   'grey by colour number': 'šedá podle čísla barvy', 'ink': 'inkoust', 'mode': 'režim', 'palette': 'paleta',
   'AND-1V, 640 × 480, font of rev 2.3 type 1, read {}.': 'AND-1V, 640 × 480, font rev. 2.3 typ 1, čteno {}.',
-  'CGA-1V, 320 × 200 shown 2 × 2, {}, COLMASK {} (bits 0–6), the page the CPU has now; the last CONFIG written on it {}h (shown page {}, CPU page {}, {}); the palette cannot be read, it is chosen here, read {}.':
-    'CGA-1V, 320 × 200 zobrazeno 2 × 2, {}, COLMASK {} (bity 0–6), stránka, kterou má teď CPU; poslední CONFIG na ní zapsaný {}h (zobrazená stránka {}, stránka CPU {}, {}); paletu nejde číst, vybírá se tady, čteno {}.',
+  'CGA-1V, 320 × 200 shown 2 × 2, {} from CONFIG, COLMASK {} (bits 0–6), the page the CPU has now; the palette cannot be read, it is chosen here, read {}.':
+    'CGA-1V, 320 × 200 zobrazeno 2 × 2, {} podle CONFIG, COLMASK {} (bity 0–6), stránka, kterou má teď CPU; paletu nejde číst, vybírá se tady, čteno {}.',
+  'CGA-1V, 320 × 200 shown 2 × 2, {} chosen here (CONFIG: {}), COLMASK {} (bits 0–6), the page the CPU has now; the palette cannot be read, it is chosen here, read {}.':
+    'CGA-1V, 320 × 200 zobrazeno 2 × 2, {} vybraný tady (CONFIG: {}), COLMASK {} (bity 0–6), stránka, kterou má teď CPU; paletu nejde číst, vybírá se tady, čteno {}.',
   'Screen': 'Obrazovka', 'from the video RAM': 'z videopaměti', 'Save PNG': 'Uložit PNG',
-  'The CGA-1V has its RAMDAC write only (/RD not wired): the palette is chosen here. CONFIG and COLMASK come from the SRAM under the registers, which keeps the last byte written there; the mode follows that CONFIG and can be changed. The picture is the page the CPU has now.':
-    'RAMDAC CGA-1V jde jen zapisovat (/RD nezapojený): paleta se vybírá tady. CONFIG a COLMASK jsou ze SRAM pod registry, která drží poslední zapsaný bajt; režim se řídí tímto CONFIG a dá se změnit. Obraz je stránka, kterou má teď CPU.',
+  'The CGA-1V has its RAMDAC write only (/RD not wired): the palette is chosen here. The mode and COLMASK come from the SRAM under the registers, where every write to a register goes too (on the page the CPU had then); the mode can be changed. The picture is the page the CPU has now.':
+    'RAMDAC CGA-1V jde jen zapisovat (/RD nezapojený): paleta se vybírá tady. Režim a COLMASK jsou ze SRAM pod registry, kam jde i každý zápis do registru (na stránku, kterou tehdy měl CPU); režim jde změnit. Obraz je stránka, kterou má teď CPU.',
   // debug
   'Only the DPI-1 can stop the program of SAPI (NMI and bus master).': 'Program SAPI umí zastavit jen DPI-1 (NMI a bus master).',
   'hex; empty: PC': 'hex; prázdné: PC', 'Stop the program, or give an address.': 'Zastavte program, nebo zadejte adresu.',

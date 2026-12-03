@@ -125,5 +125,16 @@ Karta **Screen** na stránce Memory: přečte videopaměť a obraz vykreslí pro
   procesor *před* zápisem (bench test: 00h, 02h, 00h → na stránce A zůstalo 02h), takže je to nápověda, ne jistota.
   Ověřeno 2026-10-20: FFFEh = 9Fh → COLMASK 1Fh jako v bench testu. Paleta tak zjistit nejde (zůstane jen poslední
   zapsaný bajt). Odposlech zápisů do registrů: `docs/plan.md` bod 6, nejnižší priorita.
+- **Od 2026-12-03 stránka z CONFIG ukazuje jen režim:**
+  - **Bity stránek D0, D1 ve SRAM patří předchozímu CONFIG**, proto je popisek pod obrázkem už neuvádí. Dřív tvrdil
+    třeba „CPU page B“, i když měl CPU stránku A.
+  - **Volba režimu** má u hodnoty z CONFIG značku „(CONFIG)“.
+  - **Popisek** říká „CGA podle CONFIG“, nebo „EGA vybraný tady (CONFIG: CGA)“, když režim přepneš ručně.
+
+  Ověřeno v SAPIemu (SRAM pod registry modeluje stejně): u PoP, CASTLE, REMBRAN1, CGATEST a FLAPPY sedí režim ze SRAM
+  15× z 15 se skutečným CONFIG karty. U FLAPPY se liší jen stránky (karta CPU A, SRAM 06h = CPU B). Na skutečné
+  CGA-1V s FLAPPY (`bus run /HRY/FLAPPY.COM`) jsou FFFBh–FFFEh `86 91 8C 91`, bajt po bajtu jako v emulátoru:
+  - režim CGA;
+  - COLMASK 11h, ten FLAPPY opravdu nastavuje (SAPIemu ukazuje kartu se stejnou hodnotou).
 - **Ověřeno 2026-10-20:** AND-1V (menu ECMONu se zprávou na horním řádku, font sedí); CGA-1V s monoskopem
   z bench testu (paleta testovacího obrazce): shodný s náhledem obrazce; PNG 11,9 KB.
