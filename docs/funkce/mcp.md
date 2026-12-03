@@ -56,6 +56,11 @@ Každý má v `annotations` `readOnlyHint` a `destructiveHint`. Claude Code se p
 | `reset_sapi` | reset přes /RTL | ano |
 | `card` | `list`, `on`, `off`, `add` (s `base`), `remove` | ano |
 | `delete_file` | smazat soubor nebo prázdnou složku na SD | ano |
+| `write_file` | **zapsat soubor na SD** (od 2026-12-03): `text` (UTF-8) nebo `base64`; v jednom volání asi 1,4 KB (požadavek má nejvýš 2 KB), delší soubor po kusech: první bez `append` (přes dočasný soubor, soubor tam nahradí), další s `append=true` | ano |
+| `ini_set` | **jeden klíč `DPI.INI`** (od 2026-12-03): `section`, `key`, `value` (do 63 znaků, prázdná hodnota klíč smaže a s posledním klíčem i sekci); komentáře zůstanou, předchozí soubor jde do `/DPI/DPI.BAK`; platí po `dpi_restart` | ano |
+| `move` | přesun nebo přejmenování souboru či složky (ne do sebe, ne složku s obrazem v použití, ne `/DPI`) | ano |
+| `mkdir` | nová složka | ne |
+| `copy` | kopie souboru nebo složky na kartě na pozadí s kontrolou CRC32: `start` (`from`, `to`, `overwrite`), `status`, `stop`; obraz v použití se zkopíruje, jak je v tu chvíli | ano |
 | `dpi_restart` | restart DPI za 1 s (`cold`: jako po zapnutí) | ano |
 | `console` | libovolný příkaz konzole v režimu expert | ano |
 | `cpm` | **konzole CP/M** (od 2026-10-21): napíše `text` (+ CR) na emulovanou sériovou linku a vrátí, co SAPI odpoví, až po výzvu `A>`, ticho nebo `until` ([terminal.md](terminal.md)) | ano |
@@ -65,10 +70,18 @@ Nic z toho neobchází pravidla webu: SECRET.INI se nečte ani nemaže, obraz ot
 ## Co zatím není
 
 - Konzole CP/M s fyzickou DSM-1V: tu DPI nevidí. S emulovanou DSM-1/DSM-1V je nástroj `cpm` (2026-10-21).
-- Nahrání souboru přes MCP (požadavek má nejvýš 2 KB): soubory přes web (`PUT /api/v1/file`, `tools/sdput.py`).
+- Velké soubory přes MCP: `write_file` po 1,4 KB (požadavek webu má nejvýš 2 KB), stažení `read_file` do 12 KB
+  textu nebo 2 KB hex. Obrazy disků a RAM disky přes web (`PUT`/`GET /api/v1/file`, `tools/sdput.py`) nebo FTP.
+- Obraz CGA-1V (na webu PNG) a adresář CP/M obrazu disku (prohlížeč na webu).
 - Prostředky (resources) a výzvy (prompts): log, INI a obrazovka jsou nástroje.
 
 ## Ověření
+
+- **2026-12-03, DPI-1 rev 1.2:** `write_file`, `ini_set`, `move`, `mkdir`, `copy` (`tools/hwtest/mcp_files_test.py`):
+  26/26 (text s češtinou, nahrazení, 3 kusy po 1,3 KB, base64 se všemi bajty, odmítnuté: `SECRET.INI` i pod jiným
+  zápisem cesty, obraz v použití, přesun do sebe a `/DPI`, sekce nebo klíč se `=`, hodnota přes 63 znaků; kopie
+  složky se stavem až do „done“; `DPI.INI` po přidání a smazání klíče bajt po bajtu stejný). Cena: flash +6,2 KB,
+  statická RAM +0,4 KB (popisy nástrojů a kód; buffery sdílí s webem).
 
 - **2026-10-20 v noci, na PC:** `firmware/mcp.c` přeložený MSVC s náhradními funkcemi (konzole, SD, bus master);
   23 požadavků (initialize, notifikace, tools/list 18 nástrojů 6,9 KB, každý nástroj, neznámý nástroj a metoda,

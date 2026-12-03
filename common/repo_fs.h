@@ -65,6 +65,8 @@ bool repo_config_record(const char *section, unsigned n, uint8_t rec[80]);
 int repo_config_set(const char *section, const char *key, const char *value);
 // the same for a setting that applies at once (lines set, 2026-10-28): only the line in LOG.TXT differs
 int config_set_now(const char *section, const char *key, const char *value);
+// a key of DPI.INI for the next start, the log says who (MCP ini_set, 2026-12-03); FRESULT as repo_config_set
+int config_set_later(const char *section, const char *key, const char *value, const char *who);
 
 // Core 0: SDCARD B0h (DPI extension), the SD card as a USB disk on the PC (common/usb.c, step 16). Called after the
 // repository's file and directory are closed. The default answers NOT_IMPLEMENTED.

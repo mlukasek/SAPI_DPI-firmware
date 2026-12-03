@@ -650,6 +650,68 @@ int web_api_delete(const char *rpath, const char **msg) {
     return file_delete(rpath, msg);
 }
 
+// ---- for the MCP server (2026-12-03): write, move, a new folder, the copy ----
+
+// a small file written: through ~DPIUPL.TMP in its folder and renamed (one there replaced, unless a card has it
+// open); append: its end grows (a longer file in pieces: the requests of the web are 2 KB). The FIL of the upload,
+// free meanwhile (changeable says so).
+int web_api_write(const char *rpath, const void *data, size_t len, bool append, const char **msg) {
+    static char p[100];
+    int st = changeable(rpath, p, sizeof(p), msg);
+    if (st) return st;
+    static FILINFO fi;
+    FRESULT fr = f_stat(p, &fi);
+    *msg = "a folder has this name";
+    if (fr == FR_OK && (fi.fattrib & AM_DIR)) return 409;
+    UINT bw = 0;
+    if (append) {
+        *msg = "no such file (its first piece goes without append)";
+        if (fr != FR_OK) return 404;
+        fr = f_open(&up, p, FA_WRITE | FA_OPEN_APPEND);        // in use by a card: FR_LOCKED
+        if (fr) return fresult_status(fr, msg);
+        fr = f_write(&up, data, (UINT)len, &bw);
+        FRESULT fc = f_close(&up);
+        if (!fr && bw < len) fr = FR_DENIED;                    // the card is full
+        st = fresult_status(fr ? fr : fc, msg);
+        if (!st) config_log("mcp: %s: %lu B added", p + 2, (unsigned long)len);
+        return st;
+    }
+    if (fr == FR_OK) {                  // there already: not one a card has open
+        fr = f_open(&up, p, FA_READ | FA_WRITE);
+        if (fr) return fresult_status(fr, msg);
+        f_close(&up);
+    }
+    const char *slash = strrchr(p, '/');
+    snprintf(up_tmp, sizeof(up_tmp), "%.*s/" UP_TMP, (int)(slash - p), p);
+    fr = f_open(&up, up_tmp, FA_WRITE | FA_CREATE_ALWAYS);
+    if (fr) return fresult_status(fr, msg);
+    fr = f_write(&up, data, (UINT)len, &bw);
+    FRESULT fc = f_close(&up);
+    if (!fr && bw < len) fr = FR_DENIED;
+    if (!fr) fr = fc;
+    if (!fr) {
+        FRESULT fu = f_unlink(p);
+        if (fu != FR_OK && fu != FR_NO_FILE) fr = fu;
+    }
+    if (!fr) fr = f_rename(up_tmp, p);
+    if (fr) f_unlink(up_tmp);
+    st = fresult_status(fr, msg);
+    if (!st) config_log("mcp: %s written, %lu B", p + 2, (unsigned long)len);
+    return st;
+}
+
+int web_api_rename(const char *from, const char *to, const char **msg) {
+    return file_rename(from, to, msg);
+}
+
+int web_api_mkdir(const char *rpath, const char **msg) {
+    return folder_new(rpath, msg);
+}
+
+int web_api_copy(const char *from, const char *to, bool overwrite, const char **msg) {
+    return copy_start(from, to, overwrite, msg);
+}
+
 static void done_json(jb_t *j, web_resp_t *r, char *buf, int st, const char *msg) {
     if (st) {
         jb_raw(j, "{");

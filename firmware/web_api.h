@@ -18,3 +18,8 @@ size_t web_api_files(const char *dir, char *buf, size_t size, int *status);     
 int web_api_read(const char *rpath, int32_t from, char *out, size_t size, size_t *len, uint32_t *total,
                  const char **msg);     // 0 or an HTTP status, *msg says why
 int web_api_delete(const char *rpath, const char **msg);
+// MCP write_file, move, mkdir, copy (2026-12-03): the rules of the web; 0 or an HTTP status, *msg says why
+int web_api_write(const char *rpath, const void *data, size_t len, bool append, const char **msg);
+int web_api_rename(const char *from, const char *to, const char **msg);
+int web_api_mkdir(const char *rpath, const char **msg);
+int web_api_copy(const char *from, const char *to, bool overwrite, const char **msg);   // common/filecopy.c

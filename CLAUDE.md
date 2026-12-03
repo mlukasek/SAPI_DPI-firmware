@@ -580,7 +580,9 @@ cmake -S . -B build -G Ninja && cmake --build build
   `--wrap=get_fattime`, MDTM v UTC, QUIT 10 s, dlouhé segmenty příkazů), obraz v použití čitelný přes kartu
   (`sdg_open_read`: FTP, web, kopie), krok FTP 4 KB a kruh 16 KB (RETR 1,0 MB/s), `ftp` měří kroky; `ftptest_dpi.py`
   81/81 a souběh s CP/M na DPI-1 (`docs/funkce/ftp.md`). Nahrání firmwaru po síti: `docs/plan.md` bod 18. Pozor
-  v Git Bash: cesty `/ZRMD/...` v argumentech skriptů s `MSYS_NO_PATHCONV=1`. DPI-1 a DPI-1L mají stejný
+  v Git Bash: cesty `/ZRMD/...` v argumentech skriptů s `MSYS_NO_PATHCONV=1`. MCP má od 3. 12. i `write_file`,
+  `ini_set`, `move`, `mkdir`, `copy` (`mcp_files_test.py` 26/26; nové nástroje vidí až nové sezení Claude Code).
+  DPI-1 a DPI-1L mají stejný
   firmware (po 0.5.3, s FTP a hlídáním Wi-Fi). Vydání a public počkají na další změny ve firmwaru (Martin).
 - **Testy RAM (2026-10-24):** `tools/ramx.py` + `tests/z80/ramx.asm` (přes web DPI, přepíše paměť SAPI, běh
   náhodného kódu ověřený emulátorem) a `tests/z80/RAMTEST.COM` (`tools/gen_ramtest.py`, pod CP/M bez DPI, režimy

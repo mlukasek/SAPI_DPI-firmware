@@ -395,6 +395,10 @@ int repo_config_set(const char *section, const char *key, const char *value) {
     return set_key(section, key, value, "SETCONFIG", "saved, applies at the next start");
 }
 
+int config_set_later(const char *section, const char *key, const char *value, const char *who) {
+    return set_key(section, key, value, who, "saved, applies at the next start");
+}
+
 int config_set_now(const char *section, const char *key, const char *value) {
     return set_key(section, key, value, "DPI.INI", "applies now and saved");
 }

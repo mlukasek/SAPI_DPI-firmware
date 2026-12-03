@@ -22,6 +22,9 @@
 #include "koi8.h"
 #include "bm.h"
 #include "term.h"
+#include "repo_fs.h"
+#include "ini.h"
+#include "filecopy.h"
 
 static bool enabled = true;
 
@@ -359,6 +362,33 @@ static const tool_t tools[] = {
      DESTRUCTIVE},
     {"delete_file", "Delete a file or an empty folder of the SD card (not one an emulated card has open).",
      "{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"}},\"required\":[\"path\"]}", DESTRUCTIVE},
+    {"write_file", "Write a file of the SD card: text (UTF-8 as given) or base64 (any bytes). A request holds about "
+                   "1.4 KB of data: a longer file goes in pieces, the first without append (a file there is replaced, "
+                   "through a temporary file), the next ones with append=true. Never SECRET.INI, not an image an "
+                   "emulated card has open.",
+     "{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"},\"text\":{\"type\":\"string\"},"
+     "\"base64\":{\"type\":\"string\"},\"append\":{\"type\":\"boolean\"}},\"required\":[\"path\"]}",
+     DESTRUCTIVE},
+    {"ini_set", "Set a key of /DPI/DPI.INI, an empty value deletes it (values of up to 63 characters). The comments "
+                "stay, the file before goes to /DPI/DPI.BAK. It takes effect after dpi_restart.",
+     "{\"type\":\"object\",\"properties\":{\"section\":{\"type\":\"string\",\"description\":\"e.g. web or "
+     "card.dpp\"},\"key\":{\"type\":\"string\"},\"value\":{\"type\":\"string\"}},\"required\":[\"section\","
+     "\"key\",\"value\"]}",
+     DESTRUCTIVE},
+    {"move", "Move or rename a file or a folder of the SD card (not into itself, not a folder with an image an "
+             "emulated card has open, not /DPI).",
+     "{\"type\":\"object\",\"properties\":{\"from\":{\"type\":\"string\"},\"to\":{\"type\":\"string\"}},"
+     "\"required\":[\"from\",\"to\"]}",
+     DESTRUCTIVE},
+    {"mkdir", "Make a folder of the SD card.",
+     "{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"}},\"required\":[\"path\"]}", 0},
+    {"copy", "Copy a file or a folder on the SD card in the background, each file read back and checked by CRC32: "
+             "start (from, to; overwrite replaces a file there), status (how far it is), stop (the file being copied "
+             "goes). One copy at a time; an image an emulated card has open is copied as it is now.",
+     "{\"type\":\"object\",\"properties\":{\"action\":{\"type\":\"string\",\"enum\":[\"start\",\"status\","
+     "\"stop\"]},\"from\":{\"type\":\"string\"},\"to\":{\"type\":\"string\"},\"overwrite\":{\"type\":"
+     "\"boolean\"}},\"required\":[\"action\"]}",
+     DESTRUCTIVE},
     {"dpi_restart", "Restart the DPI in 1 s (SAPI keeps running, the emulated cards come back as SAPI left them). "
                     "cold=true: as at power on, SAPI waits for the cards and is reset.",
      "{\"type\":\"object\",\"properties\":{\"cold\":{\"type\":\"boolean\"}}}", DESTRUCTIVE},
@@ -434,12 +464,133 @@ static size_t hexdump(const uint8_t *d, size_t len, uint32_t at, char *out, size
     return n;
 }
 
+// base64 into bytes in place (the bytes are fewer); other characters are skipped
+static size_t b64_decode(char *s) {
+    size_t n = 0;
+    unsigned acc = 0;
+    int bits = 0;
+    for (const char *p = s; *p; p++) {
+        char c = *p;
+        int v = c >= 'A' && c <= 'Z'   ? c - 'A'
+                : c >= 'a' && c <= 'z' ? c - 'a' + 26
+                : c >= '0' && c <= '9' ? c - '0' + 52
+                : c == '+' || c == '-' ? 62
+                : c == '/' || c == '_' ? 63
+                                       : -1;
+        if (v < 0) continue;
+        acc = (acc << 6 | (unsigned)v) & 0xFFFFFF;
+        bits += 6;
+        if (bits >= 8) {
+            bits -= 8;
+            s[n++] = (char)(acc >> bits & 0xFF);
+        }
+    }
+    return n;
+}
+
+// the files and DPI.INI (2026-12-03): write_file, ini_set, move, mkdir, copy; true when it is one of them
+static bool file_tool(const char *name, jv_t args, char *out, size_t size, size_t *len, bool *ok) {
+    char a[100], b[100];
+    const char *err = "";
+    jv_t v;
+    int st;
+    *ok = false;
+    if (!strcmp(name, "write_file")) {
+        if (!arg_str(args, "path", a, sizeof(a))) goto bad_args;
+        size_t n;                       // the data at out first, the answer over them afterwards
+        if (member(args, "base64", &v) && str(v, out, size / 2)) n = b64_decode(out);
+        else if (member(args, "text", &v) && str(v, out, size / 2)) n = strlen(out);
+        else goto bad_args;
+        bool append = arg_bool(args, "append");
+        st = web_api_write(a, out, n, append, &err);
+        if (st) *len = (size_t)snprintf(out, size, "%s: %s", a, err);
+        else *len = (size_t)snprintf(out, size, "%s: %lu B %s", a, (unsigned long)n, append ? "added" : "written");
+        *ok = !st;
+        return true;
+    }
+    if (!strcmp(name, "ini_set")) {
+        char key[24], val[72];
+        if (!arg_str(args, "section", a, sizeof(a)) || !arg_str(args, "key", key, sizeof(key))) goto bad_args;
+        val[0] = 0;
+        if (member(args, "value", &v)) {
+            if (*v.s == '"') {
+                if (!str(v, val, sizeof(val))) goto bad_args;
+            } else {                    // a number or true: as written
+                snprintf(val, sizeof(val), "%.*s", (int)(v.e - v.s), v.s);
+            }
+        }
+        ini_copy(CONFIG_PATH, "0:/DPI/DPI.BAK");
+        int fr = config_set_later(a, key, val, "MCP");
+        char k1[4], v1[4];              // the last key of a section deleted: the empty section goes too
+        if (!fr && !val[0] && !ini_nth(CONFIG_PATH, a, 0, k1, sizeof(k1), v1, sizeof(v1))) {
+            ini_remove_section(CONFIG_PATH, a);
+        }
+        if (fr) {
+            *len = (size_t)snprintf(out, size, "[%s] %s=%s not written (%s)", a, key, val,
+                                    fr == FR_INVALID_NAME ? "a bad section or key, or a value over 63 characters"
+                                                          : "the SD card failed");
+        } else {
+            *len = (size_t)snprintf(out, size, "[%s] %s=%s saved in /DPI/DPI.INI (the file before: /DPI/DPI.BAK); "
+                                    "dpi_restart applies it", a, key, val);
+        }
+        *ok = !fr;
+        return true;
+    }
+    if (!strcmp(name, "move")) {
+        if (!arg_str(args, "from", a, sizeof(a)) || !arg_str(args, "to", b, sizeof(b))) goto bad_args;
+        st = web_api_rename(a, b, &err);
+        *len = (size_t)snprintf(out, size, st ? "%s: %s" : "%s moved to %s", a, st ? err : b);
+        *ok = !st;
+        return true;
+    }
+    if (!strcmp(name, "mkdir")) {
+        if (!arg_str(args, "path", a, sizeof(a))) goto bad_args;
+        st = web_api_mkdir(a, &err);
+        *len = (size_t)snprintf(out, size, st ? "%s: %s" : "%s made", a, err);
+        *ok = !st;
+        return true;
+    }
+    if (!strcmp(name, "copy")) {
+        char act[12];
+        if (!arg_str(args, "action", act, sizeof(act))) goto bad_args;
+        if (!strcmp(act, "start")) {
+            if (!arg_str(args, "from", a, sizeof(a)) || !arg_str(args, "to", b, sizeof(b))) goto bad_args;
+            st = web_api_copy(a, b, arg_bool(args, "overwrite"), &err);
+            *len = (size_t)snprintf(out, size, st ? "%s: %s" : "copying %s to %s (action status tells how far)", a,
+                                    st ? err : b);
+            *ok = !st;
+            return true;
+        }
+        if (!strcmp(act, "stop")) filecopy_stop();
+        else if (strcmp(act, "status")) goto bad_args;
+        static const char *const names[] = {"idle", "copying", "copying", "verifying", "done", "error"};
+        filecopy_info_t i;
+        filecopy_info(&i);
+        int n = snprintf(out, size, "%s: %s -> %s, %lu files, %lu B in %lu.%lu s", i.state < 6 ? names[i.state] : "?",
+                         i.from ? i.from : "-", i.to ? i.to : "-", (unsigned long)i.files, (unsigned long)i.bytes,
+                         (unsigned long)(i.ms / 1000u), (unsigned long)(i.ms % 1000u / 100u));
+        if (i.error) n += snprintf(out + n, size - (size_t)n, ", %s", i.error);
+        else if (i.now && i.now[0] && i.state != FILECOPY_DONE) {
+            n += snprintf(out + n, size - (size_t)n, ", now %s", i.now);
+        }
+        *len = (size_t)n;
+        *ok = i.state != FILECOPY_ERROR;
+        return true;
+    }
+    return false;
+bad_args:
+    *len = (size_t)snprintf(out, size, "missing or bad arguments: see the inputSchema of '%s'", name);
+    return true;
+}
+
 // runs the tool, its text at out; false: the tool failed (isError), the text says why
 static bool tool_call(const char *name, jv_t args, char *out, size_t size, size_t *len) {
     char line[200], a[100], b[100];
     const char *err = NULL;
     line[0] = 0;
     *len = 0;
+    bool fok;
+    if (file_tool(name, args, out, size, len, &fok)) return fok;
     if (!strcmp(name, "show")) {
         if (!arg_str(args, "what", a, sizeof(a)) || !web_api_is_view(a)) {
             *len = (size_t)snprintf(out, size, "unknown 'what'");
