@@ -36,6 +36,9 @@ systime_source_t systime_source(void);
 const char *systime_source_name(systime_source_t src);
 void systime_print(void);
 
+// local - UTC in seconds at that UTC time ([time] tz of DPI.INI, summer time too); core 0 (newlib localtime_r)
+int32_t systime_utc_offset(uint32_t utc);
+
 // calendar helpers (proleptic Gregorian, days since 1.1.1970), from RAM for core 1
 int32_t systime_days_from_civil(int y, int m, int d);
 void systime_civil_from_days(int32_t days, int *y, int *m, int *d);

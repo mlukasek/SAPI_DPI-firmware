@@ -681,9 +681,7 @@ void rpd1_command(char *args) {
     char *rest = NULL;
     char *cmd = args ? strtok_r(args, " ", &rest) : NULL;
     if (cmd && !strcmp(cmd, "flush")) {
-        for (int i = 0; i < DRIVES; i++) {
-            if (drv[i].loaded >= 0 && drv[i].gen != drv[i].saved) write_back(&drv[i]);
-        }
+        rpd1_flush();
     } else if (cmd) {
         char *dv = strtok_r(NULL, " ", &rest);
         int i = dv ? (dv[0] | 0x20) - 'a' : -1;
@@ -736,4 +734,15 @@ void rpd1_sd_back(void) {
 // the image open in it (as given when mounted), NULL = none; the web marks it "in use" (firmware/web_api.c)
 const char *rpd1_image(int drive) {
     return drv && drive >= 0 && drive < DRIVES && drv[drive].open ? drv[drive].path : NULL;
+}
+
+FIL *rpd1_image_file(int drive) {
+    return drv && drive >= 0 && drive < DRIVES && drv[drive].open ? &drv[drive].fil : NULL;
+}
+
+void rpd1_flush(void) {
+    if (!on || !drv) return;
+    for (int i = 0; i < DRIVES; i++) {
+        if (drv[i].loaded >= 0 && drv[i].gen != drv[i].saved) write_back(&drv[i]);
+    }
 }

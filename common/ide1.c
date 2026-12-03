@@ -209,6 +209,10 @@ const char *ide1_image(int n) {
     return n >= 0 && n < n_ide ? ide_disk_image(&ide[n]->d) : NULL;
 }
 
+FIL *ide1_image_file(int n) {
+    return n >= 0 && n < n_ide ? ide_disk_file(&ide[n]->d) : NULL;
+}
+
 void ide1_print(void) {
     for (int i = 0; i < n_ide; i++) {
         ide_t *c = ide[i];

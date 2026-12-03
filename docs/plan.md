@@ -766,6 +766,16 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
       starší, byly ale stejné jako `cpm/dpi.c` z 25. 10.). Přidat verzi (např. „DPI.COM 0.5.4“) do `DPI INFO`
       a do nápovědy.
 
+18. **Nahrání firmwaru po síti** (Martin 2026-12-03: „může být fajn“, zatím jen zapsané).
+    - Dnes jen kabelem: USB a BOOTSEL (přetažení `.uf2` na disk `RP2350`), USB bez tlačítka (1200 Bd na konzoli,
+      `picotool load -f`, `tools/load.py` s `dpi keep`), nebo Debug Probe (`openocd`).
+    - Návrh: `.uf2` přes web nebo FTP na SD (`/DPI/UPDATE/`), DPI zkontroluje kartu (`DPI-1` / `DPI-1L` v obrazu),
+      rodinu RP2350 a CRC, zapíše ho do druhého oddílu flash a restartuje. RP2350 umí tabulku oddílů A/B a „try before
+      you buy“: když nový firmware nenaběhne a nepotvrdí se, zavaděč vrátí starý. Firmware má asi 1 MB, ve 4 MB flash
+      se vejde dvakrát (dnes leží od 0x10000000 bez tabulky oddílů: přechod jednou kabelem).
+    - Teplý stav karet (`dpi keep`) před restartem jako u `tools/load.py`, SAPI běží dál.
+    - Inspirace: Unicard (`unicard.app` přes FTP na SD, `RESTART`, zavaděč ho zapíše).
+
 ## Ověření fáze 1 jako celku
 
 - `iotest.py` hlásí PASS pro všech 18 vstupů.

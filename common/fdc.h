@@ -28,6 +28,7 @@
 #pragma once
 
 #include <stdbool.h>
+#include "ff.h"
 
 bool fdc1_init(void);                   // [card.fdc] type=FDC-1
 bool mfc1a_init(void);                  // [card.mfc] type=MFC-1A
@@ -38,3 +39,4 @@ void fdc_command(char *args);           // console 'disk mount|eject fdc <A-D> .
 void fdc_sd_leaving(void);
 void fdc_sd_back(void);
 const char *fdc_image(int drive);       // the image in drive 0-3, NULL = none (the web marks it "in use")
+FIL *fdc_image_file(int drive);  // its file, NULL = none (sdguard.c, core 0)

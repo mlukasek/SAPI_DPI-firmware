@@ -9,7 +9,7 @@
 //   GET  /api/v1/ports           the port map
 //   GET  /api/v1/catalog         the cards the DPI can emulate: in DPI.INI (on, off) or not, ports, RAM ('card list')
 //   GET  /api/v1/files?dir=/X    a directory of the SD card (never SECRET.INI); "u":1 = in use (open for writing)
-//   GET  /api/v1/file?path=/X/Y  download a file (not one an emulated card has open for writing: 409)
+//   GET  /api/v1/file?path=/X/Y  download a file (an image in use: read through its card, sdguard.c)
 //   PUT  /api/v1/file?path=/X/Y  upload a file, the body is the file (overwrite=1: replace one that is there)
 //   DELETE /api/v1/file?path=/X  delete a file or an empty folder
 //   POST /api/v1/rename?from=/X&to=/Y   rename or move a file or a folder
@@ -297,8 +297,8 @@ static int files(jb_t *j, const char *rdir) {
 // ---- /api/v1/file: a download, read piece by piece while it is sent (web.c stream) ----
 
 static FIL dl;
-static bool dl_open;
-static char dl_name[64];
+static bool dl_open, dl_borrowed;       // borrowed: an image in use, read through its card (sdg_open_read)
+static char dl_name[64], dl_path[100];
 
 static uint32_t dl_got;
 static int dl_err;                          // why it stopped: FatFs error, 100 = no bytes, -1 = the card went to the PC
@@ -306,8 +306,8 @@ static int dl_err;                          // why it stopped: FatFs error, 100 
 static int dl_read(void *buf, uint32_t n) {
     UINT br = 0;
     if (!dl_open) return -1;
-    if (usb_disk_state() == USB_DISK_PC) {
-        dl_err = -1;
+    if (usb_disk_state() == USB_DISK_PC || (dl_borrowed && !sdg_still_open(dl_path))) {
+        dl_err = -1;                    // the card went to the PC, or the image was ejected meanwhile
         return -1;
     }
     FRESULT fr = f_read(&dl, buf, n, &br);
@@ -325,7 +325,7 @@ static void dl_done(void) {
         config_log("web: download of %s stopped at %lu of %lu B (%s %d)", dl_name, (unsigned long)dl_got,
                    (unsigned long)f_size(&dl), dl_err ? "read" : "the client left", dl_err);
     }
-    f_close(&dl);
+    sdg_close_read(&dl, dl_borrowed);
     dl_open = false;
 }
 
@@ -342,9 +342,8 @@ static int download(const char *rpath, web_resp_t *r, const char **msg) {
     if (usb_disk_state() == USB_DISK_PC) return 503;
     *msg = "another download is running";
     if (web_streaming() || dl_open) return 503;
-    static char fpath[100];
-    snprintf(fpath, sizeof(fpath), "0:%s", path);
-    FRESULT fr = f_open(&dl, fpath, FA_READ);
+    snprintf(dl_path, sizeof(dl_path), "0:%s", path);
+    FRESULT fr = sdg_open_read(&dl, dl_path, &dl_borrowed);    // an image in use: through its card (2026-12-03)
     if (fr == FR_LOCKED) {
         *msg = "in use: an emulated card has it open (eject it first)";
         return 409;
@@ -352,9 +351,10 @@ static int download(const char *rpath, web_resp_t *r, const char **msg) {
     *msg = "no such file";
     if (fr != FR_OK) return 404;
     if (sdg_secret_file(&dl)) {
-        f_close(&dl);
+        sdg_close_read(&dl, dl_borrowed);
         return 404;
     }
+    if (dl_borrowed) config_log("web: %s downloaded while an emulated card has it open", path);
     dl_open = true;
     dl_got = 0;
     dl_err = 0;
@@ -623,7 +623,8 @@ int web_api_read(const char *rpath, int32_t from, char *out, size_t size, size_t
     *msg = "a download is running, try again";
     if (web_streaming() || dl_open) return 503;
     snprintf(fpath, sizeof(fpath), "0:%s", path);
-    FRESULT fr = f_open(&dl, fpath, FA_READ);
+    bool borrowed;
+    FRESULT fr = sdg_open_read(&dl, fpath, &borrowed);         // an image in use: through its card (2026-12-03)
     if (fr == FR_LOCKED) {
         *msg = "in use: an emulated card has it open (eject it first)";
         return 409;
@@ -631,14 +632,14 @@ int web_api_read(const char *rpath, int32_t from, char *out, size_t size, size_t
     *msg = "no such file";
     if (fr != FR_OK) return 404;
     if (sdg_secret_file(&dl)) {
-        f_close(&dl);
+        sdg_close_read(&dl, borrowed);
         return 404;
     }
     uint32_t sz = f_size(&dl), back = from < 0 ? (uint32_t)(-(int64_t)from) : 0;
     uint32_t start = from >= 0 ? (uint32_t)from : back >= sz ? 0 : sz - back;
     UINT got = 0;
     if (start < sz && f_lseek(&dl, start) == FR_OK) f_read(&dl, out, (UINT)(size - 1), &got);
-    f_close(&dl);
+    sdg_close_read(&dl, borrowed);
     out[got] = 0;
     *len = got;
     *total = sz;

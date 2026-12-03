@@ -49,3 +49,4 @@ void ide_disk_sd_leaving(ide_disk_t *d);    // the SD card goes to the PC: close
 void ide_disk_sd_back(ide_disk_t *d);
 void ide_disk_print(ide_disk_t *d);
 const char *ide_disk_image(ide_disk_t *d);  // the open image, NULL = none
+FIL *ide_disk_file(ide_disk_t *d);         // its file, NULL = none (sdguard.c, core 0)

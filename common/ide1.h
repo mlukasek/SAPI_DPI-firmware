@@ -13,6 +13,7 @@
 #pragma once
 
 #include <stdbool.h>
+#include "ff.h"
 
 bool ide1_init(const char *section, int n);     // piece n of CARD_MAX ([card.ide], [card.ide.2], 2026-10-19)
 void ide1_reset(void);
@@ -21,3 +22,4 @@ void ide1_poll(void);                   // main loop: the sectors of the disks
 void ide1_sd_leaving(void);
 void ide1_sd_back(void);
 const char *ide1_image(int n);          // the image open in piece n, NULL = none
+FIL *ide1_image_file(int n);     // its file, NULL = none (sdguard.c, core 0)

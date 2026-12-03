@@ -64,6 +64,10 @@ static int32_t tz_offset(uint32_t utc) {
     return (int32_t)(local - (int64_t)utc);
 }
 
+int32_t systime_utc_offset(uint32_t utc) {
+    return tz_offset(utc);
+}
+
 // ---- the time for core 1 ----
 
 static void publish(uint32_t sec, uint32_t at_us, int32_t off) {

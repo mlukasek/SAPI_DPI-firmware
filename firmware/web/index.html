@@ -2099,11 +2099,13 @@ function pageFiles(root) {
         h('td', { class: 'ckc' }, ck),
         h('td', {}, f.d ? h('a', { class: 'fn', href: at(path(f.n)), draggable: 'false' }, icon('files'), f.n) : h('span', { class: 'fn' }, icon('file'), f.n)),
         h('td', { class: 'm r' }, f.d ? '' : size(f.s)), h('td', { class: 'm dim' }, f.t && !f.t.startsWith('1980-00') ? f.t : ''),   // 1980-00-00: no date
-        h('td', { class: 'r acts' }, f.u ? h('span', { class: 'chip use', title: 'open in an emulated drive: eject it (Disks & tape) to download or change it' }, 'in use') : [
+        // in use (2026-12-03): viewed and downloaded through its card, as it is now; renamed or deleted only ejected
+        h('td', { class: 'r acts' }, [
+          f.u ? h('span', { class: 'chip use', title: 'open in an emulated drive: it can be viewed and downloaded as it is now; eject it (Disks & tape) to rename, move or delete it' }, 'in use') : null,
           f.d ? null : h('button', { class: 'btn sm ic', title: 'View ' + f.n, onclick: () => openViewer(path(f.n), f.n, f.s) }, icon('eye')),
           f.d ? null : h('button', { class: 'btn sm', title: 'Download ' + f.n, onclick: () => download(path(f.n), f.n, f.s) }, icon('down'), 'Download'),
-          fixed(f) ? null : h('button', { class: 'btn sm ic', title: 'Rename ' + f.n, onclick: () => renameIt(f) }, icon('edit')),
-          fixed(f) ? null : h('button', { class: 'btn sm ic danger', title: 'Delete ' + f.n, onclick: () => deleteIt(f) }, icon('trash'))]));
+          fixed(f) || f.u ? null : h('button', { class: 'btn sm ic', title: 'Rename ' + f.n, onclick: () => renameIt(f) }, icon('edit')),
+          fixed(f) || f.u ? null : h('button', { class: 'btn sm ic danger', title: 'Delete ' + f.n, onclick: () => deleteIt(f) }, icon('trash'))]));
       if (can) tr.addEventListener('dragstart', e => {
         const names = sel.has(f.n) ? [...sel] : [f.n];
         e.dataTransfer.setData(DT_PATHS, JSON.stringify(names.map(path)));
@@ -3007,7 +3009,8 @@ const CS = {
   'no files (an empty or not initialized disk, or another format)': 'žádné soubory (prázdný nebo neinicializovaný disk, nebo jiný formát)',
   '{} · reading the directory …': '{} · čtu adresář …', 'RAM disk ZRD-1V / ZRMD-1 (4 MB)': 'RAM disk ZRD-1V / ZRMD-1 (4 MB)',
   '8" diskette (RPD-1, PMD32-SD 8SD, FDC-1)': 'disketa 8" (RPD-1, PMD32-SD 8SD, FDC-1)',
-  'open in an emulated drive: eject it (Disks & tape) to download or change it': 'otevřený v emulované mechanice: pro stažení nebo změnu ho vysuňte (Disky a kazeta)',
+  'open in an emulated drive: it can be viewed and downloaded as it is now; eject it (Disks & tape) to rename, move or delete it':
+    'otevřený v emulované mechanice: jde prohlížet a stáhnout tak, jak je teď; pro přejmenování, přesun nebo smazání ho vysuňte (Disky a kazeta)',
   'in use': 'používá se', 'Download {}': 'Stáhnout {}', 'Download': 'Stáhnout', 'Rename {}': 'Přejmenovat {}', 'Delete {}': 'Smazat {}',
   'name': 'jméno', 'size': 'velikost', 'changed': 'změněno',
   'starting …': 'začínám …', '{} of {} · {}/s': '{} z {} · {}/s',

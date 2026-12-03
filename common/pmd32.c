@@ -842,3 +842,7 @@ const char *pmd32_root(void) {
 const char *pmd32_image(int drive) {
     return drive >= 0 && drive < PMD32_DRIVES && drives[drive].open ? drives[drive].path : NULL;
 }
+
+FIL *pmd32_image_file(int drive) {      // every write is on the card at once (f_sync)
+    return drive >= 0 && drive < PMD32_DRIVES && drives[drive].open ? &drives[drive].f : NULL;
+}

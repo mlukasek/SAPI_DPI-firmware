@@ -23,7 +23,7 @@ typedef struct {                        // lent from the pool while the copy run
 
 static work_t *w;
 static uint8_t state = FILECOPY_IDLE;
-static bool folder, overwrite, in_open, out_open;
+static bool folder, overwrite, in_open, out_open, in_borrowed;   // borrowed: an image in use (sdg_open_read)
 static const char *err;
 static char root_src[100], root_dst[100];   // "0:/A", "0:/B" as asked
 static char rel[160];                   // the folder below the roots: "" or "/X/Y"
@@ -37,7 +37,7 @@ static uint32_t now_ms(void) {
 }
 
 static void close_files(void) {
-    if (in_open) f_close(&w->in);
+    if (in_open) sdg_close_read(&w->in, in_borrowed);
     if (out_open) f_close(&w->out);
     in_open = out_open = false;
 }
@@ -76,7 +76,7 @@ static const char *fr_text(FRESULT fr) {
 static void file_begin(void) {
     const char *slash = strrchr(dst, '/');
     snprintf(tmp, sizeof(tmp), "%.*s/" SDG_COPY_TMP, (int)(slash - dst), dst);
-    FRESULT fr = f_open(&w->in, src, FA_READ);
+    FRESULT fr = sdg_open_read(&w->in, src, &in_borrowed);    // an image in use: through its card (2026-12-03)
     if (fr) {
         end(FILECOPY_ERROR, fr_text(fr));
         return;
@@ -97,6 +97,10 @@ static void file_begin(void) {
 
 static void step_copy(void) {
     UINT br, bw;
+    if (in_borrowed && !sdg_still_open(src)) {
+        end(FILECOPY_ERROR, "the image was ejected meanwhile");
+        return;
+    }
     FRESULT fr = f_read(&w->in, w->buf, STEP, &br);
     if (fr) {
         end(FILECOPY_ERROR, "the SD card failed (read)");
@@ -113,7 +117,7 @@ static void step_copy(void) {
         bytes += br;
         return;
     }
-    f_close(&w->in);
+    sdg_close_read(&w->in, in_borrowed);
     in_open = false;
     fr = f_close(&w->out);              // the rest of the data and the directory entry go to the card
     out_open = false;

@@ -12,6 +12,7 @@
 #include <stdint.h>
 #include "i8255.h"
 #include "dpi_lock.h"
+#include "ff.h"
 
 #define PMD32_DRIVES 4
 
@@ -37,3 +38,4 @@ const char *pmd32_result_text(int result);
 void pmd32_drive_changed(int drive, const char *path, bool wp);
 const char *pmd32_image(int drive);    // the open image of a drive, NULL = none (relative to pmd32_root)
 const char *pmd32_root(void);          // the folder of the images, "0:/PMD32"
+FIL *pmd32_image_file(int drive);    // the file of an open image, NULL = none (sdguard.c, core 0)

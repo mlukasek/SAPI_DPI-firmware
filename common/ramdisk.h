@@ -18,6 +18,7 @@
 
 #include <stdbool.h>
 #include <stdint.h>
+#include "ff.h"
 
 // A second piece (2026-10-19): [card.zrd.2] (base 64h, image /RAMDISK/RD2.BIN by default), [card.rmd.2] (48h).
 // All the RAM disks share the cache; the web, rdhex and 'ramdisk' of zrdhw use the ZRD on the port of zrd.c.
@@ -36,6 +37,7 @@ void ramdisk_evict_clean(bool on, int window);  // unchanged blocks first among 
 void ramdisk_sd_leaving(void);
 void ramdisk_sd_back(void);
 const char *ramdisk_image(int n);       // the image open in disk n (ZRD pieces, then RMD), NULL = none
+FIL *ramdisk_image_file(int n);  // its file, NULL = none (sdguard.c, core 0; ramdisk_flush first)
 // The cache is the rest of the RAM pool (pool.h): before the pool gives page s to a card or a job, the block in it
 // leaves the cache (changed: to the SD card first). false: that write failed, the block stays.
 bool ramdisk_page_taken(int s);

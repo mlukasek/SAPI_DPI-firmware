@@ -104,6 +104,9 @@ pico_add_linker_script_override_path(dpi ${CMAKE_CURRENT_LIST_DIR}/ld FILES sect
 target_compile_definitions(dpi PRIVATE PICO_USE_STACK_GUARDS=1)
 # Every sector FatFs writes is counted (common/sdhealth.c, /DPI/SDWEAR.TXT: what the card got over its life).
 target_link_options(dpi PRIVATE -Wl,--wrap=disk_write)
+# FTP MFMT sets the time of a file (common/ftpd.c, 2026-12-03): FatFs has f_utime off, it takes the time of a
+# changed file from get_fattime when it closes it.
+target_link_options(dpi PRIVATE -Wl,--wrap=get_fattime)
 
 target_link_libraries(dpi
     pico_stdlib

@@ -270,3 +270,7 @@ void tape_print(void) {
 const char *tape_image(void) {
     return open_ ? path_ : NULL;
 }
+
+FIL *tape_image_file(void) {
+    return open_ ? &f : NULL;
+}

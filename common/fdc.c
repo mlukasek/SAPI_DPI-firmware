@@ -821,6 +821,10 @@ const char *fdc_image(int drive) {
     return f && drive >= 0 && drive < DRIVES && f->drv[drive].open ? f->drv[drive].path : NULL;
 }
 
+FIL *fdc_image_file(int drive) {
+    return f && drive >= 0 && drive < DRIVES && f->drv[drive].open ? &f->drv[drive].fil : NULL;
+}
+
 void fdc_print(void) {
     if (!f) return;
     sh_head(f->name, "04h-0Fh, emulated (8272, DMA 8257 by bus master)");

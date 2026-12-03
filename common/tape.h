@@ -6,6 +6,7 @@
 
 #include <stdbool.h>
 #include <stdint.h>
+#include "ff.h"
 
 #define TAPE_BAUD 2400
 
@@ -29,3 +30,4 @@ void tape_sd_leaving(void);                     // the SD card goes to the PC
 void tape_sd_back(void);
 void tape_print(void);
 const char *tape_image(void);           // the open tape, NULL = none
+FIL *tape_image_file(void);      // its file, NULL = none (sdguard.c, core 0)

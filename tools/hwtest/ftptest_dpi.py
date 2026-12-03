@@ -1,24 +1,31 @@
 """The FTP server of the DPI (common/ftpd.c, 2026-11-18): the checks of Unicard mk4 (tools/tests/ftptest.py there)
 and those of the DPI (SECRET.INI, images in use, /DPI, Czech names, the temporary file of STOR), speed.
+2026-12-03: an image in use is read through its card (RETR, the end against the web viewer) but not changed (450);
+MLSD, MLST, MFMT, MDTM in UTC; a session in QUIT that does not take its answers ends after 10 s.
 
-    python tools/hwtest/ftptest_dpi.py [IP] [password]
+    python tools/hwtest/ftptest_dpi.py [IP] [password] [big file]
+    FTPTEST_ONLY=quit python tools/hwtest/ftptest_dpi.py [IP]       only the check of QUIT
 
-Works in /FTPTEST (made and removed). Big file: /ZRMD/A_1116C.BIN (4 MB, only read). Needs an image in use (a
-diskette in a PMD32-SD drive, /PMD32) for the checks of 450. Prints one line per check, at the end PASS and FAIL.
+Works in /FTPTEST (made and removed). Big file: the first of BIGS with 4 MB (only read). An image in use (a
+mounted diskette, IDE disk, RAM disk image) is found over the web; without one the checks of 450 are left out.
+The DPI time zone is taken as CET (the default). Prints one line per check, at the end PASS and FAIL.
 """
+import datetime
 import ftplib
 import io
+import json
 import os
 import socket
 import subprocess
 import sys
 import time
+import urllib.parse
 import urllib.request
 import zlib
 
 HOST = sys.argv[1] if len(sys.argv) > 1 else '192.168.1.173'
 PW = sys.argv[2] if len(sys.argv) > 2 else 'x'
-BIG = '/ZRMD/A_1116C.BIN'
+BIGS = [sys.argv[3]] if len(sys.argv) > 3 else ['/ZRMD/A_1116C.BIN', '/ZRMD/PRED1120.BIN']
 RES = []
 
 
@@ -54,6 +61,87 @@ def dpi(cmd):
     return urllib.request.urlopen(r, timeout=20).read().decode(errors='replace')
 
 
+def web_json(path):
+    r = urllib.request.Request('http://%s%s' % (HOST, path), headers={'X-DPI': '1'})
+    return json.loads(urllib.request.urlopen(r, timeout=20).read())
+
+
+def web_peek(path, frm, n):
+    r = urllib.request.Request('http://%s/api/v1/peek?path=%s&from=%d&len=%d' % (HOST, urllib.parse.quote(path), frm, n),
+                               headers={'X-DPI': '1'})
+    return urllib.request.urlopen(r, timeout=20).read()
+
+
+def in_use():
+    """the images the emulated cards have open (the web marks them "u"), [(path, size)]"""
+    out = []
+    for d in ['/PMD32', '/IDE', '/RAMDISK', '/RMD', '/TAPE', '/FDC', '/RPD', '/ZRMD']:
+        try:
+            out += [(d + '/' + x['n'], x['s']) for x in web_json('/api/v1/files?dir=' + d)['files'] if x.get('u')]
+        except Exception:
+            pass
+    return out
+
+
+def quit_test():
+    """QUIT while the client takes no answers. TCP holds some KB of answers (the window of the client, 2 KB here,
+    and the send buffer of the DPI), then 512 B wait in the session; more closes it (reset). A binary search finds
+    the most NOOPs that do not close it; then some fewer and QUIT: TCP full, the 221 waits in the session, which the
+    server must abort after 10 s (log: 'did not take its answers after QUIT'). Windows grows the receive window of
+    the client by itself, so it often takes the answers after all and the session ends with FIN: the check is that
+    every session ends and none is left (2026-12-03: the abort seen once, 1778 NOOP + QUIT: RST after 10 s)."""
+    def session(n_noop, quit, wait):
+        s = socket.socket()
+        s.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 2048)
+        s.settimeout(5)
+        s.connect((HOST, 21))
+        s.recv(200)
+        s.sendall(b'USER dpi\r\n')
+        s.recv(200)
+        s.sendall(('PASS %s\r\n' % PW).encode())
+        s.recv(200)
+        s.sendall(b'NOOP\r\n' * n_noop + (b'QUIT\r\n' if quit else b''))
+        time.sleep(wait)
+        got, end = b'', 'open'
+        s.settimeout(2)
+        try:
+            while True:
+                d = s.recv(65536)
+                if not d:
+                    end = 'FIN'
+                    break
+                got += d
+        except (ConnectionResetError, ConnectionAbortedError):
+            end = 'RST'
+        except socket.timeout:
+            pass
+        s.close()
+        return got, end
+    lo, hi = 200, 6000                  # lo: held, hi: closed
+    while hi - lo > 20:
+        mid = (lo + hi) // 2
+        got, end = session(mid, False, 3)
+        if end == 'open' and got.count(b'200 OK.') == mid:
+            lo = mid
+        else:
+            hi = mid
+        time.sleep(1)
+    # what TCP holds differs between connections by more than the 512 B of answers (1740 to 1808 NOOPs): a few
+    # counts below the limit, until one leaves the 221 waiting; the session must end every time
+    ends = []
+    for back in (10, 25, 40, 60, 90):
+        n = lo - back
+        got, end = session(n, True, 15)
+        log = dpi('config log')
+        hit = any('did not take its answers after QUIT' in l for l in log.splitlines()[-6:])
+        ends.append(end)
+        if hit:
+            break
+    time.sleep(2)
+    left = [l for l in dpi('ftp').splitlines() if l.strip().startswith('session')]
+    return lo, n, '/'.join(ends), hit, all(e in ('RST', 'FIN') for e in ends) and not left
+
+
 def rmtree(f, d):
     try:
         lines = []
@@ -66,9 +154,18 @@ def rmtree(f, d):
     resp(f, 'RMD ' + d)
 
 
+if os.environ.get('FTPTEST_ONLY') == 'quit':      # only the QUIT check (about a minute)
+    most, n, end, hit, ok = quit_test()
+    check('QUIT with a flood of answers: every session ends', ok,
+          'held up to %d NOOPs; QUIT after %d: %s; abort after 10 s %s' % (most, n, end, 'seen' if hit else 'not needed'))
+    sys.exit(0)
+
 f = conn()
 check('login, PWD', f.pwd() == '/', f.pwd())
-check('FEAT has UTF8', 'UTF8' in resp(f, 'FEAT'))
+feat = resp(f, 'FEAT')
+check('FEAT has UTF8, MLST, MFMT', 'UTF8' in feat and 'MLST type*;size*;modify*;' in feat and 'MFMT' in feat)
+check('OPTS MLST', resp(f, 'OPTS MLST type;size;modify;').startswith('200'))
+BIG = next((b for b in BIGS if resp(f, 'SIZE ' + b) == '213 4194304'), BIGS[-1])
 check('OPTS UTF8 ON', resp(f, 'OPTS UTF8 ON').startswith('200'))
 check('SYST', resp(f, 'SYST').startswith('215'))
 rmtree(f, '/FTPTEST')
@@ -98,7 +195,32 @@ f.retrbinary('RETR ftptest.bin', buf.write)
 check('RETR in TYPE A unchanged', buf.getvalue() == payload)
 f.sendcmd('TYPE I')
 check('SIZE', resp(f, 'SIZE ftptest.bin') == '213 %d' % len(payload), resp(f, 'SIZE ftptest.bin'))
-check('MDTM', resp(f, 'MDTM ftptest.bin').startswith('213 20'), resp(f, 'MDTM ftptest.bin'))
+r = resp(f, 'MDTM ftptest.bin')
+utc = datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None)
+try:
+    off = (datetime.datetime.strptime(r[4:], '%Y%m%d%H%M%S') - utc).total_seconds()
+except ValueError:
+    off = 1e9
+check('MDTM in UTC (within 3 min of now)', abs(off) < 180, '%s, %+.0f s' % (r, off))
+lines = []
+f.retrlines('MLSD', lines.append)
+ml = [l for l in lines if l.endswith(' ftptest.bin')]
+check('MLSD: facts of the file', ml and ('size=%d;' % len(payload)) in ml[0] and 'type=file;' in ml[0] and r[4:] in ml[0], ml[:1])
+check('MLSD of a file: 501', resp(f, 'MLSD ftptest.bin').startswith('501'))
+r2 = resp(f, 'MLST ftptest.bin')
+check('MLST of the file', r2.startswith('250') and ('size=%d;' % len(payload)) in r2, r2.replace('\n', ' | ')[:100])
+check('MLST of the root', 'type=dir;' in resp(f, 'MLST /'))
+check('MFMT', resp(f, 'MFMT 20200102030406 ftptest.bin').startswith('213 Modify=20200102030406'))
+check('MDTM after MFMT', resp(f, 'MDTM ftptest.bin') == '213 20200102030406', resp(f, 'MDTM ftptest.bin'))
+t = [x['t'] for x in web_json('/api/v1/files?dir=/FTPTEST')['files'] if x['n'] == 'ftptest.bin']
+check('MFMT: the local time on the card (CET +1 h)', t == ['2020-01-02 04:04'], t)
+lines = []
+f.retrlines('MLSD', lines.append)
+check('MLSD after MFMT', any('modify=20200102030406;' in l and l.endswith(' ftptest.bin') for l in lines))
+check('MFMT of the summer (CEST +2 h)', resp(f, 'MFMT 20250715101112 ftptest.bin').startswith('213') and
+      [x['t'] for x in web_json('/api/v1/files?dir=/FTPTEST')['files'] if x['n'] == 'ftptest.bin'] == ['2025-07-15 12:11'])
+check('MFMT bad: 501', resp(f, 'MFMT 2020 ftptest.bin').startswith('501') and resp(f, 'MFMT 20201301000000 ftptest.bin').startswith('501'))
+check('MFMT of no file: 550', resp(f, 'MFMT 20200102030406 none.bin').startswith('550'))
 f.storbinary('APPE ftptest.bin', io.BytesIO(b'TAIL'))
 check('APPE', resp(f, 'SIZE ftptest.bin') == '213 %d' % (len(payload) + 4))
 f.storbinary('STOR ftptest.bin', io.BytesIO(b'0123456789'))
@@ -133,12 +255,40 @@ check('STOR SECRET.INI: 553', resp(f, 'STOR /DPI/SECRET.INI').startswith('553'))
 check('DELE SECRET.INI: 550', resp(f, 'DELE /DPI/SECRET.INI').startswith('550'))
 check('RMD /DPI: 550', resp(f, 'RMD /DPI').startswith('550'))
 check('RNFR /DPI: 550', resp(f, 'RNFR /DPI').startswith('550'))
-pmd = [l.split(None, 8)[8] for l in (lambda L: (f.retrlines('LIST /PMD32', L.append), L)[1])([]) if not l.startswith('d')]
-used = [n for n in pmd if n.upper() in dpi('disk').upper()]
+used = in_use()
 if used:
+    img, size = used[0]
+    tail = min(16384, size)
+    buf = io.BytesIO()
+    f.retrbinary('RETR ' + img, buf.write, rest=size - tail)
+    p = web_peek(img, -tail, tail)      # the viewer gives at most 16383 B
+    check('RETR the end of an image in use', len(buf.getvalue()) == tail and buf.getvalue()[:len(p)] == p,
+          '%s, %d B, the same as the web viewer' % (img, len(buf.getvalue())))
+    sock = f.transfercmd('RETR ' + img)
+    head = b''
+    while len(head) < 16384:
+        d = sock.recv(16384 - len(head))
+        if not d:
+            break
+        head += d
+    try:
+        r = f.abort()
+        if r.startswith('426'):
+            f.getresp()
+    except ftplib.all_errors:
+        pass
+    sock.close()
+    p = web_peek(img, 0, 16384)
+    check('RETR the start of it (ABOR after 16 KB)', head[:len(p)] == p and len(set(p)) > 2,
+          '%d B, %d different bytes' % (len(head), len(set(p))))
+    check('SIZE of it', resp(f, 'SIZE ' + img) == '213 %d' % size)
+    check('DELE of it: 450', resp(f, 'DELE ' + img).startswith('450'))
     f.sendcmd('PASV')
-    check('RETR an image in use: 450', resp(f, 'RETR /PMD32/' + used[0]).startswith('450'), used[0])
-    check('RNFR its folder: 450', resp(f, 'RNFR /PMD32').startswith('450'))
+    check('STOR over it: 450', resp(f, 'STOR ' + img).startswith('450'))
+    check('MFMT of it: 450', resp(f, 'MFMT 20200102030406 ' + img).startswith('450'))
+    check('RNFR its folder: 450', resp(f, 'RNFR ' + img.rsplit('/', 1)[0]).startswith('450'))
+else:
+    print('     (no image in use: its checks left out)')
 check('STOR to the temporary name: 553', resp(f, 'STOR ~DPIFTP0.TMP').startswith('553'))
 
 # ---- PASV leaks, RETR without PASV ----
@@ -255,5 +405,8 @@ check('cleaned up', 'FTPTEST' not in g.nlst('/'))
 g.quit()
 st = dpi('ftp')
 check('ftp on the console', 'since start' in st, st.splitlines()[-1] if st else '')
+most, n, end, hit, ok = quit_test()
+check('QUIT with a flood of answers: every session ends', ok,
+      'held up to %d NOOPs; QUIT after %d: %s; abort after 10 s %s' % (most, n, end, 'seen' if hit else 'not needed'))
 check('HTTP at the end', alive())
 print('\n%d PASS, %d FAIL' % (sum(1 for _, c in RES if c), sum(1 for _, c in RES if not c)))

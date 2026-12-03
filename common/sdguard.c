@@ -62,26 +62,47 @@ bool sdg_secret_file(FIL *f) {
     return false;
 }
 
-// the paths of the open images ("0:/A/B.IMG"); PMD32 keeps them relative to its folder (2026-11-18: the folder
-// /PMD32 could be renamed under its open diskettes)
-static int images(const char **out, int max) {
+// an open image: its path ("0:/A/B.IMG"), the file of its card, what the card keeps in RAM besides the file
+enum { KEEPS_NOTHING, KEEPS_RAMDISK, KEEPS_RPD1 };
+typedef struct {
+    const char *path;
+    FIL *fil;
+    uint8_t keeps;
+} image_t;
+
+// the open images; PMD32 keeps the paths relative to its folder (2026-11-18: the folder /PMD32 could be renamed
+// under its open diskettes)
+static int images_of(image_t *out, int max) {
     static char pmd[4][100];
     for (int i = 0; i < 4; i++) {
         const char *r = pmd32_image(i);
         pmd[i][0] = 0;
         if (r && r[0]) snprintf(pmd[i], sizeof(pmd[i]), "%s/%s", pmd32_root(), r);
     }
-    const char *p[] = {pmd[0], pmd[1], pmd[2], pmd[3], rpd1_image(0), rpd1_image(1),
-                       ide1_image(0), ide1_image(1), ramdisk_image(0), ramdisk_image(1),
-                       ramdisk_image(2), ramdisk_image(3), tape_image(),
+    const image_t all[] = {
+        {pmd[0], pmd32_image_file(0), 0}, {pmd[1], pmd32_image_file(1), 0},
+        {pmd[2], pmd32_image_file(2), 0}, {pmd[3], pmd32_image_file(3), 0},
+        {rpd1_image(0), rpd1_image_file(0), KEEPS_RPD1}, {rpd1_image(1), rpd1_image_file(1), KEEPS_RPD1},
+        {ide1_image(0), ide1_image_file(0), 0}, {ide1_image(1), ide1_image_file(1), 0},
+        {ramdisk_image(0), ramdisk_image_file(0), KEEPS_RAMDISK}, {ramdisk_image(1), ramdisk_image_file(1), KEEPS_RAMDISK},
+        {ramdisk_image(2), ramdisk_image_file(2), KEEPS_RAMDISK}, {ramdisk_image(3), ramdisk_image_file(3), KEEPS_RAMDISK},
+        {tape_image(), tape_image_file(), 0},
 #if defined(DPI_BOARD_DPI1)
-                       fdc_image(0), fdc_image(1), fdc_image(2), fdc_image(3),
+        {fdc_image(0), fdc_image_file(0), 0}, {fdc_image(1), fdc_image_file(1), 0},
+        {fdc_image(2), fdc_image_file(2), 0}, {fdc_image(3), fdc_image_file(3), 0},
 #endif
-                       };
+    };
     int n = 0;
-    for (size_t i = 0; i < sizeof(p) / sizeof(p[0]) && n < max; i++) {
-        if (p[i] && p[i][0]) out[n++] = p[i];
+    for (size_t i = 0; i < sizeof(all) / sizeof(all[0]) && n < max; i++) {
+        if (all[i].path && all[i].path[0]) out[n++] = all[i];
     }
+    return n;
+}
+
+static int images(const char **out, int max) {
+    image_t im[20];
+    int n = images_of(im, max < 20 ? max : 20);
+    for (int i = 0; i < n; i++) out[i] = im[i].path;
     return n;
 }
 
@@ -99,6 +120,40 @@ static const char *bare(const char *p) {           // without "0:" and the leadi
     if (p[0] && p[1] == ':') p += 2;
     while (*p == '/') p++;
     return p;
+}
+
+// The image fpath ("0:/A/B") as one the cards have open, NULL = none
+static const image_t *open_image(const char *fpath) {
+    static image_t im[20];
+    int n = images_of(im, 20);
+    for (int i = 0; i < n; i++) {
+        if (im[i].fil && !strcasecmp(bare(im[i].path), bare(fpath))) return &im[i];
+    }
+    return NULL;
+}
+
+FRESULT sdg_open_read(FIL *f, const char *fpath, bool *borrowed) {
+    *borrowed = false;
+    FRESULT fr = f_open(f, fpath, FA_READ);
+    if (fr != FR_LOCKED) return fr;
+    const image_t *im = open_image(fpath);
+    if (!im) return FR_LOCKED;
+    if (im->keeps == KEEPS_RAMDISK) ramdisk_flush();
+    if (im->keeps == KEEPS_RPD1) rpd1_flush();
+    fr = f_sync(im->fil);               // its last sector out of the buffer of the card
+    if (fr != FR_OK) return fr;
+    memcpy(f, im->fil, sizeof(*f));
+    fr = f_lseek(f, 0);
+    if (fr == FR_OK) *borrowed = true;
+    return fr;
+}
+
+bool sdg_still_open(const char *fpath) {
+    return open_image(fpath) != NULL;
+}
+
+void sdg_close_read(FIL *f, bool borrowed) {
+    if (!borrowed) f_close(f);
 }
 
 bool sdg_image_under(const char *dir) {

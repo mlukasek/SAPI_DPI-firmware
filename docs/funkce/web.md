@@ -35,6 +35,14 @@ Inspirace (rešerše 2026-10-16): FujiNet (web na zařízení pro nastavení a v
 Ultimate II+ (REST API `/v1/...` v JSON, heslo v hlavičce `X-Password`), ESPHome v3 (karty seskupené podle
 zařízení), Minnow Server (celá aplikace v čistém HTML/CSS/JS do 40 KB).
 
+## Obraz v použití (2026-12-03)
+
+Soubor, který má emulovaná karta otevřený (štítek „in use“), jde na stránce Files **zobrazit a stáhnout** a jde ho
+zkopírovat na kartě, stejně přes FTP: čte se přes kartu (`sdg_open_read`, `common/sdguard.c`), stáhne se obraz, jak je
+v tu chvíli (popis ve [ftp.md](ftp.md)). Přejmenovat, přesunout, smazat ani přepsat ho dál nejde, nejdřív vysunout.
+Prohlížeč tak ukáže i adresář CP/M běžícího obrazu disku. Ověřeno na DPI-1 s `/IDE/SAPI_HDD.IMG` (128 MB, disk B:
+a C:): stažení, prohlížeč a FTP dávají stejná data, kopie na kartě běží a zrušená uklidí dočasný soubor.
+
 ## Popisky tlačítek (2026-12-03)
 
 Tlačítka, u kterých z nápisu není jasné, odkud a kam jdou data, mají popisek (`title`, ukáže se po najetí myší),

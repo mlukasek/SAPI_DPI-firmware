@@ -23,6 +23,7 @@
 #pragma once
 
 #include <stdbool.h>
+#include "ff.h"
 
 bool rpd1_init(void);
 void rpd1_poll(void);                   // core 0: tracks from the SD card, changed tracks back
@@ -32,3 +33,5 @@ void rpd1_command(char *args);          // console: rpd [mount <A|B> <image> [wp
 void rpd1_sd_leaving(void);
 void rpd1_sd_back(void);
 const char *rpd1_image(int drive);      // the open image of drive 0/1, NULL = none
+FIL *rpd1_image_file(int drive); // its file, NULL = none (sdguard.c, core 0)
+void rpd1_flush(void);                  // the changed tracks to the SD card now ('disk flush')

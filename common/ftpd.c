@@ -41,6 +41,9 @@
 // - The rules of the web (sdguard.c), STOR into a temporary file, UTF-8 names (FF_LFN_UNICODE 2).
 // - Against Unicard (its docs/vyvoj.md, FTP, known bugs): a data connection that never comes or stalls ends after
 //   30 s; an answer that does not fit is never dropped, the session closes instead.
+// - 2026-12-03 (after Unicard mk3b c118a7b and a0e0a1f): a session in QUIT whose answers the client does not take
+//   ends after 10 s; an image an emulated card has open can be read (RETR) through the card (sdguard.c); MLSD,
+//   MLST and MFMT (Total Commander, FileZilla: exact times, the time of a file kept on upload); MDTM in UTC.
 
 #include <ctype.h>
 #include <stdarg.h>
@@ -61,7 +64,9 @@
 #include "shell.h"
 #include "systime.h"
 
-#define STEP       2048u                // bytes from or to the SD card per step of the main loop (as the web)
+#define STEP       4096u                // bytes from or to the SD card per step of the main loop (2026-12-03: 2 KB
+                                        // -> 4 KB, with the 16 KB ring RETR 710 -> 1010 KB/s, STOR 940 -> 1100
+                                        // KB/s; 8 KB no faster)
 #define LIST_STEP  16                   // directory entries per step
 #define LIST_LINE  (80 + FF_LFN_BUF)    // the longest line of LIST
 #define IN_RING    256u                 // bytes of commands not yet taken (lwIP -> main loop), a power of 2
@@ -71,10 +76,11 @@
 #define PASV_PORTS 20u
 #define IDLE_MS    600000u              // a session without a command and a transfer is closed (as Unicard)
 #define STALL_MS   30000u               // a data connection that does not come or does not move
-#define PAGES_OUT  2                    // RETR, LIST: 8 KB
+#define QUIT_MS    10000u               // QUIT, the answers not taken by the client: the connection aborted
+#define PAGES_OUT  4                    // RETR, LIST: 16 KB (2026-12-03, was 8 KB: more data in flight)
 #define PAGES_IN   4                    // STOR: 16 KB, more than the TCP window (11.7 KB): tcp_recved after f_write
 
-enum { S_FREE, S_USER, S_IDLE, S_LIST, S_NLST, S_RETR, S_STOR };
+enum { S_FREE, S_USER, S_IDLE, S_LIST, S_NLST, S_MLSD, S_RETR, S_STOR };
 #define TRANSFER(s) ((s)->state >= S_LIST)
 
 typedef struct {                        // lent from the pool for one transfer
@@ -83,6 +89,7 @@ typedef struct {                        // lent from the pool for one transfer
     FILINFO one;                        // LIST of a single file
     char target[SDG_PATH_MAX + 4];      // STOR: the name at the end ("0:/...")
     char tmp[SDG_PATH_MAX + 4];         // STOR: the temporary file while it comes ("" = written in place)
+    bool borrowed;                      // RETR: f is a copy of the FIL of a card (sdg_open_read), target its path
     uint32_t size;                      // of buf
     uint8_t buf[];                      // a ring: RETR, LIST [acked, filled); STOR [rx_r, rx_w)
 } xfer_t;
@@ -93,6 +100,8 @@ typedef struct {
     volatile bool closed;               // the client closed it, or it failed
     char in[IN_RING];
     volatile uint32_t in_w, in_r;       // lwIP writes, the main loop reads
+    struct pbuf *pend;                  // received, not yet all in the ring (take_input), under the lwIP lock
+    uint16_t pend_off;
     char line[LINE];
     uint16_t linelen;
     uint8_t iac;
@@ -117,7 +126,7 @@ typedef struct {
     volatile uint32_t acked;            // RETR, LIST: acknowledged by the client (lwIP)
     volatile uint32_t rx_w;             // STOR: in the ring (lwIP)
     uint32_t rx_r;                      // STOR: written to the card
-    uint32_t bytes, t0, last_ms;
+    uint32_t bytes, t0, last_ms, quit_ms;
     char name[48];                      // of the transfer, for the log and 'ftp'
 } session_t;
 
@@ -126,6 +135,7 @@ static uint16_t port;
 static struct tcp_pcb *listen_pcb;
 static uint32_t pasv_next;
 static uint32_t n_logins, n_bad, n_busy, n_sent, n_got;
+static uint32_t step_us_max, cmd_us_max;    // the longest step of a transfer and the longest commands, in a pass
 static uint64_t bytes_sent, bytes_got;
 
 static uint32_t now_ms(void) {
@@ -148,6 +158,23 @@ static void unlock(void) {
 
 // ---- lwIP context: only bytes and flags ----
 
+// into the ring what fits of the segment received (lwIP context or under its lock); the window opens by as much
+static void take_input(session_t *s) {
+    struct pbuf *p = s->pend;
+    if (!p) return;
+    uint32_t room = IN_RING - (s->in_w - s->in_r), left = p->tot_len - s->pend_off, n = left < room ? left : room;
+    uint32_t at = s->in_w & (IN_RING - 1), first = IN_RING - at < n ? IN_RING - at : n;
+    pbuf_copy_partial(p, s->in + at, (u16_t)first, s->pend_off);
+    if (n > first) pbuf_copy_partial(p, s->in, (u16_t)(n - first), (u16_t)(s->pend_off + first));
+    s->in_w += n;
+    s->pend_off = (uint16_t)(s->pend_off + n);
+    if (n && s->pcb) tcp_recved(s->pcb, (u16_t)n);
+    if (s->pend_off >= p->tot_len) {
+        pbuf_free(p);
+        s->pend = NULL;
+    }
+}
+
 static err_t ctl_recv(void *arg, struct tcp_pcb *pcb, struct pbuf *p, err_t err) {
     session_t *s = arg;
     if (!s) {
@@ -162,14 +189,10 @@ static err_t ctl_recv(void *arg, struct tcp_pcb *pcb, struct pbuf *p, err_t err)
         s->closed = true;
         return ERR_OK;
     }
-    if (p->tot_len > IN_RING - (s->in_w - s->in_r)) return ERR_MEM;      // lwIP keeps it and gives it again
-    uint32_t w = s->in_w;
-    for (struct pbuf *q = p; q; q = q->next) {
-        for (u16_t i = 0; i < q->len; i++) s->in[w++ & (IN_RING - 1)] = ((const char *)q->payload)[i];
-    }
-    s->in_w = w;
-    tcp_recved(pcb, p->tot_len);
-    pbuf_free(p);
+    if (s->pend) return ERR_MEM;        // one is still being taken: lwIP keeps this one and gives it again
+    s->pend = p;                        // 2026-12-03: a segment longer than the ring (many commands at once) was
+    s->pend_off = 0;                    // refused for ever before (ERR_MEM), the session stood still
+    take_input(s);
     return ERR_OK;
 }
 
@@ -339,7 +362,7 @@ static void data_close(session_t *s, bool hard) {
 
 static void xfer_end(session_t *s) {    // files closed, the temporary file away, the pages back
     if (s->x) {
-        if (s->file_open) f_close(&s->x->f);
+        if (s->file_open) sdg_close_read(&s->x->f, s->x->borrowed);    // f_close; never a borrowed FIL
         if (s->dir_open) f_closedir(&s->x->d);
         if (s->x->tmp[0] && s->state == S_STOR) f_unlink(s->x->tmp);
         pool_return(s->x);
@@ -415,6 +438,7 @@ static bool xfer_begin(session_t *s, int pages) {
     s->x->size = (uint32_t)pages * POOL_PAGE - (uint32_t)offsetof(xfer_t, buf);
     s->x->size -= s->x->size % 512u;    // STOR writes whole sectors from the ring
     s->x->tmp[0] = 0;
+    s->x->borrowed = false;
     lock();                             // the callbacks may look at these
     s->filled = s->queued = 0;
     s->acked = 0;
@@ -514,6 +538,44 @@ static void set_name(session_t *s, const char *fpath) {
     snprintf(s->name, sizeof(s->name), "%s", fpath + 2);
 }
 
+// ---- times ----
+
+// FAT date and time (local) into seconds since 1970, local; a date of 0 (none) as 1.1.1980
+static uint32_t fat_secs(WORD d, WORD t) {
+    if (!(d >> 5 & 15) || !(d & 31)) d = 1 << 5 | 1;
+    return (uint32_t)systime_days_from_civil(1980 + (d >> 9), d >> 5 & 15, d & 31) * 86400u + (t >> 11) * 3600u +
+           (t >> 5 & 63) * 60u + 2u * (t & 31);
+}
+
+// "YYYYMMDDHHMMSS" in UTC of a FAT time: MDTM, MLSD and MLST want UTC (RFC 3659; until 2026-12-03 MDTM gave the
+// local time, Total Commander and FileZilla then showed the files an hour off); LIST stays local, as usual
+static void utc_stamp(char *out, WORD d, WORD t) {
+    uint32_t local = fat_secs(d, t), utc = local - (uint32_t)systime_utc_offset(local);
+    utc = local - (uint32_t)systime_utc_offset(utc);        // again: right also next to a change of summer time
+    int y, m, dd;
+    systime_civil_from_days((int32_t)(utc / 86400u), &y, &m, &dd);
+    uint32_t r = utc % 86400u;
+    snprintf(out, 16, "%04d%02d%02d%02lu%02lu%02lu", y, m, dd, (unsigned long)(r / 3600u), (unsigned long)(r / 60u % 60u),
+             (unsigned long)(r % 60u));
+}
+
+// the facts of MLSD and MLST
+static int facts(char *out, size_t size, const FILINFO *fi) {
+    char t[16];
+    utc_stamp(t, fi->fdate, fi->ftime);
+    if (fi->fattrib & AM_DIR) return snprintf(out, size, "type=dir;modify=%s;", t);
+    return snprintf(out, size, "type=file;size=%lu;modify=%s;", (unsigned long)fi->fsize, t);
+}
+
+// MFMT: FatFs writes the time of a changed file when it closes it, from get_fattime(). f_utime is off (FF_USE_CHMOD
+// 0 in the FatFs of the submodule), so the build wraps get_fattime (firmware/CMakeLists.txt, --wrap) and MFMT opens
+// the file, "changes" it by an empty write and closes it with its own time.
+DWORD __real_get_fattime(void);
+static DWORD fattime_set;
+DWORD __wrap_get_fattime(void) {
+    return fattime_set ? fattime_set : __real_get_fattime();
+}
+
 // ---- commands ----
 // They run one at a time in the main loop: one path and one FILINFO for all of them (each its own: 2.9 KB more)
 static char p[SDG_PATH_MAX + 4];
@@ -556,11 +618,13 @@ static void c_syst(session_t *s, const char *arg) {
 
 static void c_feat(session_t *s, const char *arg) {
     (void)arg;
-    reply(s, "211-Features:\r\n PASV\r\n EPSV\r\n SIZE\r\n MDTM\r\n REST STREAM\r\n UTF8\r\n211 End");
+    reply(s, "211-Features:\r\n PASV\r\n EPSV\r\n SIZE\r\n MDTM\r\n MFMT\r\n MLST type*;size*;modify*;\r\n REST STREAM\r\n"
+             " UTF8\r\n211 End");
 }
 
 static void c_opts(session_t *s, const char *arg) {
-    reply(s, !strncasecmp(arg, "UTF8", 4) ? "200 Names are UTF-8." : "501 Not known.");
+    if (!strncasecmp(arg, "MLST", 4)) reply(s, "200 MLST OPTS type;size;modify;");     // the facts we have, always
+    else reply(s, !strncasecmp(arg, "UTF8", 4) ? "200 Names are UTF-8." : "501 Not known.");
 }
 
 static void c_noop(session_t *s, const char *arg) {
@@ -676,8 +740,9 @@ static void c_epsv(session_t *s, const char *arg) {
     reply(s, "229 Entering Extended Passive Mode (|||%u|).", s->pasv_port);
 }
 
-static void c_list_common(session_t *s, const char *arg, bool names) {
-    while (*arg == '-') {               // options of ls ("-la") are skipped, the rest is a path
+// mode: 0 LIST, 1 NLST, 2 MLSD (the state S_LIST + mode)
+static void c_list_common(session_t *s, const char *arg, int mode) {
+    while (mode < 2 && *arg == '-') {   // options of ls ("-la") are skipped, the rest is a path
         while (*arg && *arg != ' ') arg++;
         while (*arg == ' ') arg++;
     }
@@ -692,6 +757,10 @@ static void c_list_common(session_t *s, const char *arg, bool names) {
             return;
         }
         dir = fi.fattrib & AM_DIR;
+    }
+    if (mode == 2 && !dir) {
+        reply(s, "501 Not a folder (MLST tells about a file).");
+        return;
     }
     if (!data_open(s)) {
         reply(s, "425 Use PASV, EPSV or PORT first.");
@@ -711,16 +780,38 @@ static void c_list_common(session_t *s, const char *arg, bool names) {
         s->x->one = fi;
         set_name(s, p);
     }
-    s->state = names ? S_NLST : S_LIST;
+    s->state = (uint8_t)(S_LIST + mode);
     reply(s, "150 Here comes the list.");
 }
 
 static void c_list(session_t *s, const char *arg) {
-    c_list_common(s, arg, false);
+    c_list_common(s, arg, 0);
 }
 
 static void c_nlst(session_t *s, const char *arg) {
-    c_list_common(s, arg, true);
+    c_list_common(s, arg, 1);
+}
+
+static void c_mlsd(session_t *s, const char *arg) {
+    c_list_common(s, arg, 2);
+}
+
+// MLST: the facts of one file or folder on the control connection
+static void c_mlst(session_t *s, const char *arg) {
+    static char f[64];
+    if (!resolve(s, *arg ? arg : ".", p, sizeof(p))) {
+        reply(s, "550 No such file or folder.");
+        return;
+    }
+    if (is_root(p)) {
+        strcpy(f, "type=dir;");
+    } else if (!entry(p, &fi)) {
+        reply(s, "550 No such file or folder.");
+        return;
+    } else {
+        facts(f, sizeof(f), &fi);
+    }
+    reply(s, "250-Listing %s\r\n %s %s\r\n250 End.", p + 2, f, p + 2);
 }
 
 static void c_retr(session_t *s, const char *arg) {
@@ -739,7 +830,8 @@ static void c_retr(session_t *s, const char *arg) {
         return;
     }
     if (!xfer_begin(s, PAGES_OUT)) return;
-    FRESULT fr = f_open(&s->x->f, p, FA_READ);
+    snprintf(s->x->target, sizeof(s->x->target), "%s", p);
+    FRESULT fr = sdg_open_read(&s->x->f, p, &s->x->borrowed);   // an image in use: through its card
     if (fr) {
         transfer_stop(s, fr_reply(fr));
         return;
@@ -755,7 +847,9 @@ static void c_retr(session_t *s, const char *arg) {
     }
     set_name(s, p);
     s->state = S_RETR;
-    reply(s, "150 Sending %s (%lu bytes).", base(p), (unsigned long)(fi.fsize - rest));
+    if (s->x->borrowed) config_log("ftp: %s sent while an emulated card has it open", p + 2);
+    reply(s, "150 Sending %s (%lu bytes%s).", base(p), (unsigned long)(fi.fsize - rest),
+          s->x->borrowed ? ", in use by an emulated card: as it is now" : "");
 }
 
 // STOR, APPE: a new file goes into a temporary one first; APPE and REST + STOR write in place
@@ -845,8 +939,57 @@ static void c_mdtm(session_t *s, const char *arg) {
         reply(s, "550 No such file.");
         return;
     }
-    reply(s, "213 %04d%02d%02d%02d%02d%02d", 1980 + (fi.fdate >> 9), fi.fdate >> 5 & 15, fi.fdate & 31, fi.ftime >> 11,
-          fi.ftime >> 5 & 63, 2 * (fi.ftime & 31));
+    char t[16];
+    utc_stamp(t, fi.fdate, fi.ftime);
+    reply(s, "213 %s", t);
+}
+
+// MFMT YYYYMMDDHHMMSS[.sss] path, the time in UTC (draft-somers-ftp-mfxx): Total Commander and FileZilla keep the
+// time of a file on upload with it
+static void c_mfmt(session_t *s, const char *arg) {
+    unsigned v[6];
+    int n = 0;
+    if (sscanf(arg, "%4u%2u%2u%2u%2u%2u%n", &v[0], &v[1], &v[2], &v[3], &v[4], &v[5], &n) != 6 || n != 14 ||
+        v[1] < 1 || v[1] > 12 || v[2] < 1 || v[2] > 31 || v[3] > 23 || v[4] > 59 || v[5] > 60) {
+        reply(s, "501 MFMT YYYYMMDDHHMMSS path, please.");
+        return;
+    }
+    const char *a = arg + 14;
+    if (*a == '.') while (isdigit((unsigned char)*++a)) {}
+    if (*a != ' ' || !a[1]) {
+        reply(s, "501 MFMT YYYYMMDDHHMMSS path, please.");
+        return;
+    }
+    uint32_t utc = (uint32_t)systime_days_from_civil((int)v[0], (int)v[1], (int)v[2]) * 86400u + v[3] * 3600u +
+                   v[4] * 60u + v[5];
+    uint32_t local = utc + (uint32_t)systime_utc_offset(utc), r = local % 86400u;
+    int y, m, d;
+    systime_civil_from_days((int32_t)(local / 86400u), &y, &m, &d);
+    if (y < 1980 || y > 2107) {
+        reply(s, "501 A year from 1980 to 2107.");
+        return;
+    }
+    if (!resolve(s, a + 1, p, sizeof(p)) || !entry(p, &fi) || (fi.fattrib & AM_DIR) || secret(p)) {
+        reply(s, "550 No such file.");
+        return;
+    }
+    static FIL mf;
+    FRESULT fr = f_open(&mf, p, FA_WRITE | FA_OPEN_EXISTING);     // in use by a card: FR_LOCKED, 450
+    if (fr) {
+        reply(s, "%s", fr_reply(fr));
+        return;
+    }
+    UINT bw = 0;
+    fattime_set = (DWORD)(y - 1980) << 25 | (DWORD)m << 21 | (DWORD)d << 16 | (DWORD)(r / 3600u) << 11 |
+                  (DWORD)(r / 60u % 60u) << 5 | (DWORD)(r % 60u / 2u);
+    fr = f_write(&mf, "", 0, &bw);      // marks the file changed: f_close writes its time
+    FRESULT fc = f_close(&mf);
+    fattime_set = 0;
+    if (fr || fc) {
+        reply(s, "%s", fr_reply(fr ? fr : fc));
+        return;
+    }
+    reply(s, "213 Modify=%.14s; %s", arg, p + 2);
 }
 
 static void c_dele(session_t *s, const char *arg) {
@@ -959,7 +1102,8 @@ static const ftp_cmd_t cmds[] = {
     {"LIST", c_list, F_SD}, {"NLST", c_nlst, F_SD}, {"RETR", c_retr, F_SD}, {"STOR", c_stor, F_SD},
     {"APPE", c_appe, F_SD}, {"REST", c_rest, 0}, {"SIZE", c_size, F_SD | F_BUSY}, {"MDTM", c_mdtm, F_SD | F_BUSY},
     {"DELE", c_dele, F_SD}, {"RMD", c_rmd, F_SD}, {"XRMD", c_rmd, F_SD}, {"MKD", c_mkd, F_SD}, {"XMKD", c_mkd, F_SD},
-    {"RNFR", c_rnfr, F_SD}, {"RNTO", c_rnto, F_SD},
+    {"RNFR", c_rnfr, F_SD}, {"RNTO", c_rnto, F_SD}, {"MLSD", c_mlsd, F_SD}, {"MLST", c_mlst, F_SD | F_BUSY},
+    {"MFMT", c_mfmt, F_SD},
 };
 
 static void command(session_t *s, char *line) {
@@ -1001,6 +1145,11 @@ static void command(session_t *s, char *line) {
 
 // the bytes of the control connection: Telnet IAC away, lines by LF (a CR before it away), too long: 500
 static void input(session_t *s) {
+    if (s->pend) {                      // what did not fit into the ring before
+        lock();
+        take_input(s);
+        unlock();
+    }
     while (s->in_r != s->in_w && !s->closed && !s->quit) {
         uint8_t c = (uint8_t)s->in[s->in_r & (IN_RING - 1)];
         s->in_r++;
@@ -1063,9 +1212,14 @@ static int year_now(void) {
     return y;
 }
 
-static int list_line(char *out, size_t size, const FILINFO *fi, bool names, int year) {
+// mode: 0 LIST (ls -l, local time), 1 NLST (names), 2 MLSD (facts, UTC)
+static int list_line(char *out, size_t size, const FILINFO *fi, int mode, int year) {
     static const char *const mon[12] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
-    if (names) return snprintf(out, size, "%s\r\n", fi->fname);
+    if (mode == 1) return snprintf(out, size, "%s\r\n", fi->fname);
+    if (mode == 2) {
+        int n = facts(out, size, fi);
+        return n + snprintf(out + n, size - (size_t)n, " %s\r\n", fi->fname);
+    }
     int m = fi->fdate >> 5 & 15, y = 1980 + (fi->fdate >> 9);
     if (m < 1 || m > 12) m = 1;
     char d = (fi->fattrib & AM_DIR) ? 'd' : '-';
@@ -1103,6 +1257,10 @@ static void step_out(session_t *s, uint32_t now) {          // RETR, LIST, NLST
     uint32_t room = x->size - (s->filled - acked);
     if (!s->eof && room >= (s->state == S_RETR ? STEP : (uint32_t)LIST_LINE)) {
         if (s->state == S_RETR) {
+            if (x->borrowed && !sdg_still_open(x->target)) {        // ejected meanwhile: its FIL is not the card's
+                transfer_stop(s, "426 The image was ejected meanwhile.");
+                return;
+            }
             uint32_t at = s->filled % x->size, n = STEP;
             if (n > x->size - at) n = x->size - at;
             UINT br = 0;
@@ -1118,7 +1276,7 @@ static void step_out(session_t *s, uint32_t now) {          // RETR, LIST, NLST
             for (int i = 0; i < LIST_STEP && x->size - (s->filled - acked) >= (uint32_t)LIST_LINE; i++) {
                 if (s->single) {
                     s->single = false;
-                    ring_put(s, line, (uint32_t)list_line(line, sizeof(line), &x->one, s->state == S_NLST, year));
+                    ring_put(s, line, (uint32_t)list_line(line, sizeof(line), &x->one, s->state - S_LIST, year));
                     s->eof = true;
                     break;
                 }
@@ -1128,7 +1286,7 @@ static void step_out(session_t *s, uint32_t now) {          // RETR, LIST, NLST
                 }
                 const char *dir = s->name[0] ? s->name : "/";
                 if (fi.fattrib & (AM_HID | AM_SYS) || sdg_hidden(dir, fi.fname)) continue;
-                ring_put(s, line, (uint32_t)list_line(line, sizeof(line), &fi, s->state == S_NLST, year));
+                ring_put(s, line, (uint32_t)list_line(line, sizeof(line), &fi, s->state - S_LIST, year));
             }
         }
         push(s);
@@ -1206,15 +1364,20 @@ static void step(session_t *s, uint32_t now) {
 
 // ---- the session ----
 
-static void session_end(session_t *s) {
+// hard: abort (RST), the client does not take what we have for it
+static void session_end(session_t *s, bool hard) {
     if (s->x || s->data || s->listen) transfer_stop(s, NULL);
     lock();
+    if (s->pend) {
+        pbuf_free(s->pend);
+        s->pend = NULL;
+    }
     struct tcp_pcb *pcb = s->pcb;
     if (pcb) {
         tcp_arg(pcb, NULL);
         tcp_recv(pcb, NULL);
         tcp_err(pcb, NULL);
-        if (tcp_close(pcb) != ERR_OK) tcp_abort(pcb);
+        if (hard || tcp_close(pcb) != ERR_OK) tcp_abort(pcb);
         s->pcb = NULL;
     }
     s->state = S_FREE;                  // last: ctl_accept may take it now
@@ -1231,17 +1394,31 @@ void ftpd_poll(void) {
             reply(s, "220 DPI FTP server: the SD card of the DPI.");
         }
         if (s->closed) {
-            session_end(s);
+            session_end(s, false);
             continue;
         }
+        uint32_t t0 = time_us_32();
         input(s);
-        if (TRANSFER(s)) step(s, now);
-        else if (older(now, s->last_ms, IDLE_MS) && !s->quit) {
+        uint32_t t1 = time_us_32();
+        if (t1 - t0 > cmd_us_max) cmd_us_max = t1 - t0;
+        if (TRANSFER(s)) {
+            step(s, now);
+            uint32_t t2 = time_us_32();
+            if (t2 - t1 > step_us_max) step_us_max = t2 - t1;
+        } else if (older(now, s->last_ms, IDLE_MS) && !s->quit) {
             reply(s, "421 Idle for 10 minutes, closing.");
             s->quit = true;
         }
         flush(s);
-        if (s->closed || (s->quit && !s->out_n)) session_end(s);
+        if (s->quit && s->out_n) {      // the client does not take its last answers (Unicard mk3b c118a7b): 10 s
+            if (!s->quit_ms) s->quit_ms = now ? now : 1u;
+            else if (older(now, s->quit_ms, QUIT_MS)) {
+                config_log("ftp: %s did not take its answers after QUIT, connection aborted", ipaddr_ntoa(&s->peer));
+                session_end(s, true);
+                continue;
+            }
+        }
+        if (s->closed || (s->quit && !s->out_n)) session_end(s, false);
     }
 }
 
@@ -1284,7 +1461,7 @@ uint16_t ftpd_port(void) {
 }
 
 void ftpd_print(void) {
-    static const char *const names[] = {"free", "login", "idle", "LIST", "NLST", "RETR", "STOR"};
+    static const char *const names[] = {"free", "login", "idle", "LIST", "NLST", "MLSD", "RETR", "STOR"};
     sh_head("FTP", "%s", port ? "on" : "off ([ftp] port=0)");
     if (!port) return;
     sh_line("port", "%u, passive data %u-%u, the password of the web", port, PASV_FIRST, PASV_FIRST + PASV_PORTS - 1);
@@ -1305,4 +1482,6 @@ void ftpd_print(void) {
     sh_line("since start", "%lu logins (%lu wrong), %lu files sent (%llu KB), %lu stored (%llu KB), %lu turned away",
             (unsigned long)n_logins, (unsigned long)n_bad, (unsigned long)n_sent, (unsigned long long)(bytes_sent / 1024u),
             (unsigned long)n_got, (unsigned long long)(bytes_got / 1024u), (unsigned long)n_busy);
+    sh_line("main loop", "a step of a transfer at most %lu us, commands at most %lu us (the emulated cards wait meanwhile)",
+            (unsigned long)step_us_max, (unsigned long)cmd_us_max);
 }

@@ -3796,3 +3796,21 @@ a na pokyn; sama po resetu nebo restartu DPI vezme poslední čtení. Na DPI-1 (
 
 Skutečné vypnutí a zapnutí SAPI ověří Martin večer. Reset přes Debug Probe (openocd `reset`) je jen restart DPI
 s teplým stavem, SAPI neresetuje (log: „restart: the cards keep their state“, žádný „cold start“).
+
+## 2026-12-03 odpoledne: FTP podle Unicardu, obraz v použití, rychlost (DPI-1 rev 1.2)
+
+Martin: projít úpravy FTP v Unicardu mk3b a mk4 po 18. 11. a vzít, co se hodí (body 1–4). Převzaté: QUIT s odpověďmi,
+které klient nebere, skončí po 10 s; obraz v použití jde číst (Unicard to dovolí, my jsme odpovídali `450`). Navíc:
+MLSD, MLST, MFMT, MDTM v UTC (dřív místní čas, klienti ukazovali hodinu posun) a příjem příkazů delších než 256 B
+v jednom segmentu (dřív se řídicí spojení zaseklo). Nepřevzaté: zarovnání APPE na sektor (DMA STM32), vynechání kroku
+při zápisu karty (neblokující SDIO). Popis a tabulky: [funkce/ftp.md](funkce/ftp.md), web
+[funkce/web.md](funkce/web.md).
+
+- `ftptest_dpi.py` 81/81, `ftpspeed.py`: RETR 707–716 → 1000–1015 KB/s, STOR 794–942 → 1089–1108 KB/s (krok 4 KB,
+  kruh 16 KB); 8 KB už rychlejší není.
+- Nové měření v `ftp` („main loop“): nejdelší krok přenosu běžně pod 35 ms, občas 87–99 ms (přerušení Wi-Fi a lwIP
+  a čekání karty SD se počítají), příkazy do 33–50 ms (MKD). Konec STOR v jednom kroku nejvýš ~22 ms.
+- Souběh s CP/M: 4× PIP s ověřením na emulovaném IDE během FTP bez chyby, hlídač 0.
+- Web: stažení a prohlížeč `/IDE/SAPI_HDD.IMG` za běhu CP/M shodné s FTP, kopie na kartě se rozběhla (~480 KB/s)
+  a zrušená uklidila; stránka Files v headless Chrome ukazuje u obrazu v použití Zobrazit a Stáhnout, bez přejmenování
+  a mazání.

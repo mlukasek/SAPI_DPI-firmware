@@ -400,3 +400,7 @@ void ide_disk_print(ide_disk_t *d) {
 const char *ide_disk_image(ide_disk_t *d) {
     return d->open_ ? d->path_ : NULL;
 }
+
+FIL *ide_disk_file(ide_disk_t *d) {
+    return d->open_ ? &d->fil : NULL;
+}

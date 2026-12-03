@@ -984,3 +984,7 @@ void rmd1_print(void) {
 const char *ramdisk_image(int n) {
     return n >= 0 && n < n_disk && disk[n]->open_ ? disk[n]->path : NULL;
 }
+
+FIL *ramdisk_image_file(int n) {
+    return n >= 0 && n < n_disk && disk[n]->open_ ? &disk[n]->fil : NULL;
+}
