@@ -426,7 +426,8 @@ def build_machine(args, dpi, out, notes):
              'pmd_base': hexport(port_of(s.get('pmd_base', '5Ch')))}
         img = s.get('image') and media.get(s['image'], os.path.join('ide', s['image'].split('/')[-1]))
         if img:
-            c['ide'] = {'image': img, 'create_mb': 0, 'readonly': s.get('readonly', '0').lower() in ('1', 'yes', 'true', 'on')}
+            ro = s.get('readonly', '0').lower() in ('1', 'yes', 'true', 'on')
+            c['ide'] = {'image': img, 'create_mb': 0, 'readonly': ro}
         if pmd_card == 'IDE-1':
             c['pmd32sd'] = pmd32sd()
         emu.append(c)
