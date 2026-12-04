@@ -720,7 +720,8 @@ function pageOverview(root) {
       tile('SAPI', S.sapi ? 'ok' : 'bad', S.sapi ? 'Running' : 'Off', S.sapi ? 'the Z80 is on the bus' : 'switched off, or held in reset',
         [h('button', { class: 'btn', title: 'Reset SAPI through /RTL, like its RESET button.', disabled: !S.sapi, onclick: resetSapi }, 'Reset SAPI')]),
       tile(board(), !S.board_ok ? 'bad' : S.vsys && S.vsys[1] && S.vsys[1] < 4400 ? 'warn' : 'ok', 'v' + S.fw, 'up ' + uptime(S.up) + ' · ' + S.mhz + ' MHz' +
-        (S.vsys && S.vsys[0] ? ' · VSYS ' + (S.vsys[0] / 1000).toFixed(2) + ' V (lowest ' + (S.vsys[1] / 1000).toFixed(2) + ')' : ''), [h('button', { class: 'btn', title: 'Start the firmware of the DPI again; SAPI runs on and the emulated cards try to keep their state.', onclick: restartDPI }, 'Restart DPI')]),
+        (S.vsys && S.vsys[0] ? ' · VSYS ' + (S.vsys[0] / 1000).toFixed(2) + ' V (lowest ' + (S.vsys[1] / 1000).toFixed(2) + ')' : ''), [h('button', { class: 'btn', title: 'Start the firmware of the DPI again; SAPI runs on and the emulated cards try to keep their state.', onclick: restartDPI }, 'Restart DPI'),
+        h('button', { class: 'btn', title: 'A new firmware from a .uf2 file of the PC: the DPI checks it, writes it into the other half of its flash and starts it; the old one comes back if the new one does not start properly.', onclick: updateFirmware }, 'Update firmware')]),
       tile('Time', S.time_src === 'not set' ? 'warn' : 'ok', S.time.slice(11, 19), S.time.slice(0, 10) + ' · from ' + S.time_src,
         [h('button', { class: 'btn', title: 'Ask the NTP server for the time now.', onclick: () => cmd('time sync') }, 'Sync now')]),
       tile('Wi-Fi', S.wifi.state === 'connected' ? 'ok' : 'warn', S.wifi.ip || S.wifi.state,
@@ -983,6 +984,55 @@ async function restartDPI() {
   if (!yes) return;
   cmd('dpi restart', { quiet: true }).catch(() => {});
   toast('restarting the DPI …');
+}
+
+// A new firmware over the network (2026-12-04, docs/plan.md point 18, common/fwupdate.h): the .uf2 into /DPI/UPDATE,
+// 'dpi update' checks it and writes it into the other partition, the DPI starts it and buys it after 3 s; one that
+// does not start properly is left by the bootrom after 17 s for the old one.
+async function updateFirmware() {
+  const inp = h('input', { type: 'file', accept: '.uf2' });
+  const file = await new Promise(res => { inp.onchange = () => res(inp.files[0]); inp.click(); });
+  if (!file) return;
+  const yes = await dialog('Update the firmware', h('div', {},
+    h('p', {}, file.name + ', ' + size(file.size) + '.'),
+    h('p', {}, 'The file goes to /DPI/UPDATE on the SD card. The DPI checks that it is a firmware for this board, writes it into the other half of its flash and starts it. SAPI runs on: it stops for a moment at each piece written (at most about 40 ms) and while the DPI starts again (the emulated cards try to keep their state). A new firmware that does not start properly is left after 17 s for the old one.')),
+    [{ label: 'Cancel', value: false }, { label: 'Update', value: true, cls: 'primary' }]);
+  if (!yes) return;
+  const name = file.name.replace(/[^A-Za-z0-9._-]/g, '_');
+  if (!await upload(file, '/DPI/UPDATE/' + name, true)) return;
+  const first = await cmd('dpi update ' + name, { quiet: true });
+  if (!/^update\s/m.test(first)) { toast(first.trim(), 'bad', true); return; }
+  let stop = false, state = '';
+  const xb = xferBox('firmware ' + name, () => { stop = true; cmd('dpi update stop', { quiet: true }).catch(() => {}); });
+  while (!stop) {
+    await new Promise(r => setTimeout(r, 1000));
+    let a;
+    try { a = await cmd('dpi update', { quiet: true }); } catch (e) { break; }      // no answer: it restarts
+    state = ((a.match(/^update\s+(.*)$/m) || [])[1] || '').trim();
+    xb.info.textContent = state;
+    const m = /(\d+) of (\d+)/.exec(state);
+    if (m) xb.bar.style.width = Math.round(100 * m[1] / m[2]) + '%';
+    if (/^error/.test(state)) { xb.end(); toast(state, 'bad', true); return; }
+    if (/^done/.test(state)) break;
+  }
+  if (stop) { xb.end(); return; }
+  xb.bar.style.width = '100%';
+  xb.info.textContent = 'restarting into the new firmware …';
+  // the DPI answers again: wait until it has run long enough to buy the new firmware (3 s after its start)
+  let fl = '', st = null;
+  for (let i = 0; i < 60; i++) {
+    await new Promise(r => setTimeout(r, 1000));
+    try { st = await getJSON('/api/v1/status'); } catch (e) { continue; }
+    if (st.up < 6) continue;
+    try { fl = await cmd('dpi flash', { quiet: true }); } catch (e) { continue; }
+    break;
+  }
+  xb.end();
+  const part = (fl.match(/partition (\w+) .*the firmware runs here/) || [])[1] || '?';
+  if (!st || !fl) toast('the DPI does not answer after the update', 'bad', true);
+  else if (/not bought/.test(fl)) toast('the new firmware has not bought itself: the old one comes back in a moment', 'bad', true);
+  else if (/after an update/.test(fl)) toast(T('Firmware updated: v{} runs from partition {}.', st.fw, part), 'ok', true);
+  else toast(T('The DPI runs v{} from partition {}: the new firmware did not start, the old one came back.', st.fw, part), 'bad', true);
 }
 
 // ---- cards
@@ -2890,6 +2940,19 @@ const CS = {
     '{} zmizí z DPI.INI se všemi nastaveními; předchozí soubor půjde do /DPI/DPI.BAK. Její obrazy na SD kartě zůstanou. Vypnout místo toho nastavení ponechá.',
   'It applies when the DPI starts again.': 'Platí po novém startu DPI.', 'Remove and restart': 'Odebrat a restartovat',
   'Restart the DPI': 'Restartovat DPI', 'Restart': 'Restartovat',
+  // the firmware over the network (2026-12-04)
+  'Update firmware': 'Aktualizovat firmware', 'Update the firmware': 'Aktualizace firmwaru', 'Update': 'Aktualizovat',
+  'A new firmware from a .uf2 file of the PC: the DPI checks it, writes it into the other half of its flash and starts it; the old one comes back if the new one does not start properly.':
+    'Nový firmware ze souboru .uf2 v PC: DPI ho zkontroluje, zapíše do druhé poloviny své flash a spustí; když nový nenaběhne správně, vrátí se starý.',
+  'The file goes to /DPI/UPDATE on the SD card. The DPI checks that it is a firmware for this board, writes it into the other half of its flash and starts it. SAPI runs on: it stops for a moment at each piece written (at most about 40 ms) and while the DPI starts again (the emulated cards try to keep their state). A new firmware that does not start properly is left after 17 s for the old one.':
+    'Soubor jde na SD kartu do /DPI/UPDATE. DPI zkontroluje, že je to firmware pro tuto desku, zapíše ho do druhé poloviny své flash a spustí ho. SAPI běží dál: u každého zapsaného kusu se na chvilku zastaví (nejvýš asi 40 ms) a pak během startu DPI (emulované karty se snaží zachovat svůj stav). Nový firmware, který nenaběhne správně, za 17 s vystřídá starý.',
+  'checking {}: {} pages': 'kontrola {}: {} stránek', 'erasing partition {}: {} of {} KB': 'mazání oddílu {}: {} z {} KB',
+  'writing partition {}: {} of {} pages': 'zápis do oddílu {}: {} z {} stránek',
+  'done: {} {} written into partition {} in {} s, restarting into it': 'hotovo: {} {} zapsaný do oddílu {} za {} s, start z něj',
+  'restarting into the new firmware …': 'start nového firmwaru …', 'the DPI does not answer after the update': 'DPI po aktualizaci neodpovídá',
+  'the new firmware has not bought itself: the old one comes back in a moment': 'nový firmware se nepotvrdil: za chvíli se vrátí starý',
+  'Firmware updated: v{} runs from partition {}.': 'Firmware aktualizovaný: v{} běží z oddílu {}.',
+  'The DPI runs v{} from partition {}: the new firmware did not start, the old one came back.': 'DPI běží ve v{} z oddílu {}: nový firmware nenaběhl, vrátil se starý.',
   'The DPI writes its files to the SD card and starts again. SAPI keeps running; the emulated cards are away for a few seconds and try to come back as SAPI left them, so CP/M at its prompt usually goes on. An operation in progress is lost; Reset SAPI afterwards is the sure way.':
     'DPI zapíše své soubory na SD kartu a začne znovu. SAPI běží dál; emulované karty na pár sekund zmizí a snaží se vrátit tak, jak je SAPI nechalo, takže CP/M na výzvě obvykle pokračuje. Rozdělaná operace se ztratí; jistý je potom Reset SAPI.',
   'another emulated card into DPI.INI': 'další emulovaná karta do DPI.INI',

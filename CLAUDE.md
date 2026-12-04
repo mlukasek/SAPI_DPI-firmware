@@ -396,6 +396,10 @@ cmake -S . -B build -G Ninja && cmake --build build
   pak přeložit obě desky a do vydání dát tyto soubory (jméno bez commitu = správný překlad).
   Když Pico zamrzne (lockup), nahrát přes Debug Probe: `openocd -s scripts -f interface/cmsis-dap.cfg
   -f target/rp2350.cfg -c "adapter speed 5000" -c "program x.elf verify reset exit"` (`~/.pico-sdk/openocd/0.12.0+dev`).
+- **Karta s tabulkou oddílů** (DPI-1 rev 1.2 č. 1 od 2026-12-04, `firmware/partitions.json`): přes Debug Probe
+  **jen `python tools/probe_load.py dpi1`** (napřed `dpi keep`, firmware do oddílu A). `program x.elf` by psal od
+  10000000h přes tabulku oddílů. Po síti: `dpi update` / web / MCP `firmware_update` (`docs/funkce/aktualizace.md`).
+  Převod karty: `tools/probe_load.py … --pt` (jednou).
 - Konzole Pico je COM14: `python tools/dpi_console.py "cmd1" "cmd2"` (Tera Term na COM14 nesmí být připojený).
   Od 2026-10-16 výzva `DPI>` / `DPI#`, vývojářské příkazy jen po `expert` (`dpi_console.py` ho posílá sám),
   stará jména jako skryté aliasy, tabulka příkazů ve `firmware/commands.c` ([docs/funkce/konzole.md](docs/funkce/konzole.md)).
@@ -591,6 +595,20 @@ cmake -S . -B build -G Ninja && cmake --build build
   Martin chtěl jednoduše: velký návrh (testovací port, referenční výsledky, časování) odmítl. Firmware beze změny,
   `run` na železe jen DPI-1. SAPIemu pro zkoušky bez okna: `sapiemu-cli --machine <sapi> --mcp --mcp-port 8581`
   (z release), skript pak s `--emu-port 8581`.
+- **2026-12-04: firmware po síti** (plán bod 18, `docs/funkce/aktualizace.md`), nevydáno, ověřeno na DPI-1.
+  - **Kód:**
+    - `common/flashop.c`: operace s flash za běhu SAPI (Z80 držený přes RDY, jádro 1 zaparkované), oddíly,
+      potvrzení po 3 s;
+    - `common/fwupdate.c`: UF2 ze SD do druhého oddílu, IMAGE_DEF nakonec s TBYB, značka desky
+      `DPI-FIRMWARE;<deska>;<verze>;`;
+    - konzole `dpi flash`, `dpi flash test` (expert), `dpi update`; web Update firmware; MCP `firmware_update`.
+  - **Rozdělení flash:** tabulka 8 KB, A a B po 1,5 MB, data 1004 KB, 12 KB volných (E10, BT). DPI-1 převedená
+    (`tools/probe_load.py --pt`).
+  - **Pozor:**
+    - jádro 1 z RAM celé neběží (`tools/flashref.py`);
+    - dlouhý blok hlavní smyčky zasekl PMD32-SD (příčina nezjištěna);
+    - `openocd program dpi.elf` na kartě s oddíly nepoužívat.
+  - **Martin:** potvrdit hned po řádném startu (bez Wi-Fi), čip Wi-Fi v obrazu. Později víc sítí Wi-Fi v konfiguraci.
 - **Testy RAM (2026-10-24):** `tools/ramx.py` + `tests/z80/ramx.asm` (přes web DPI, přepíše paměť SAPI, běh
   náhodného kódu ověřený emulátorem) a `tests/z80/RAMTEST.COM` (`tools/gen_ramtest.py`, pod CP/M bez DPI, režimy
   běžný, H, L, rozsah, tečky, past `RST 38h`, `docs/funkce/ramtest.md`). Vadu čipu RAM-1V najde jen režim L.

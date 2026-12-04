@@ -832,6 +832,12 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
          emulovaných karet: PIP na B: a D:, konzole DSM, `bus stats`.
          - Musí projít: žádný pád, `sniffer overflows 0`, data v pořádku.
          - Jinak najít, co jádro 1 čte z flash (mapa linkeru, `.rodata` v obsluhách), a přesunout do RAM.
+      **Kroky 2–4 hotové 2026-12-04** (`docs/funkce/aktualizace.md`, ověřeno na DPI-1):
+      - TBYB se nastaví až v zapisovaném obraze, vydání zůstává bez příznaku (nahraje se i kabelem);
+      - čísla verzí netřeba: zavaděč při stejné verzi vybere A a po potvrzení druhého oddílu smaže začátek prvního;
+      - potvrzení 3 s po startu, bez Wi-Fi (Martin).
+
+      Zbývá krok 5. Původní zadání:
       2. Tabulka oddílů (`picotool partition create`, JSON podle vzoru: A, B a data).
          - TBYB a `rom_explicit_buy` po Wi-Fi, verze obrazu z čísla sestavení.
          - `dpi` ukáže oddíl a verzi.

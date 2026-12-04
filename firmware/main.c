@@ -43,6 +43,8 @@
 #include "web_api.h"
 #include "web.h"
 #include "stackmon.h"
+#include "flashop.h"
+#include "fwupdate.h"
 #include "vsys.h"
 #include "warm.h"
 #include "printer.h"
@@ -269,6 +271,7 @@ int main(void) {
     boot_mark("SD card mounted");
     config_load(sd);                // /DPI/DPI.INI into dpi_config (defaults without the SD card)
     boot_mark("DPI.INI");
+    flashop_init();                 // the partitions of the flash, a firmware started by an update (flashop.h)
     if (sd) {
         char v[16];
         if (config_get("sd", "spi_mhz", v, sizeof(v))) sd_health_spi_mhz(strtof(v, NULL));
@@ -352,6 +355,8 @@ int main(void) {
         if (bus) commands_led_poll();   // the LED of the DPI-1 ([bus] led)
         if (bus) button_poll();         // the button SW2 of the DPI-1
         notice_poll();                  // a message on the screen of SAPI goes after its time
+        flashop_poll();                 // a firmware started by an update is bought after 3 s (flashop.h)
+        fwupdate_poll();                // a new firmware into the other partition, step by step (fwupdate.h)
         was_running = running;
         if (bus && devio_watchdog()) {
             printf("\n[devio] core 1 did not answer for 50 ms: the watchdog answered FFh\n");

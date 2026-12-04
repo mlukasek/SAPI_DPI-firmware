@@ -1,0 +1,31 @@
+{
+  "version": [1, 0],
+  "unpartitioned": {
+    "families": ["absolute"],
+    "permissions": { "secure": "rw", "nonsecure": "rw", "bootloader": "rw" }
+  },
+  "partitions": [
+    {
+      "name": "Firmware A",
+      "id": 0,
+      "size": "1536K",
+      "families": ["rp2350-arm-s"],
+      "permissions": { "secure": "rw", "nonsecure": "rw", "bootloader": "rw" }
+    },
+    {
+      "name": "Firmware B",
+      "id": 0,
+      "size": "1536K",
+      "families": ["rp2350-arm-s"],
+      "permissions": { "secure": "rw", "nonsecure": "rw", "bootloader": "rw" },
+      "link": ["a", 0]
+    },
+    {
+      "name": "Data",
+      "id": "0x4450494441544131",
+      "size": "1004K",
+      "families": ["data"],
+      "permissions": { "secure": "rw", "nonsecure": "rw", "bootloader": "rw" }
+    }
+  ]
+}

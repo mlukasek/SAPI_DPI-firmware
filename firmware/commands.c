@@ -58,6 +58,9 @@
 #include "memweb.h"
 #include "debug.h"
 #include "flashop.h"
+#include "pico/bootrom.h"
+#include "fwupdate.h"
+#include "boot/picoboot_constants.h"
 
 // the main loop meanwhile, in its order (below; 2026-10-27: also the waits of NET, TCP and bus int0)
 static void serve_for_ms(uint32_t ms);
@@ -845,8 +848,23 @@ static void c_mem(int argc, char **argv, char *raw) {
 static void flash_show(void) {
     uint32_t ops, hold, last, end = flashop_image_end();
     flashop_stats(&ops, &hold, &last);
+    const flashop_layout_t *l = flashop_layout();
+    static const char *const types[] = {"normal", "?", "BOOTSEL", "RAM image", "after an update"};
     sh_head("flash", "%u KB", (unsigned)(PICO_FLASH_SIZE_BYTES / 1024u));
-    sh_line("firmware", "%lu KB (00000h-%05lXh)", (unsigned long)(end / 1024u), (unsigned long)(end - 1u));
+    if (!l->count) {
+        sh_line("partitions", "none: the firmware lies from the start of the flash");
+    } else {
+        static const char *const names[FLASHOP_PARTS] = {"A", "B", "data", "4"};
+        for (int i = 0; i < l->count; i++) {
+            char label[16];
+            snprintf(label, sizeof(label), "partition %s", names[i]);
+            sh_line(label, "%05lXh-%05lXh, %lu KB%s", (unsigned long)l->first[i], (unsigned long)(l->end[i] - 1u),
+                    (unsigned long)((l->end[i] - l->first[i]) / 1024u), i == l->boot ? ", the firmware runs here" : "");
+        }
+    }
+    sh_line("firmware", "%lu KB; the last start %s%s", (unsigned long)(end / 1024u),
+            l->boot_type < 5 ? types[l->boot_type] : "other",
+            l->tbyb & BOOT_TBYB_AND_UPDATE_FLAG_BUY_PENDING ? ", not bought yet" : "");
     sh_line("operations", "%lu since the start; the Z80 held at most %lu us, the last operation %lu us",
             (unsigned long)ops, (unsigned long)hold, (unsigned long)last);
 }
@@ -869,7 +887,7 @@ static void c_dpi_flash_test(int argc, char **argv, char *raw) {
         printf("no RAM for a sector\n");
         return;
     }
-    const uint8_t *x = (const uint8_t *)(XIP_BASE + FLASH_TEST_OFF);
+    const uint8_t *x = flashop_phys(FLASH_TEST_OFF);  // physical: with partitions XIP_BASE is the firmware
     uint32_t len = n * FLASHOP_SECTOR, bad = 0;
     const char *e = NULL;
     uint32_t t0 = time_us_32();
@@ -924,15 +942,48 @@ void commands_restart_soon(void) {
     restart_due = true;
 }
 
+static uint32_t update_base;            // a new firmware is written: the restart goes into its partition
+
 void commands_poll(void) {
+    if (!restart_due && fwupdate_reboot_base()) {
+        update_base = fwupdate_reboot_base();
+        commands_restart_soon();
+    }
     if (!restart_due || !time_reached(restart_at)) return;
     debug_release();                    // page 0 and the breakpoints back to the program, it goes on
     dpi_sd_leaving();                   // RAM disk, diskettes, tape, disks: written and closed
     warm_save_now();                    // the cards as they are now, for the start (warm.h)
     stdio_flush();
     sleep_ms(200);
+    if (update_base) {                  // the bootrom tries the new partition; it buys itself after 3 s (flashop.h)
+        rom_reboot(REBOOT2_FLAG_REBOOT_TYPE_FLASH_UPDATE | REBOOT2_FLAG_NO_RETURN_ON_SUCCESS, 10, update_base, 0);
+    }
     watchdog_reboot(0, 0, 10);
     while (true) tight_loop_contents();
+}
+
+// dpi update [file | stop]: a new firmware from the SD card into the other partition (common/fwupdate.h)
+static void c_dpi_update(int argc, char **argv, char *raw) {
+    (void)raw;
+    if (argc > 1) {
+        sh_usage("dpi update");
+        return;
+    }
+    if (argc && sh_is(argv[0], "stop")) {
+        fwupdate_stop();
+    } else if (argc) {
+        char p[96];
+        snprintf(p, sizeof(p), "%s%s", argv[0][0] == '/' ? "" : "/DPI/UPDATE/", argv[0]);
+        const char *e = NULL;
+        if (restart_due) e = "the DPI restarts already";
+        if (!e && !fwupdate_start(p, &e)) e = e ? e : "cannot start";
+        if (e) {
+            printf("%s\n", e);
+            return;
+        }
+    }
+    sh_head("update", "%s", fwupdate_state());
+    sh_line("this firmware", "%s", fwupdate_mark());
 }
 static void c_ports(int argc, char **argv, char *raw) { UNUSED; devio_print_ports(); }
 
@@ -2177,6 +2228,8 @@ static const sh_cmd_t cmds[] = {
     {"dpi flash", NULL, "the flash of the Pico: the firmware, operations while SAPI runs", U, c_dpi_flash, NULL},
     {"dpi flash test", "[sectors]", "erase, program and check a test area (3.5 MB) while SAPI runs", E,
      c_dpi_flash_test, "dpi flash test 16"},
+    {"dpi update", "[file.uf2 | stop]", "a new firmware from the SD card (/DPI/UPDATE/), then a restart into it", U,
+     c_dpi_update, "dpi update SAPI_DPI-1_v0.5.4.uf2"},
 
     {"repo", "<cmd> [hex | \"text\" ...]", "a command as from the Z80: status, output", E, c_repo,
      "repo 42 \"/DPI\""},

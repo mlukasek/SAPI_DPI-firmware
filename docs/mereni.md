@@ -3841,3 +3841,28 @@ při zápisu karty (neblokující SDIO). Popis a tabulky: [funkce/ftp.md](funkce
   3 s v kuse; PMD32-SD čte SD kartu v hlavní smyčce (podle `disk` snese ~15 s). SAPI se vrátilo až resetem.
   - **Pravidlo pro aktualizaci:** jedna operace na průchod hlavní smyčkou.
   - **Proč PMD32-SD po bloku ~3 s neobnoví:** prověřit zvlášť (mohlo by se stát i jinde).
+
+## 2026-12-04 odpoledne: oddíly flash a firmware po síti (plán bod 18, kroky 2–4), DPI-1 rev 1.2
+
+- **Převod:** `tools/probe_load.py dpi1 --pt` (Debug Probe).
+  - Zapsal tabulku oddílů (picotool z `firmware/partitions.json`, 256 B), smazal první sektor B a firmware dal do A
+    (982 KB za 8 s).
+  - `dpi flash`: A 02000h–181FFFh (běží), B 182000h–301FFFh, data 302000h–3FCFFFh.
+  - Web, karty, `dpi flash test` (čtení přes alias bez překladu adres) i SSTEST na SAPI beze změny.
+- **Výběr oddílu podle zdrojáku zavaděče** (`pico-bootrom-rp2350`, `varm_flash_boot.c`
+  `s_varm_crit_choose_by_tbyb_flash_update_boot_and_version`):
+  - **bez „flash update“:** B vyhraje jen s vyšší verzí a bez TBYB, při stejné verzi A; A s TBYB prohraje;
+  - **„flash update“ do oddílu, který verzí nevyhrává:** druhý se poznačí ke smazání a `explicit_buy` smaže jeho
+    první sektor.
+- **Aktualizace `dpi update`:**
+  - **A → B** (B prázdný): kontrola 2 s, zápis 3854 stránek, celkem 8 s. Start z B „after an update“, potvrzení po
+    4 s („the other partition erased“), Z80 stál při potvrzení 78 ms.
+  - **B → A:** mazání 9 s (zbytek starého obrazu), celkem 16 s, potvrzení. B zůstal, A při stejné verzi vyhrává.
+  - **MCP `firmware_update`** stejně. Nová verze s webem a MCP se na DPI-1 dostala sama aktualizací po síti.
+- **Odmítnutí** (flash netknutá):
+  - obraz DPI-1L: „a firmware for another board“;
+  - `PIP.COM` jako `.uf2`: „not a UF2 file“;
+  - obraz se zkaženou značkou: „no mark of the board in the image“.
+- **Nepotvrzený firmware** (`-DDPI_TEST_NO_BUY=1`, `work/build-dpi1-nobuy`): start z B „not bought yet“, po ~17 s
+  sám zpět na A, „last start normal“.
+- **SAPI:** po celé řadě aktualizací CP/M u `A>`, SSTEST na B: a D: v pořádku, problémy 0.

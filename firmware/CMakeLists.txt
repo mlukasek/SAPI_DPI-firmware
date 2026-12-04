@@ -32,6 +32,12 @@ set(DPI_VERSION 0.5.3)
 
 pico_sdk_init()
 
+# A test build for the network update (docs/plan.md point 18): it never buys itself, the bootrom must go back to the
+# old firmware 16.7 s after the restart. cmake -S . -B ../work/build-dpi1-nobuy -G Ninja -DDPI_BOARD=DPI1 -DDPI_TEST_NO_BUY=1
+if(DPI_TEST_NO_BUY)
+    add_compile_definitions(DPI_TEST_NO_BUY=1)
+endif()
+
 # the card: DPI1L (default) or DPI1, e.g. cmake -S . -B build-dpi1 -G Ninja -DDPI_BOARD=DPI1 (docs/dpi1.md)
 set(DPI_BOARD DPI1L CACHE STRING "Card: DPI1L or DPI1")
 set_property(CACHE DPI_BOARD PROPERTY STRINGS DPI1L DPI1)

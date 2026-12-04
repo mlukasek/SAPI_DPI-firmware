@@ -32,8 +32,26 @@ bool flashop_quiet(void);
 // statistics: operations, the longest stop of the Z80 (us), the time of the last operation (us)
 void flashop_stats(uint32_t *ops, uint32_t *max_hold_us, uint32_t *last_us);
 
-// the end of the firmware in the flash (offset), its size is rounded up to whole sectors
+// the size of the firmware image (from the start of its partition), rounded up to whole sectors
 uint32_t flashop_image_end(void);
+
+// The partitions of the flash (firmware/partitions.json: the table, firmware A and B of 1.5 MB, data ~1 MB) and the
+// boot, as the bootrom saw them. Offsets are physical (from the start of the flash); with a partition table the
+// running firmware appears at XIP_BASE whichever partition it is in.
+#define FLASHOP_PARTS  4
+#define FLASHOP_PT_END 0x2000u          // the partition table sits in the first 8 KB
+typedef struct {
+    int count;                          // partitions in the table (0: no table, the firmware from the start)
+    uint32_t first[FLASHOP_PARTS], end[FLASHOP_PARTS];  // physical offsets, end exclusive
+    int boot;                           // the partition the firmware runs from (-1: none)
+    uint8_t boot_type;                  // BOOT_TYPE_NORMAL, BOOT_TYPE_FLASH_UPDATE ...
+    uint8_t tbyb;                       // BOOT_TBYB_AND_UPDATE_FLAG_BUY_PENDING ...
+    uint32_t run_start, run_end;        // the running firmware: never erased nor written
+} flashop_layout_t;
+void flashop_init(void);                // from main, early: read the boot and the partition table
+const flashop_layout_t *flashop_layout(void);
+void flashop_poll(void);                // from the main loop: buy a firmware started by an update (after 3 s)
+const uint8_t *flashop_phys(uint32_t off);      // the flash at a physical offset, not translated nor cached
 
 // core 1 (devio.c): parks while core 0 works on the flash
 extern volatile bool flashop_park_req;

@@ -61,6 +61,11 @@ Stav 2026-10-14. Karty v rámu se mění, před měřením ověřit.
   - `bench check`: všech šest karet ok. Hodiny 72421 ZRMD-1 na 70h mají ale STOP a TEST a nastavený nesmysl
     (rok 20012), takže stojí.
   - Na SAPI běží FLAPPY (`bus run /HRY/FLAPPY.COM`), zpět do CP/M `sapi reset`.
+- **2026-12-04: DPI-1 rev 1.2 č. 1 má tabulku oddílů flash** (A, B, data; `docs/funkce/aktualizace.md`):
+  - **nahrávat přes Debug Probe jen `python tools/probe_load.py dpi1`** (do A), ne `openocd … program dpi.elf`;
+  - nebo po síti `dpi update` / web / MCP `firmware_update`;
+  - `dpi flash` ukáže, z kterého oddílu běží;
+  - SAPI zase v CP/M u `A>` (FLAPPY skončil resetem).
 - **20. 11. v noci: v rámu DPI-1S č. 1** (FRB zapájený, Pico `CF38E8E7DE03ECEA`, USB-C: **COM25 konzole, COM24
   DSM-1V A**; od ~1:35 Wi-Fi, `SECRET.INI` doplnil Martin: web **`dpi.local`**, 192.168.1.226; MCP `dpi1` míří na `dpi1.local`, ne sem). Karty v rámu JPR-1V, RAM-1V, CGA-1V,
   AND-1V, ZRMD-1, MPH-1V. Na SD vzorová karta „DPI1S1“ (B: = IDE-1 `/IDE/SAPI_HDD.IMG`, Martin na něj nakopíroval

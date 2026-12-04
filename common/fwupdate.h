@@ -1,0 +1,28 @@
+// A new firmware from a UF2 file on the SD card into the other partition of the flash, then a restart into it
+// (docs/plan.md point 18; the flash operations: flashop.h).
+//
+// 1. check: the whole file, a few blocks per pass of the main loop (UF2 blocks, family rp2350-arm-s, addresses
+//    within a partition, the mark of the board DPI-FIRMWARE;<board>;<version>; in the image, an IMAGE_DEF);
+// 2. erase: the sectors of the other partition the image needs, one per pass;
+// 3. write: page by page, each read back; the first page (with the IMAGE_DEF) last, with its "try before you buy"
+//    flag set: a half written partition is never booted, and a new firmware that does not start properly (it buys
+//    itself after 3 s, flashop_poll) is left by the bootrom after 16.7 s for the old one;
+// 4. the cards as SAPI left them (dpi keep), then a FLASH_UPDATE reboot into the new partition.
+// SAPI runs on; the Z80 stands for each flash operation (an erased sector ~37 ms, a page < 1 ms).
+#pragma once
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+// start an update from the file; false and err: why not
+bool fwupdate_start(const char *path, const char **err);
+void fwupdate_stop(void);
+void fwupdate_poll(void);               // from the main loop
+bool fwupdate_busy(void);
+// the state in one line: "idle", "checking 40 %", "erasing ...", "done: ...", "error: ..."
+const char *fwupdate_state(void);
+// the restart into the new firmware is due: the address of its partition for the FLASH_UPDATE reboot, else 0
+uint32_t fwupdate_reboot_base(void);
+// the mark of this firmware: "DPI-FIRMWARE;DPI-1;0.5.3;"
+const char *fwupdate_mark(void);

@@ -62,6 +62,7 @@ Každý má v `annotations` `readOnlyHint` a `destructiveHint`. Claude Code se p
 | `mkdir` | nová složka | ne |
 | `copy` | kopie souboru nebo složky na kartě na pozadí s kontrolou CRC32: `start` (`from`, `to`, `overwrite`), `status`, `stop`; obraz v použití se zkopíruje, jak je v tu chvíli | ano |
 | `dpi_restart` | restart DPI za 1 s (`cold`: jako po zapnutí) | ano |
+| `firmware_update` | **nový firmware** (od 2026-12-04): `file` = `.uf2` v `/DPI/UPDATE` (tam přes web nebo FTP), bez `file` stav; volat znovu do `done` (DPI se pak restartuje) nebo `error`; `stop` ([aktualizace.md](aktualizace.md)) | ano |
 | `console` | libovolný příkaz konzole v režimu expert | ano |
 | `cpm` | **konzole CP/M** (od 2026-10-21): napíše `text` (+ CR) na emulovanou sériovou linku a vrátí, co SAPI odpoví, až po výzvu `A>`, ticho nebo `until` ([terminal.md](terminal.md)) | ano |
 

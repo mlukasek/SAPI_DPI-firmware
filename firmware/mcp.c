@@ -392,6 +392,14 @@ static const tool_t tools[] = {
     {"dpi_restart", "Restart the DPI in 1 s (SAPI keeps running, the emulated cards come back as SAPI left them). "
                     "cold=true: as at power on, SAPI waits for the cards and is reset.",
      "{\"type\":\"object\",\"properties\":{\"cold\":{\"type\":\"boolean\"}}}", DESTRUCTIVE},
+    {"firmware_update", "A new firmware for the DPI from a .uf2 file on the SD card (put it into /DPI/UPDATE through "
+                        "the web or FTP): the DPI checks it is for this board, writes it into the other partition of "
+                        "its flash, restarts into it and buys it after 3 s; one that does not start properly is left "
+                        "for the old one after 17 s. SAPI runs on. Without file: the state of an update; call again "
+                        "until it says done (then the DPI restarts) or error. stop=true stops one that runs.",
+     "{\"type\":\"object\",\"properties\":{\"file\":{\"type\":\"string\",\"description\":\"a name in /DPI/UPDATE or "
+     "a full path\"},\"stop\":{\"type\":\"boolean\"}}}",
+     DESTRUCTIVE},
     {"cpm", "Type on the console of CP/M (or of any program of SAPI) and read its answer: the DPI is a terminal on an "
             "emulated serial line (by default the one in use, else the first: DSM-1/DSM-1V line A), beside the telnet "
             "and USB sides. text is typed (Czech letters as UTF-8, control keys as JSON escapes, Ctrl+C is u0003), "
@@ -735,6 +743,14 @@ static bool tool_call(const char *name, jv_t args, char *out, size_t size, size_
         return !st;
     } else if (!strcmp(name, "dpi_restart")) {
         snprintf(line, sizeof(line), arg_bool(args, "cold") ? "dpi restart cold" : "dpi restart");
+    } else if (!strcmp(name, "firmware_update")) {
+        char file[96];
+        if (arg_bool(args, "stop")) snprintf(line, sizeof(line), "dpi update stop");
+        else if (arg_str(args, "file", file, sizeof(file)) && file[0] && !strchr(file, ' ')) {
+            snprintf(line, sizeof(line), "dpi update %s", file);
+        } else {
+            snprintf(line, sizeof(line), "dpi update");
+        }
     } else if (!strcmp(name, "console")) {
         if (!arg_str(args, "command", line, sizeof(line))) goto bad_args;
         char *nl = strpbrk(line, "\r\n");                       // one line

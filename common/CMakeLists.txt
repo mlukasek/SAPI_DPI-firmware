@@ -56,6 +56,7 @@ target_link_libraries(dpi_devio INTERFACE
     dpi_common
     hardware_dma
     hardware_flash         # flashop.c
+    pico_bootrom           # flashop.c: partitions, boot info, explicit buy
     pico_multicore
 )
 
@@ -149,6 +150,7 @@ target_sources(dpi_cards INTERFACE
     ${CMAKE_CURRENT_LIST_DIR}/benchcheck.c # are the cards of [bench] in the rack? (bus master reads)
     ${CMAKE_CURRENT_LIST_DIR}/sdguard.c    # which paths of the SD card the network may touch (web, MCP, copy)
     ${CMAKE_CURRENT_LIST_DIR}/filecopy.c   # a file or a folder copied on the SD card in the background
+    ${CMAKE_CURRENT_LIST_DIR}/fwupdate.c   # a new firmware from the SD card into the other partition
 )
 target_link_libraries(dpi_cards INTERFACE
     dpi_net

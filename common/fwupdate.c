@@ -1,0 +1,262 @@
+// A new firmware from a UF2 file on the SD card into the other partition (fwupdate.h, docs/plan.md point 18).
+
+#include "fwupdate.h"
+
+#include <stdio.h>
+#include <string.h>
+
+#include "pico/stdlib.h"
+#include "boot/picobin.h"
+#include "ff.h"
+#include "board.h"
+#include "config.h"
+#include "flashop.h"
+#include "repo.h"
+#include "usb.h"
+
+#define MARK_PREFIX "DPI-FIRMWARE;"
+// The mark of this firmware: an update for the other board, or from before this mark, is refused
+const char fwupdate_mark_text[] __attribute__((used)) = MARK_PREFIX DPI_BOARD_NAME ";" DPI_VERSION_TEXT ";";
+
+#define UF2_MAGIC0      0x0A324655u
+#define UF2_MAGIC1      0x9E5D5157u
+#define UF2_MAGIC_END   0x0AB16F30u
+#define UF2_FLAG_NOT_MAIN 0x00000001u
+#define UF2_FLAG_FAMILY 0x00002000u
+#define FAMILY_ARM_S    0xE48BFF59u     // rp2350-arm-s: the firmware; others (absolute: the E10 block) are skipped
+#define PAGE            256u
+#define CHECK_BLOCKS    8               // blocks read per pass of the main loop while checking
+#define WRITE_PAGES     4               // pages written per pass
+
+typedef struct {
+    uint32_t magic0, magic1, flags, addr, size, block, nblocks, family;
+    uint8_t data[476];
+    uint32_t magic_end;
+} uf2_t;
+
+enum { S_IDLE, S_CHECK, S_ERASE, S_WRITE, S_LAST, S_REBOOT, S_DONE, S_ERROR };
+static int st = S_IDLE;
+static FIL f;
+static bool is_open;
+static uf2_t blk;
+static char path_[96], text[112], board_seen[16], version_seen[16];
+static int target;                      // the partition written: 0 A, 1 B
+static uint32_t part_start, part_size, image_end, def_page, erased, n_ours, n_written;
+static bool have_mark, have_def;
+static uint8_t window[48 + PAGE];       // the end of the previous page + this one: a mark across two pages
+static size_t window_n;
+static uint8_t def_buf[PAGE];           // the page of the IMAGE_DEF, written last with the TBYB flag
+static uint32_t t0;
+
+const char *fwupdate_mark(void) {
+    return fwupdate_mark_text;
+}
+
+static void close_file(void) {
+    if (is_open) f_close(&f);
+    is_open = false;
+}
+
+static void fail(const char *why) {
+    close_file();
+    st = S_ERROR;
+    snprintf(text, sizeof(text), "error: %s", why);
+    config_log("firmware update %s: %s", path_, why);
+}
+
+// the next UF2 block: 1 ours (rp2350-arm-s), 0 another one (skipped), -1 the end, -2 bad
+static int next_block(void) {
+    UINT n = 0;
+    if (f_read(&f, &blk, sizeof(blk), &n) != FR_OK) return -2;
+    if (n == 0) return -1;
+    if (n != sizeof(blk) || blk.magic0 != UF2_MAGIC0 || blk.magic1 != UF2_MAGIC1 || blk.magic_end != UF2_MAGIC_END) {
+        return -2;
+    }
+    if ((blk.flags & UF2_FLAG_NOT_MAIN) || !(blk.flags & UF2_FLAG_FAMILY) || blk.family != FAMILY_ARM_S) return 0;
+    return 1;
+}
+
+// the offset of an IMAGE_DEF (block marker, then an IMAGE_TYPE item of an executable) in a page, or -1
+static int find_def(const uint8_t *p) {
+    for (int i = 0; i + 8 <= (int)PAGE; i += 4) {
+        uint32_t w;
+        memcpy(&w, p + i, 4);
+        if (w == PICOBIN_BLOCK_MARKER_START && p[i + 4] == PICOBIN_BLOCK_ITEM_1BS_IMAGE_TYPE &&
+            ((p[i + 6] | p[i + 7] << 8) & PICOBIN_IMAGE_TYPE_IMAGE_TYPE_BITS) == PICOBIN_IMAGE_TYPE_IMAGE_TYPE_EXE) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+// the mark of the board in the image: MARK_PREFIX, then "board;version;"
+static void find_mark(const uint8_t *p) {
+    memcpy(window + window_n, p, PAGE);
+    size_t n = window_n + PAGE, plen = strlen(MARK_PREFIX);
+    for (size_t i = 0; !have_mark && i + plen < n; i++) {
+        if (memcmp(window + i, MARK_PREFIX, plen)) continue;
+        const char *s = (const char *)window + i + plen;
+        size_t left = n - i - plen, k = 0, j;
+        while (k < left && k < sizeof(board_seen) - 1 && s[k] != ';' && s[k] >= ' ') k++;
+        if (k == 0 || k >= left || s[k] != ';') continue;     // the search text itself, or cut off: the next page
+        for (j = k + 1; j < left && j - k - 1 < sizeof(version_seen) - 1 && s[j] != ';' && s[j] >= ' '; j++) {}
+        if (j >= left || s[j] != ';') continue;
+        memcpy(board_seen, s, k);
+        board_seen[k] = 0;
+        memcpy(version_seen, s + k + 1, j - k - 1);
+        version_seen[j - k - 1] = 0;
+        have_mark = true;
+    }
+    size_t keep = n < 48 ? n : 48;      // the end of this page for the next one
+    memmove(window, window + n - keep, keep);
+    window_n = keep;
+}
+
+bool fwupdate_start(const char *path, const char **err) {
+    const flashop_layout_t *l = flashop_layout();
+    const char *e = NULL;
+    if (st == S_CHECK || st == S_ERASE || st == S_WRITE || st == S_LAST || st == S_REBOOT) e = "an update runs";
+    else if (!l->count) e = "the flash has no partitions: load the firmware once by cable (tools/probe_load.py --pt)";
+    else if (l->boot != 0 && l->boot != 1) e = "the firmware runs from neither A nor B";
+    else if (usb_disk_state() == USB_DISK_PC) e = "the SD card is on the PC: 'sd sapi' first";
+    if (!e) {
+        snprintf(path_, sizeof(path_), "%s", path);
+        if (f_open(&f, path_, FA_READ) != FR_OK) e = "no such file";
+    }
+    if (e) {
+        if (err) *err = e;
+        return false;
+    }
+    is_open = true;
+    target = l->boot ^ 1;
+    part_start = l->first[target];
+    part_size = l->end[target] - l->first[target];
+    image_end = erased = n_ours = n_written = 0;
+    def_page = UINT32_MAX;
+    have_mark = have_def = false;
+    window_n = 0;
+    board_seen[0] = version_seen[0] = 0;
+    t0 = time_us_32();
+    st = S_CHECK;
+    snprintf(text, sizeof(text), "checking %s", path_);
+    config_log("firmware update from %s into partition %c", path_, 'A' + target);
+    return true;
+}
+
+void fwupdate_stop(void) {
+    if (st == S_IDLE || st == S_DONE || st == S_ERROR || st == S_REBOOT) return;
+    fail("stopped (the other partition is left unfinished: it is not booted)");
+}
+
+bool fwupdate_busy(void) {
+    return st == S_CHECK || st == S_ERASE || st == S_WRITE || st == S_LAST || st == S_REBOOT;
+}
+
+const char *fwupdate_state(void) {
+    if (st == S_IDLE) return "idle";
+    if (st == S_CHECK) snprintf(text, sizeof(text), "checking %s: %lu pages", path_, (unsigned long)n_ours);
+    if (st == S_ERASE) snprintf(text, sizeof(text), "erasing partition %c: %lu of %lu KB", 'A' + target,
+                                (unsigned long)(erased / 1024u), (unsigned long)(image_end / 1024u));
+    if (st == S_WRITE) snprintf(text, sizeof(text), "writing partition %c: %lu of %lu pages", 'A' + target,
+                                (unsigned long)n_written, (unsigned long)n_ours);
+    return text;
+}
+
+uint32_t fwupdate_reboot_base(void) {
+    return st == S_REBOOT ? XIP_BASE + part_start : 0u;
+}
+
+static void check_pass(void) {
+    for (int k = 0; k < CHECK_BLOCKS; k++) {
+        int r = next_block();
+        if (r == -2) { fail("not a UF2 file, or it ends inside a block"); return; }
+        if (r == 0) continue;
+        if (r == -1) {                  // the whole file seen
+            const char *e = NULL;
+            if (!n_ours) e = "no block of the RP2350 (rp2350-arm-s) in the file";
+            else if (!have_def) e = "no IMAGE_DEF in the first 4 KB: not a firmware for the flash";
+            else if (!have_mark) e = "no mark of the board in the image: a firmware from before the network update?";
+            else if (strcmp(board_seen, DPI_BOARD_NAME)) e = "a firmware for another board";
+            if (e) { fail(e); return; }
+            config_log("firmware update: %s %s, %lu KB checked, erasing partition %c", board_seen, version_seen,
+                       (unsigned long)(image_end / 1024u), 'A' + target);
+            st = S_ERASE;
+            return;
+        }
+        if (blk.size != PAGE || blk.addr % PAGE || blk.addr < XIP_BASE || blk.addr - XIP_BASE + PAGE > part_size) {
+            { fail("a block outside the partition (or not 256 B)"); return; }
+        }
+        uint32_t off = blk.addr - XIP_BASE;
+        n_ours++;
+        if (off + PAGE > image_end) image_end = off + PAGE;
+        if (!have_def && off < FLASHOP_SECTOR && find_def(blk.data) >= 0) {
+            have_def = true;
+            def_page = off;
+        }
+        find_mark(blk.data);
+    }
+}
+
+static void erase_pass(void) {
+    uint32_t need = (image_end + FLASHOP_SECTOR - 1u) & ~(FLASHOP_SECTOR - 1u);
+    if (erased >= need) {
+        if (f_lseek(&f, 0) != FR_OK) { fail("cannot read the file again"); return; }
+        st = S_WRITE;
+        return;
+    }
+    const char *e = NULL;
+    if (!flashop_erase(part_start + erased, FLASHOP_SECTOR, &e)) { fail(e); return; }
+    erased += FLASHOP_SECTOR;
+}
+
+static bool write_page(uint32_t off, const uint8_t *data, const char **e) {
+    if (!flashop_program(part_start + off, data, PAGE, e)) return false;
+    if (memcmp(flashop_phys(part_start + off), data, PAGE)) {
+        *e = "a page reads back wrong";
+        return false;
+    }
+    return true;
+}
+
+static void write_pass(void) {
+    for (int k = 0; k < WRITE_PAGES; k++) {
+        int r = next_block();
+        if (r == -2) { fail("the file changed while it was written"); return; }
+        if (r == 0) continue;
+        if (r == -1) {
+            st = S_LAST;
+            return;
+        }
+        uint32_t off = blk.addr - XIP_BASE;
+        if (off == def_page) {          // later, with the TBYB flag
+            memcpy(def_buf, blk.data, PAGE);
+            n_written++;
+            continue;
+        }
+        static uint8_t page[PAGE];      // the data must be in RAM for the flash: blk is, but copied for clarity
+        memcpy(page, blk.data, PAGE);
+        const char *e = NULL;
+        if (!write_page(off, page, &e)) { fail(e); return; }
+        n_written++;
+    }
+}
+
+static void last_pass(void) {
+    int i = find_def(def_buf);
+    if (i < 0) { fail("the IMAGE_DEF is gone"); return; }
+    def_buf[i + 7] |= (uint8_t)(PICOBIN_IMAGE_TYPE_EXE_TBYB_BITS >> 8);   // try before you buy
+    const char *e = NULL;
+    if (!write_page(def_page, def_buf, &e)) { fail(e); return; }
+    close_file();
+    st = S_REBOOT;
+    snprintf(text, sizeof(text), "done: %s %s written into partition %c in %lu s, restarting into it", board_seen,
+             version_seen, 'A' + target, (unsigned long)((time_us_32() - t0) / 1000000u));
+    config_log("firmware update: %s", text + 6);
+}
+
+void fwupdate_poll(void) {
+    if (st == S_CHECK) check_pass();
+    else if (st == S_ERASE) erase_pass();
+    else if (st == S_WRITE) write_pass();
+    else if (st == S_LAST) last_pass();
+}
