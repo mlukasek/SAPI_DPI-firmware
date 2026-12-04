@@ -154,6 +154,10 @@ const uint8_t *flashop_phys(uint32_t off) {
     return (const uint8_t *)(XIP_NOCACHE_NOALLOC_NOTRANSLATE_BASE + off);
 }
 
+bool flashop_buy_pending(void) {
+    return buy_due;
+}
+
 const flashop_layout_t *flashop_layout(void) {
     return &layout;
 }

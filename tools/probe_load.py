@@ -10,10 +10,14 @@ partitions: it writes from 0x10000000 over the partition table.
            made by picotool) into the first 8 KB, the first sector of partition B erased (no old image there)
 --host     the DPI for 'dpi keep' before (default dpi1.local; the emulated cards keep their state, SAPI goes on)
 --no-keep  without 'dpi keep' (SAPI off, or the DPI does not answer)
+
+Before loading, /DPI/UPDATE/<board>.UF2 on the SD card is renamed to .OLD: the DPI would otherwise write the
+firmware of that file back at its next start (the automatic update, docs/funkce/aktualizace.md).
 """
 import os
 import subprocess
 import sys
+import urllib.error
 import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -43,6 +47,15 @@ def main():
     cmds += ['flash write_image erase %s 0x%08X bin' % (image, PART_A), 'verify_image %s 0x%08X bin' % (image, PART_A),
              'reset run', 'shutdown']
     if '--no-keep' not in args:
+        # the file of the automatic update out of the way, or the DPI writes its firmware back at the next start
+        name = '/DPI/UPDATE/%s' % ('DPI-1.UF2' if board == 'dpi1' else 'DPI-1L.UF2')
+        r = urllib.request.Request('http://%s/api/v1/rename?from=%s&to=%s' % (host, name, name[:-4] + '.OLD'), b'',
+                                   method='POST', headers={'X-DPI': '1'})
+        try:
+            urllib.request.urlopen(r, timeout=10).read()
+            print('%s renamed to .OLD (the DPI would write it back at its start)' % name)
+        except urllib.error.HTTPError:
+            pass                        # no such file
         r = urllib.request.Request('http://%s/api/v1/cmd?expert=1' % host, b'dpi keep', method='POST',
                                    headers={'X-DPI': '1'})
         print(urllib.request.urlopen(r, timeout=10).read().decode('utf-8', 'replace').strip().splitlines()[-1])

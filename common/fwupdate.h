@@ -20,6 +20,12 @@
 bool fwupdate_start(const char *path, bool hold_sapi, const char **err);
 bool fwupdate_holds_sapi(void);         // an update holds SAPI now
 bool fwupdate_take_reset(void);         // a held update failed: reset SAPI now (once)
+// The automatic update (as unicard.app of Unicard): a while after every start the DPI checks /DPI/UPDATE/<board>.UF2
+// against the running firmware and writes it when it differs in any byte, SAPI held, then reset. Its firmware did
+// not start (the bootrom went back): the file is renamed to .BAD. A manual update keeps its file under that name.
+const char *fwupdate_auto_path(void);   // "/DPI/UPDATE/DPI-1.UF2"
+const char *fwupdate_auto_result(uint32_t *quick_us);  // what the check at the start found, its time
+const char *fwupdate_take_notice(void); // a message for the screen of SAPI, once (before SAPI is held), or NULL
 void fwupdate_stop(void);
 void fwupdate_poll(void);               // from the main loop
 bool fwupdate_busy(void);

@@ -3,16 +3,19 @@
 #include "fwupdate.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "pico/stdlib.h"
 #include "boot/picobin.h"
+#include "boot/bootrom_constants.h"
 #include "ff.h"
 #include "board.h"
 #include "config.h"
 #include "flashop.h"
 #include "repo.h"
 #include "usb.h"
+#include "web.h"                    // web_crc32
 #if defined(DPI_BOARD_DPI1)
 #include "sniffer.h"
 #endif
@@ -30,6 +33,13 @@ const char fwupdate_mark_text[] __attribute__((used)) = MARK_PREFIX DPI_BOARD_NA
 #define PAGE            256u
 #define CHECK_BLOCKS    8               // blocks read per pass of the main loop while checking
 #define WRITE_PAGES     4               // pages written per pass
+// The automatic update at the start of the DPI (as the unicard.app of Unicard; Martin 2026-12-04): this file is the
+// truth, its firmware is written when it differs from the running one in any byte
+#define AUTO_PATH       "/DPI/UPDATE/" DPI_BOARD_NAME ".UF2"
+#define AUTO_BAD        "/DPI/UPDATE/" DPI_BOARD_NAME ".BAD"
+#define AUTO_MARK       "/DPI/UPDATE/AUTO.TXT"  // the CRC of the file last written: did its firmware start?
+#define AUTO_AFTER_US   6000000u        // after the start, and after a new firmware has bought itself (3 s)
+#define NOTICE_US       300000u         // the message on the screen of SAPI goes out before SAPI is held
 
 typedef struct {
     uint32_t magic0, magic1, flags, addr, size, block, nblocks, family;
@@ -53,6 +63,12 @@ static uint32_t t0;
 static bool hold;                       // SAPI held for the whole update, reset afterwards (DRAM, memory window)
 static const char *hold_why;
 static bool reset_due;                  // a held update failed: SAPI is to be reset (fwupdate_take_reset)
+static bool held;                       // SAPI is held now (flashop_hold_sapi)
+static bool autom;                      // the automatic update from AUTO_PATH at the start
+static bool differ;                     // the file is not the running firmware (automatic: compared while checked)
+static bool notice_due;                 // a message on the screen of SAPI (fwupdate_take_notice)
+static uint32_t crc_file;               // CRC32 of the pages of the firmware in the file
+static uint32_t hold_at;
 
 const char *fwupdate_mark(void) {
     return fwupdate_mark_text;
@@ -63,12 +79,66 @@ static void close_file(void) {
     is_open = false;
 }
 
+// AUTO_MARK: what the DPI knows of AUTO_PATH, so that a start does not read the whole file (2 MB, ~2 s) when
+// neither the file nor the firmware changed (Martin 2026-12-04): the CRC of its firmware pages and their length,
+// the size and time of the file, and whether its firmware was written but has not been seen running yet (tried)
+typedef struct {
+    bool valid, tried;
+    uint32_t crc, len, fsize, fdt;
+} mark_t;
+
+static uint32_t field(const char *b, const char *key) {
+    const char *p = strstr(b, key);
+    return p ? (uint32_t)strtoul(p + strlen(key), NULL, 16) : 0u;
+}
+
+static mark_t read_mark(void) {
+    mark_t k = {0};
+    FIL m;
+    char b[96] = "";
+    UINT n = 0;
+    if (f_open(&m, AUTO_MARK, FA_READ) != FR_OK) return k;
+    f_read(&m, b, sizeof(b) - 1, &n);
+    f_close(&m);
+    b[n] = 0;
+    k.crc = field(b, "crc=");
+    k.len = field(b, "len=");
+    k.fsize = field(b, "size=");
+    k.fdt = field(b, "fdt=");
+    k.tried = strstr(b, "tried") != NULL;
+    k.valid = k.len != 0;
+    return k;
+}
+
+// the mark for the file as it is now on the SD card
+static void write_mark(uint32_t crc, uint32_t len, bool tried) {
+    FILINFO fi;
+    if (f_stat(AUTO_PATH, &fi) != FR_OK) return;
+    FIL m;
+    char b[96];
+    UINT n;
+    if (f_open(&m, AUTO_MARK, FA_WRITE | FA_CREATE_ALWAYS) != FR_OK) return;
+    snprintf(b, sizeof(b), "crc=%08lX len=%08lX size=%08lX fdt=%08lX %s", (unsigned long)crc, (unsigned long)len,
+             (unsigned long)fi.fsize, (unsigned long)((uint32_t)fi.fdate << 16 | fi.ftime), tried ? "tried" : "runs");
+    f_write(&m, b, (UINT)strlen(b), &n);
+    f_close(&m);
+}
+
+// the file for the start is broken or its firmware did not start: out of the way, once
+static void auto_bad(void) {
+    f_unlink(AUTO_BAD);
+    f_rename(AUTO_PATH, AUTO_BAD);
+    f_unlink(AUTO_MARK);
+}
+
 static void fail(const char *why) {
     close_file();
-    if (hold && st != S_CHECK) {        // it stood for nothing: its DRAM or its map is not to be trusted any more
+    if (held) {                         // it stood for nothing: its DRAM or its map is not to be trusted any more
         flashop_hold_sapi(false);
+        held = false;
         reset_due = true;
     }
+    if (autom && st == S_CHECK) auto_bad();     // not tried again at every start
     st = S_ERROR;
     snprintf(text, sizeof(text), "error: %s", why);
     config_log("firmware update %s: %s", path_, why);
@@ -122,7 +192,7 @@ static void find_mark(const uint8_t *p) {
     window_n = keep;
 }
 
-bool fwupdate_start(const char *path, bool hold_sapi, const char **err) {
+static bool start(const char *path, bool hold_sapi, bool automatic, const char **err) {
     const flashop_layout_t *l = flashop_layout();
     const char *e = NULL;
     if (st == S_CHECK || st == S_ERASE || st == S_WRITE || st == S_LAST || st == S_REBOOT) e = "an update runs";
@@ -149,16 +219,87 @@ bool fwupdate_start(const char *path, bool hold_sapi, const char **err) {
     // SAPI stands for the whole update and is reset afterwards (Martin 2026-12-04: anyone counts on that): its DRAM
     // would not be refreshed while the Z80 stands for an operation, and the memory window / RAM-1V of the DPI-1 must
     // not be left by core 1 while the Z80 could go on (flashop.c)
-    hold_why = hold_sapi ? "asked" : dpi_config.dram ? "DRAM in the rack" : NULL;
+    hold_why = automatic ? "the update at the start" : hold_sapi ? "asked" : dpi_config.dram ? "DRAM in the rack" : NULL;
 #if defined(DPI_BOARD_DPI1)
     if (!hold_why && dpi1_win_active()) hold_why = "the memory window or the RAM-1V mapped";
 #endif
     hold = hold_why != NULL;
+    held = notice_due = false;
+    autom = automatic;
+    differ = false;
+    crc_file = 0;
     t0 = time_us_32();
     st = S_CHECK;
     snprintf(text, sizeof(text), "checking %s", path_);
-    config_log("firmware update from %s into partition %c%s%s%s", path_, 'A' + target,
-               hold ? "; SAPI stands for the update and is reset afterwards (" : "", hold ? hold_why : "", hold ? ")" : "");
+    if (!autom) {                       // the automatic one checks quietly at every start, it logs when it writes
+        config_log("firmware update from %s into partition %c%s%s%s", path_, 'A' + target,
+                   hold ? "; SAPI stands for the update and is reset afterwards (" : "", hold ? hold_why : "",
+                   hold ? ")" : "");
+    }
+    return true;
+}
+
+bool fwupdate_start(const char *path, bool hold_sapi, const char **err) {
+    return start(path, hold_sapi, false, err);
+}
+
+static uint32_t auto_check_us;         // how long the quick check at the start took ('dpi update')
+static const char *auto_result = "not checked yet";
+
+// The automatic update: once, a while after the start (from fwupdate_poll). The quick way: the file has the size
+// and time of the mark, and the running firmware has the CRC of its pages (1 MB from the flash, ~tens of ms); the
+// whole file is read only when one of them changed.
+static void auto_check(void) {
+    FILINFO fi;
+    if (!flashop_layout()->count || usb_disk_state() == USB_DISK_PC) return;
+    if (f_stat(AUTO_PATH, &fi) != FR_OK) {
+        auto_result = "no file";
+        return;
+    }
+    const flashop_layout_t *l = flashop_layout();
+    mark_t m = read_mark();
+    uint32_t fdt = (uint32_t)fi.fdate << 16 | fi.ftime;
+    if (m.valid && m.fsize == (uint32_t)fi.fsize && m.fdt == fdt && m.len <= l->run_end - l->run_start) {
+        uint32_t t = time_us_32();
+        bool same = web_crc32(0, (const void *)XIP_BASE, m.len) == m.crc;      // the running firmware, cached
+        auto_check_us = time_us_32() - t;
+        if (same) {
+            auto_result = "the file holds the running firmware (quick check)";
+            if (m.tried) {
+                write_mark(m.crc, m.len, false);
+                config_log("firmware: the firmware of %s runs", AUTO_PATH);
+            }
+            return;
+        }
+        if (m.tried) {                  // written before, the file is the same, and the bootrom went back
+            auto_bad();
+            st = S_ERROR;
+            snprintf(text, sizeof(text), "error: the firmware of %s did not start: renamed to %s", AUTO_PATH,
+                     AUTO_BAD);
+            config_log("firmware update at the start: %s", text + 7);
+            auto_result = "its firmware did not start: renamed to .BAD";
+            return;
+        }
+    }
+    auto_result = "the file or the firmware changed: checked whole";
+    start(AUTO_PATH, true, true, NULL);
+}
+
+// the whole check found the firmware of the file: is it the running one, or is it to be written?
+static bool auto_decide(void) {
+    uint32_t file_size = (image_end + FLASHOP_SECTOR - 1u) & ~(FLASHOP_SECTOR - 1u);
+    if (!differ && file_size == flashop_image_end()) {     // this firmware is the one of the file: nothing to do
+        close_file();
+        write_mark(crc_file, image_end, false);        // the next start takes the quick way
+        auto_result = "the file holds the running firmware";
+        st = S_IDLE;
+        return false;
+    }
+    auto_result = "the file holds another firmware: written";
+    notice_due = true;                  // the message first: a held Z80 cannot give the bus to the DPI
+    hold_at = time_us_32() + NOTICE_US;
+    config_log("firmware update at the start: %s holds %s %s, not the running firmware: into partition %c; SAPI "
+               "stands for it and is reset afterwards", AUTO_PATH, board_seen, version_seen, 'A' + target);
     return true;
 }
 
@@ -201,9 +342,9 @@ static void check_pass(void) {
             else if (!have_mark) e = "no mark of the board in the image: a firmware from before the network update?";
             else if (strcmp(board_seen, DPI_BOARD_NAME)) e = "a firmware for another board";
             if (e) { fail(e); return; }
+            if (autom && !auto_decide()) return;
             config_log("firmware update: %s %s, %lu KB checked, erasing partition %c", board_seen, version_seen,
                        (unsigned long)(image_end / 1024u), 'A' + target);
-            if (hold) flashop_hold_sapi(true);
             st = S_ERASE;
             return;
         }
@@ -213,6 +354,12 @@ static void check_pass(void) {
         uint32_t off = blk.addr - XIP_BASE;
         n_ours++;
         if (off + PAGE > image_end) image_end = off + PAGE;
+        crc_file = web_crc32(crc_file, blk.data, PAGE);
+        const flashop_layout_t *l = flashop_layout();
+        if (!differ && (off + PAGE > l->run_end - l->run_start ||
+                        memcmp(flashop_phys(l->run_start + off), blk.data, PAGE))) {
+            differ = true;              // (after a buy the running IMAGE_DEF has its TBYB flag clear again)
+        }
         if (!have_def && off < FLASHOP_SECTOR && find_def(blk.data) >= 0) {
             have_def = true;
             def_page = off;
@@ -222,6 +369,11 @@ static void check_pass(void) {
 }
 
 static void erase_pass(void) {
+    if (hold && !held) {                // SAPI stands from the first flash operation on
+        if (autom && (int32_t)(time_us_32() - hold_at) < 0) return;    // the message on its screen goes out first
+        flashop_hold_sapi(true);
+        held = true;
+    }
     uint32_t need = (image_end + FLASHOP_SECTOR - 1u) & ~(FLASHOP_SECTOR - 1u);
     if (erased >= need) {
         if (f_lseek(&f, 0) != FR_OK) { fail("cannot read the file again"); return; }
@@ -272,6 +424,11 @@ static void last_pass(void) {
     const char *e = NULL;
     if (!write_page(def_page, def_buf, &e)) { fail(e); return; }
     close_file();
+    if (strcmp(path_, AUTO_PATH)) {     // kept as the file for the start: an older one there must not come back
+        f_unlink(AUTO_PATH);
+        if (f_rename(path_, AUTO_PATH) == FR_OK) config_log("firmware update: %s kept as %s", path_, AUTO_PATH);
+    }
+    write_mark(crc_file, image_end, true);  // the next start sees whether this firmware runs (or the bootrom went back)
     if (hold) board_request_cold();     // the new firmware holds SAPI until the cards run, then resets it
     st = S_REBOOT;
     snprintf(text, sizeof(text), "done: %s %s written into partition %c in %lu s, restarting into it", board_seen,
@@ -280,6 +437,17 @@ static void last_pass(void) {
 }
 
 void fwupdate_poll(void) {
+    static bool auto_done;
+    static uint32_t loop_t0;
+    if (!auto_done && st == S_IDLE) {   // the automatic update, once after the start (and after a buy)
+        if (!loop_t0) loop_t0 = time_us_32() | 1u;
+        // not while this firmware is on trial itself (not bought): the one that stays decides (a .BAD file)
+        bool trial = flashop_buy_pending() || (flashop_layout()->tbyb & BOOT_TBYB_AND_UPDATE_FLAG_BUY_PENDING);
+        if (time_us_32() - loop_t0 >= AUTO_AFTER_US && !trial) {
+            auto_done = true;
+            auto_check();
+        }
+    }
     if (st == S_CHECK) check_pass();
     else if (st == S_ERASE) erase_pass();
     else if (st == S_WRITE) write_pass();
@@ -294,4 +462,19 @@ bool fwupdate_take_reset(void) {
 
 bool fwupdate_holds_sapi(void) {
     return hold && fwupdate_busy();
+}
+
+const char *fwupdate_take_notice(void) {
+    if (!notice_due) return NULL;
+    notice_due = false;
+    return "DPI: firmware update from the SD card, SAPI waits ~20 s and is reset";
+}
+
+const char *fwupdate_auto_path(void) {
+    return AUTO_PATH;
+}
+
+const char *fwupdate_auto_result(uint32_t *quick_us) {
+    if (quick_us) *quick_us = auto_check_us;
+    return auto_result;
 }

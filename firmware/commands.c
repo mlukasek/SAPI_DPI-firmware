@@ -60,6 +60,7 @@
 #include "flashop.h"
 #include "pico/bootrom.h"
 #include "fwupdate.h"
+#include "notice.h"
 #include "boot/picoboot_constants.h"
 
 // the main loop meanwhile, in its order (below; 2026-10-27: also the waits of NET, TCP and bus int0)
@@ -867,6 +868,9 @@ static void flash_show(void) {
             l->tbyb & BOOT_TBYB_AND_UPDATE_FLAG_BUY_PENDING ? ", not bought yet" : "");
     sh_line("operations", "%lu since the start; the Z80 held at most %lu us, the last operation %lu us",
             (unsigned long)ops, (unsigned long)hold, (unsigned long)last);
+#if defined(DPI_TEST_ALT)
+    sh_line("test", "the alternative test image (DPI_TEST_ALT)");
+#endif
 }
 static void c_dpi_flash(int argc, char **argv, char *raw) {
     UNUSED;
@@ -945,6 +949,8 @@ void commands_restart_soon(void) {
 static uint32_t update_base;            // a new firmware is written: the restart goes into its partition
 
 void commands_poll(void) {
+    const char *note = fwupdate_take_notice();
+    if (note) notice_show(note, 60000); // on the screen of SAPI before the update holds it
     if (fwupdate_take_reset() && dpi_bus_sapi_running()) {
         sapi_reset_pulse();             // a held update failed: SAPI stood too long, its DRAM or map is gone
         config_log("firmware update failed while SAPI was held: SAPI reset");
@@ -988,8 +994,12 @@ static void c_dpi_update(int argc, char **argv, char *raw) {
             return;
         }
     }
+    uint32_t quick;
+    const char *found = fwupdate_auto_result(&quick);
     sh_head("update", "%s", fwupdate_state());
     sh_line("this firmware", "%s", fwupdate_mark());
+    sh_line("at the start", quick ? "%s: %s (%lu ms)" : "%s: %s", fwupdate_auto_path(), found,
+            (unsigned long)(quick / 1000u));
 }
 static void c_ports(int argc, char **argv, char *raw) { UNUSED; devio_print_ports(); }
 
@@ -1335,6 +1345,10 @@ void commands_led_poll(void) {
         return;
     }
     uint32_t ms = to_ms_since_boot(get_absolute_time());
+    if (fwupdate_busy()) {              // a firmware update: 10 Hz, whatever [bus] led says (Martin 2026-12-04)
+        led_set((ms / 50u) & 1u);
+        return;
+    }
     uint8_t w = wifi_state();
     bool on = false;
     switch (dpi_config.led) {

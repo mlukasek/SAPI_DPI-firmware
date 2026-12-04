@@ -54,6 +54,7 @@ typedef struct {
 void flashop_init(void);                // from main, early: read the boot and the partition table
 const flashop_layout_t *flashop_layout(void);
 void flashop_poll(void);                // from the main loop: buy a firmware started by an update (after 3 s)
+bool flashop_buy_pending(void);         // a firmware started by an update is not bought yet
 const uint8_t *flashop_phys(uint32_t off);      // the flash at a physical offset, not translated nor cached
 
 // core 1 (devio.c): parks while core 0 works on the flash

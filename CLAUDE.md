@@ -611,6 +611,10 @@ cmake -S . -B build -G Ninja && cmake --build build
   - **Martin:** potvrdit hned po řádném startu (bez Wi-Fi), čip Wi-Fi v obrazu. Později víc sítí Wi-Fi v konfiguraci.
   - S DRAM (`[bus] dram=1`), s namapovaným oknem či RAM-1V na DPI-1, nebo s `hold` SAPI stojí celou aktualizaci;
     nový firmware pak studeným startem resetuje SAPI, po chybě se SAPI pustí a resetuje (Martin).
+  - **Automaticky při startu:** `/DPI/UPDATE/<deska>.UF2` (Martin: jako `unicard.app`; soubor je pravda) se
+    zapíše, když se liší, SAPI podržené. Rychlá kontrola přes `AUTO.TXT` 129 ms, nepovedený pokus → `.BAD`.
+    **Při vývoji ho před nahráním kabelem přejmenovat** (`tools/probe_load.py` to dělá sám), jinak se
+    po restartu vrátí firmware ze souboru. LED DPI-1 bliká při aktualizaci 10 Hz.
 - **Testy RAM (2026-10-24):** `tools/ramx.py` + `tests/z80/ramx.asm` (přes web DPI, přepíše paměť SAPI, běh
   náhodného kódu ověřený emulátorem) a `tests/z80/RAMTEST.COM` (`tools/gen_ramtest.py`, pod CP/M bez DPI, režimy
   běžný, H, L, rozsah, tečky, past `RST 38h`, `docs/funkce/ramtest.md`). Vadu čipu RAM-1V najde jen režim L.

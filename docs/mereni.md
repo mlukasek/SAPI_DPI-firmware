@@ -3874,3 +3874,15 @@ při zápisu karty (neblokující SDIO). Popis a tabulky: [funkce/ftp.md](funkce
   - **`hold` a `dpi update stop` při mazání:** „firmware update failed while SAPI was held: SAPI reset“, provoz zpět
     (60 610 čtení 01h/s v menu), firmware dál z A.
   - **CP/M zpět:** telnet 2323, reset, volba 3, pak reset bez telnetu (konzole AND-1V).
+
+- **Odpoledne, automatická aktualizace při startu** (`/DPI/UPDATE/DPI-1.UF2`, `AUTO.TXT`):
+  - **ruční aktualizace z `NEW.UF2`:** soubor uložen jako `DPI-1.UF2`; po startu rychlá kontrola (CRC 969 KB
+    z flash) **129 ms**, „runs“;
+  - **jiný obraz (`DPI_TEST_ALT`) jako `DPI-1.UF2` a `dpi restart`:** v 9 s celá kontrola, zpráva na SAPI, SAPI
+    podržené, zápis do B 17 s. Studený start (SAPI 1,4 s ve WAIT, reset), potvrzení, „runs“, `dpi flash` ukazuje
+    zkušební obraz;
+  - **verze bez potvrzení jako `DPI-1.UF2`:** zapsaná do B, start ve zkoušce, po ~17 s zavaděč zpět na A. Firmware
+    v A soubor přejmenoval na `DPI-1.BAD`.
+    - V prvním pokusu ho přejmenovala už sama verze ve zkoušce (s příznakem TBYB v obraze se nepoznala).
+    - Proto se automatická kontrola nespouští, dokud firmware není potvrzený.
+  - **LED DPI-1** během aktualizace přepíná (`bus led` vzorkovaný po 1 s ukazuje on i off).

@@ -35,6 +35,38 @@ Jak to probíhá:
   Na DPI-1 se zobrazí menu ECMONu.
 - Když aktualizace selže nebo ji zastavíš, DPI SAPI pustí a resetuje.
 
+**LED DPI-1 bliká během aktualizace 10 Hz**, ať je `[bus] led` jakýkoli. DPI-1L vlastní LED nemá.
+
+## Automatická aktualizace při startu (jako `unicard.app` u Unicardu)
+
+Na SD kartu do `/DPI/UPDATE/` dáš soubor **`DPI-1.UF2`** (DPI-1 a DPI-1S), resp. **`DPI-1L.UF2`**, a DPI zapneš nebo
+restartuješ. Rozhodnutí Martina 2026-12-04:
+- **jméno podle desky:** jedna SD karta unese obě a soubor pro jinou desku se nezkouší;
+- **soubor je pravda:** zapíše se, když se od běžícího firmwaru liší v jakémkoli bajtu, tedy i na starší verzi;
+- **SAPI stojí a pak se resetuje.**
+
+Jak to probíhá:
+1. **6 s po startu**, až je firmware potvrzený (nový firmware ve zkoušce nic nerozhoduje), proběhne rychlá kontrola.
+   `/DPI/UPDATE/AUTO.TXT` drží CRC firmwaru ze souboru, jeho délku a velikost a čas souboru. Když se soubor nezměnil,
+   stačí CRC běžícího firmwaru přímo z flash: **129 ms**, soubor se nečte. Start karty se tím nezdržuje, kontrola
+   běží až po startu.
+2. **Když se soubor nebo firmware změnil,** kontroluje se celý soubor (~2 s, porovnání stránek s flash).
+   - **Stejný:** jen se zapíše `AUTO.TXT`.
+   - **Jiný:** na obrazovce SAPI (DPI-1, AND-1V) se ukáže zpráva, pak se SAPI podrží a aktualizace proběhne jako
+     `hold`. Do `AUTO.TXT` se zapíše „tried“.
+3. **Nový firmware** se po startu potvrdí a rychlá kontrola zapíše „runs“.
+4. **Když se nový firmware nepotvrdí** a zavaděč vrátí starý, starý pozná podle „tried“ a stejného souboru, že se to
+   nepovedlo. Soubor přejmenuje na **`DPI-1.BAD`** (log, `dpi update`), takže se nezkouší při každém startu. Stejně
+   skončí soubor, který neprojde kontrolou.
+
+**Ruční aktualizace** (web, konzole, MCP) z jiného souboru ho po úspěchu uloží jako `DPI-1.UF2`. Soubor tak vždy
+odpovídá běžícímu firmwaru a žádný starší ho při dalším startu nevrátí. `dpi update` ukáže i výsledek kontroly při
+startu.
+
+**Při vývoji:** firmware nahraný kabelem by DPI po restartu přepsala firmwarem ze souboru.
+- `tools/probe_load.py` proto soubor napřed přejmenuje na `.OLD`.
+- Při jiném nahrávání (picotool, `load.py`) ho přejmenovat ručně.
+
 ## Co se děje
 
 1. **Kontrola celého souboru** (po 8 blocích na průchod hlavní smyčkou):
@@ -110,6 +142,9 @@ Bez tabulky oddílů `dpi update` odmítne („load the firmware once by cable�
 | SAPI po všech zkouškách | CP/M u `A>`, SSTEST na B: a D:, problémy 0 |
 | `dpi update … hold` | během mazání a zápisu `bus stats` bez provozu (předtím 12 895 čtení 01h/s); nový firmware studeným startem drží SAPI 1,4 s, reset, menu ECMONu; potvrzení |
 | `hold` a `dpi update stop` během mazání | SAPI puštěné a resetované („SAPI reset“ v logu), provoz zpět, firmware dál z A |
+| automatická: `NEW.UF2` ručně | po úspěchu uložen jako `DPI-1.UF2`; po startu rychlá kontrola 129 ms, „runs“ |
+| automatická: jiný obraz (`DPI_TEST_ALT`) jako `DPI-1.UF2`, `dpi restart` | 6 s po startu celá kontrola, zpráva na SAPI, SAPI podržené, zápis 17 s, studený start, potvrzení, běží nový |
+| automatická: verze bez potvrzení jako `DPI-1.UF2` | zápis, start ve zkoušce (nic nerozhoduje), po 17 s zpět; starý firmware soubor přejmenoval na `DPI-1.BAD` |
 
 - Z80 stál nejdéle 42 ms (mazání), 78 ms (potvrzení).
 - Tlačítko na webu jsem v prohlížeči nezkoušel. Volá ale tatáž API, která jsem vyzkoušel přímo, a české texty sedí
