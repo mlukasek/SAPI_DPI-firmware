@@ -18,6 +18,7 @@
 #include "lwip/inet_chksum.h"
 #include "cards.h"
 #include "dpi_bus.h"
+#include "repo_fs.h"
 
 #define RETRY_FAST_MS 2000              // within a round, and the first 3 rounds
 #define RETRY_SLOW_MS 60000             // then a round once a minute, for as long as it takes
@@ -660,5 +661,18 @@ int wifi_rssi(void) {
 
 const char *wifi_host(void) {
     return name_[0] ? name_ : host;
+}
+
+// Repository API WIFIINFO B1h (repo_fs.h): what DPI INFO of DPI.COM shows on SAPI
+void repo_wifi_info(repo_res_t *res) {
+    memset(res->data, 0, 32);
+    res->data[0] = state;
+    if (state == WIFI_CONNECTED && cyw43_tcpip_link_status(&cyw43_state, CYW43_ITF_STA) == CYW43_LINK_UP) {
+        uint32_t a = ip4_addr_get_u32(netif_ip4_addr(&cyw43_state.netif[CYW43_ITF_STA]));   // a.b.c.d in memory
+        memcpy(res->data + 1, &a, 4);
+        res->data[5] = (uint8_t)(int8_t)wifi_rssi();
+    }
+    snprintf((char *)res->data + 6, 26, "%s", state == WIFI_NOT_SUPPORTED ? "" : wifi_host());
+    res->out_len = 32;
 }
 

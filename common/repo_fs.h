@@ -71,6 +71,11 @@ int config_set_later(const char *section, const char *key, const char *value, co
 // Core 0: SDCARD B0h (DPI extension), the SD card as a USB disk on the PC (common/usb.c, step 16). Called after the
 // repository's file and directory are closed. The default answers NOT_IMPLEMENTED.
 void repo_sdcard_execute(const repo_req_t *req, repo_res_t *res);
+
+// Core 0: WIFIINFO B1h (DPI extension, 2026-12-04; DPI INFO of DPI.COM), common/wifi.c. 32 bytes: the state as
+// WIFISTATUS 93h (3 = connected), the IP address (4 bytes, 0 when not connected), the signal in dBm (signed byte,
+// 0 = not connected), the name in the network without .local (bytes 6-31, NUL-padded).
+void repo_wifi_info(repo_res_t *res);
 bool repo_sdcard_lent(void);             // the PC has the card: file commands answer error 6, FatFs 12 (NOT_ENABLED)
 
 // Core 0, main loop only (never from an lwIP callback): the end of a pending command. err = 0: 'len' bytes of

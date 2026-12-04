@@ -3905,3 +3905,6 @@ při zápisu karty (neblokující SDIO). Popis a tabulky: [funkce/ftp.md](funkce
 - **Soubor nouzové aktualizace poslouží jednou** (Martin: „po úspěšné aktualizaci ten soubor přejmenovali na old“):
   ruční aktualizace → po potvrzení `DPI-1.OLD`; běžící firmware položený jako `DPI-1.UF2` → při startu celá kontrola
   2 s, `.OLD`; jiný obraz při `dpi restart cold` → zapsán, běží, `.OLD`; verze bez potvrzení → zpět, `.BAD`.
+- **WIFIINFO B1h a `DPI INFO`** (`bus run` na DPI-1): se starším firmwarem řádek Wi-Fi chybí (chyba 1), s novým
+  „Wi-Fi: 192.168.1.173 (dpi1.local), -51 dBm“. Pozor na z88dk: `(int)(signed char)` znaménko nerozšíří (ukázalo
+  202 dBm), převod ručně.

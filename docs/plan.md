@@ -755,7 +755,7 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
       vždy převzatá od PIO s `~OE_ST` = H. Pojistky: monitor ať „/RES low“ s /HLDA = L nebere jako vypnutí, brána
       po „zapnutí“ jen po skutečném „no power“, a latch přepisovat pravidelně správnou hodnotou.
 
-17. **`DPI.COM`: vlastní verze (✔ 2026-12-04) a Wi-Fi v `DPI INFO`** (Martin 2026-11-20: „později“, zatím jen zapsané).
+17. ✔ **`DPI.COM`: vlastní verze a Wi-Fi v `DPI INFO`** (obojí 2026-12-04, Wi-Fi přes WIFIINFO B1h, `docs/unicard.md` 8a) (Martin 2026-11-20: „později“, zatím jen zapsané).
     - Martin se ptal, jak z `DPI.COM` zjistit IP adresu: zatím nejde. Repository API nemá příkaz s IP DPI (TCPSTATUS
       vrací IP protistrany, WIFISTATUS 93h jen stav). Teď: krátký stisk BTN (IP na horním řádku AND-1V), `status`
       nebo `wifi` v konzoli DPI.

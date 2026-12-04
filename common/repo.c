@@ -76,6 +76,7 @@ static const struct { uint8_t cmd; const char *fmt; } fs_cmds[] = {
     {0x92, "S"},        // GETCONFIG: section (records of 80 B, common/config.c, step 15)
     {0x99, "SSS"},      // SETCONFIG: section, key, value
     {0xB0, "B"},        // SDCARD (DPI extension): 1 = SD card to the PC as a USB disk, 0 = back, FFh = state
+    {0xB1, ""},         // WIFIINFO (DPI extension): state, IP address, signal, name (common/wifi.c)
     {0xA0, ""},         // NET STATUS    (game relay: common/netgame.c, step 14c, docs/net.md)
     {0xA1, "BBBBBBBBBBBBBBBBBBBBBBB"},  // CREATE: game W, build W, slots, bytes, settings length, 16 settings
     {0xA2, "BBBBS"},    // JOIN: game W, build W, code

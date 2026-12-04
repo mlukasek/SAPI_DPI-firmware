@@ -161,6 +161,16 @@ static void do_info(void)
     } else {
         printf("\n");
     }
+    cmd(0xB1);                          /* WIFIINFO (DPI extension, firmware after 0.5.3): an older one has none */
+    if (output() >= 7) {
+        int dbm = buf[5];               /* a signed byte: the cast to signed char does not extend the sign in z88dk */
+        if (dbm > 127) dbm -= 256;
+        if (buf[0] == 3)
+            printf("Wi-Fi:     %u.%u.%u.%u (%s.local), %d dBm\n", buf[1], buf[2], buf[3], buf[4], (char *)buf + 6,
+                   dbm);
+        else
+            printf("Wi-Fi:     %s\n", buf[0] == 2 ? "connecting" : buf[0] == 6 ? "none" : "not connected");
+    }
     printf("DPI.COM:   " DPI_COM_VERSION "\n");
 }
 

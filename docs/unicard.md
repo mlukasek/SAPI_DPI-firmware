@@ -224,6 +224,10 @@ Chybové kódy v bajtu 2: 6 jiná verze hry, 7 místnost neexistuje nebo je pln�
 - **SDCARD B0h** (krok 16, předběžně z rozsahu B0–BFh pro rozšíření DPI): parametr 1 = půjčit SD kartu PC jako USB
   disk, 0 = vrátit pro SAPI, FFh = stav; výstup 1 B (0 = DPI, 1 = PC). Během půjčení vrací souborové příkazy chybu 6 s FatFs 12.
   Podrobně [16_usb/README.md](../16_usb/README.md).
+- **WIFIINFO B1h** (2026-12-04, plán bod 17, z rozsahu B0–BFh; 94h nejde, MZPico ho má pro WIFICONNECT): bez
+  parametrů, výstup 32 B: stav jako WIFISTATUS 93h (3 = připojeno), IP adresa (4 B, 0 bez spojení), signál v dBm
+  (bajt se znaménkem, 0 bez spojení), jméno v síti bez `.local` (bajty 6–31, doplněné nulami). Starší firmware
+  a SAPIemu vrátí chybu 1 (neimplementováno), `DPI INFO` pak řádek Wi-Fi vynechá. SSID se neposílá.
 
 - **Jména souborů v KOI-8čs2** (změněno Martinem 2026-10-15, původně UTF-8). Tuto znakovou sadu má SAPI-1 na C0–FFh
   (AND-1V, AND-1Z, DBS-1A, tiskárny; `SAPIemu/docs/desky/AND-1V.md:28`), česká jména jsou tedy na SAPI hned správně.

@@ -313,6 +313,11 @@ void __attribute__((weak)) repo_sdcard_execute(const repo_req_t *r, repo_res_t *
     res->err_code = REPO_ERR_NOT_IMPLEMENTED;
 }
 
+// WIFIINFO, 2026-12-04 (common/wifi.c); without it: not implemented
+void __attribute__((weak)) repo_wifi_info(repo_res_t *res) {
+    res->err_code = REPO_ERR_NOT_IMPLEMENTED;
+}
+
 // NET commands, step 14c (common/netgame.c); without it: not implemented
 void __attribute__((weak)) repo_netgame_execute(const repo_req_t *r, repo_res_t *res) {
     (void)r;
@@ -516,6 +521,10 @@ void repo_fs_execute(const repo_req_t *r, repo_res_t *res) {
             if (fr != FR_OK) { fatfs(res, fr); break; }
         }
         repo_sdcard_execute(r, res);
+        break;
+
+    case 0xB1:                                          // WIFIINFO (DPI): state, IP address, signal, name
+        repo_wifi_info(res);
         break;
 
     case REPO_REQ_PAGE:                                 // core 1 needs the page with pos

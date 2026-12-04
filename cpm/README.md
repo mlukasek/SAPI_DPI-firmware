@@ -5,7 +5,7 @@
 Klient Repository API (porty B0h/B1h, [docs/unicard.md](../docs/unicard.md)), napsaný v C pro z88dk.
 
 ```
-DPI INFO                     karta, verze, aktuální adresář, volné místo, verze DPI.COM
+DPI INFO                     karta, verze, aktuální adresář, volné místo, Wi-Fi (IP, jméno, signál), verze DPI.COM
 DPI DIR [cesta]              výpis adresáře (FILELIST)
 DPI CD cesta     DPI PWD     změna a výpis adresáře na SD
 DPI GET sd [cpm]             SD -> CP/M (jméno pro CP/M: ASCII 8.3 z jména na SD)
