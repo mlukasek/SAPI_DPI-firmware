@@ -26,7 +26,7 @@ Aktualizace trvá 10–20 s. SAPI při ní běží dál. Z80 se zastaví:
 **SAPI stojí celou aktualizaci a pak se resetuje** (Martin 2026-12-04: „při aktualizaci firmware s tímto každý
 počítá“), když:
 - je v rámu dynamická RAM (`[bus] dram=1`), protože ta by se při zastavení Z80 neobnovovala;
-- jsou na DPI-1 namapované okno do paměti nebo RAM-1V (jádro 1 je mapě SAPI musí neustále hlídat);
+- jsou na DPI-1 namapované okno do paměti nebo RAM-1V (jádro 1 je musí stále držet v souladu s mapou SAPI);
 - nebo to chceš sám (`hold`).
 
 Jak to probíhá:
