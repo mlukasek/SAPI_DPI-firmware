@@ -15,8 +15,9 @@ partitions: it writes from 0x10000000 over the partition table.
            dpi.local; the emulated cards keep their state, SAPI goes on). Not reachable: loaded anyway, with a warning
 --no-keep  without 'dpi keep' (SAPI off, or the DPI does not answer)
 
-Before loading, /DPI/UPDATE/<board>.UF2 on the SD card is renamed to .OLD: the DPI would otherwise write the
-firmware of that file back at its next start (the automatic update, docs/funkce/aktualizace.md).
+Before loading, /DPI/UPDATE/<board>.UF2 on the SD card, if one waits there, is renamed to .OLD: the DPI would
+otherwise write its firmware at the next start (the automatic update, docs/funkce/aktualizace.md; a file whose
+firmware ran is .OLD already).
 """
 import os
 import subprocess

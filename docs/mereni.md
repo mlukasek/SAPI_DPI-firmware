@@ -3902,3 +3902,6 @@ při zápisu karty (neblokující SDIO). Popis a tabulky: [funkce/ftp.md](funkce
   `flash write_image erase dpi.elf 0x2000` zapsaly 995 072 B do oddílu A, tabulka oddílů (prvních 156 B) beze změny,
   DPI-1 naběhla z A („the last start normal“).
 - **`DPI.COM` 0.5.3+ na SAPI** (`bus run`): verze v nápovědě i v `DPI INFO`, nápověda se vejde do 64 sloupců AND-1V.
+- **Soubor nouzové aktualizace poslouží jednou** (Martin: „po úspěšné aktualizaci ten soubor přejmenovali na old“):
+  ruční aktualizace → po potvrzení `DPI-1.OLD`; běžící firmware položený jako `DPI-1.UF2` → při startu celá kontrola
+  2 s, `.OLD`; jiný obraz při `dpi restart cold` → zapsán, běží, `.OLD`; verze bez potvrzení → zpět, `.BAD`.

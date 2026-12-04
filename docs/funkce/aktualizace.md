@@ -45,36 +45,38 @@ Jak to probíhá:
 Na SD kartu do `/DPI/UPDATE/` dáš soubor **`DPI-1.UF2`** (DPI-1 a DPI-1S), resp. **`DPI-1L.UF2`**, a DPI zapneš nebo
 restartuješ. Rozhodnutí Martina 2026-12-04:
 - **jméno podle desky:** jedna SD karta unese obě a soubor pro jinou desku se nezkouší;
-- **soubor je pravda:** zapíše se, když se od běžícího firmwaru liší v jakémkoli bajtu, tedy i na starší verzi;
-- **SAPI stojí a pak se resetuje.**
+- **zapíše se, když se od běžícího firmwaru liší v jakémkoli bajtu**, tedy i na starší verzi;
+- **SAPI stojí a pak se resetuje;**
+- **soubor poslouží jednou** (Martin 2026-12-04 odpoledne): jakmile jeho firmware běží, nebo když už běžel, přejmenuje
+  se na **`DPI-1.OLD`**. Nic ho pak nevrátí, ani firmware nahraný později kabelem nebo přes BOOTSEL. Dřív soubor
+  zůstával a firmware z jiného zdroje by při startu přepsal zpátky.
 
 Jak to probíhá (Martin 2026-12-04: hned při startu, ne později, kdy by zamrznutí SAPI nikdo nečekal):
-1. **Hned při startu DPI**, po načtení `DPI.INI`, ještě před kartami, Wi-Fi a jádrem 1, proběhne rychlá kontrola.
-   - `/DPI/UPDATE/AUTO.TXT` drží CRC firmwaru ze souboru, jeho délku a velikost a čas souboru.
-   - Když se soubor nezměnil, stačí CRC běžícího firmwaru z flash přes DMA: **28 ms**, soubor se nečte. O tolik se
-     start prodlouží.
-   - Firmware ve zkoušce (po aktualizaci, ještě nepotvrzený) nic nekontroluje, rozhodne až ten, který zůstane.
-2. **Když se soubor nebo firmware změnil,** kontroluje se celý soubor (~2 s, porovnání stránek s flash).
-   - **Stejný:** jen se zapíše `AUTO.TXT` a start pokračuje.
+1. **Hned při startu DPI**, po načtení `DPI.INI`, ještě před kartami, Wi-Fi a jádrem 1. **Bez souboru** se nic
+   nekontroluje, start se nezdrží. Firmware ve zkoušce (po aktualizaci, ještě nepotvrzený) nic nekontroluje, rozhodne
+   až ten, který zůstane.
+2. **Se souborem** se kontroluje celý soubor (~2 s, porovnání stránek s flash).
+   - **Stejný firmware, jako běží:** soubor se přejmenuje na `.OLD` a start pokračuje.
    - **Jiný:** firmware se zapíše hned, ještě při startu (asi 15 s, LED DPI-1 bliká 10 Hz, web a konzole ještě
      neběží). SAPI stojí:
      - **po zapnutí** ho drží brána studeného startu (`fwupdate_boot` drží WAIT i přes její 5s limit);
      - **po restartu DPI** ho DPI podrží sama.
 
-     Do `AUTO.TXT` se zapíše „tried“ a DPI se restartuje do nového firmwaru. Ten studeným startem drží SAPI, než
-     naběhnou karty, a pak ho resetuje.
-3. **Nový firmware** se potvrdí 3 s po startu a hned zapíše „runs“.
-4. **Když se nový firmware nepotvrdí** a zavaděč vrátí starý, starý to hned při startu pozná podle „tried“, stejného
-   souboru a jiného CRC. Soubor přejmenuje na **`DPI-1.BAD`** (log, `dpi update`), takže se nezkouší při každém startu.
-   Stejně skončí soubor, který neprojde kontrolou.
+     Do `/DPI/UPDATE/AUTO.TXT` se zapíše CRC zapsaného firmwaru, velikost a čas souboru a „tried“. DPI se restartuje
+     do nového firmwaru. Ten studeným startem drží SAPI, než naběhnou karty, a pak ho resetuje.
+3. **Nový firmware** se potvrdí 3 s po startu a hned přejmenuje soubor na `.OLD` (a smaže `AUTO.TXT`).
+4. **Když se nový firmware nepotvrdí** a zavaděč vrátí starý, starý to hned při startu pozná podle `AUTO.TXT`:
+   stejný soubor, ale jiné CRC běžícího firmwaru (přes DMA, 28 ms, soubor se nečte). Soubor přejmenuje na
+   **`DPI-1.BAD`** (log, `dpi update`), takže se nezkouší při každém startu. Stejně skončí soubor, který neprojde
+   kontrolou. Kdyby DPI vypnul někdo mezi potvrzením a přejmenováním, pozná to stejně (CRC sedí) a dá `.OLD`.
 
-**Ruční aktualizace** (web, konzole, MCP) z jiného souboru ho po úspěchu uloží jako `DPI-1.UF2`. Soubor tak vždy
-odpovídá běžícímu firmwaru a žádný starší ho při dalším startu nevrátí. `dpi update` ukáže i výsledek kontroly při
-startu.
+**Ruční aktualizace** (web, konzole, MCP) jde stejnou cestou: zdrojový soubor se do restartu přejmenuje na
+`DPI-1.UF2` (případný starší tam čekající se smaže), po potvrzení nového firmwaru skončí jako `DPI-1.OLD`, po
+nezdaru jako `.BAD`. `dpi update` ukáže i výsledek kontroly při startu.
 
-**Při vývoji:** firmware nahraný kabelem by DPI po restartu přepsala firmwarem ze souboru.
-- `tools/probe_load.py` proto soubor napřed přejmenuje na `.OLD`.
-- Při jiném nahrávání (picotool, `load.py`) ho přejmenovat ručně.
+**Při vývoji:** soubor po úspěchu zmizí, takže firmware nahraný kabelem už nic nepřepíše. Jen když tam soubor čeká
+(nikdo ho ještě nezpracoval), zapsal by se při dalším startu: `tools/probe_load.py` ho proto pro jistotu přejmenuje
+na `.OLD` sám.
 
 ## Co se děje
 
@@ -154,9 +156,10 @@ Bez tabulky oddílů `dpi update` odmítne („load the firmware once by cable�
 | SAPI po všech zkouškách | CP/M u `A>`, SSTEST na B: a D:, problémy 0 |
 | `dpi update … hold` | během mazání a zápisu `bus stats` bez provozu (předtím 12 895 čtení 01h/s); nový firmware studeným startem drží SAPI 1,4 s, reset, menu ECMONu; potvrzení |
 | `hold` a `dpi update stop` během mazání | SAPI puštěné a resetované („SAPI reset“ v logu), provoz zpět, firmware dál z A |
-| automatická: `NEW.UF2` ručně | po úspěchu uložen jako `DPI-1.UF2`, po potvrzení „runs“; při dalším startu rychlá kontrola 28 ms (CRC z DMA) |
-| automatická: jiný obraz (`DPI_TEST_ALT`) jako `DPI-1.UF2`, `dpi restart cold` | hned při startu kontrola 2 s a zápis 15 s (bez webu), studený start, potvrzení, běží nový |
-| automatická: verze bez potvrzení jako `DPI-1.UF2`, `dpi restart` | SAPI podržené při startu, zápis, zkouška, po 17 s zpět; starý při startu soubor přejmenoval na `DPI-1.BAD` |
+| ze SD: `NEW.UF2` ručně | do restartu jako `DPI-1.UF2`, po potvrzení nového firmwaru `DPI-1.OLD`, `AUTO.TXT` smazaný |
+| ze SD: běžící firmware jako `DPI-1.UF2`, `dpi restart` | při startu celá kontrola 2 s (jen jednou), „holds the running firmware“, `DPI-1.OLD` |
+| ze SD: jiný obraz (`DPI_TEST_ALT`) jako `DPI-1.UF2`, `dpi restart cold` | při startu kontrola 2 s a zápis 15 s (bez webu), studený start (SAPI 1,4 s ve WAIT, reset), potvrzení, `DPI-1.OLD` |
+| ze SD: verze bez potvrzení jako `DPI-1.UF2`, `dpi restart` | SAPI podržené při startu, zápis, zkouška, po 17 s zpět; starý při startu (28 ms) soubor přejmenoval na `DPI-1.BAD` |
 
 - Z80 stál nejdéle 42 ms (mazání), 78 ms (potvrzení).
 - Tlačítko na webu jsem v prohlížeči nezkoušel. Volá ale tatáž API, která jsem vyzkoušel přímo, a české texty sedí

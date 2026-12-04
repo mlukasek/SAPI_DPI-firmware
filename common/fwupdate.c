@@ -36,10 +36,11 @@ const char fwupdate_mark_text[] __attribute__((used)) = MARK_PREFIX DPI_BOARD_NA
 #define PAGE            256u
 #define CHECK_BLOCKS    8               // blocks read per pass of the main loop while checking
 #define WRITE_PAGES     4               // pages written per pass
-// The automatic update at the start of the DPI (as the unicard.app of Unicard; Martin 2026-12-04): this file is the
-// truth, its firmware is written when it differs from the running one in any byte
+// The automatic update at the start of the DPI (as the unicard.app of Unicard; Martin 2026-12-04): the firmware of
+// this file is written when it differs from the running one in any byte; once it runs, the file becomes .OLD
 #define AUTO_PATH       "/DPI/UPDATE/" DPI_BOARD_NAME ".UF2"
 #define AUTO_BAD        "/DPI/UPDATE/" DPI_BOARD_NAME ".BAD"
+#define AUTO_OLD        "/DPI/UPDATE/" DPI_BOARD_NAME ".OLD"   // done: nothing writes it back (Martin 2026-12-04)
 #define AUTO_MARK       "/DPI/UPDATE/AUTO.TXT"  // the CRC of the file last written: did its firmware start?
 
 typedef struct {
@@ -78,9 +79,9 @@ static void close_file(void) {
     is_open = false;
 }
 
-// AUTO_MARK: what the DPI knows of AUTO_PATH, so that a start does not read the whole file (2 MB, ~2 s) when
-// neither the file nor the firmware changed (Martin 2026-12-04): the CRC of its firmware pages and their length,
-// the size and time of the file, and whether its firmware was written but has not been seen running yet (tried)
+// AUTO_MARK: the firmware of AUTO_PATH was written and has not been seen running yet ("tried"): the CRC of its
+// firmware pages and their length, the size and time of the file. The next start knows from it without reading the
+// whole file (2 MB, ~2 s) whether the new firmware runs (its file becomes .OLD) or the bootrom went back (.BAD).
 typedef struct {
     bool valid, tried;
     uint32_t crc, len, fsize, fdt;
@@ -109,16 +110,16 @@ static mark_t read_mark(void) {
     return k;
 }
 
-// the mark for the file as it is now on the SD card
-static void write_mark(uint32_t crc, uint32_t len, bool tried) {
+// the mark for the file as it is now on the SD card: its firmware is written, not yet seen running
+static void write_mark(uint32_t crc, uint32_t len) {
     FILINFO fi;
     if (f_stat(AUTO_PATH, &fi) != FR_OK) return;
     FIL m;
     char b[96];
     UINT n;
     if (f_open(&m, AUTO_MARK, FA_WRITE | FA_CREATE_ALWAYS) != FR_OK) return;
-    snprintf(b, sizeof(b), "crc=%08lX len=%08lX size=%08lX fdt=%08lX %s", (unsigned long)crc, (unsigned long)len,
-             (unsigned long)fi.fsize, (unsigned long)((uint32_t)fi.fdate << 16 | fi.ftime), tried ? "tried" : "runs");
+    snprintf(b, sizeof(b), "crc=%08lX len=%08lX size=%08lX fdt=%08lX tried", (unsigned long)crc, (unsigned long)len,
+             (unsigned long)fi.fsize, (unsigned long)((uint32_t)fi.fdate << 16 | fi.ftime));
     f_write(&m, b, (UINT)strlen(b), &n);
     f_close(&m);
 }
@@ -128,6 +129,15 @@ static void auto_bad(void) {
     f_unlink(AUTO_BAD);
     f_rename(AUTO_PATH, AUTO_BAD);
     f_unlink(AUTO_MARK);
+}
+
+// Its firmware runs (written now, or the same already): the file becomes .OLD (Martin 2026-12-04), so that nothing
+// writes it back later; a firmware loaded by cable or BOOTSEL stays.
+static void auto_done(const char *why) {
+    f_unlink(AUTO_OLD);
+    f_rename(AUTO_PATH, AUTO_OLD);
+    f_unlink(AUTO_MARK);
+    config_log("firmware: %s: %s renamed to %s", why, AUTO_PATH, AUTO_OLD);
 }
 
 static bool boot_mode;                  // fwupdate_boot: before the cards and core 1 run, nothing else in between
@@ -253,9 +263,10 @@ bool fwupdate_start(const char *path, bool hold_sapi, const char **err) {
 static uint32_t auto_check_us;         // how long the quick check at the start took ('dpi update')
 static const char *auto_result = "not checked yet";
 
-// The automatic update at the start (fwupdate_boot). The quick way: the file has the size and time of the mark, and
-// the running firmware has the CRC of its pages (1 MB from the flash by DMA); the whole file is read only when one
-// of them changed. Not while this firmware is on trial (not bought): the one that stays decides (a .BAD file).
+// The automatic update at the start (fwupdate_boot). No file: nothing to do. After an update (the mark: the file has
+// its size and time): the CRC of the running firmware (1 MB from the flash by DMA, ~30 ms) says whether the new one
+// runs (.OLD) or the bootrom went back (.BAD). Else the whole file is checked (~2 s). Not while this firmware is on
+// trial (not bought): the one that stays decides.
 static void auto_check(void) {
     FILINFO fi;
     const flashop_layout_t *lay = flashop_layout();
@@ -275,12 +286,9 @@ static void auto_check(void) {
         uint32_t t = time_us_32();
         bool same = flashop_crc32((const void *)XIP_BASE, m.len) == m.crc;     // the running firmware, by DMA
         auto_check_us = time_us_32() - t;
-        if (same) {
-            auto_result = "the file holds the running firmware (quick check)";
-            if (m.tried) {
-                write_mark(m.crc, m.len, false);
-                config_log("firmware: the firmware of %s runs", AUTO_PATH);
-            }
+        if (same) {                     // it runs (bought, but the DPI went off before it renamed the file)
+            auto_result = "its firmware runs: renamed to .OLD (quick check)";
+            auto_done("its firmware runs");
             return;
         }
         if (m.tried) {                  // written before, the file is the same, and the bootrom went back
@@ -302,8 +310,8 @@ static bool auto_decide(void) {
     uint32_t file_size = (image_end + FLASHOP_SECTOR - 1u) & ~(FLASHOP_SECTOR - 1u);
     if (!differ && file_size == flashop_image_end()) {     // this firmware is the one of the file: nothing to do
         close_file();
-        write_mark(crc_file, image_end, false);        // the next start takes the quick way
-        auto_result = "the file holds the running firmware";
+        auto_done("it holds the running firmware");
+        auto_result = "the file holds the running firmware: renamed to .OLD";
         st = S_IDLE;
         return false;
     }
@@ -465,11 +473,12 @@ static void last_pass(void) {
     const char *e = NULL;
     if (!write_page(def_page, def_buf, &e)) { fail(e); return; }
     close_file();
-    if (strcmp(path_, AUTO_PATH)) {     // kept as the file for the start: an older one there must not come back
-        f_unlink(AUTO_PATH);
-        if (f_rename(path_, AUTO_PATH) == FR_OK) config_log("firmware update: %s kept as %s", path_, AUTO_PATH);
+    if (strcmp(path_, AUTO_PATH)) {     // as the file for the start until the new firmware runs (then .OLD), and an
+        f_unlink(AUTO_PATH);            // older one waiting there must not come back
+        if (f_rename(path_, AUTO_PATH) == FR_OK) config_log("firmware update: %s kept as %s until its firmware runs",
+                                                            path_, AUTO_PATH);
     }
-    write_mark(crc_file, image_end, true);  // the next start sees whether this firmware runs (or the bootrom went back)
+    write_mark(crc_file, image_end);    // the next start sees whether this firmware runs (or the bootrom went back)
     if (hold) board_request_cold();     // the new firmware holds SAPI until the cards run, then resets it
     st = S_REBOOT;
     snprintf(text, sizeof(text), "done: %s %s written into partition %c in %lu s, restarting into it", board_seen,
@@ -479,13 +488,12 @@ static void last_pass(void) {
 
 void fwupdate_poll(void) {
     static bool confirmed;
-    if (!confirmed && flashop_bought()) {   // a new firmware bought itself: the file it came from runs
+    if (!confirmed && flashop_bought()) {   // a new firmware bought itself: the file it came from is done
         confirmed = true;
         mark_t m = read_mark();
         if (m.valid && m.tried) {
-            write_mark(m.crc, m.len, false);
-            auto_result = "the file holds the running firmware (bought after the update)";
-            config_log("firmware: the firmware of %s runs", AUTO_PATH);
+            auto_done("the new firmware runs");
+            auto_result = "its firmware runs (bought after the update): renamed to .OLD";
         }
     }
     if (st == S_CHECK) check_pass();
