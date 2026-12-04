@@ -3840,7 +3840,8 @@ při zápisu karty (neblokující SDIO). Popis a tabulky: [funkce/ftp.md](funkce
   (`commands 0`, Z80 dál čte 2Ch/2Eh asi 28 000× za s, i 20 s po testech). Ten test drží hlavní smyčku jádra 0 asi
   3 s v kuse; PMD32-SD čte SD kartu v hlavní smyčce (podle `disk` snese ~15 s). SAPI se vrátilo až resetem.
   - **Pravidlo pro aktualizaci:** jedna operace na průchod hlavní smyčkou.
-  - **Proč PMD32-SD po bloku ~3 s neobnoví:** prověřit zvlášť (mohlo by se stát i jinde).
+  - **Proč PMD32-SD po bloku ~3 s neobnoví:** prověřit zvlášť (mohlo by se stát i jinde). Odpoledne se to
+    neopakovalo (níže, „PMD32-SD a dlouhý blok“).
 
 ## 2026-12-04 odpoledne: oddíly flash a firmware po síti (plán bod 18, kroky 2–4), DPI-1 rev 1.2
 
@@ -3908,3 +3909,13 @@ při zápisu karty (neblokující SDIO). Popis a tabulky: [funkce/ftp.md](funkce
 - **WIFIINFO B1h a `DPI INFO`** (`bus run` na DPI-1): se starším firmwarem řádek Wi-Fi chybí (chyba 1), s novým
   „Wi-Fi: 192.168.1.173 (dpi1.local), -51 dBm“. Pozor na z88dk: `(int)(signed char)` znaménko nerozšíří (ukázalo
   202 dBm), převod ručně.
+- **PMD32-SD a dlouhý blok hlavní smyčky, znovu** (ranní zaseknutí při `dpi flash test 64`): **neopakuje se.**
+  - SSTEST `D:` (81 sektorů) a hned `dpi flash test 64` (hlavní smyčka 3 s v kuse, Z80 stojí až 81 ms na operaci),
+    blok v 0 až 1 s po startu: 10× doběhl. Z80 čekal na hlavní smyčku až 2,8 s (dovolí ~15 s), pak pokračoval.
+  - Původní zátěž PIP `B:=D:*.COM[V]` (PMD32-SD → IDE-1, 17 souborů) se 3× `dpi flash test 64`, blok od 0,2 s, 0,5 s
+    a 2 s: 3× doběhl za 115–116 s (bez bloku 107 s), 4092–10494 příkazů bez chyby.
+  - Restart DPI (`dpi restart`, teplý) uprostřed SSTEST `D:` v 0 až 1,2 s: 5× doběhl, PMD32 pokračovala po restartu
+    (příkazy 1–8 po startu) a další SSTEST prošel.
+  - Ráno ukazovalo `commands 0`. Počítadlo se od startu DPI nenuluje, takže PMD32 od posledního startu nedostala
+    žádný příkaz. Spíš to souviselo se startem po nahrání kabelem než s blokem. Kód se od rána v držení Z80 ani
+    v PMD32 nezměnil. Sledovat, při opakování hned `pmd` a `bus stats`.

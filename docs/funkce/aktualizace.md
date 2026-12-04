@@ -101,7 +101,8 @@ na `.OLD` sám.
 - Jádro 1 (obsluha sběrnice) z RAM celé neběží (`tools/flashref.py`).
 - Proto při každé operaci: RDY low ze SIO (Z80 stojí na příštím cyklu), jádro 1 zaparkuje v RAM, jádro 0 smaže nebo
   zapíše, pak vše dál. Programy PIO se nemění.
-- Jedna operace na průchod hlavní smyčkou: blok hlavní smyčky přes ~3 s zasekl PMD32-SD (`docs/mereni.md`
+- Jedna operace na průchod hlavní smyčkou: blok hlavní smyčky přes ~3 s zasekl PMD32-SD (odpoledne se to už
+  neopakovalo, ani restart DPI uprostřed čtení; `docs/mereni.md`
   2026-12-04).
 
 ## Rozdělení flash (`firmware/partitions.json`)

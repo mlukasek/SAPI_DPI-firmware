@@ -888,7 +888,7 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
       5. ✔ **`DPI.COM` s vlastní verzí** (bod 17): `DPI_COM_VERSION`, v nápovědě a `DPI INFO`, ověřeno na SAPI.
       6. ✔ **Víc sítí Wi-Fi** (Martin 2026-12-04, bod 18 „později“): `ssid2` … `ssid8` v `SECRET.INI`, první, ke které
          se připojí (`docs/funkce/sit.md`).
-    - **Vydání:**
+    - **Vydání** (návrh poznámek a textu README karet: `docs/vydani-0.6.0.md`):
       1. **Číslo verze:** doporučuji 0.6.0, protože oddíly mění způsob nahrání. `DPI_VERSION` a `common/repo.h`,
          commit, tag `v0.6.0`.
       2. **Soubory vydání:**
