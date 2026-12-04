@@ -57,6 +57,7 @@
 #include "sapimem.h"
 #include "memweb.h"
 #include "debug.h"
+#include "flashop.h"
 
 // the main loop meanwhile, in its order (below; 2026-10-27: also the waits of NET, TCP and bus int0)
 static void serve_for_ms(uint32_t ms);
@@ -836,6 +837,62 @@ static void c_dpi(int argc, char **argv, char *raw) {
 static void c_mem(int argc, char **argv, char *raw) {
     UNUSED;
     pool_print();
+}
+
+// dpi flash: the flash of the Pico; dpi flash test: erase and program a test area while SAPI runs (common/flashop.h,
+// docs/plan.md point 18: is it safe for core 1 and how long does the Z80 stand)
+#define FLASH_TEST_OFF 0x380000u        // 3.5 MB: in the future data partition, far above the firmware
+static void flash_show(void) {
+    uint32_t ops, hold, last, end = flashop_image_end();
+    flashop_stats(&ops, &hold, &last);
+    sh_head("flash", "%u KB", (unsigned)(PICO_FLASH_SIZE_BYTES / 1024u));
+    sh_line("firmware", "%lu KB (00000h-%05lXh)", (unsigned long)(end / 1024u), (unsigned long)(end - 1u));
+    sh_line("operations", "%lu since the start; the Z80 held at most %lu us, the last operation %lu us",
+            (unsigned long)ops, (unsigned long)hold, (unsigned long)last);
+}
+static void c_dpi_flash(int argc, char **argv, char *raw) {
+    UNUSED;
+    flash_show();
+}
+static uint8_t flash_pattern(uint32_t sector, uint32_t i) {
+    return (uint8_t)(i * 7u + sector * 13u + (i >> 8));
+}
+static void c_dpi_flash_test(int argc, char **argv, char *raw) {
+    (void)raw;
+    uint32_t n = argc ? (uint32_t)strtoul(argv[0], NULL, 0) : 16u;
+    if (argc > 1 || n < 1u || n > 64u) {
+        sh_usage("dpi flash test");
+        return;
+    }
+    uint8_t *b = malloc(FLASHOP_SECTOR);
+    if (!b) {
+        printf("no RAM for a sector\n");
+        return;
+    }
+    const uint8_t *x = (const uint8_t *)(XIP_BASE + FLASH_TEST_OFF);
+    uint32_t len = n * FLASHOP_SECTOR, bad = 0;
+    const char *e = NULL;
+    uint32_t t0 = time_us_32();
+    flashop_erase(FLASH_TEST_OFF, len, &e);
+    uint32_t t_erase = time_us_32() - t0;
+    for (uint32_t i = 0; !e && i < len; i++) bad += x[i] != 0xFFu;
+    uint32_t t1 = time_us_32();
+    for (uint32_t s = 0; !e && s < n; s++) {
+        for (uint32_t i = 0; i < FLASHOP_SECTOR; i++) b[i] = flash_pattern(s, i);
+        flashop_program(FLASH_TEST_OFF + s * FLASHOP_SECTOR, b, FLASHOP_SECTOR, &e);
+    }
+    uint32_t t_prog = time_us_32() - t1;
+    for (uint32_t s = 0; !e && s < n; s++) {
+        for (uint32_t i = 0; i < FLASHOP_SECTOR; i++) bad += x[s * FLASHOP_SECTOR + i] != flash_pattern(s, i);
+    }
+    if (!e) flashop_erase(FLASH_TEST_OFF, len, &e);    // left erased
+    free(b);
+    sh_head("flash test", "%lu KB at %05lXh", (unsigned long)(len / 1024u), (unsigned long)FLASH_TEST_OFF);
+    sh_line("erase", "%lu ms, %lu us a sector of 4 KB", (unsigned long)(t_erase / 1000u), (unsigned long)(t_erase / n));
+    sh_line("program", "%lu ms, %lu us a sector", (unsigned long)(t_prog / 1000u), (unsigned long)(t_prog / n));
+    sh_line("check", bad ? "%lu bytes wrong" : "all bytes right", (unsigned long)bad);
+    if (e) sh_line("error", "%s", e);
+    flash_show();
 }
 static absolute_time_t restart_at;
 static bool restart_due;
@@ -2117,6 +2174,9 @@ static const sh_cmd_t cmds[] = {
     {"dpi restart", "[cold]", "restart the DPI (SAPI keeps running; cold: as at power on, SAPI reset)", U,
      c_dpi_restart, NULL},
     {"mem", NULL, "the RAM: heap, what the cards took, the RAM disk cache", U, c_mem, NULL},
+    {"dpi flash", NULL, "the flash of the Pico: the firmware, operations while SAPI runs", U, c_dpi_flash, NULL},
+    {"dpi flash test", "[sectors]", "erase, program and check a test area (3.5 MB) while SAPI runs", E,
+     c_dpi_flash_test, "dpi flash test 16"},
 
     {"repo", "<cmd> [hex | \"text\" ...]", "a command as from the Z80: status, output", E, c_repo,
      "repo 42 \"/DPI\""},

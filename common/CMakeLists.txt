@@ -48,11 +48,14 @@ target_link_libraries(dpi_common INTERFACE
 # Port framework (from step 13b): emulated devices on Z80 ports, PIO + DMA table + core 1.
 #   target_link_libraries(<step> dpi_devio)
 add_library(dpi_devio INTERFACE)
-target_sources(dpi_devio INTERFACE ${CMAKE_CURRENT_LIST_DIR}/devio.c ${DPI_MEMWIN_C})
+target_sources(dpi_devio INTERFACE ${CMAKE_CURRENT_LIST_DIR}/devio.c ${DPI_MEMWIN_C}
+    ${CMAKE_CURRENT_LIST_DIR}/flashop.c    # the flash erased and written while SAPI runs (updates, data)
+)
 pico_generate_pio_header(dpi_devio ${CMAKE_CURRENT_LIST_DIR}/devio.pio)
 target_link_libraries(dpi_devio INTERFACE
     dpi_common
     hardware_dma
+    hardware_flash         # flashop.c
     pico_multicore
 )
 

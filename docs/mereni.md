@@ -3814,3 +3814,30 @@ při zápisu karty (neblokující SDIO). Popis a tabulky: [funkce/ftp.md](funkce
 - Web: stažení a prohlížeč `/IDE/SAPI_HDD.IMG` za běhu CP/M shodné s FTP, kopie na kartě se rozběhla (~480 KB/s)
   a zrušená uklidila; stránka Files v headless Chrome ukazuje u obrazu v použití Zobrazit a Stáhnout, bez přejmenování
   a mazání.
+
+## 2026-12-04 dopoledne: zápis do flash za běhu SAPI (plán bod 18, krok 1), DPI-1 rev 1.2
+
+- **Proč:** během mazání a zápisu flash vrací čtení z flash chybu sběrnice (RP2350 QMI, `DIRECT_CSR`: „memory-mapped
+  accesses will generate bus errors“). Jádro 1 z RAM celé neběží: `tools/flashref.py` (nový) v ELF našel obsluhy na
+  jádru 1, které volají funkce ve flash (Repository API `repo_out` → `repo_service`, RAM disky `time_us_64`,
+  `memcpy` …).
+- **Řešení** (`common/flashop.c`, bez změny programů PIO) pro každou operaci:
+  1. RDY low ze SIO (`devio_hold_z80`): Z80 stojí na příštím cyklu jako v bráně při startu;
+  2. jádro 1 zaparkuje na začátku smyčky v RAM se zakázanými přerušeními;
+  3. jádro 0 smaže nebo zapíše se zakázanými přerušeními;
+  4. jádro 1 jede dál, RDY zpět do PIO.
+
+  Hlídač sběrnice během operace a 100 ms po ní mlčí.
+- **`dpi flash test N`** (expert, oblast od 380000h, budoucí datový oddíl): smaže N sektorů, zapíše vzor, zkontroluje
+  a zase smaže.
+  - Časy: smazání prázdného sektoru ~1,7 ms, zapsaného ~36–38 ms; zápis 4 KB ~7,2 ms.
+  - **Z80 stál nejdéle 39 ms** (`dpi flash`).
+- **Zátěž:** PIP `B:=D:*.COM[V]` přes `bus run` (PMD32-SD na DPP-1 → IDE-1, s ověřením, 17 souborů):
+  - **bez flash** 107 s;
+  - **během 1024× `dpi flash test 1`** (po 0,1 s, 4236 operací) 172 s. Bez chyby, všechna data flash správně,
+    problémy 0, hlídač 0.
+- **Pozor, příčinu jsem nezjistil:** PIP během 3× `dpi flash test 64` uvízl hned na prvním příkazu PMD32-SD
+  (`commands 0`, Z80 dál čte 2Ch/2Eh asi 28 000× za s, i 20 s po testech). Ten test drží hlavní smyčku jádra 0 asi
+  3 s v kuse; PMD32-SD čte SD kartu v hlavní smyčce (podle `disk` snese ~15 s). SAPI se vrátilo až resetem.
+  - **Pravidlo pro aktualizaci:** jedna operace na průchod hlavní smyčkou.
+  - **Proč PMD32-SD po bloku ~3 s neobnoví:** prověřit zvlášť (mohlo by se stát i jinde).

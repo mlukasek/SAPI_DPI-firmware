@@ -73,6 +73,9 @@ void devio_start(void);
 // core 1 that stands still): their T_READ bits off meanwhile, back as they were.
 void devio_keep_wait(bool on);
 void devio_rdy_to_pio(void);
+// flashop.c: RDY low from the SIO for one flash operation (the Z80 stops at its next bus cycle), then back to the PIO.
+// Nothing happens if the start gate holds RDY already (it gives it back itself).
+void devio_hold_z80(bool on);
 void devio_quiet_reads(bool on);
 
 // Call from the core 0 main loop: if the same read or waiting write of ours has waited 50 ms for core 1, the

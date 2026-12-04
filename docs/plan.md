@@ -825,7 +825,10 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
         na chvíli zastaví, ale nic se neztratí.
       - Na jádru 0 přerušení během jedné operace vypnutá (~50 ms na blok), Wi-Fi to snese.
     - **Kroky (každý ověřený na DPI-1 v rámu):**
-      1. Zkouška bez tabulky oddílů: mazat a zapisovat nevyužitou horní část flash (nad 2 MB) za běhu SAPI se zátěží
+      1. **Hotovo 2026-12-04** (`common/flashop.c`, `dpi flash test`, `docs/mereni.md`): jádro 1 z RAM celé neběží,
+         proto pro každou operaci podržet Z80 přes RDY a zaparkovat jádro 1; Z80 stojí nejvýš 39 ms, PIP s ověřením
+         během 4236 operací bez chyby. Jedna operace na průchod hlavní smyčkou (dlouhý blok zasekl PMD32-SD).
+         Původní zadání: zkouška bez tabulky oddílů: mazat a zapisovat nevyužitou horní část flash (nad 2 MB) za běhu SAPI se zátěží
          emulovaných karet: PIP na B: a D:, konzole DSM, `bus stats`.
          - Musí projít: žádný pád, `sniffer overflows 0`, data v pořádku.
          - Jinak najít, co jádro 1 čte z flash (mapa linkeru, `.rodata` v obsluhách), a přesunout do RAM.
@@ -850,6 +853,11 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
       - potvrzení po Wi-Fi (doporučeno) nebo hned po startu;
       - Wi-Fi čip v obrazu (doporučeno) nebo zvlášť;
       - tlačítko jen na webu, nebo i nástroj MCP.
+    - **Rozhodnuto 2026-12-04 (Martin):** potvrdit hned po řádném startu (karta má jít i bez Wi-Fi, firmware může nahrát
+      někdo mimo Wi-Fi), firmware Wi-Fi čipu v obrazu, i nástroj MCP, rozdělení 1,5 + 1,5 + 1 MB. Aktualizace za běhu
+      SAPI (krok 1 ji ověřil); kdyby dělala potíže, šla by i v bráně po startu (Martinův nápad).
+    - **Později (Martin 2026-12-04):** v konfiguraci víc sítí Wi-Fi, firmware je zkouší postupně (kdo se stěhuje,
+      nemusí měnit `DPI.INI`).
 
 ## Ověření fáze 1 jako celku
 
