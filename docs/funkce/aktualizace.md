@@ -166,7 +166,8 @@ Bez tabulky oddílů `dpi update` odmítne („load the firmware once by cable�
     dál z A;
   - **`picotool load -x dpi.elf -f`:** „can be downloaded in partition 1“, zapsal do B, spustil, tabulka zůstala.
 
-  Zbývá DPI-1L s čipem RP2350 A2 (chyba E10: UF2 má pro A2 navíc blok `absolute` na 10FFFF00h).
+  **DPI-1 má taky čip RP2350 A2** (Martin 2026-12-04), takže cesta přes BOOTSEL je ověřená i s chybou E10 (UF2 má
+  pro A2 navíc blok `absolute` na 10FFFF00h, tabulka oddílů ho dovoluje). DPI-1L zbývá jen převést a projít regresí.
 - **Stav:** DPI-1 rev 1.2 č. 1 převedená 2026-12-04, DPI-1L a DPI-1S zatím ne.
 
 ## Ověřeno 2026-12-04 (DPI-1 rev 1.2, SAPI s CP/M u `A>`)
@@ -195,7 +196,7 @@ Bez tabulky oddílů `dpi update` odmítne („load the firmware once by cable�
 ## Ještě zbývá
 
 Před veřejným vydáním (`docs/plan.md`, bod 19):
-- převést DPI-1L (čip A2) a DPI-1S stejně jako DPI-1 (BOOTSEL a picotool na DPI-1 ověřené 2026-12-04);
+- převést DPI-1L a DPI-1S stejně jako DPI-1 (BOOTSEL a picotool ověřené 2026-12-04 na DPI-1, čip A2 jako DPI-1L);
 - tlačítko Update firmware vyzkoušet ve Firefoxu (v Chrome bez okna prošlo 2026-12-04, viz `docs/mereni.md`).
 
 Hotové 2026-12-04: tabulka oddílů jako `.uf2` (překlad, `tools/release.py`), úloha Flash a F5 ve VS Code do oddílu A.

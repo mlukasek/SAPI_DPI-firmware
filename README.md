@@ -597,7 +597,7 @@ v [docs/plan.md](docs/plan.md), sekce „Nápady do budoucna“. Debugger a důk
 
 ## Poznámky
 
-- **Pico na první DPI-1L má RP2350 A2.** Erratum E9: interní pull-down nepoužívat, plovoucí vstup může zůstat na
+- **Pico na první DPI-1L i na DPI-1 rev 1.2 č. 1 má RP2350 A2.** Erratum E9: interní pull-down nepoužívat, plovoucí vstup může zůstat na
   asi 2,2 V. Firmware žádné pull-down nepoužívá.
 - **„Vysunout“ SD kartu ve Windows** odpojí celé USB zařízení DPI i s konzolí (kód 47 ve Správci zařízení) a další
   půjčení karty pak hned skončí. Kartu proto vracejte na webu tlačítkem „Take the card back“, příkazem `sd sapi`

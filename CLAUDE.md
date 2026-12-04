@@ -424,7 +424,8 @@ cmake -S . -B build -G Ninja && cmake --build build
 ## Pasti (ověřené)
 
 - GDB z 15_2_Rel1 občas odpoví až po 3–10 s, Cortex-Debug to po 5 s vzdá: `launch.json` má GDB ze 14_2_Rel1.
-- Pico má RP2350 **A2**: erratum E9, nepoužívat interní pull-down.
+- Pico má RP2350 **A2** (DPI-1L i DPI-1 rev 1.2 č. 1): erratum E9, nepoužívat interní pull-down; E10 (UF2 s blokem
+  `absolute`) ověřená přes BOOTSEL na DPI-1 2026-12-04.
 - **/RES při vypnutém SAPI plave a čte 1**, při vypínání zakmitá. „SAPI běží“ jen přes `dpi_bus_sapi_running()`
   (/RES, pull-upy 1k na GP19 nebo RDY, strobe, ustálení 200 ms, přerušení na sestupnou hranu /RES).
 - SDK má jednu obsluhu přerušení GPIO na jádro: v `common/` ji vlastní monitor /RES, ostatní přes `dpi_bus_set_res_listener()`.

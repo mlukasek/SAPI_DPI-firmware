@@ -3943,3 +3943,4 @@ při zápisu karty (neblokující SDIO). Popis a tabulky: [funkce/ftp.md](funkce
   - druhé přetažení: oddíl A, potvrzení, po `dpi restart` dál A;
   - `picotool load -x dpi.elf -f`: „Family ID 'rp2350-arm-s' can be downloaded in partition 1“, běží z B, tabulka
     beze změny.
+  - DPI-1 má čip **RP2350 A2** (Martin), stejně jako DPI-1L: cesta přes BOOTSEL je tím ověřená i s chybou E10.

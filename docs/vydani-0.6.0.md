@@ -2,7 +2,8 @@
 
 Podklady k prvnímu veřejnému vydání (`docs/plan.md` bod 19). Číslo 0.6.0 je návrh, rozhodne Martin. Než se vydá:
 
-- první nahrání přes USB a BOOTSEL a picotool s oddíly: **ověřené na DPI-1** (2026-12-04), zbývá DPI-1L (čip A2);
+- první nahrání přes USB a BOOTSEL a picotool s oddíly: **ověřené na DPI-1** (2026-12-04, čip RP2350 A2 jako
+  DPI-1L);
 - **DPI-1L do rámu:** převod na oddíly a regrese;
 - vzorová SD karta (Martin ji chce probrat), číslo verze, `unicard-mk3b` veřejně nebo ne.
 
