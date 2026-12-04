@@ -766,15 +766,68 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
       starší, byly ale stejné jako `cpm/dpi.c` z 25. 10.). Přidat verzi (např. „DPI.COM 0.5.4“) do `DPI INFO`
       a do nápovědy.
 
-18. **Nahrání firmwaru po síti** (Martin 2026-12-03: „může být fajn“, zatím jen zapsané).
-    - Dnes jen kabelem: USB a BOOTSEL (přetažení `.uf2` na disk `RP2350`), USB bez tlačítka (1200 Bd na konzoli,
-      `picotool load -f`, `tools/load.py` s `dpi keep`), nebo Debug Probe (`openocd`).
-    - Návrh: `.uf2` přes web nebo FTP na SD (`/DPI/UPDATE/`), DPI zkontroluje kartu (`DPI-1` / `DPI-1L` v obrazu),
-      rodinu RP2350 a CRC, zapíše ho do druhého oddílu flash a restartuje. RP2350 umí tabulku oddílů A/B a „try before
-      you buy“: když nový firmware nenaběhne a nepotvrdí se, zavaděč vrátí starý. Firmware má asi 1 MB, ve 4 MB flash
-      se vejde dvakrát (dnes leží od 0x10000000 bez tabulky oddílů: přechod jednou kabelem).
-    - Teplý stav karet (`dpi keep`) před restartem jako u `tools/load.py`, SAPI běží dál.
-    - Inspirace: Unicard (`unicard.app` přes FTP na SD, `RESTART`, zavaděč ho zapíše).
+18. **Nahrání firmwaru po síti** (Martin 2026-12-03: „může být fajn“; 2026-12-04 podrobný plán, udělat před prvním
+    veřejným vydáním, aby kamarádi kabelem nahráli jen jednou).
+    - **Dnes jen kabelem:**
+      - USB a BOOTSEL (přetažení `.uf2` na disk `RP2350`);
+      - USB bez tlačítka (1200 Bd na konzoli, `picotool load -f`, `tools/load.py` s `dpi keep`);
+      - Debug Probe (`openocd`).
+    - **Vzor:** oficiální `pico-examples/pico_w/wifi/ota_update` (Pico 2 W, pico-sdk 2.x; máme 2.3.1):
+      - tabulka oddílů A/B, obraz UF2 se zapisuje do oddílu, který neběží (`rom_get_uf2_target_partition`,
+        `rom_flash_op`);
+      - restart `rom_reboot(REBOOT2_FLAG_REBOOT_TYPE_FLASH_UPDATE, …)`;
+      - nový obraz má „try before you buy“ (`PICO_CRT0_IMAGE_TYPE_TBYB=1`): když do 16,7 s nezavolá
+        `rom_explicit_buy`, zavaděč se vrátí ke starému oddílu;
+      - mezi platnými oddíly vybírá zavaděč podle čísla verze obrazu.
+
+      Inspirace i Unicard (`unicard.app` přes FTP na SD, `RESTART`).
+    - **Návrh (nejmenší užitečná verze):**
+      - Flash 4 MB: tabulka oddílů a dva oddíly po ~2 MB. Firmware má 0,89 MB (DPI-1L), 0,98 MB (DPI-1) i s firmwarem
+        Wi-Fi čipu. Ten zůstane v obrazu, ne ve zvláštním oddílu jako ve vzoru (jednodušší, aktualizace 1 MB).
+      - `.uf2` přijde na SD do `/DPI/UPDATE/` (web, FTP).
+      - `dpi update <soubor>` (konzole, tlačítko na webu) napřed celý soubor zkontroluje, a teprve pak sáhne na flash.
+        Kontroluje bloky UF2, rodinu `rp2350-arm-s`, že se vejde do oddílu a značku desky v obrazu (nový řetězec
+        `DPI-FW:DPI-1L:<verze>` nebo `DPI-1`; obraz pro jinou desku odmítne).
+      - Zápis do druhého oddílu po krocích z hlavní smyčky (web a telnet běží dál, průběh v `dpi`). Odhad 5–10 s
+        (mazání bloků 64 KB a zápis stránek).
+      - Potom `dpi keep` (teplý stav karet) a restart s `FLASH_UPDATE`. SAPI běží dál jako u `tools/load.py`.
+      - Nový firmware se potvrdí (`rom_explicit_buy`), až se připojí na Wi-Fi. Firmware, který rozbije Wi-Fi, se tak
+        sám vrátí ke starému a další aktualizace po síti zůstane možná.
+      - Verze obrazu pro zavaděč se při každém překladu zvyšuje (číslo sestavení), aby nový obraz vždy vyhrál.
+      - Hesla: jako ostatní zápisy na webu (`X-DPI`, volitelné `[web] password`). Podpis obrazu ne (domácí síť).
+    - **Riziko, které se ověří jako první:** během zápisu do flash nejde z flash číst (XIP).
+      - Jádro 1 (obsluha sběrnice) má běžet celé z RAM (`devio_core1_loop`, obsluhy portů `__not_in_flash_func`).
+      - Ověřené to ale není: konstantní tabulky (`const` ve flash), volání funkcí SDK, přerušení na jádru 1.
+      - Když jádro 1 sáhne do flash během mazání, DPI spadne nebo SAPI zamrzne.
+      - Náhrada, kdyby to nešlo: po dobu zápisu (~10 s) držet Z80 přes RDY (jako brána při studeném startu). SAPI se
+        na chvíli zastaví, ale nic se neztratí.
+      - Na jádru 0 přerušení během jedné operace vypnutá (~50 ms na blok), Wi-Fi to snese.
+    - **Kroky (každý ověřený na DPI-1 v rámu):**
+      1. Zkouška bez tabulky oddílů: mazat a zapisovat nevyužitou horní část flash (nad 2 MB) za běhu SAPI se zátěží
+         emulovaných karet: PIP na B: a D:, konzole DSM, `bus stats`.
+         - Musí projít: žádný pád, `sniffer overflows 0`, data v pořádku.
+         - Jinak najít, co jádro 1 čte z flash (mapa linkeru, `.rodata` v obsluhách), a přesunout do RAM.
+      2. Tabulka oddílů (`picotool partition create`, JSON jako ve vzoru, jen dva oddíly).
+         - TBYB a `rom_explicit_buy` po Wi-Fi, verze obrazu z čísla sestavení.
+         - `dpi` ukáže oddíl a verzi.
+         - Na DPI-1 jednou kabelem (Debug Probe).
+      3. `dpi update`:
+         - ověřit střídání A → B → A;
+         - obraz pro jinou desku a poškozený soubor musí odmítnout;
+         - obraz, který se nepotvrdí (zkušební překlad bez `rom_explicit_buy`), se do 17 s vrátí ke starému;
+         - CP/M při tom běží dál.
+      4. Web: na stránce DPI „Aktualizovat firmware“: výběr `.uf2`, nahrání, kontrola, zápis, čekání na návrat, nová
+         verze. FTP: nahrát soubor, pak `dpi update` v konzoli (telnet).
+      5. Vydání:
+         - `.uf2` pro BOOTSEL dál funguje, zavaděč ho zapíše do oddílu podle rodiny;
+         - pro novou desku navíc `.uf2` s tabulkou oddílů (nebo jeden soubor s tabulkou, ověřit, co zavaděč při prvním
+           nahrání udělá);
+         - postup do README;
+         - DPI-1L a DPI-1S jednou kabelem.
+    - **K rozhodnutí (Martin):**
+      - potvrzení po Wi-Fi (doporučeno) nebo hned po startu;
+      - Wi-Fi čip v obrazu (doporučeno) nebo zvlášť;
+      - tlačítko jen na webu, nebo i nástroj MCP.
 
 ## Ověření fáze 1 jako celku
 
