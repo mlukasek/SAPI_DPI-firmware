@@ -335,8 +335,9 @@ Díky tomu jde firmware aktualizovat po síti. Kabelem se nahrává jen poprvé.
 - **Poprvé, kabelem** (nová karta, nebo karta s firmwarem 0.5.3 a starším):
   - **Debug Probe (SWD):** `python tools/probe_load.py dpi1l --pt` (DPI-1 a DPI-1S: `dpi1`). Zapíše tabulku
     oddílů a firmware dá do oddílu A.
-  - **USB a BOOTSEL:** napřed tabulka oddílů `SAPI_DPI_partitions.uf2` (vzniká při překladu, bude ve vydání),
-    pak firmware `.uf2`. **Zatím neověřené**, postup doplníme k vydání.
+  - **USB a BOOTSEL** (bez Debug Probe): podržet BOOTSEL, připojit USB a na disk `RP2350` přetáhnout napřed
+    tabulku oddílů `SAPI_DPI_partitions.uf2` (vzniká při překladu, je ve vydání). Disk zůstane připojený, pak na něj
+    přetáhnout firmware `.uf2`. Zavaděč ho zapíše do oddílu a spustí. Ověřeno na DPI-1 ve Windows.
 - **Při vývoji kabelem** (karta už oddíly má):
   - **Debug Probe:** `python tools/probe_load.py dpi1l` dá firmware do oddílu A. Soubor nouzové aktualizace
     `/DPI/UPDATE/<deska>.UF2`, pokud tam čeká, napřed přejmenuje na `.OLD`, jinak by ho DPI při startu zapsala.
@@ -345,9 +346,10 @@ Díky tomu jde firmware aktualizovat po síti. Kabelem se nahrává jen poprvé.
     výš, do oddílu A; soubor nouzové aktualizace tam přejmenuj sám.
   - **Nepoužívat `openocd … program dpi.elf` ani gdb `load`:** píšou od adresy 10000000h přes tabulku oddílů.
     Karta pak běží bez oddílů a `dpi update` odmítne, napraví to `probe_load.py --pt`.
-  - **picotool** (`picotool load -x firmware/build/dpi.elf -f`, `python tools/load.py firmware`): tabulku oddílů
-    respektuje, s oddíly ale zatím neověřený. `-f` restartuje běžící Pico do BOOTSEL. Když je na USB víc zařízení
-    Raspberry Pi (třeba PicoROM nebo Debug Probe), přidat `--ser <sériové číslo Pico>`.
+  - **USB a BOOTSEL, nebo picotool** (`picotool load -x firmware/build/dpi.elf -f`, `python tools/load.py
+    firmware`): s oddíly jde nový firmware vždy do oddílu, ve kterém zrovna neběží, a zavaděč ho spustí. Tabulka
+    oddílů zůstane. `-f` restartuje běžící Pico do BOOTSEL. Když je na USB víc zařízení Raspberry Pi (třeba PicoROM
+    nebo Debug Probe), přidat `--ser <sériové číslo Pico>`.
 - UART z Debug Probe použít nejde, GP0/GP1 jsou datová sběrnice. Konzole je vždy na USB.
 
 **Po nahrání firmwaru nebo restartu DPI je jistota reset SAPI** (na webu tlačítko RESET, v konzoli `sapi reset`).

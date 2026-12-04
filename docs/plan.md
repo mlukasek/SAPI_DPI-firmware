@@ -872,9 +872,9 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
       1. **DPI-1L do rámu:** převod na oddíly a regrese. Co je od 3. 12. na DPI-1L jen přeložené: `bench check`
          ZRD-1V, FTP podle Unicardu, nástroje MCP pro soubory, aktualizace po síti A ↔ B, nouzová ze SD, studený
          start s aktualizací.
-      2. **První nahrání bez Debug Probe:** USB a BOOTSEL, napřed tabulka oddílů `.uf2`, pak firmware `.uf2`
-         (DPI-1L nebo DPI-1S). Kamarádi Debug Probe nemají, tohle je jejich cesta.
-      3. **picotool na kartě s oddíly** (`load -x`, `tools/load.py`): kam zapíše a jestli firmware naběhne.
+      2. ✔ **První nahrání bez Debug Probe** (DPI-1, 2026-12-04): BOOTSEL, tabulka oddílů `.uf2`, disk zůstane,
+         firmware `.uf2`; zapsal do B a naběhl. Zbývá zopakovat na DPI-1L (čip A2, chyba E10).
+      3. ✔ **picotool na kartě s oddíly:** `load -x -f` píše do oddílu, ve kterém neběží, a spustí ho.
       4. **Tlačítko Update firmware v prohlížeči:** ✔ Chrome (bez okna, 2026-12-04); zbývá Firefox (Martin).
       5. **Martin:** vypnout a zapnout SAPI (brána studeného startu s fyzickou ZRD-1V, zbývá od 3. 12.).
     - **Doplnit** (Martin 2026-12-04: „pusť se do bodu 2“, vzorová karta počká):

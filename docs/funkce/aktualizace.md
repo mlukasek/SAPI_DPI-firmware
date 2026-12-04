@@ -153,10 +153,20 @@ Bez tabulky oddílů `dpi update` odmítne („load the firmware once by cable�
 - **Přes USB (BOOTSEL, picotool):**
   1. tabulka oddílů `SAPI_DPI_partitions.uf2`: vzniká při každém překladu (`firmware/CMakeLists.txt`, picotool
      `partition create … --abs-block`), stejná pro obě karty a stejná jako ta, kterou dá `probe_load.py --pt`;
-  2. nahrát ji, pak `picotool reboot -u`;
-  3. nahrát firmware `.uf2` (zavaděč ho zapíše do oddílu podle rodiny).
+  2. přetáhnout ji na disk `RP2350` (Pico v BOOTSEL);
+  3. přetáhnout firmware `.uf2`: zavaděč ho zapíše do oddílu podle rodiny a spustí.
 
-  **Ještě neověřeno** (DPI-1L, DPI-1S).
+  **Ověřeno 2026-12-04 na DPI-1** (Windows, Pico do BOOTSEL přes `picotool reboot -u -f` místo tlačítka):
+  - karta bez oddílů (Debug Probe: firmware od 10000000h, první sektor B smazaný), jako se starým firmwarem;
+  - `SAPI_DPI_partitions.uf2` na disk: tabulka zapsaná (`picotool partition info`), **disk zůstal připojený**,
+    BOOTSEL není potřeba mačkat znovu;
+  - firmware `.uf2` na tentýž disk (13 s): zavaděč ho zapsal do **oddílu B** a spustil („after an update“), DPI se
+    potvrdila, karty si podržely stav (`WARM.BIN`), SAPI bez resetu dál u `A>`;
+  - **další přetažení** (karta s oddíly): do oddílu, ve kterém neběží (A), spuštění, potvrzení; po `dpi restart`
+    dál z A;
+  - **`picotool load -x dpi.elf -f`:** „can be downloaded in partition 1“, zapsal do B, spustil, tabulka zůstala.
+
+  Zbývá DPI-1L s čipem RP2350 A2 (chyba E10: UF2 má pro A2 navíc blok `absolute` na 10FFFF00h).
 - **Stav:** DPI-1 rev 1.2 č. 1 převedená 2026-12-04, DPI-1L a DPI-1S zatím ne.
 
 ## Ověřeno 2026-12-04 (DPI-1 rev 1.2, SAPI s CP/M u `A>`)
@@ -185,7 +195,7 @@ Bez tabulky oddílů `dpi update` odmítne („load the firmware once by cable�
 ## Ještě zbývá
 
 Před veřejným vydáním (`docs/plan.md`, bod 19):
-- převést DPI-1L a DPI-1S, ověřit první nahrání přes USB a BOOTSEL (bez Debug Probe) a picotool s oddíly;
+- převést DPI-1L (čip A2) a DPI-1S stejně jako DPI-1 (BOOTSEL a picotool na DPI-1 ověřené 2026-12-04);
 - tlačítko Update firmware vyzkoušet ve Firefoxu (v Chrome bez okna prošlo 2026-12-04, viz `docs/mereni.md`).
 
 Hotové 2026-12-04: tabulka oddílů jako `.uf2` (překlad, `tools/release.py`), úloha Flash a F5 ve VS Code do oddílu A.

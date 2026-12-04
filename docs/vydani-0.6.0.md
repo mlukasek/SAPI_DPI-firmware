@@ -2,8 +2,7 @@
 
 Podklady k prvnímu veřejnému vydání (`docs/plan.md` bod 19). Číslo 0.6.0 je návrh, rozhodne Martin. Než se vydá:
 
-- **ověřit první nahrání přes USB a BOOTSEL** (tabulka oddílů, pak firmware) a picotool s oddíly. Postup níže je
-  podle dokumentace zavaděče, na desce zatím neověřený;
+- první nahrání přes USB a BOOTSEL a picotool s oddíly: **ověřené na DPI-1** (2026-12-04), zbývá DPI-1L (čip A2);
 - **DPI-1L do rámu:** převod na oddíly a regrese;
 - vzorová SD karta (Martin ji chce probrat), číslo verze, `unicard-mk3b` veřejně nebo ne.
 
@@ -30,9 +29,9 @@ tlačítkem), **FTP server**, **správce souborů na webu** (přesun, kopie, pro
 **Nahrání: od 0.6.0 je flash rozdělená na oddíly**, aby šel firmware aktualizovat po síti. Proto se jednou nahrává
 kabelem, i na kartu se starším firmwarem:
 1. Pico na USB s podrženým tlačítkem BOOTSEL: v PC se objeví disk `RP2350`.
-2. Na disk přetáhnout `SAPI_DPI_partitions.uf2`.
-3. Znovu připojit s podrženým BOOTSEL a přetáhnout firmware `SAPI_DPI-1L_v0.6.0.uf2` (DPI-1 a DPI-1S:
-   `SAPI_DPI-1_v0.6.0.uf2`).
+2. Na disk přetáhnout `SAPI_DPI_partitions.uf2`. Disk zůstane připojený.
+3. Na tentýž disk přetáhnout firmware `SAPI_DPI-1L_v0.6.0.uf2` (DPI-1 a DPI-1S: `SAPI_DPI-1_v0.6.0.uf2`).
+   Pico se samo restartuje do nového firmwaru.
 
 Další verze už po síti: na webu DPI dlaždice DPI, tlačítko **Update firmware**. Nouzově bez sítě: soubor
 `/DPI/UPDATE/DPI-1L.UF2` (DPI-1: `DPI-1.UF2`) na SD kartě, DPI ho zapíše při startu a přejmenuje na `.OLD`.
@@ -73,7 +72,7 @@ Dnes je tam přetažení `dpi-0.5.3-….uf2` z vydání 0.5.3. Nově (po ověře
 
 > Pico jen na USB a mimo SAPI: z [vydání](https://github.com/mlukasek/SAPI_DPI-firmware/releases/latest) nahrát
 > napřed tabulku oddílů a pak firmware. Podržet BOOTSEL, připojit USB a na disk `RP2350` přetáhnout
-> `SAPI_DPI_partitions.uf2`; pak znovu s podrženým BOOTSEL přetáhnout `SAPI_DPI-1L_v0.6.0.uf2` (DPI-1 a DPI-1S:
-> `SAPI_DPI-1_v0.6.0.uf2`). Další verze firmwaru se nahrávají po síti z webu DPI (Update firmware).
+> `SAPI_DPI_partitions.uf2`; disk zůstane připojený, na něj pak přetáhnout `SAPI_DPI-1L_v0.6.0.uf2` (DPI-1 a
+> DPI-1S: `SAPI_DPI-1_v0.6.0.uf2`). Další verze firmwaru se nahrávají po síti z webu DPI (Update firmware).
 
 V tabulce Stav obou README: verze firmwaru 0.6.0 a odkaz na vydání.

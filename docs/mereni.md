@@ -3933,3 +3933,13 @@ při zápisu karty (neblokující SDIO). Popis a tabulky: [funkce/ftp.md](funkce
   neumí otevřít okno): výběr souboru nahrazený souborem staženým z DPI, zbytek beze změny. Dialog „Update the
   firmware“, nahrání 1,9 MB za 2,3 s s CRC32, průběh kontroly, mazání a zápisu oddílu A, „restarting into the new
   firmware“, pak „Firmware updated: v0.5.3 runs from partition A“; celkem 66 s. Firefox zbývá (Martin).
+- **První nahrání přes USB a BOOTSEL a picotool s oddíly** (DPI-1, USB z Pico zapojené Martinem; BOOTSEL přes
+  `picotool reboot -u -f`):
+  - karta bez oddílů (Debug Probe: `program dpi.elf` od 10000000h, první sektor B smazaný): `dpi flash` „partitions
+    none“;
+  - `SAPI_DPI_partitions.uf2` zkopírovaný na disk `RP2350`: tabulka zapsaná, disk zůstal 12 s připojený;
+  - firmware `.uf2` na tentýž disk (kopie 13 s): zavaděč zapsal oddíl B, start „after an update“ (log „power on
+    or the debug probe“, bez studeného startu), potvrzení, karty z `WARM.BIN`, SAPI bez resetu u `A>`;
+  - druhé přetažení: oddíl A, potvrzení, po `dpi restart` dál A;
+  - `picotool load -x dpi.elf -f`: „Family ID 'rp2350-arm-s' can be downloaded in partition 1“, běží z B, tabulka
+    beze změny.
