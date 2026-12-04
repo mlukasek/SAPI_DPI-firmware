@@ -38,7 +38,8 @@ stavový registr). Render z KiCadu, konektor FRB dole.</sub></p>
 <p align="center"><img src="docs/img/web_overview.jpg" alt="Web DPI-1L: přehled" width="620"></p>
 
 **Stav:** verze 0.5.3 (2026-10-28, [vydání s `.uf2` pro obě karty, vzorovou SD kartou `DPI_SD_DEMO-0.5.3.zip`, `DPI.COM`, `RAMTEST.COM` a `RDBENCH.COM`](https://github.com/mlukasek/SAPI_DPI-firmware/releases/tag/v0.5.3): XMODEM s Tera Termem přes telnet, nastavení linek DSM-1V a DSP-1 za běhu i na webu, opravy hlídače a časových razítek; na vzorové kartě nově BomberNet). Ve vývoji po 0.5.3 (zatím nevydané, řádky
-„po 0.5.3“ v [historii](#verze)): FTP server, přesun, kopie a prohlížeč souborů na webu, hlídání spojení Wi-Fi.
+„po 0.5.3“ v [historii](#verze)): aktualizace firmwaru po síti, FTP server, přesun, kopie a prohlížeč souborů na
+webu, hlídání spojení Wi-Fi.
 Všechny funkce níže jsou ověřené na skutečném SAPI-1 s procesorovou deskou JPR-1V (Z80),
 monitorem ECMON a CP/M, podrobnosti v [docs/mereni.md](docs/mereni.md). Emulace karet a Repository API běží na obou
 kartách. Funkce v části „DPI-1: paměť, bus master a přerušení“ jsou jen na DPI-1. SAPI-1 měl
@@ -220,9 +221,14 @@ z <code>[bench]</code> vpravo, na panelu DPI-1 svítí LED D3 (Wi-Fi) a 3V3.</su
   http://dpi.local/mcp --header "Authorization: Bearer <heslo>"`, nástroje pro stav, karty, log, soubory, obrazovku
   AND-1V, paměť SAPI, reset a konzoli ([docs/funkce/mcp.md](docs/funkce/mcp.md)). Nástroj **`cpm`** píše do CP/M
   a vrací její odpověď (konzole CP/M pro AI asistenta přes emulovanou DSM-1V).
-- **Firmware po síti:** `.uf2` přes web, FTP nebo MCP; DPI ho zkontroluje, zapíše do druhé poloviny flash a spustí,
-  nový firmware, který nenaběhne, vystřídá starý. Nebo bez obsluhy: soubor `/DPI/UPDATE/DPI-1L.UF2` (DPI-1:
-  `DPI-1.UF2`) na SD kartě a start DPI, jako `unicard.app` u Unicardu ([docs/funkce/aktualizace.md](docs/funkce/aktualizace.md)).
+- **Aktualizace firmwaru po síti** ([docs/funkce/aktualizace.md](docs/funkce/aktualizace.md)):
+  - **Na webu** v dlaždici DPI tlačítko **Update firmware**: vybereš `.uf2` z PC, DPI ho zkontroluje (deska, UF2),
+    zapíše do druhé poloviny flash a restartuje se do něj. Nový firmware, který nenaběhne, zavaděč RP2350 sám
+    vymění zpět za starý. SAPI přitom běží dál; s dynamickou RAM nebo namapovanou RAM-1V stojí a pak se resetuje.
+  - Jde to i z konzole (`dpi update`, soubor přes FTP) a z MCP (`firmware_update`).
+  - **Nouzově ze SD karty**, bez sítě: soubor `/DPI/UPDATE/DPI-1L.UF2` (DPI-1: `DPI-1.UF2`) se zapíše při startu DPI,
+    když se liší od běžícího firmwaru (jako `unicard.app` u Unicardu).
+  - Kabelem je potřeba nahrát jen jednou, viz [Nahrání do Pico](#nahrání-do-pico).
 - **Emulátor SAPIemu podle skutečného SAPI** (`tools/sapisync.py`, nástroj na PC):
   - `config` z `DPI.INI` a profilu rámu udělá sestavu SAPIemu se stejnými kartami a porty, na přání i s kopiemi
     vložených obrazů a obsahem fyzické ZRD-1V;
@@ -317,12 +323,28 @@ a ladění přes Debug Probe (F5).
 
 ## Nahrání do Pico
 
-- **UF2:** podržet tlačítko BOOTSEL na Pico, připojit USB a na disk `RP2350` přetáhnout `dpi.uf2`.
-- **picotool:** `picotool load -x firmware/build/dpi.elf -f` (`-f` restartuje běžící Pico do BOOTSEL). Když je na USB
-  víc zařízení Raspberry Pi (třeba PicoROM nebo Debug Probe), přidat `--ser <sériové číslo Pico>`.
-- **`python tools/load.py firmware [--reset and|serial]`:** nahraje firmware a resetuje SAPI.
-- **Debug Probe (SWD):** úloha Flash nebo F5 ve VS Code. UART z Debug Probe použít nejde, GP0/GP1 jsou datová
-  sběrnice. Konzole je vždy na USB.
+Od verze po 0.5.3 je flash rozdělená na **oddíly** (`firmware/partitions.json`):
+- tabulka oddílů v prvních 8 KB;
+- dva oddíly po 1,5 MB pro firmware (A a B): nový firmware jde vždy do toho, ve kterém zrovna neběží;
+- 1 MB pro data.
+
+Díky tomu jde firmware aktualizovat po síti. Kabelem se nahrává jen poprvé.
+
+- **Běžně: po síti**, na webu tlačítko Update firmware ([docs/funkce/aktualizace.md](docs/funkce/aktualizace.md)).
+- **Poprvé, kabelem** (nová karta, nebo karta s firmwarem 0.5.3 a starším):
+  - **Debug Probe (SWD):** `python tools/probe_load.py dpi1l --pt` (DPI-1 a DPI-1S: `dpi1`). Zapíše tabulku
+    oddílů a firmware dá do oddílu A.
+  - **USB a BOOTSEL:** napřed tabulka oddílů jako `.uf2`, pak firmware `.uf2`. **Zatím neověřené**, postup
+    doplníme k vydání.
+- **Při vývoji kabelem** (karta už oddíly má):
+  - **Debug Probe:** `python tools/probe_load.py dpi1l` dá firmware do oddílu A. Soubor nouzové aktualizace
+    `/DPI/UPDATE/<deska>.UF2` napřed přejmenuje na `.OLD`, jinak by DPI při startu vrátila firmware ze souboru.
+  - **Nepoužívat `openocd … program dpi.elf`, úlohu Flash ani F5 ve VS Code.** Píšou od adresy 10000000h přes
+    tabulku oddílů. Karta pak běží bez oddílů a `dpi update` odmítne, napraví to `probe_load.py --pt`.
+  - **picotool** (`picotool load -x firmware/build/dpi.elf -f`, `python tools/load.py firmware`): tabulku oddílů
+    respektuje, s oddíly ale zatím neověřený. `-f` restartuje běžící Pico do BOOTSEL. Když je na USB víc zařízení
+    Raspberry Pi (třeba PicoROM nebo Debug Probe), přidat `--ser <sériové číslo Pico>`.
+- UART z Debug Probe použít nejde, GP0/GP1 jsou datová sběrnice. Konzole je vždy na USB.
 
 **Po nahrání firmwaru nebo restartu DPI je jistota reset SAPI** (na webu tlačítko RESET, v konzoli `sapi reset`).
 DPI se snaží, aby to nebylo nutné: emulované karty si přes restart drží stav, který jim SAPI nastavilo (obvody
@@ -551,7 +573,7 @@ Verze jdou od nejstarší. U každé je nahoře tučně souhrn, pod ním podrobn
 | po 0.5.3 | 2026-11-18 | **Hlídání spojení Wi-Fi** (zatím nevydáno): DPI pozná spojení, které visí, i když Wi-Fi hlásí připojení (žádný broadcast ani multicast déle než 10 min a než desetinásobek obvyklé mezery, nebo brána neodpovídá na ping), znovu se připojí a jen při vypnutém SAPI se po třech marných pokusech restartuje. Do `LOG.TXT` jdou ztráty a návraty spojení, log má datum a čas a až 256 KB, `config log` ukazuje konec ([docs/funkce/sit.md](docs/funkce/sit.md)) |
 | po 0.5.3 | 2026-12-03 | **MCP: soubory a `DPI.INI`** (zatím nevydáno): nové nástroje `write_file` (text nebo base64, delší soubor po kusech), `ini_set` (jeden klíč `DPI.INI`, záloha `DPI.BAK`), `move`, `mkdir` a `copy`, se stejnými pravidly jako web; 25 nástrojů ([docs/funkce/mcp.md](docs/funkce/mcp.md)) |
 | po 0.5.3 | 2026-12-03 | **FTP podle Unicardu a rychlejší** (zatím nevydáno): MLSD, MLST a MFMT (Total Commander a FileZilla mají přesné časy a nahraný soubor si nechá svůj čas), MDTM v UTC (dřív hodina posun), **obraz v použití jde stáhnout** přes FTP i web (čte se přes kartu, jak je v tu chvíli; měnit ho dál nejde), QUIT s nepřevzatými odpověďmi skončí po 10 s, příkazy delší než 256 B v jednom segmentu už spojení nezaseknou. RETR 0,7 → 1,0 MB/s, STOR 0,9 → 1,1 MB/s. Ověřeno na DPI-1 za běhu CP/M ([docs/funkce/ftp.md](docs/funkce/ftp.md)) |
-| po 0.5.3 | 2026-12-04 | **Firmware po síti** (zatím nevydáno, ověřeno na DPI-1): `.uf2` přes web (Update firmware), FTP nebo MCP `firmware_update`; DPI ho zkontroluje (deska, UF2), zapíše do druhé poloviny flash (oddíly A/B 1,5 MB, data 1 MB) a spustí; když se nový firmware do 3 s po startu nepotvrdí, zavaděč RP2350 se po 17 s vrátí ke starému. Bez obsluhy: `/DPI/UPDATE/<deska>.UF2` na SD se hned při startu DPI zapíše, když se liší (kontrola 28 ms, SAPI podržené a resetované). SAPI běží dál (Z80 stojí nejvýš ~40 ms na operaci). Karta se na oddíly převádí jednou kabelem (`tools/probe_load.py --pt`) ([docs/funkce/aktualizace.md](docs/funkce/aktualizace.md)) |
+| po 0.5.3 | 2026-12-04 | **Firmware po síti** (zatím nevydáno, ověřeno na DPI-1): `.uf2` přes web (Update firmware), FTP nebo MCP `firmware_update`; DPI ho zkontroluje (deska, UF2), zapíše do druhé poloviny flash (oddíly A/B 1,5 MB, data 1 MB) a spustí; když se nový firmware do 3 s po startu nepotvrdí, zavaděč RP2350 se po 17 s vrátí ke starému. Nouzově ze SD karty: `/DPI/UPDATE/<deska>.UF2` se hned při startu DPI zapíše, když se liší (kontrola 28 ms, SAPI podržené a resetované). SAPI běží dál (Z80 stojí nejvýš ~40 ms na operaci). Karta se na oddíly převádí jednou kabelem (`tools/probe_load.py --pt`) ([docs/funkce/aktualizace.md](docs/funkce/aktualizace.md)) |
 | po 0.5.3 | 2026-12-03 | **SAPIemu podle skutečného SAPI** (nástroj na PC, firmware beze změny): `tools/sapisync.py config` udělá z `DPI.INI` a profilu rámu (`tools/sapisync/rack_v.sapi`) sestavu SAPIemu, na přání s kopiemi vložených obrazů (stahuje jen změněné) a obsahem fyzické ZRD-1V, a nahraje ji do běžícího emulátoru; `run` pustí program CP/M na železe (`bus run`) i v emulátoru a ukáže obrazovky vedle sebe. Ověřeno na DPI-1 a SAPIemu 0.7.1: disky A:, B: a D: stejné (`cpm/sstest.asm`) ([docs/funkce/sapisync.md](docs/funkce/sapisync.md)) |
 | po 0.5.3 | 2026-12-03 | **Popisky tlačítek na webu** (zatím nevydáno): po najetí myší řeknou, odkud a kam jdou data, hlavně u RAM disku (Uložit / Načíst / Porovnat se zálohou na SD, Stáhnout HEX do PC, Nahrát z PC), dál disky, kazeta, SD karta, karty, Rám, Files a `DPI.INI` ([docs/funkce/web.md](docs/funkce/web.md)) |
 | po 0.5.3 | 2026-12-03 | **`bench check` ověří i fyzickou ZRD-1V** (zatím nevydáno): datový port 60h čte 256krát jako kontrola emulovaných karet (čítač 61h se zalomí, adresa skončí, kde byla), na webu v Rámu ✓ místo „? nejde ověřit“. Čte ho jen v bráně při startu SAPI (Z80 ještě neběžel) a na pokyn, kontrola sama po resetu vezme poslední čtení. Ověřeno na DPI-1 rev 1.2: 15× `bench check` a čtení 60h po každé, adresa ani o bajt jinde; brána přes `dpi restart cold` ([docs/mereni.md](docs/mereni.md), [docs/konfigurace.md](docs/konfigurace.md)) |

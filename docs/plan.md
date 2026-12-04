@@ -864,6 +864,49 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
       SAPI (krok 1 ji ověřil); kdyby dělala potíže, šla by i v bráně po startu (Martinův nápad).
     - **Později (Martin 2026-12-04):** v konfiguraci víc sítí Wi-Fi, firmware je zkouší postupně (kdo se stěhuje,
       nemusí měnit `DPI.INI`).
+    - **Martin 2026-12-04:** hlavní cesta je web, soubor na SD je nouzová.
+
+19. **První veřejné vydání** (Martin 2026-12-04: „co nám chybí připravit pro public release?“). Firmware po 0.5.3 je
+    hotový a ověřený na DPI-1. Repa firmwaru, DPI-1L a DPI-1 jsou zatím soukromá.
+    - **Ověřit na železe (bez toho nevydávat):**
+      1. **DPI-1L do rámu:** převod na oddíly a regrese. Co je od 3. 12. na DPI-1L jen přeložené: `bench check`
+         ZRD-1V, FTP podle Unicardu, nástroje MCP pro soubory, aktualizace po síti A ↔ B, nouzová ze SD, studený
+         start s aktualizací.
+      2. **První nahrání bez Debug Probe:** USB a BOOTSEL, napřed tabulka oddílů `.uf2`, pak firmware `.uf2`
+         (DPI-1L nebo DPI-1S). Kamarádi Debug Probe nemají, tohle je jejich cesta.
+      3. **picotool na kartě s oddíly** (`load -x`, `tools/load.py`): kam zapíše a jestli firmware naběhne.
+      4. **Tlačítko Update firmware v prohlížeči**, v Edge i ve Firefoxu.
+      5. **Martin:** vypnout a zapnout SAPI (brána studeného startu s fyzickou ZRD-1V, zbývá od 3. 12.).
+    - **Doplnit:**
+      1. **Tabulka oddílů jako `.uf2`** (`picotool partition create`) do překladu a do vydání.
+      2. **VS Code:** úloha Flash a F5 mají psát firmware do oddílu A. Dnes píšou přes tabulku oddílů
+         (README to zatím jen zakazuje).
+      3. **`.hex` ke každému `.COM` ve vydání:** `DPI.HEX`, `RAMTEST.HEX`, `RDBENCH.HEX` (globální pravidlo od 2. 11.,
+         vzor `tools/mkhex.py` v SAPI-WorldClock).
+      4. **Vzorová SD karta** znovu (`tools/make_demo_sd.py`), k tomu Martinovy testovací SD karty.
+      5. Volitelně **`DPI.COM` s vlastní verzí** (bod 17), aby šly kopie na discích rozlišit.
+    - **Vydání:**
+      1. **Číslo verze:** doporučuji 0.6.0, protože oddíly mění způsob nahrání. `DPI_VERSION` a `common/repo.h`,
+         commit, tag `v0.6.0`.
+      2. **Soubory vydání:**
+         - obě desky přeložené z tagu, s čistými jmény `SAPI_DPI-1L_v0.6.0.uf2` a `SAPI_DPI-1_v0.6.0.uf2`;
+         - tabulka oddílů `.uf2`;
+         - `DPI.COM`, `RAMTEST.COM` a `RDBENCH.COM`, každý i s `.hex`;
+         - zip vzorové karty;
+         - `SHA256SUMS.txt`.
+      3. **README firmwaru:**
+         - stav a verze;
+         - řádky „po 0.5.3“ v historii převést pod novou verzi;
+         - ověřený postup BOOTSEL v části Nahrání do Pico.
+      4. **README DPI-1L a DPI-1:** verze firmwaru a krok oživení „nahrát firmware“. Dnes je tam přetažení
+         `dpi-0.5.3-….uf2`, nově přijde napřed tabulka oddílů.
+      5. Volitelně **SAPIemu:** verze emulované DPI (REV), jen zadání pro jeho Clauda.
+    - **Repa na public** (firmware, DPI-1L, DPI-1):
+      - historie prohledaná 2026-12-04: žádná hesla, tokeny ani `SECRET.INI`, jen vzorové `ssid=MojeSit`;
+      - výrobní data rev 1.2 (zip gerberů) jsou v repech a README na ně odkazuje, zveřejní se s nimi;
+      - odkazy: `SAPI-BomberNet` a `SAPI_DTR-1` jsou veřejné. `unicard-mk3b` (Martinův fork) je soukromý, v docs
+        je jen jako text: zveřejnit, nebo nechat;
+      - nakonec push lokálních commitů (firmware 8, DPI-1L 1) a přepnutí viditelnosti (Martin).
 
 ## Ověření fáze 1 jako celku
 

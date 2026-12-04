@@ -611,7 +611,7 @@ cmake -S . -B build -G Ninja && cmake --build build
   - **Martin:** potvrdit hned po řádném startu (bez Wi-Fi), čip Wi-Fi v obrazu. Později víc sítí Wi-Fi v konfiguraci.
   - S DRAM (`[bus] dram=1`), s namapovaným oknem či RAM-1V na DPI-1, nebo s `hold` SAPI stojí celou aktualizaci;
     nový firmware pak studeným startem resetuje SAPI, po chybě se SAPI pustí a resetuje (Martin).
-  - **Automaticky při startu:** `/DPI/UPDATE/<deska>.UF2` (Martin: jako `unicard.app`; soubor je pravda) se
+  - **Nouzově ze SD při startu** (Martin: hlavní cesta je web): `/DPI/UPDATE/<deska>.UF2` (jako `unicard.app`; soubor je pravda) se
     zapíše, když se liší. Děje se hned při startu DPI před kartami (`fwupdate_boot` v `main.c`), SAPI podržené.
     Rychlá kontrola přes `AUTO.TXT` a CRC z DMA trvá 28 ms, nepovedený pokus → `.BAD`.
     **Při vývoji ho před nahráním kabelem přejmenovat** (`tools/probe_load.py` to dělá sám), jinak se

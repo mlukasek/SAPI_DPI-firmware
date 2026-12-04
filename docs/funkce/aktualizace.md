@@ -5,6 +5,9 @@ s flash za běhu SAPI, oddíly, potvrzení).
 
 ## Jak aktualizovat
 
+**Hlavní cesta je web** (Martin 2026-12-04). Soubor na SD kartě je nouzová cesta, když web nejde (bez Wi-Fi,
+kamarád bez sítě), viz níže.
+
 - **Web:** úvod, dlaždice DPI, **Update firmware** (Aktualizovat firmware):
   - vybereš `.uf2` z PC;
   - web ho nahraje do `/DPI/UPDATE`, spustí aktualizaci a ukazuje průběh;
@@ -37,7 +40,7 @@ Jak to probíhá:
 
 **LED DPI-1 bliká během aktualizace 10 Hz**, ať je `[bus] led` jakýkoli. DPI-1L vlastní LED nemá.
 
-## Automatická aktualizace při startu (jako `unicard.app` u Unicardu)
+## Nouzově ze SD karty: bez obsluhy při startu (jako `unicard.app` u Unicardu)
 
 Na SD kartu do `/DPI/UPDATE/` dáš soubor **`DPI-1.UF2`** (DPI-1 a DPI-1S), resp. **`DPI-1L.UF2`**, a DPI zapneš nebo
 restartuješ. Rozhodnutí Martina 2026-12-04:
@@ -158,5 +161,10 @@ Bez tabulky oddílů `dpi update` odmítne („load the firmware once by cable�
 
 ## Ještě zbývá
 
-- Převést DPI-1L a DPI-1S, ověřit cestu přes USB a picotool.
-- Do vydání: postup v README (první nahrání s tabulkou oddílů, pak aktualizace po síti).
+Před veřejným vydáním (`docs/plan.md`, bod 19):
+- převést DPI-1L a DPI-1S, ověřit první nahrání přes USB a BOOTSEL (bez Debug Probe) a picotool s oddíly;
+- tabulku oddílů jako `.uf2` do vydání;
+- úlohu Flash a F5 ve VS Code udělat bezpečné pro oddíly (dnes píšou přes tabulku oddílů);
+- tlačítko Update firmware vyzkoušet v prohlížeči (Edge i Firefox).
+
+Postup v README firmwaru (Nahrání do Pico) je hotový, chybí v něm jen ověřené BOOTSEL.
