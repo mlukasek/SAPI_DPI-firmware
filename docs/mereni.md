@@ -3886,3 +3886,11 @@ při zápisu karty (neblokující SDIO). Popis a tabulky: [funkce/ftp.md](funkce
     - V prvním pokusu ho přejmenovala už sama verze ve zkoušce (s příznakem TBYB v obraze se nepoznala).
     - Proto se automatická kontrola nespouští, dokud firmware není potvrzený.
   - **LED DPI-1** během aktualizace přepíná (`bus led` vzorkovaný po 1 s ukazuje on i off).
+- **Odpoledne, automatická aktualizace přesunutá na start DPI** (Martin: 6 s po startu by zamrznutí SAPI nikdo nečekal):
+  - **CRC32 přes DMA sniffer** (`flashop_crc32`, `dpi flash crc`): 972 KB za **31 ms**, `web_crc32` 129 ms, stejný
+    výsledek;
+  - **`dpi restart` bez změny:** rychlá kontrola při startu **28 ms**;
+  - **obraz Y jako `DPI-1.UF2` a `dpi restart cold`:** při startu kontrola 2 s, zápis do A 15 s, restart. Y
+    studeným startem (SAPI 1,5 s ve WAIT, reset), potvrzení, „runs“. DPI asi 25 s bez webu;
+  - **verze bez potvrzení a `dpi restart`:** SAPI podržené při startu, zápis, restart do zkoušky, po ~17 s zpět
+    na Y. Y hned při startu (28 ms) přejmenoval soubor na `DPI-1.BAD`.

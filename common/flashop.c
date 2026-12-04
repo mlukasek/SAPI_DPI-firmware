@@ -9,10 +9,12 @@
 #include "pico/stdlib.h"
 #include "pico/bootrom.h"
 #include "boot/picobin.h"
+#include "hardware/dma.h"
 #include "hardware/flash.h"
 #include "hardware/sync.h"
 #include "config.h"
 #include "devio.h"
+#include "web.h"                    // web_crc32: when no DMA channel is free
 #if defined(DPI_BOARD_DPI1)
 #include "sniffer.h"
 #endif
@@ -26,6 +28,8 @@ volatile bool flashop_park_req;
 static volatile bool parked;
 static volatile bool busy, ran;
 static bool hold_all;                   // flashop_hold_sapi: the Z80 stays held between the operations
+static bool core1_up;                   // devio_start ran: core 1 must park for every operation
+static bool bought;                     // a firmware started by an update bought itself in this run
 static uint32_t n_ops, max_hold_us, last_op_us, last_end;
 static flashop_layout_t layout;
 static bool buy_due;
@@ -66,10 +70,10 @@ static const char *with_flash(work_t *w) {
     uint32_t t0 = time_us_32();
     if (!hold_all) devio_hold_z80(true);
     busy_wait_us(3);                    // the Z80 ends the bus cycle it is in, the next one waits
-    flashop_park_req = true;
-    while (!parked && time_us_32() - t0 < PARK_WAIT_US) tight_loop_contents();
+    flashop_park_req = core1_up;        // before devio_start (the update at the start) core 1 does not run yet
+    while (core1_up && !parked && time_us_32() - t0 < PARK_WAIT_US) tight_loop_contents();
     const char *err = NULL;
-    if (parked) {
+    if (parked || !core1_up) {
         uint32_t t1 = time_us_32();
         work_now(w);
         last_op_us = time_us_32() - t1;
@@ -233,6 +237,39 @@ void flashop_poll(void) {
     boot_info_t bi;
     if (rom_get_boot_info(&bi)) layout.tbyb = bi.tbyb_and_update_info;
     if (e || w.rc) config_log("firmware: buying failed (%s, %d)", e ? e : "bootrom", w.rc);
-    else config_log("firmware: bought, it stays%s", layout.tbyb & BOOT_TBYB_AND_UPDATE_FLAG_OTHER_ERASED ?
+    else bought = true;
+    if (bought) config_log("firmware: bought, it stays%s", layout.tbyb & BOOT_TBYB_AND_UPDATE_FLAG_OTHER_ERASED ?
                     "; the other partition erased (the old firmware is gone)" : "");
+}
+
+void flashop_core1_started(void) {
+    core1_up = true;
+}
+
+bool flashop_bought(void) {
+    return bought;
+}
+
+// CRC32 as zip (web_crc32) by the DMA sniffer: the flash is read at the speed of the XIP, the CPU does nothing
+// (the quick check of the automatic update at every start, fwupdate.c). len: whole words.
+uint32_t flashop_crc32(const void *src, uint32_t len) {
+    int ch = (len & 3u) ? -1 : dma_claim_unused_channel(false);
+    if (ch < 0) return web_crc32(0, src, len);
+    static uint32_t sink;
+    dma_channel_config c = dma_channel_get_default_config((uint)ch);
+    channel_config_set_transfer_data_size(&c, DMA_SIZE_32);
+    channel_config_set_read_increment(&c, true);
+    channel_config_set_write_increment(&c, false);
+    channel_config_set_sniff_enable(&c, true);
+    dma_sniffer_set_data_accumulator(0xFFFFFFFFu);
+    dma_sniffer_set_byte_swap_enabled(false);
+    dma_sniffer_set_output_reverse_enabled(true);
+    dma_sniffer_set_output_invert_enabled(true);
+    dma_sniffer_enable((uint)ch, DMA_SNIFF_CTRL_CALC_VALUE_CRC32R, false);
+    dma_channel_configure((uint)ch, &c, &sink, src, len / 4u, true);
+    dma_channel_wait_for_finish_blocking((uint)ch);
+    uint32_t crc = dma_sniffer_get_data_accumulator();
+    dma_sniffer_disable();
+    dma_channel_unclaim((uint)ch);
+    return crc;
 }

@@ -130,6 +130,7 @@ static void __not_in_flash_func(devio_core1_loop)(void) {
 
 void devio_start(void) {
     multicore_launch_core1_with_stack(devio_core1_loop, STACKMON_CORE1_BOTTOM, STACKMON_CORE1_SIZE);
+    flashop_core1_started();    // flash operations park core 1 from now on (flashop.h)
     sniffer_start();            // only now: every I/O cycle waits for core 1
 }
 
@@ -641,6 +642,7 @@ void devio_start(void) {
     sniffer_flush();
     // the bottom 2 KB of scratch X, not the top as the SDK would: core 0 then has 6 KB (stackmon.h)
     multicore_launch_core1_with_stack(devio_core1_loop, STACKMON_CORE1_BOTTOM, STACKMON_CORE1_SIZE);
+    flashop_core1_started();    // flash operations park core 1 from now on (flashop.h)
     // held by the SIO until now (cold start): to the PIO, released; with devio_keep_wait the start gate does it
     if (!(keep_wait && dpi_bus_wait_held())) devio_rdy_to_pio();
 }

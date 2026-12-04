@@ -60,6 +60,7 @@
 #include "flashop.h"
 #include "pico/bootrom.h"
 #include "fwupdate.h"
+#include "web.h"
 #include "notice.h"
 #include "boot/picoboot_constants.h"
 
@@ -876,6 +877,17 @@ static void c_dpi_flash(int argc, char **argv, char *raw) {
     UNUSED;
     flash_show();
 }
+// dpi flash crc: the CRC32 of the running firmware by the DMA sniffer (the quick check at the start) and by the CPU
+static void c_dpi_flash_crc(int argc, char **argv, char *raw) {
+    UNUSED;
+    uint32_t len = flashop_image_end(), t0 = time_us_32();
+    uint32_t dma = flashop_crc32((const void *)XIP_BASE, len), t1 = time_us_32();
+    uint32_t cpu = web_crc32(0, (const void *)XIP_BASE, len), t2 = time_us_32();
+    sh_head("flash crc", "%lu KB of the running firmware", (unsigned long)(len / 1024u));
+    sh_line("DMA", "%08lX in %lu ms", (unsigned long)dma, (unsigned long)((t1 - t0) / 1000u));
+    sh_line("CPU", "%08lX in %lu ms%s", (unsigned long)cpu, (unsigned long)((t2 - t1) / 1000u),
+            dma == cpu ? ", the same" : ", DIFFERENT");
+}
 static uint8_t flash_pattern(uint32_t sector, uint32_t i) {
     return (uint8_t)(i * 7u + sector * 13u + (i >> 8));
 }
@@ -949,8 +961,6 @@ void commands_restart_soon(void) {
 static uint32_t update_base;            // a new firmware is written: the restart goes into its partition
 
 void commands_poll(void) {
-    const char *note = fwupdate_take_notice();
-    if (note) notice_show(note, 60000); // on the screen of SAPI before the update holds it
     if (fwupdate_take_reset() && dpi_bus_sapi_running()) {
         sapi_reset_pulse();             // a held update failed: SAPI stood too long, its DRAM or map is gone
         config_log("firmware update failed while SAPI was held: SAPI reset");
@@ -2246,6 +2256,8 @@ static const sh_cmd_t cmds[] = {
      c_dpi_restart, NULL},
     {"mem", NULL, "the RAM: heap, what the cards took, the RAM disk cache", U, c_mem, NULL},
     {"dpi flash", NULL, "the flash of the Pico: the firmware, operations while SAPI runs", U, c_dpi_flash, NULL},
+    {"dpi flash crc", NULL, "CRC32 of the running firmware by DMA and by the CPU, with the times", E, c_dpi_flash_crc,
+     NULL},
     {"dpi flash test", "[sectors]", "erase, program and check a test area (3.5 MB) while SAPI runs", E,
      c_dpi_flash_test, "dpi flash test 16"},
     {"dpi update", "[file.uf2 [hold] | stop]", "a new firmware from the SD card (/DPI/UPDATE/), then a restart into it", U,

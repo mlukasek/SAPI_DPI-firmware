@@ -612,7 +612,8 @@ cmake -S . -B build -G Ninja && cmake --build build
   - S DRAM (`[bus] dram=1`), s namapovaným oknem či RAM-1V na DPI-1, nebo s `hold` SAPI stojí celou aktualizaci;
     nový firmware pak studeným startem resetuje SAPI, po chybě se SAPI pustí a resetuje (Martin).
   - **Automaticky při startu:** `/DPI/UPDATE/<deska>.UF2` (Martin: jako `unicard.app`; soubor je pravda) se
-    zapíše, když se liší, SAPI podržené. Rychlá kontrola přes `AUTO.TXT` 129 ms, nepovedený pokus → `.BAD`.
+    zapíše, když se liší. Děje se hned při startu DPI před kartami (`fwupdate_boot` v `main.c`), SAPI podržené.
+    Rychlá kontrola přes `AUTO.TXT` a CRC z DMA trvá 28 ms, nepovedený pokus → `.BAD`.
     **Při vývoji ho před nahráním kabelem přejmenovat** (`tools/probe_load.py` to dělá sám), jinak se
     po restartu vrátí firmware ze souboru. LED DPI-1 bliká při aktualizaci 10 Hz.
 - **Testy RAM (2026-10-24):** `tools/ramx.py` + `tests/z80/ramx.asm` (přes web DPI, přepíše paměť SAPI, běh

@@ -272,6 +272,9 @@ int main(void) {
     config_load(sd);                // /DPI/DPI.INI into dpi_config (defaults without the SD card)
     boot_mark("DPI.INI");
     flashop_init();                 // the partitions of the flash, a firmware started by an update (flashop.h)
+    // the automatic update from /DPI/UPDATE/<board>.UF2: checked quickly here, before the cards; written here when
+    // it holds another firmware, SAPI held (after power on the start gate holds it anyway), then a restart
+    if (sd) fwupdate_boot(cold, bus ? commands_led_poll : NULL);
     if (sd) {
         char v[16];
         if (config_get("sd", "spi_mhz", v, sizeof(v))) sd_health_spi_mhz(strtof(v, NULL));
