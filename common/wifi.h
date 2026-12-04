@@ -2,6 +2,7 @@
 //
 // The SSID and password come from the SD card: /DPI/SECRET.INI [wifi] ssid, password (docs/konfigurace.md), and
 // until the password moves there, from the old /DPI.INI of step 12. Nothing here ever prints the password.
+// More networks: ssid2, password2 ... ssid8, password8; tried in this order, the DPI stays with the first that connects.
 // At 250 MHz the CYW43 needs CYW43_PIO_CLOCK_DIV_INT=3 (SPI about 42 MHz; the chip allows 50 MHz).
 
 #pragma once
@@ -15,9 +16,10 @@ enum {
 };
 
 bool wifi_init(void);                   // CYW43 on, station mode; false = no Wi-Fi (state NOT_SUPPORTED)
-bool wifi_auto(void);                   // connect in the background with the SSID and password from the SD card
+bool wifi_auto(void);                   // connect in the background with the networks from the SD card, from the first
+void wifi_fake(const char *ssid, const char *pw);   // test: a network in front of the list (NULL / "" = none)
 void wifi_poll(void);                   // main loop: state; after a failure or a lost access point it connects again
-                                        // (3 times 2 s apart, then once a minute); checks a link that is up
+                                        // (rounds over the networks: 3 times 2 s apart, then once a minute); checks a link that is up
                                         // (group frames, ping of the gateway) and connects again when it is dead
 void wifi_watch(const char *what, uint32_t s);  // test of the checks: "<ip>" pings it every s seconds (default 10),
                                         // "deaf" ignores group frames, quiet after s seconds (60); NULL = as normal

@@ -127,11 +127,14 @@ Bez tabulky oddílů `dpi update` odmítne („load the firmware once by cable�
 
 - **Přes Debug Probe:** `python tools/probe_load.py dpi1 --pt`. Zapíše tabulku oddílů, smaže první sektor B
   a firmware dá do A.
-  - Další nahrávání kabelem: `python tools/probe_load.py dpi1` (do A, bez `--pt`).
-  - **Pozor:** `openocd … program dpi.elf` píše od 10000000h přes tabulku oddílů, už ho nepoužívat.
+  - Další nahrávání kabelem: `python tools/probe_load.py dpi1` (do A, bez `--pt`), z VS Code úloha Flash a F5
+    (`probe_load.py --elf`). Konfigurace F5 s vlastním openocd píše ELF s posunem 2000h (`flash write_image erase
+    dpi.elf 0x2000`): ověřeno 2026-12-04, tabulka oddílů zůstala a DPI-1 naběhla z A.
+  - **Pozor:** `openocd … program dpi.elf` a gdb `load` píšou od 10000000h přes tabulku oddílů, už je nepoužívat.
 - **Přes USB (BOOTSEL, picotool):**
-  1. `picotool partition create firmware/partitions.json pt.uf2`;
-  2. nahrát `pt.uf2`, pak `picotool reboot -u`;
+  1. tabulka oddílů `SAPI_DPI_partitions.uf2`: vzniká při každém překladu (`firmware/CMakeLists.txt`, picotool
+     `partition create … --abs-block`), stejná pro obě karty a stejná jako ta, kterou dá `probe_load.py --pt`;
+  2. nahrát ji, pak `picotool reboot -u`;
   3. nahrát firmware `.uf2` (zavaděč ho zapíše do oddílu podle rodiny).
 
   **Ještě neověřeno** (DPI-1L, DPI-1S).
@@ -163,8 +166,8 @@ Bez tabulky oddílů `dpi update` odmítne („load the firmware once by cable�
 
 Před veřejným vydáním (`docs/plan.md`, bod 19):
 - převést DPI-1L a DPI-1S, ověřit první nahrání přes USB a BOOTSEL (bez Debug Probe) a picotool s oddíly;
-- tabulku oddílů jako `.uf2` do vydání;
-- úlohu Flash a F5 ve VS Code udělat bezpečné pro oddíly (dnes píšou přes tabulku oddílů);
 - tlačítko Update firmware vyzkoušet v prohlížeči (Edge i Firefox).
+
+Hotové 2026-12-04: tabulka oddílů jako `.uf2` (překlad, `tools/release.py`), úloha Flash a F5 ve VS Code do oddílu A.
 
 Postup v README firmwaru (Nahrání do Pico) je hotový, chybí v něm jen ověřené BOOTSEL.

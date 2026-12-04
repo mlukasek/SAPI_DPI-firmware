@@ -3894,3 +3894,11 @@ při zápisu karty (neblokující SDIO). Popis a tabulky: [funkce/ftp.md](funkce
     studeným startem (SAPI 1,5 s ve WAIT, reset), potvrzení, „runs“. DPI asi 25 s bez webu;
   - **verze bez potvrzení a `dpi restart`:** SAPI podržené při startu, zápis, restart do zkoušky, po ~17 s zpět
     na Y. Y hned při startu (28 ms) přejmenoval soubor na `DPI-1.BAD`.
+- **Odpoledne, víc sítí Wi-Fi** (`common/wifi.c`, test `wifi fake` před sítí ze `SECRET.INI`):
+  - síť mimo dosah před skutečnou: „access point not found“ za 3 s, skutečná připojená za 7 s od odpojení;
+  - skutečná síť se špatným heslem před správnou: 2× „refused“, pak další, připojeno za 13 s;
+  - `wifi connect` ke stejné síti: stav zůstával „connecting“ (spojení se nezměnilo, chyba už dřív), opraveno.
+- **Úloha Flash a F5 ve VS Code s oddíly:** `probe_load.py --elf` (bin vedle ELF, karta podle značky) i openocd
+  `flash write_image erase dpi.elf 0x2000` zapsaly 995 072 B do oddílu A, tabulka oddílů (prvních 156 B) beze změny,
+  DPI-1 naběhla z A („the last start normal“).
+- **`DPI.COM` 0.5.3+ na SAPI** (`bus run`): verze v nápovědě i v `DPI INFO`, nápověda se vejde do 64 sloupců AND-1V.

@@ -19,20 +19,32 @@
 #include "cards.h"
 #include "dpi_bus.h"
 
-#define RETRY_FAST_MS 2000              // the first 3 retries
-#define RETRY_SLOW_MS 60000             // then once a minute, for as long as it takes
+#define RETRY_FAST_MS 2000              // within a round, and the first 3 rounds
+#define RETRY_SLOW_MS 60000             // then a round once a minute, for as long as it takes
+#define WIFI_NETS     8                 // [wifi] ssid, ssid2 ... ssid8
 
 static volatile uint8_t state = WIFI_INIT;
-static char ssid[64];
-static int tries;                       // automatic retries after a failed connection
+static char ssid[64];                   // the network tried now, or connected
+static int tries;                       // rounds of automatic retries after a failed connection
+
+// More networks (Martin 2026-12-04: whoever moves often need not change the configuration): [wifi] ssid, password,
+// then ssid2, password2 ... ssid8 in /DPI/SECRET.INI, the first gap ends the list. A round tries them in this order
+// and the DPI stays with the first that connects; a lost connection starts at the first again.
+static char nets[WIFI_NETS][33];        // the SSIDs (up to 32 characters), read again at the start of every round
+static uint8_t n_nets, nets_off;        // how many; 1 when the test network of 'wifi fake' is in front of them
+static uint8_t net;                     // the one tried now (0 = the first)
+static uint8_t net_tries;               // its tries in this round: a refused or failed one gets a second
+static const char *net_file;            // where the list came from: SECRET.INI, or the old /DPI.INI of step 12
+static char fake_ssid[33], fake_pw[64]; // test 'wifi fake': a network in front of the list, until the restart
+
 static bool retry;
 static absolute_time_t retry_at;
 static int last_link = -100;
 static bool want;                       // connect by itself: the SD card had the SSID and password
 static absolute_time_t gone_until;      // test 'wifi drop': until then the access point "is not there"
 
-static void schedule(void) {
-    retry_at = make_timeout_time_ms(tries < 3 ? RETRY_FAST_MS : RETRY_SLOW_MS);
+static void schedule(void) {            // within a round the next try soon; between rounds 3 times soon, then slowly
+    retry_at = make_timeout_time_ms(net || net_tries || tries < 3 ? RETRY_FAST_MS : RETRY_SLOW_MS);
     retry = true;
 }
 
@@ -124,32 +136,92 @@ bool wifi_init(void) {
     return true;
 }
 
-static bool credentials(char *pw, size_t size) {
-    static const char *const files[] = {"0:/DPI/SECRET.INI", "0:/DPI.INI"};    // new place first, then step 12
-    for (size_t i = 0; i < sizeof(files) / sizeof(files[0]); i++) {
-        if (ini_get(files[i], "wifi", "ssid", ssid, sizeof(ssid)) && ini_get(files[i], "wifi", "password", pw, size)) {
-            return true;
-        }
-    }
-    ssid[0] = 0;
-    return false;
+static void key_of(char *k, size_t size, const char *base, unsigned i) {    // ssid, ssid2, ssid3 ...
+    if (i) snprintf(k, size, "%s%u", base, i + 1u);
+    else snprintf(k, size, "%s", base);
 }
 
-bool wifi_auto(void) {
-    if (state == WIFI_NOT_SUPPORTED) {
-        return false;
+// The list of networks for a new round (count + 1 reads of the file, ~4 ms each); the passwords stay in the file
+static void load_nets(void) {
+    static const char *const files[] = {"0:/DPI/SECRET.INI", "0:/DPI.INI"};    // new place first, then step 12
+    nets_off = fake_ssid[0] ? 1 : 0;
+    if (nets_off) snprintf(nets[0], sizeof(nets[0]), "%s", fake_ssid);
+    n_nets = nets_off;
+    for (size_t f = 0; f < sizeof(files) / sizeof(files[0]) && n_nets == nets_off; f++) {
+        for (unsigned i = 0; nets_off + i < WIFI_NETS; i++) {
+            char k[8];
+            key_of(k, sizeof(k), "ssid", i);
+            if (!ini_get(files[f], "wifi", k, nets[n_nets], sizeof(nets[0])) || !nets[n_nets][0]) break;
+            n_nets++;
+        }
+        net_file = files[f];
     }
+}
+
+// Joins the network 'net', or the next one when it has no password. false: none left in this round, or the chip
+// refused.
+static bool try_net(void) {
     static char pw[96];                 // static: the core 0 stack is small; wiped right after use
-    if (!credentials(pw, sizeof(pw))) {
+    bool found = false;
+    for (; net < n_nets && !found; net_tries = 0, net++) {
+        if (nets_off && net == 0) {
+            snprintf(pw, sizeof(pw), "%s", fake_pw);
+            found = true;
+        } else {
+            char k[12];
+            key_of(k, sizeof(k), "password", net - nets_off);
+            found = ini_get(net_file, "wifi", k, pw, sizeof(pw));
+        }
+        if (found) break;
+    }
+    if (!found) {
         memset(pw, 0, sizeof(pw));
+        net = net_tries = 0;
         return false;
     }
+    snprintf(ssid, sizeof(ssid), "%s", nets[net]);
     want = true;
     const char *join = time_reached(gone_until) ? ssid : "DPI-test-no-such-AP";
     int err = cyw43_arch_wifi_connect_async(join, pw, CYW43_AUTH_WPA2_AES_PSK);
     memset(pw, 0, sizeof(pw));
     state = err ? WIFI_ERROR : WIFI_CONNECTING;
     return err == 0;
+}
+
+// A new round from the first network: at the start, 'wifi connect', and the retries
+static bool new_round(void) {
+    net = net_tries = 0;
+    load_nets();
+    if (!n_nets) {
+        ssid[0] = 0;
+        return false;
+    }
+    return try_net();
+}
+
+bool wifi_auto(void) {
+    if (state == WIFI_NOT_SUPPORTED) {
+        return false;
+    }
+    return new_round();
+}
+
+// This network failed: refused or failed, once more (after a hard restart of the Pico the first try is always
+// "wrong password": the access point still knows the old session, the second works); not found, the next one.
+// After the last one the round is over (net 0 again).
+static void next_net(int link) {
+    if (link != CYW43_LINK_NONET && ++net_tries < 2) return;
+    net_tries = 0;
+    if (n_nets > 1 && tries <= 1 && net + 1 < n_nets) {     // the first rounds only: a log line a minute is too much
+        config_log("Wi-Fi: %s: %s, trying %s", nets[net], link == CYW43_LINK_NONET ? "access point not found" :
+                   link == CYW43_LINK_BADAUTH ? "refused" : "failed", nets[net + 1]);
+    }
+    if (++net >= n_nets) net = 0;
+}
+
+void wifi_fake(const char *name, const char *pw) {
+    snprintf(fake_ssid, sizeof(fake_ssid), "%s", name ? name : "");
+    snprintf(fake_pw, sizeof(fake_pw), "%s", pw && pw[0] ? pw : "no-such-password");
 }
 
 // ---- keeping the connection (2026-11-18) ----
@@ -355,8 +427,9 @@ static void link_events(int prev, int link, uint32_t ms) {
         lost_ms = 0;
         int32_t rssi = 0;
         cyw43_wifi_get_rssi(&cyw43_state, &rssi);
-        config_log("Wi-Fi: connected again after %lu s (%d tries), %ld dBm, %s", (unsigned long)(away_last_ms / 1000u),
-                   tries + 1, (long)rssi, ip4addr_ntoa(netif_ip4_addr(&cyw43_state.netif[CYW43_ITF_STA])));
+        config_log("Wi-Fi: connected again to %s after %lu s (%d tries), %ld dBm, %s", ssid,
+                   (unsigned long)(away_last_ms / 1000u), tries + 1, (long)rssi,
+                   ip4addr_ntoa(netif_ip4_addr(&cyw43_state.netif[CYW43_ITF_STA])));
     }
 }
 
@@ -413,24 +486,32 @@ void wifi_poll(void) {
             if (!told) {                        // joining 2.9 s with the scan and WPA2, DHCP 1.9 s, try 1)
                 told = true;
                 uint32_t ms = to_ms_since_boot(get_absolute_time());
-                config_log("Wi-Fi: connected %lu ms after the start (joining %lu ms, DHCP %lu ms), try %d", (unsigned long)ms,
+                config_log("Wi-Fi: connected to %s%s %lu ms after the start (joining %lu ms, DHCP %lu ms), try %d", ssid,
+                           n_nets > 1 ? (net ? " (not the first network)" : " (the first network)") : "", (unsigned long)ms,
                            (unsigned long)(noip_ms && join_ms ? noip_ms - join_ms : 0),
                            (unsigned long)(noip_ms ? ms - noip_ms : 0), tries + 1);
             }
             tries = 0;
+            net_tries = 0;
             mdns_start();
             cyw43_wifi_pm(&cyw43_state, CYW43_NONE_PM);   // again: joining sets the default power saving
         } else if (link == CYW43_LINK_JOIN || link == CYW43_LINK_NOIP) {
             state = WIFI_CONNECTING;
         } else if (link < 0 || (link == CYW43_LINK_DOWN && want)) {
-            // Failed, or the access point went away (router switched off or restarted): connect again by itself,
-            // 3 times 2 s apart (after a hard restart of the Pico the first attempt always ends with "wrong
-            // password": the AP still knows the old session, the second works), then once a minute.
-            if (want) schedule();
+            // Failed, or the access point went away (router switched off or restarted): connect again by itself.
+            // A failed network gets a second try or the next one (next_net); a lost connection starts at the first
+            // network again. Rounds: 3 times 2 s apart, then once a minute.
+            if (want) {
+                if (link < 0) next_net(link);
+                else net = net_tries = 0;
+                schedule();
+            }
             state = want && tries < 3 ? WIFI_CONNECTING : link < 0 ? WIFI_ERROR : WIFI_DISCONNECTED;
         } else {
             state = WIFI_DISCONNECTED;
         }
+    } else if (link == CYW43_LINK_UP && state == WIFI_CONNECTING) {
+        state = WIFI_CONNECTED;         // 'wifi connect' to the network it is on: the link stays up, no change comes
     }
     if (retry && time_reached(retry_at)) {
         // A try blocks core 0: SECRET.INI 3-5 ms, cyw43_arch_wifi_connect_async 14 ms, up to 41 ms after a failed
@@ -441,8 +522,14 @@ void wifi_poll(void) {
         // such a long WAIT would matter, as other long WAITs do.
         retry = false;
         if (link != CYW43_LINK_UP && link != CYW43_LINK_JOIN && link != CYW43_LINK_NOIP) {
-            tries++;
-            if (!wifi_auto()) schedule();       // the SD card is with the PC, or the chip refused: later
+            bool ok;
+            if (!net && !net_tries) {           // a new round: the list again (SECRET.INI may have changed)
+                tries++;
+                ok = new_round();
+            } else {
+                ok = try_net();
+            }
+            if (!ok) schedule();                // the SD card is with the PC, or the chip refused: later
         }
     }
     if (link == CYW43_LINK_UP) ip_check();
@@ -491,6 +578,15 @@ void wifi_print_status(void) {
     sh_head("Wi-Fi", "%s%s%s", up ? sh_green() : (state >= WIFI_DISCONNECTED ? sh_red() : ""), name, sh_off());
     if (state == WIFI_NOT_SUPPORTED) return;
     sh_line("network", "%s", ssid[0] ? ssid : "none ([wifi] ssid in /DPI/SECRET.INI)");
+    if (n_nets > 1) {                   // the order of trying; the DPI stays with the first that connects
+        char list[160];
+        size_t at = 0;
+        for (unsigned i = 0; i < n_nets && at < sizeof(list); i++) {
+            at += (size_t)snprintf(list + at, sizeof(list) - at, "%s%u %s%s", i ? ", " : "", i + 1u, nets[i],
+                                   nets_off && !i ? " (test)" : "");
+        }
+        sh_line("networks", "%s", list);
+    }
     int link = cyw43_tcpip_link_status(&cyw43_state, CYW43_ITF_STA);
     if (link == CYW43_LINK_UP) {
         struct netif *n = &cyw43_state.netif[CYW43_ITF_STA];

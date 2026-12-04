@@ -5,7 +5,7 @@
 Klient Repository API (porty B0h/B1h, [docs/unicard.md](../docs/unicard.md)), napsaný v C pro z88dk.
 
 ```
-DPI INFO                     karta, verze, aktuální adresář, volné místo
+DPI INFO                     karta, verze, aktuální adresář, volné místo, verze DPI.COM
 DPI DIR [cesta]              výpis adresáře (FILELIST)
 DPI CD cesta     DPI PWD     změna a výpis adresáře na SD
 DPI GET sd [cpm]             SD -> CP/M (jméno pro CP/M: ASCII 8.3 z jména na SD)
@@ -39,10 +39,14 @@ program pro `tools/sapisync.py run`, kde je hned vidět, jestli jsou disky na ž
 ```sh
 export ZCCCFG=E:/SAPI_GIT/Tools/z88dk-nightly/lib/config       # z88dk-nightly (staré z88dk 2.4 mělo chyby, Martin ho smazal)
 export PATH="/e/SAPI_GIT/Tools/z88dk-nightly/bin:$PATH"
-zcc +cpm -O2 -o dpi.com dpi.c                                       # DPI.COM, asi 11 KB
+zcc +cpm -O2 -o dpi.com dpi.c                                       # DPI.COM, asi 13 KB
 E:/SAPI_GIT/Tools/pasmo-0.5.3/pasmo.exe hello.asm hello.com         # nejmenší test přenosu
 E:/SAPI_GIT/Tools/pasmo-0.5.3/pasmo.exe sstest.asm sstest.com       # test pro tools/sapisync.py run
 ```
+
+`DPI.COM` má vlastní verzi (`DPI_COM_VERSION` v `dpi.c`, 2026-12-04): firmware, se kterým přišel, „+“ = po tom
+vydání. Ukáže ji nápověda (`DPI`) a `DPI INFO`. Při vydání se nastaví spolu s `DPI_VERSION`, `tools/release.py`
+to kontroluje.
 
 `.com` se do gitu nedávají (`.gitignore`), vznikají překladem.
 

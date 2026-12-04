@@ -7,13 +7,26 @@ Wi-Fi a Repository API běží současně, takt 250 MHz. Návrh NET je v [net.md
 
 - Wi-Fi se připojí při startu na pozadí. SSID a heslo načte z `/DPI/SECRET.INI`,
   `[wifi] ssid, password`. Heslo se nikde nevypisuje a buffer se po použití smaže.
+- **Víc sítí** (Martin 2026-12-04: kdo se často stěhuje, nemusí měnit konfiguraci): v `[wifi]` další dvojice
+  `ssid2`, `password2` až `ssid8`, `password8`; první mezera v číslování seznam ukončí.
+  - DPI je zkouší v tomto pořadí a zůstane u první, ke které se připojí. Na lepší síť později sama nepřechází.
+  - Síť, která není v dosahu („access point not found“), střídá další hned. Odmítnutá dostane druhý pokus (po tvrdém
+    restartu Pico se první pokus vždy odmítne, přístupový bod ještě zná staré spojení).
+  - Po ztrátě spojení a po `wifi connect` začne zase od první. Kolo přes všechny sítě se opakuje 3× po 2 s, pak jednou
+    za minutu.
+  - Seznam se čte znovu na začátku každého kola (změna `SECRET.INI` se projeví bez restartu), hesla zůstávají jen
+    v souboru.
+  - Log: u připojení jméno sítě, v prvních kolech i proč se přešlo na další. `wifi` ukáže pořadí sítí.
+  - Test (expert): `wifi fake <ssid> [heslo]` dá před seznam zkušební síť (do restartu, `wifi fake off`), pak
+    `wifi connect`. Ověřeno 2026-12-04 na DPI-1: síť mimo dosah před skutečnou (za 3 s další, připojeno za 7 s),
+    skutečná síť se špatným heslem (2× odmítnutá, pak další, 13 s).
 - **Po výpadku se připojí znovu samo:** 3× po 2 s, pak jednou za minutu. Pokus blokuje jádro 0 až 41 ms
   (podrobnosti a měření v [karty/rtc.md](../karty/rtc.md)). Test: `wifi drop <s>`.
 - **CYW43 při 250 MHz:** výchozí dělič hodin PIO 2 by dal SPI asi 62 MHz, čip zvládne 50. Proto
   `CYW43_PIO_CLOCK_DIV_INT=3` (asi 42 MHz) v knihovně `dpi_net`.
 - **Úsporný režim vypnutý** (`CYW43_NONE_PM`, nastavit znovu po každém připojení): ping z PC průměr 2 ms místo 71 ms.
 - Repository API: WIFISTATUS 93h (číslování MZPico), INFO 95h bajt 3 bit 01h.
-- Konzole: `wifi`, `wifi scan`, `wifi connect`, po `expert` i `wifi drop <s>` a `wifi watch`.
+- Konzole: `wifi`, `wifi scan`, `wifi connect`, po `expert` i `wifi drop <s>`, `wifi watch` a `wifi fake`.
 
 ## Hlídání spojení (2026-11-18, `common/wifi.c`)
 

@@ -392,8 +392,10 @@ cmake -S . -B build -G Ninja && cmake --build build
 - `--ser`: na USB je i PicoROM (RP2040), bez něj picotool odmítne. Volby výběru zařízení až za jménem souboru.
 - Soubory pro vydání: každý překlad udělá i `build/SAPI_DPI-1L_v<verze>.uf2` a `.elf` (DPI-1:
   `build-dpi1/SAPI_DPI-1_v…`), `firmware/release_name.cmake`. Čisté jméno jen na tagu `v<verze>` bez změn, jinak s commitem
-  a `-dirty`. Postup vydání: zvýšit `DPI_VERSION` (`firmware/CMakeLists.txt`) a `common/repo.h`, commit, tag `v<verze>`,
-  pak přeložit obě desky a do vydání dát tyto soubory (jméno bez commitu = správný překlad).
+  a `-dirty`. Postup vydání: zvýšit `DPI_VERSION` (`firmware/CMakeLists.txt`), `common/repo.h` a `DPI_COM_VERSION`
+  (`cpm/dpi.c`, pak zcc), commit, tag `v<verze>`, přeložit obě desky a `python tools/release.py <verze>` (kontrola verzí,
+  `work/release/v<verze>/`: `.uf2` obou desek, `SAPI_DPI_partitions.uf2`, `.COM` s `.HEX`, `SHA256SUMS.txt`, vzorová
+  karta jen s `--demo`). Jméno `.uf2` bez commitu = správný překlad.
   Když Pico zamrzne (lockup), nahrát přes Debug Probe: `openocd -s scripts -f interface/cmsis-dap.cfg
   -f target/rp2350.cfg -c "adapter speed 5000" -c "program x.elf verify reset exit"` (`~/.pico-sdk/openocd/0.12.0+dev`).
 - **Karta s tabulkou oddílů** (DPI-1 rev 1.2 č. 1 od 2026-12-04, `firmware/partitions.json`): přes Debug Probe

@@ -1108,7 +1108,20 @@ static void c_wifi(int argc, char **argv, char *raw) { UNUSED; wifi_print_status
 static void c_wifi_scan(int argc, char **argv, char *raw) { UNUSED; wifi_scan(); }
 static void c_wifi_connect(int argc, char **argv, char *raw) {
     UNUSED;
-    printf("%s\n", wifi_auto() ? "connecting in the background" : "no [wifi] ssid/password on the SD card");
+    printf("%s\n", wifi_auto() ? "connecting in the background, from the first network" :
+           "no [wifi] ssid/password on the SD card");
+}
+// wifi fake <ssid> [password] | off: test of more networks, one in front of those of SECRET.INI (until the restart)
+static void c_wifi_fake(int argc, char **argv, char *raw) {
+    UNUSED;
+    if (!argc) {
+        sh_usage("wifi fake");
+        return;
+    }
+    bool off = !strcmp(argv[0], "off");
+    wifi_fake(off ? NULL : argv[0], argc > 1 ? argv[1] : NULL);
+    printf("%s\n", off ? "test network off; 'wifi connect' connects from the first network of the SD card" :
+           "test network in front of the list; 'wifi connect' tries it first");
 }
 static void c_wifi_drop(int argc, char **argv, char *raw) {
     (void)raw;
@@ -2219,8 +2232,10 @@ static const sh_cmd_t cmds[] = {
 
     {"wifi", NULL, "Wi-Fi: state, IP address, signal", U, c_wifi, NULL},
     {"wifi scan", NULL, "access points in range (up to 10 s)", U, c_wifi_scan, NULL},
-    {"wifi connect", NULL, "connect again with the SD card settings", U, c_wifi_connect, NULL},
+    {"wifi connect", NULL, "connect again with the SD card settings, from the first network", U, c_wifi_connect, NULL},
     {"wifi drop", "<s>", "test: the access point gone for s seconds", E, c_wifi_drop, "wifi drop 30"},
+    {"wifi fake", "<ssid> [password]|off", "test: a network in front of those of the SD card (until the restart)", E,
+     c_wifi_fake, "wifi fake NoSuchNet"},
     {"wifi watch", "[<ip>|deaf [s]]", "test of the link checks: ping <ip> every s seconds, or no group frames; "
      "nothing = as normal", E, c_wifi_watch, "wifi watch 192.168.1.250"},
     {"scan", NULL, "= wifi scan", U | A, c_wifi_scan, NULL},

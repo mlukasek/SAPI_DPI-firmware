@@ -755,7 +755,7 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
       vždy převzatá od PIO s `~OE_ST` = H. Pojistky: monitor ať „/RES low“ s /HLDA = L nebere jako vypnutí, brána
       po „zapnutí“ jen po skutečném „no power“, a latch přepisovat pravidelně správnou hodnotou.
 
-17. **`DPI.COM`: vlastní verze a Wi-Fi v `DPI INFO`** (Martin 2026-11-20: „později“, zatím jen zapsané).
+17. **`DPI.COM`: vlastní verze (✔ 2026-12-04) a Wi-Fi v `DPI INFO`** (Martin 2026-11-20: „později“, zatím jen zapsané).
     - Martin se ptal, jak z `DPI.COM` zjistit IP adresu: zatím nejde. Repository API nemá příkaz s IP DPI (TCPSTATUS
       vrací IP protistrany, WIFISTATUS 93h jen stav). Teď: krátký stisk BTN (IP na horním řádku AND-1V), `status`
       nebo `wifi` v konzoli DPI.
@@ -863,7 +863,7 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
       někdo mimo Wi-Fi), firmware Wi-Fi čipu v obrazu, i nástroj MCP, rozdělení 1,5 + 1,5 + 1 MB. Aktualizace za běhu
       SAPI (krok 1 ji ověřil); kdyby dělala potíže, šla by i v bráně po startu (Martinův nápad).
     - **Později (Martin 2026-12-04):** v konfiguraci víc sítí Wi-Fi, firmware je zkouší postupně (kdo se stěhuje,
-      nemusí měnit `DPI.INI`).
+      nemusí měnit `DPI.INI`). ✔ Hotové týž den (bod 19).
     - **Martin 2026-12-04:** hlavní cesta je web, soubor na SD je nouzová.
 
 19. **První veřejné vydání** (Martin 2026-12-04: „co nám chybí připravit pro public release?“). Firmware po 0.5.3 je
@@ -877,14 +877,17 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
       3. **picotool na kartě s oddíly** (`load -x`, `tools/load.py`): kam zapíše a jestli firmware naběhne.
       4. **Tlačítko Update firmware v prohlížeči**, v Edge i ve Firefoxu.
       5. **Martin:** vypnout a zapnout SAPI (brána studeného startu s fyzickou ZRD-1V, zbývá od 3. 12.).
-    - **Doplnit:**
-      1. **Tabulka oddílů jako `.uf2`** (`picotool partition create`) do překladu a do vydání.
-      2. **VS Code:** úloha Flash a F5 mají psát firmware do oddílu A. Dnes píšou přes tabulku oddílů
-         (README to zatím jen zakazuje).
-      3. **`.hex` ke každému `.COM` ve vydání:** `DPI.HEX`, `RAMTEST.HEX`, `RDBENCH.HEX` (globální pravidlo od 2. 11.,
-         vzor `tools/mkhex.py` v SAPI-WorldClock).
-      4. **Vzorová SD karta** znovu (`tools/make_demo_sd.py`), k tomu Martinovy testovací SD karty.
-      5. Volitelně **`DPI.COM` s vlastní verzí** (bod 17), aby šly kopie na discích rozlišit.
+    - **Doplnit** (Martin 2026-12-04: „pusť se do bodu 2“, vzorová karta počká):
+      1. ✔ **Tabulka oddílů jako `.uf2`:** `SAPI_DPI_partitions.uf2` při každém překladu (`firmware/CMakeLists.txt`).
+      2. ✔ **VS Code:** úloha Flash a F5 přes `tools/probe_load.py --elf` do oddílu A; konfigurace s vlastním
+         openocd píše ELF s posunem 2000h (ověřeno na DPI-1, tabulka oddílů zůstala).
+      3. ✔ **`.hex` ke každému `.COM` ve vydání:** `tools/release.py` (s `tools/mkhex.py` ze SAPI-WorldClock) složí
+         celé vydání do `work/release/v<verze>/` a napřed zkontroluje, že verze souhlasí.
+      4. **Vzorová SD karta** znovu (`tools/make_demo_sd.py`), k tomu Martinovy testovací SD karty. **Martin ji chce
+         probrat podrobněji**, zatím nedělat.
+      5. ✔ **`DPI.COM` s vlastní verzí** (bod 17): `DPI_COM_VERSION`, v nápovědě a `DPI INFO`, ověřeno na SAPI.
+      6. ✔ **Víc sítí Wi-Fi** (Martin 2026-12-04, bod 18 „později“): `ssid2` … `ssid8` v `SECRET.INI`, první, ke které
+         se připojí (`docs/funkce/sit.md`).
     - **Vydání:**
       1. **Číslo verze:** doporučuji 0.6.0, protože oddíly mění způsob nahrání. `DPI_VERSION` a `common/repo.h`,
          commit, tag `v0.6.0`.

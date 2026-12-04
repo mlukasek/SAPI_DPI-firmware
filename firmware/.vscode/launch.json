@@ -20,11 +20,12 @@
             ],
             "svdFile": "${userHome}/.pico-sdk/sdk/2.3.1/src/${command:raspberry-pi-pico.getChip}/hardware_regs/${command:raspberry-pi-pico.getChipUppercase}.svd",
             "runToEntryPoint": "main",
-            // Fix for no_flash binaries, where monitor reset halt doesn't do what is expected
-            // Also works fine for flash binaries
+            // The flash has partitions (docs/funkce/aktualizace.md): gdb 'load' would write the image from 0x10000000
+            // over the partition table. The task Flash (tools/probe_load.py) puts it into partition A first, and
+            // renames the file of the automatic update on the SD card; here only the reset.
+            "preLaunchTask": "Flash",
             "overrideLaunchCommands": [
-                "monitor reset init",
-                "load \"${command:raspberry-pi-pico.launchTargetPath}\""
+                "monitor reset init"
             ],
             "openOCDLaunchCommands": [
                 "adapter speed 5000"
@@ -43,11 +44,13 @@
             "device": "${command:raspberry-pi-pico.getChipUppercase}",
             "svdFile": "${userHome}/.pico-sdk/sdk/2.3.1/src/${command:raspberry-pi-pico.getChip}/hardware_regs/${command:raspberry-pi-pico.getChipUppercase}.svd",
             "runToEntryPoint": "main",
-            // Fix for no_flash binaries, where monitor reset halt doesn't do what is expected
-            // Also works fine for flash binaries
+            // The flash has partitions: the image goes 0x2000 higher, into partition A (the offset is added to the
+            // addresses of the ELF; verified 2026-12-04, the partition table stays). The file of the automatic update
+            // (/DPI/UPDATE/<card>.UF2) must be renamed by hand, or the DPI writes that firmware back at its start.
             "overrideLaunchCommands": [
                 "monitor reset init",
-                "load \"${command:raspberry-pi-pico.launchTargetPath}\""
+                "monitor flash write_image erase \"${command:raspberry-pi-pico.launchTargetPath}\" 0x2000",
+                "monitor reset init"
             ]
         }
     ]

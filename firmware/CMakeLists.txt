@@ -131,6 +131,21 @@ target_link_libraries(dpi
 # besides .elf also produce .uf2 (drag-and-drop flashing) and .bin/.hex
 pico_add_extra_outputs(dpi)
 
+# The partition table as a UF2, SAPI_DPI_partitions.uf2 (the same for both cards): the first loading over USB puts
+# it into the Pico in BOOTSEL before the firmware (docs/funkce/aktualizace.md). --abs-block checks the table allows
+# the block of RP2350-E10 (the SDK adds that block to the firmware UF2 for chips A2).
+if(TARGET picotool)
+    add_custom_command(
+        OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/SAPI_DPI_partitions.uf2
+        COMMAND picotool partition create --quiet ${CMAKE_CURRENT_LIST_DIR}/partitions.json
+                ${CMAKE_CURRENT_BINARY_DIR}/SAPI_DPI_partitions.uf2 --abs-block
+        DEPENDS ${CMAKE_CURRENT_LIST_DIR}/partitions.json
+        VERBATIM)
+    add_custom_target(dpi_partitions ALL DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/SAPI_DPI_partitions.uf2)
+else()
+    message(WARNING "no picotool: SAPI_DPI_partitions.uf2 is not made")
+endif()
+
 # named copies for a release, SAPI_DPI-1L_v0.5.4.uf2 and .elf (release_name.cmake); runs at every build, so the
 # name follows a new commit or tag even when dpi itself is up to date
 if(DPI_BOARD STREQUAL "DPI1L")

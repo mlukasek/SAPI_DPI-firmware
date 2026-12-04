@@ -41,23 +41,23 @@
             }
         },
         {
+            // Debug Probe: the firmware into partition A of the flash (docs/funkce/aktualizace.md). openocd 'program'
+            // would write from 0x10000000 over the partition table. probe_load.py also says 'dpi keep' to the DPI and
+            // renames /DPI/UPDATE/<card>.UF2 to .OLD, or the DPI writes that firmware back at its start; the DPI is
+            // looked for as $DPI_HOST, else dpi1.local / dpi1l.local, then dpi.local. First time: probe_load.py --pt
             "label": "Flash",
             "type": "process",
-            "command": "${userHome}/.pico-sdk/openocd/0.12.0+dev/openocd.exe",
+            "command": "python",
             "args": [
-                "-s",
-                "${userHome}/.pico-sdk/openocd/0.12.0+dev/scripts",
-                "-f",
-                "interface/cmsis-dap.cfg",
-                "-f",
-                "target/${command:raspberry-pi-pico.getTarget}.cfg",
-                "-c",
-                "adapter speed 5000; program \"${command:raspberry-pi-pico.launchTargetPath}\" verify reset exit"
+                "${workspaceFolder}/../tools/probe_load.py",
+                "--elf",
+                "${command:raspberry-pi-pico.launchTargetPath}"
             ],
-            "problemMatcher": [],
-            "windows": {
-                "command": "${env:USERPROFILE}/.pico-sdk/openocd/0.12.0+dev/openocd.exe"
-            }
+            "presentation": {
+                "reveal": "always",
+                "panel": "dedicated"
+            },
+            "problemMatcher": []
         },
         {
             "label": "Rescue Reset",

@@ -1,6 +1,6 @@
-/* DPI.COM - files on the SD card of the DPI-1L from CP/M on SAPI-1 (Repository API on B0h/B1h, docs/unicard.md)
+/* DPI.COM - files on the SD card of the DPI-1L and DPI-1 from CP/M on SAPI-1 (Repository API on B0h/B1h, docs/unicard.md)
  *
- *   DPI INFO                       card, version, current directory, free space
+ *   DPI INFO                       card, version, current directory, free space; the version of DPI.COM
  *   DPI DIR [path]                 list a directory (FILELIST)
  *   DPI CD path    DPI PWD         change / show the current directory on the SD card
  *   DPI GET sdfile [cpmfile]       SD card -> CP/M (the CP/M name: ASCII 8.3 made from the SD name)
@@ -19,6 +19,10 @@
 #include <stdlib.h>
 #include <string.h>
 #include <ctype.h>
+
+/* The version of DPI.COM: the firmware it came with. "+" = after that release, not released yet. A release sets it
+ * with DPI_VERSION (firmware/CMakeLists.txt) and common/repo.h; tools/release.py checks it is in the .COM. */
+#define DPI_COM_VERSION "0.5.3+"
 
 #define CMDP 0x00B0                     /* command (OUT) / status (IN) */
 #define DATP 0x00B1                     /* data */
@@ -157,6 +161,7 @@ static void do_info(void)
     } else {
         printf("\n");
     }
+    printf("DPI.COM:   " DPI_COM_VERSION "\n");
 }
 
 static void do_dir(const char *path)
@@ -316,13 +321,13 @@ static void do_sdcard(const char *where)
 
 static void usage(void)
 {
-    printf("DPI.COM - SD card of the DPI-1L (Repository API on B0h/B1h)\n"
+    printf("DPI.COM " DPI_COM_VERSION " - SD card of the DPI-1L / DPI-1 (B0h/B1h)\n"   /* 64 columns of AND-1V */
            "  DPI INFO               DPI DIR [path]\n"
            "  DPI CD path            DPI PWD\n"
            "  DPI GET sdfile [cpmfile]\n"
            "  DPI PUT cpmfile [sdfile]\n"
            "  DPI DEL sdfile         DPI REN old new        DPI MD dir\n"
-           "  DPI SDCARD [PC|SAPI]   SD card: where it is, to the PC (USB disk), back\n");
+           "  DPI SDCARD [PC|SAPI]   where the SD card is, to the PC, back\n");
 }
 
 int main(int argc, char **argv)
