@@ -781,9 +781,31 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
       - mezi platnými oddíly vybírá zavaděč podle čísla verze obrazu.
 
       Inspirace i Unicard (`unicard.app` přes FTP na SD, `RESTART`).
+    - **Rozdělení flash 4 MB** (Martin 2026-12-04: počítat i s konfigurací a daty ve flash a s rezervou na růst):
+
+      | Oddíl | Velikost | Na co |
+      |---|---|---|
+      | tabulka oddílů | 8 KB | zavaděč RP2350 ji hledá na začátku flash |
+      | firmware A | 1,5 MB | obraz i s firmwarem Wi-Fi čipu |
+      | firmware B | 1,5 MB | druhý obraz pro aktualizaci |
+      | data | ~1 MB (1016 KB) | konfigurace a data; aktualizace firmwaru ho nemění |
+
+      - **Růst firmwaru** (obraz bez UF2):
+        - DPI-1: 734 KB (0.3.0, 18. 10.), 855 KB (0.4.0), 907 KB (0.5.3, 28. 10.), 955 KB (3. 12.);
+        - DPI-1L: 712 → 866 KB;
+        - za první dva týdny vývoje +170 KB, za posledních pět týdnů +48 KB.
+
+        Oddíl 1,5 MB nechává ~560 KB rezervy, tedy víc než polovinu dnešní velikosti.
+      - **Rozdělení jde později změnit jen přepsáním tabulky oddílů** (kabelem, nebo rizikovou aktualizací, která
+        přepíše začátek flash), proto rezervy hned teď.
+      - **Data:** oddíl s rodinou `data` (jde nahrát i jako UF2). Souborový systém až bude potřeba, nejspíš LittleFS:
+        snese výpadek napájení a rozkládá zápisy.
+        - Na konfiguraci a malá data stačí; flash vydrží ~100 000 smazání sektoru, takže ne na RAM disky.
+        - Zápis má stejné riziko s jádrem 1 jako aktualizace (krok 1 ho ověří i pro data).
+        - Možné použití: kopie `DPI.INI` a přístupu k Wi-Fi, aby DPI zůstala na síti i se zamrzlou SD kartou (viz
+          zamrzání SD 16. a 17. 10.); malé ROM a fonty.
     - **Návrh (nejmenší užitečná verze):**
-      - Flash 4 MB: tabulka oddílů a dva oddíly po ~2 MB. Firmware má 0,89 MB (DPI-1L), 0,98 MB (DPI-1) i s firmwarem
-        Wi-Fi čipu. Ten zůstane v obrazu, ne ve zvláštním oddílu jako ve vzoru (jednodušší, aktualizace 1 MB).
+      - Firmware Wi-Fi čipu zůstane v obrazu, ne ve zvláštním oddílu jako ve vzoru (jednodušší, aktualizace 1 MB).
       - `.uf2` přijde na SD do `/DPI/UPDATE/` (web, FTP).
       - `dpi update <soubor>` (konzole, tlačítko na webu) napřed celý soubor zkontroluje, a teprve pak sáhne na flash.
         Kontroluje bloky UF2, rodinu `rp2350-arm-s`, že se vejde do oddílu a značku desky v obrazu (nový řetězec
@@ -807,7 +829,7 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
          emulovaných karet: PIP na B: a D:, konzole DSM, `bus stats`.
          - Musí projít: žádný pád, `sniffer overflows 0`, data v pořádku.
          - Jinak najít, co jádro 1 čte z flash (mapa linkeru, `.rodata` v obsluhách), a přesunout do RAM.
-      2. Tabulka oddílů (`picotool partition create`, JSON jako ve vzoru, jen dva oddíly).
+      2. Tabulka oddílů (`picotool partition create`, JSON podle vzoru: A, B a data).
          - TBYB a `rom_explicit_buy` po Wi-Fi, verze obrazu z čísla sestavení.
          - `dpi` ukáže oddíl a verzi.
          - Na DPI-1 jednou kabelem (Debug Probe).
