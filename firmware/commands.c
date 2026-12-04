@@ -945,6 +945,10 @@ void commands_restart_soon(void) {
 static uint32_t update_base;            // a new firmware is written: the restart goes into its partition
 
 void commands_poll(void) {
+    if (fwupdate_take_reset() && dpi_bus_sapi_running()) {
+        sapi_reset_pulse();             // a held update failed: SAPI stood too long, its DRAM or map is gone
+        config_log("firmware update failed while SAPI was held: SAPI reset");
+    }
     if (!restart_due && fwupdate_reboot_base()) {
         update_base = fwupdate_reboot_base();
         commands_restart_soon();
@@ -962,10 +966,12 @@ void commands_poll(void) {
     while (true) tight_loop_contents();
 }
 
-// dpi update [file | stop]: a new firmware from the SD card into the other partition (common/fwupdate.h)
+// dpi update [file [hold] | stop]: a new firmware from the SD card into the other partition (common/fwupdate.h);
+// hold: SAPI stands for the whole update and is reset afterwards (so anyway with DRAM or a mapped memory window)
 static void c_dpi_update(int argc, char **argv, char *raw) {
     (void)raw;
-    if (argc > 1) {
+    bool hold = argc == 2 && sh_is(argv[1], "hold");
+    if (argc > 2 || (argc == 2 && !hold)) {
         sh_usage("dpi update");
         return;
     }
@@ -976,7 +982,7 @@ static void c_dpi_update(int argc, char **argv, char *raw) {
         snprintf(p, sizeof(p), "%s%s", argv[0][0] == '/' ? "" : "/DPI/UPDATE/", argv[0]);
         const char *e = NULL;
         if (restart_due) e = "the DPI restarts already";
-        if (!e && !fwupdate_start(p, &e)) e = e ? e : "cannot start";
+        if (!e && !fwupdate_start(p, hold, &e)) e = e ? e : "cannot start";
         if (e) {
             printf("%s\n", e);
             return;
@@ -2228,7 +2234,7 @@ static const sh_cmd_t cmds[] = {
     {"dpi flash", NULL, "the flash of the Pico: the firmware, operations while SAPI runs", U, c_dpi_flash, NULL},
     {"dpi flash test", "[sectors]", "erase, program and check a test area (3.5 MB) while SAPI runs", E,
      c_dpi_flash_test, "dpi flash test 16"},
-    {"dpi update", "[file.uf2 | stop]", "a new firmware from the SD card (/DPI/UPDATE/), then a restart into it", U,
+    {"dpi update", "[file.uf2 [hold] | stop]", "a new firmware from the SD card (/DPI/UPDATE/), then a restart into it", U,
      c_dpi_update, "dpi update SAPI_DPI-1_v0.5.4.uf2"},
 
     {"repo", "<cmd> [hex | \"text\" ...]", "a command as from the Z80: status, output", E, c_repo,

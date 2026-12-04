@@ -609,6 +609,8 @@ cmake -S . -B build -G Ninja && cmake --build build
     - dlouhý blok hlavní smyčky zasekl PMD32-SD (příčina nezjištěna);
     - `openocd program dpi.elf` na kartě s oddíly nepoužívat.
   - **Martin:** potvrdit hned po řádném startu (bez Wi-Fi), čip Wi-Fi v obrazu. Později víc sítí Wi-Fi v konfiguraci.
+  - S DRAM (`[bus] dram=1`), s namapovaným oknem či RAM-1V na DPI-1, nebo s `hold` SAPI stojí celou aktualizaci;
+    nový firmware pak studeným startem resetuje SAPI, po chybě se SAPI pustí a resetuje (Martin).
 - **Testy RAM (2026-10-24):** `tools/ramx.py` + `tests/z80/ramx.asm` (přes web DPI, přepíše paměť SAPI, běh
   náhodného kódu ověřený emulátorem) a `tests/z80/RAMTEST.COM` (`tools/gen_ramtest.py`, pod CP/M bez DPI, režimy
   běžný, H, L, rozsah, tečky, past `RST 38h`, `docs/funkce/ramtest.md`). Vadu čipu RAM-1V najde jen režim L.

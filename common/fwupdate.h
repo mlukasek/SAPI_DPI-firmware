@@ -15,8 +15,11 @@
 #include <stddef.h>
 #include <stdint.h>
 
-// start an update from the file; false and err: why not
-bool fwupdate_start(const char *path, const char **err);
+// Start an update from the file; false and err: why not. hold_sapi: SAPI stands for the whole update and is reset
+// afterwards; so it is anyway with [bus] dram=1, or on the DPI-1 with the memory window or the RAM-1V mapped.
+bool fwupdate_start(const char *path, bool hold_sapi, const char **err);
+bool fwupdate_holds_sapi(void);         // an update holds SAPI now
+bool fwupdate_take_reset(void);         // a held update failed: reset SAPI now (once)
 void fwupdate_stop(void);
 void fwupdate_poll(void);               // from the main loop
 bool fwupdate_busy(void);

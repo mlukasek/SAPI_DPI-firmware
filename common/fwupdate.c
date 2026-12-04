@@ -13,6 +13,9 @@
 #include "flashop.h"
 #include "repo.h"
 #include "usb.h"
+#if defined(DPI_BOARD_DPI1)
+#include "sniffer.h"
+#endif
 
 #define MARK_PREFIX "DPI-FIRMWARE;"
 // The mark of this firmware: an update for the other board, or from before this mark, is refused
@@ -47,6 +50,9 @@ static uint8_t window[48 + PAGE];       // the end of the previous page + this o
 static size_t window_n;
 static uint8_t def_buf[PAGE];           // the page of the IMAGE_DEF, written last with the TBYB flag
 static uint32_t t0;
+static bool hold;                       // SAPI held for the whole update, reset afterwards (DRAM, memory window)
+static const char *hold_why;
+static bool reset_due;                  // a held update failed: SAPI is to be reset (fwupdate_take_reset)
 
 const char *fwupdate_mark(void) {
     return fwupdate_mark_text;
@@ -59,6 +65,10 @@ static void close_file(void) {
 
 static void fail(const char *why) {
     close_file();
+    if (hold && st != S_CHECK) {        // it stood for nothing: its DRAM or its map is not to be trusted any more
+        flashop_hold_sapi(false);
+        reset_due = true;
+    }
     st = S_ERROR;
     snprintf(text, sizeof(text), "error: %s", why);
     config_log("firmware update %s: %s", path_, why);
@@ -112,7 +122,7 @@ static void find_mark(const uint8_t *p) {
     window_n = keep;
 }
 
-bool fwupdate_start(const char *path, const char **err) {
+bool fwupdate_start(const char *path, bool hold_sapi, const char **err) {
     const flashop_layout_t *l = flashop_layout();
     const char *e = NULL;
     if (st == S_CHECK || st == S_ERASE || st == S_WRITE || st == S_LAST || st == S_REBOOT) e = "an update runs";
@@ -136,10 +146,19 @@ bool fwupdate_start(const char *path, const char **err) {
     have_mark = have_def = false;
     window_n = 0;
     board_seen[0] = version_seen[0] = 0;
+    // SAPI stands for the whole update and is reset afterwards (Martin 2026-12-04: anyone counts on that): its DRAM
+    // would not be refreshed while the Z80 stands for an operation, and the memory window / RAM-1V of the DPI-1 must
+    // not be left by core 1 while the Z80 could go on (flashop.c)
+    hold_why = hold_sapi ? "asked" : dpi_config.dram ? "DRAM in the rack" : NULL;
+#if defined(DPI_BOARD_DPI1)
+    if (!hold_why && dpi1_win_active()) hold_why = "the memory window or the RAM-1V mapped";
+#endif
+    hold = hold_why != NULL;
     t0 = time_us_32();
     st = S_CHECK;
     snprintf(text, sizeof(text), "checking %s", path_);
-    config_log("firmware update from %s into partition %c", path_, 'A' + target);
+    config_log("firmware update from %s into partition %c%s%s%s", path_, 'A' + target,
+               hold ? "; SAPI stands for the update and is reset afterwards (" : "", hold ? hold_why : "", hold ? ")" : "");
     return true;
 }
 
@@ -159,6 +178,10 @@ const char *fwupdate_state(void) {
                                 (unsigned long)(erased / 1024u), (unsigned long)(image_end / 1024u));
     if (st == S_WRITE) snprintf(text, sizeof(text), "writing partition %c: %lu of %lu pages", 'A' + target,
                                 (unsigned long)n_written, (unsigned long)n_ours);
+    if ((st == S_ERASE || st == S_WRITE) && hold) {
+        size_t n = strlen(text);
+        snprintf(text + n, sizeof(text) - n, " (SAPI held)");
+    }
     return text;
 }
 
@@ -180,6 +203,7 @@ static void check_pass(void) {
             if (e) { fail(e); return; }
             config_log("firmware update: %s %s, %lu KB checked, erasing partition %c", board_seen, version_seen,
                        (unsigned long)(image_end / 1024u), 'A' + target);
+            if (hold) flashop_hold_sapi(true);
             st = S_ERASE;
             return;
         }
@@ -248,6 +272,7 @@ static void last_pass(void) {
     const char *e = NULL;
     if (!write_page(def_page, def_buf, &e)) { fail(e); return; }
     close_file();
+    if (hold) board_request_cold();     // the new firmware holds SAPI until the cards run, then resets it
     st = S_REBOOT;
     snprintf(text, sizeof(text), "done: %s %s written into partition %c in %lu s, restarting into it", board_seen,
              version_seen, 'A' + target, (unsigned long)((time_us_32() - t0) / 1000000u));
@@ -259,4 +284,14 @@ void fwupdate_poll(void) {
     else if (st == S_ERASE) erase_pass();
     else if (st == S_WRITE) write_pass();
     else if (st == S_LAST) last_pass();
+}
+
+bool fwupdate_take_reset(void) {
+    bool r = reset_due;
+    reset_due = false;
+    return r;
+}
+
+bool fwupdate_holds_sapi(void) {
+    return hold && fwupdate_busy();
 }

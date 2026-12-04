@@ -26,6 +26,9 @@ bool flashop_erase(uint32_t off, uint32_t len, const char **err);
 // program len bytes from RAM to off (whole pages, erased before), in steps of at most 4 KB; err: why not
 bool flashop_program(uint32_t off, const uint8_t *data, uint32_t len, const char **err);
 
+// Hold the Z80 for all the operations from now on (an update with DRAM or a mapped memory window / RAM-1V of the
+// DPI-1: SAPI stands still and is reset afterwards, docs/funkce/aktualizace.md), or let it go again
+void flashop_hold_sapi(bool on);
 // true while an operation runs and for 100 ms after: the bus watchdog must not release a cycle that waited for it
 bool flashop_quiet(void);
 

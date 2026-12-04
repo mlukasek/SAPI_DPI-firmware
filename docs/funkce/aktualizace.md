@@ -11,16 +11,29 @@ s flash za běhu SAPI, oddíly, potvrzení).
   - po restartu napíše, jaká verze běží a z kterého oddílu.
 - **Konzole:**
   - `dpi update SOUBOR.uf2` (jméno v `/DPI/UPDATE`, nebo celá cesta);
-  - `dpi update` ukáže stav, `dpi update stop` zastaví.
+  - `dpi update` ukáže stav, `dpi update stop` zastaví;
+  - `dpi update SOUBOR.uf2 hold`: SAPI stojí celou aktualizaci a pak se resetuje (viz níže).
 
   Soubor tam dostaneš přes FTP nebo stránku Files.
-- **MCP:** nástroj `firmware_update` (`file`, bez něj stav, `stop`).
+- **MCP:** nástroj `firmware_update` (`file`, bez něj stav, `hold`, `stop`).
 
 Aktualizace trvá 10–20 s. SAPI při ní běží dál. Z80 se zastaví:
 - na každou operaci s flash, nejvýš asi 40 ms (smazání sektoru 4 KB);
 - na začátku nového firmwaru na asi 80 ms (potvrzení);
 - během restartu DPI. Emulované karty jsou pak asi 1,5 s pryč a vrátí se ve stavu, v jakém je SAPI nechalo (jako
   `dpi restart`).
+
+**SAPI stojí celou aktualizaci a pak se resetuje** (Martin 2026-12-04: „při aktualizaci firmware s tímto každý
+počítá“), když:
+- je v rámu dynamická RAM (`[bus] dram=1`), protože ta by se při zastavení Z80 neobnovovala;
+- jsou na DPI-1 namapované okno do paměti nebo RAM-1V (jádro 1 je mapě SAPI musí neustále hlídat);
+- nebo to chceš sám (`hold`).
+
+Jak to probíhá:
+- Z80 se podrží po kontrole souboru a pustí až nový firmware.
+- Nový firmware naběhne **studeným startem** jako po zapnutí: drží SAPI ve WAIT, dokud karty neběží, pak ho resetuje.
+  Na DPI-1 se zobrazí menu ECMONu.
+- Když aktualizace selže nebo ji zastavíš, DPI SAPI pustí a resetuje.
 
 ## Co se děje
 
@@ -95,6 +108,8 @@ Bez tabulky oddílů `dpi update` odmítne („load the firmware once by cable�
 | obraz bez značky desky | „no mark of the board in the image“ |
 | zkušební verze, která se nepotvrdí (`-DDPI_TEST_NO_BUY=1`) | start z B „not bought yet“, po ~17 s zpět na A, start normal |
 | SAPI po všech zkouškách | CP/M u `A>`, SSTEST na B: a D:, problémy 0 |
+| `dpi update … hold` | během mazání a zápisu `bus stats` bez provozu (předtím 12 895 čtení 01h/s); nový firmware studeným startem drží SAPI 1,4 s, reset, menu ECMONu; potvrzení |
+| `hold` a `dpi update stop` během mazání | SAPI puštěné a resetované („SAPI reset“ v logu), provoz zpět, firmware dál z A |
 
 - Z80 stál nejdéle 42 ms (mazání), 78 ms (potvrzení).
 - Tlačítko na webu jsem v prohlížeči nezkoušel. Volá ale tatáž API, která jsem vyzkoušel přímo, a české texty sedí
@@ -104,7 +119,3 @@ Bez tabulky oddílů `dpi update` odmítne („load the firmware once by cable�
 
 - Převést DPI-1L a DPI-1S, ověřit cestu přes USB a picotool.
 - Do vydání: postup v README (první nahrání s tabulkou oddílů, pak aktualizace po síti).
-- **Sestavy s dynamickou RAM** (`[bus] dram=1`): když Z80 stojí desítky ms, DRAM se neobnovuje. Tam po aktualizaci
-  resetovat SAPI. Kontrola zatím není.
-- **DPI-1 s namapovaným oknem do paměti nebo RAM-1V:** operace s flash odmítne. Aktualizace v tu chvíli skončí
-  chybou.

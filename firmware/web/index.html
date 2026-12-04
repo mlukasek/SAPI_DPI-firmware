@@ -995,7 +995,7 @@ async function updateFirmware() {
   if (!file) return;
   const yes = await dialog('Update the firmware', h('div', {},
     h('p', {}, file.name + ', ' + size(file.size) + '.'),
-    h('p', {}, 'The file goes to /DPI/UPDATE on the SD card. The DPI checks that it is a firmware for this board, writes it into the other half of its flash and starts it. SAPI runs on: it stops for a moment at each piece written (at most about 40 ms) and while the DPI starts again (the emulated cards try to keep their state). A new firmware that does not start properly is left after 17 s for the old one.')),
+    h('p', {}, 'The file goes to /DPI/UPDATE on the SD card. The DPI checks that it is a firmware for this board, writes it into the other half of its flash and starts it. SAPI runs on: it stops for a moment at each piece written (at most about 40 ms) and while the DPI starts again (the emulated cards try to keep their state). A new firmware that does not start properly is left after 17 s for the old one. With DRAM in the rack ([bus] dram=1), or the memory window or RAM-1V of the DPI-1 mapped, SAPI stands for the whole update and is reset afterwards.')),
     [{ label: 'Cancel', value: false }, { label: 'Update', value: true, cls: 'primary' }]);
   if (!yes) return;
   const name = file.name.replace(/[^A-Za-z0-9._-]/g, '_');
@@ -2944,8 +2944,8 @@ const CS = {
   'Update firmware': 'Aktualizovat firmware', 'Update the firmware': 'Aktualizace firmwaru', 'Update': 'Aktualizovat',
   'A new firmware from a .uf2 file of the PC: the DPI checks it, writes it into the other half of its flash and starts it; the old one comes back if the new one does not start properly.':
     'Nový firmware ze souboru .uf2 v PC: DPI ho zkontroluje, zapíše do druhé poloviny své flash a spustí; když nový nenaběhne správně, vrátí se starý.',
-  'The file goes to /DPI/UPDATE on the SD card. The DPI checks that it is a firmware for this board, writes it into the other half of its flash and starts it. SAPI runs on: it stops for a moment at each piece written (at most about 40 ms) and while the DPI starts again (the emulated cards try to keep their state). A new firmware that does not start properly is left after 17 s for the old one.':
-    'Soubor jde na SD kartu do /DPI/UPDATE. DPI zkontroluje, že je to firmware pro tuto desku, zapíše ho do druhé poloviny své flash a spustí ho. SAPI běží dál: u každého zapsaného kusu se na chvilku zastaví (nejvýš asi 40 ms) a pak během startu DPI (emulované karty se snaží zachovat svůj stav). Nový firmware, který nenaběhne správně, za 17 s vystřídá starý.',
+  'The file goes to /DPI/UPDATE on the SD card. The DPI checks that it is a firmware for this board, writes it into the other half of its flash and starts it. SAPI runs on: it stops for a moment at each piece written (at most about 40 ms) and while the DPI starts again (the emulated cards try to keep their state). A new firmware that does not start properly is left after 17 s for the old one. With DRAM in the rack ([bus] dram=1), or the memory window or RAM-1V of the DPI-1 mapped, SAPI stands for the whole update and is reset afterwards.':
+    'Soubor jde na SD kartu do /DPI/UPDATE. DPI zkontroluje, že je to firmware pro tuto desku, zapíše ho do druhé poloviny své flash a spustí ho. SAPI běží dál: u každého zapsaného kusu se na chvilku zastaví (nejvýš asi 40 ms) a pak během startu DPI (emulované karty se snaží zachovat svůj stav). Nový firmware, který nenaběhne správně, za 17 s vystřídá starý. S dynamickou RAM v rámu ([bus] dram=1) nebo s namapovaným oknem či RAM-1V na DPI-1 stojí SAPI celou aktualizaci a pak se resetuje.',
   'checking {}: {} pages': 'kontrola {}: {} stránek', 'erasing partition {}: {} of {} KB': 'mazání oddílu {}: {} z {} KB',
   'writing partition {}: {} of {} pages': 'zápis do oddílu {}: {} z {} stránek',
   'done: {} {} written into partition {} in {} s, restarting into it': 'hotovo: {} {} zapsaný do oddílu {} za {} s, start z něj',

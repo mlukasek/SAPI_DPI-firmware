@@ -3866,3 +3866,11 @@ při zápisu karty (neblokující SDIO). Popis a tabulky: [funkce/ftp.md](funkce
 - **Nepotvrzený firmware** (`-DDPI_TEST_NO_BUY=1`, `work/build-dpi1-nobuy`): start z B „not bought yet“, po ~17 s
   sám zpět na A, „last start normal“.
 - **SAPI:** po celé řadě aktualizací CP/M u `A>`, SSTEST na B: a D: v pořádku, problémy 0.
+
+- **Odpoledne, SAPI podržené** (Martin: s DRAM nebo namapovaným oknem či RAM-1V SAPI zastavit a pak restartovat):
+  - **`dpi update … hold`:** při mazání a zápisu `bus stats` bez provozu (předtím 12 895 čtení 01h/s), celkem 26 s.
+    Nový firmware studeným startem: „SAPI held in WAIT 1429 ms until the cards ran, then reset“, menu ECMONu,
+    potvrzení po 4 s.
+  - **`hold` a `dpi update stop` při mazání:** „firmware update failed while SAPI was held: SAPI reset“, provoz zpět
+    (60 610 čtení 01h/s v menu), firmware dál z A.
+  - **CP/M zpět:** telnet 2323, reset, volba 3, pak reset bez telnetu (konzole AND-1V).

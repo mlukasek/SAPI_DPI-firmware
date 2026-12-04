@@ -25,6 +25,7 @@
 volatile bool flashop_park_req;
 static volatile bool parked;
 static volatile bool busy, ran;
+static bool hold_all;                   // flashop_hold_sapi: the Z80 stays held between the operations
 static uint32_t n_ops, max_hold_us, last_op_us, last_end;
 static flashop_layout_t layout;
 static bool buy_due;
@@ -63,7 +64,7 @@ static void __not_in_flash_func(work_now)(work_t *w) {
 static const char *with_flash(work_t *w) {
     busy = true;
     uint32_t t0 = time_us_32();
-    devio_hold_z80(true);
+    if (!hold_all) devio_hold_z80(true);
     busy_wait_us(3);                    // the Z80 ends the bus cycle it is in, the next one waits
     flashop_park_req = true;
     while (!parked && time_us_32() - t0 < PARK_WAIT_US) tight_loop_contents();
@@ -77,7 +78,7 @@ static const char *with_flash(work_t *w) {
         err = "core 1 did not stop";
     }
     flashop_park_req = false;
-    devio_hold_z80(false);
+    if (!hold_all) devio_hold_z80(false);
     uint32_t held = time_us_32() - t0;
     if (held > max_hold_us) max_hold_us = held;
     last_end = time_us_32();
@@ -93,7 +94,7 @@ static const char *check(uint32_t off, uint32_t len, uint32_t unit) {
     if (layout.count && off < FLASHOP_PT_END) return "that is the partition table";
 #if defined(DPI_BOARD_DPI1)
     // core 1 keeps the memory window and the RAM-1V in step with the map of SAPI (win_check): not while it stands
-    if (dpi1_win_active()) return "not while the memory window or the RAM-1V of the DPI-1 is mapped";
+    if (dpi1_win_active() && !hold_all) return "not while the memory window or the RAM-1V of the DPI-1 is mapped";
 #endif
     return NULL;
 }
@@ -122,7 +123,20 @@ bool flashop_program(uint32_t off, const uint8_t *data, uint32_t len, const char
 }
 
 bool flashop_quiet(void) {
-    return busy || (ran && time_us_32() - last_end < QUIET_US);
+    return busy || hold_all || (ran && time_us_32() - last_end < QUIET_US);
+}
+
+void flashop_hold_sapi(bool on) {
+    if (on == hold_all) return;
+    if (on) {
+        devio_hold_z80(true);
+        hold_all = true;
+    } else {
+        hold_all = false;
+        devio_hold_z80(false);
+        last_end = time_us_32();        // the watchdog keeps quiet a moment longer
+        ran = true;
+    }
 }
 
 void flashop_stats(uint32_t *ops, uint32_t *max_hold, uint32_t *last_us) {
