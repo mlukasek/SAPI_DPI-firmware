@@ -161,6 +161,8 @@ static void load_nets(void) {
 
 // Joins the network 'net', or the next one when it has no password. false: none left in this round, or the chip
 // refused.
+static void next_net(int link);
+
 static bool try_net(void) {
     static char pw[96];                 // static: the core 0 stack is small; wiped right after use
     bool found = false;
@@ -186,6 +188,7 @@ static bool try_net(void) {
     int err = cyw43_arch_wifi_connect_async(join, pw, CYW43_AUTH_WPA2_AES_PSK);
     memset(pw, 0, sizeof(pw));
     state = err ? WIFI_ERROR : WIFI_CONNECTING;
+    if (err) next_net(CYW43_LINK_FAIL);     // the chip refused: as a failed try, the round goes on (code review)
     return err == 0;
 }
 
@@ -480,6 +483,7 @@ void wifi_poll(void) {
         if (link == CYW43_LINK_JOIN && !join_ms) join_ms = ms;              // the phases of the first connection
         if (link == CYW43_LINK_NOIP && !noip_ms) noip_ms = ms;
         link_events(last_link, link, ms);
+        int prev = last_link;
         last_link = link;
         if (link == CYW43_LINK_UP) {
             state = WIFI_CONNECTED;
@@ -504,7 +508,10 @@ void wifi_poll(void) {
             // network again. Rounds: 3 times 2 s apart, then once a minute.
             if (want) {
                 if (link < 0) next_net(link);
-                else net = net_tries = 0;
+                else if (prev == CYW43_LINK_UP || prev == CYW43_LINK_NOIP) net = net_tries = 0;   // lost: the first
+                else if (prev == CYW43_LINK_JOIN) next_net(CYW43_LINK_FAIL);   // a join ended without an answer
+                // else DOWN after a failure, counted already: an access point that sends deauthentication with a
+                // refused password makes the driver go DOWN after BADAUTH (cyw43_ctrl.c; code review 2026-12-04)
                 schedule();
             }
             state = want && tries < 3 ? WIFI_CONNECTING : link < 0 ? WIFI_ERROR : WIFI_DISCONNECTED;

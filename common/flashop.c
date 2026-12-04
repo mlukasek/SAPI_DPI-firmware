@@ -22,9 +22,12 @@
 #define PARK_WAIT_US 20000u             // core 1 ends the cycle it serves; a handler takes microseconds
 #define QUIET_US     100000u            // the bus watchdog stays quiet this long after an operation
 #define BUY_AFTER_US 3000000u           // a firmware started by an update is bought after 3 s of the main loop
+#define BUY_RETRY_US 250000u            // a buy that failed (core 1 waited for core 0): again a moment later,
+#define BUY_GIVE_UP_US 10000000u        // for 10 s; the bootrom waits 16.7 s from the boot
 #define WORKAREA     3264u              // the bootrom wants this for loading the partition table
 
 volatile bool flashop_park_req;
+const char flashop_err_core1[] = "core 1 did not stop";
 static volatile bool parked;
 static volatile bool busy, ran;
 static bool hold_all;                   // flashop_hold_sapi: the Z80 stays held between the operations
@@ -33,7 +36,8 @@ static bool bought;                     // a firmware started by an update bough
 static uint32_t n_ops, max_hold_us, last_op_us, last_end;
 static flashop_layout_t layout;
 static bool buy_due;
-static uint32_t loop_t0;
+static uint32_t loop_t0, buy_next;
+static bool reset_due;                  // a buy with SAPI held (DRAM, memory window): reset SAPI (flashop_take_reset)
 extern char __flash_binary_end;
 
 // Core 1, from its loop (flashop_core1_check): stand still in RAM until core 0 is done with the flash. Interrupts
@@ -79,7 +83,7 @@ static const char *with_flash(work_t *w) {
         last_op_us = time_us_32() - t1;
         n_ops++;
     } else {
-        err = "core 1 did not stop";
+        err = flashop_err_core1;        // it waits for core 0 (a block of a RAM disk ...): a later pass
     }
     flashop_park_req = false;
     if (!hold_all) devio_hold_z80(false);
@@ -207,39 +211,88 @@ void flashop_init(void) {
     }
     if (layout.boot_type == BOOT_TYPE_FLASH_UPDATE) {
         buy_due = true;
-        config_log("firmware: started by an update (partition %c), bought after %u s of the main loop",
+        config_log("firmware: started by an update (partition %c), bought in the start gate of a cold start, "
+                   "else after %u s of the main loop",
                    layout.boot >= 0 ? 'A' + layout.boot : '?', (unsigned)(BUY_AFTER_US / 1000000u));
     }
 }
 
-// From the main loop: a firmware started by an update is bought once it has run properly for a while (Martin
-// 2026-12-04: right after a proper start, the card must work without Wi-Fi too). Until then the bootrom would go
-// back to the old one after 16.7 s (try before you buy).
-void flashop_poll(void) {
-    if (!buy_due) return;
-    if (!loop_t0) loop_t0 = time_us_32() | 1u;
-    if (time_us_32() - loop_t0 < BUY_AFTER_US) return;
-    buy_due = false;
+// One try to buy the firmware started by an update. NULL: bought (bought = true, buy_due = false).
+static const char *buy_now(void) {
 #if defined(DPI_TEST_NO_BUY)
-    // a test build (cmake -DCMAKE_C_FLAGS=-DDPI_TEST_NO_BUY=1): never buys, the bootrom must go back after 16.7 s
+    // a test build (cmake -DDPI_TEST_NO_BUY=1): never buys, the bootrom must go back after 16.7 s
+    buy_due = false;
     config_log("firmware: a test build that does not buy itself: the old firmware comes back in a moment");
-    return;
+    return NULL;
 #endif
     uint8_t *buf = aligned_alloc(4, FLASHOP_SECTOR);    // the bootrom rewrites the sector of the buy flag through it
-    if (!buf) {
-        config_log("firmware: no RAM to buy it, the old one comes back at the next start");
-        return;
-    }
+    if (!buf) return "no RAM for the buy";
     work_t w = {.kind = 2, .data = buf, .len = FLASHOP_SECTOR,
                 .buy = (rom_explicit_buy_fn)rom_func_lookup(ROM_FUNC_EXPLICIT_BUY)};
     const char *e = with_flash(&w);
     free(buf);
     boot_info_t bi;
     if (rom_get_boot_info(&bi)) layout.tbyb = bi.tbyb_and_update_info;
-    if (e || w.rc) config_log("firmware: buying failed (%s, %d)", e ? e : "bootrom", w.rc);
-    else bought = true;
-    if (bought) config_log("firmware: bought, it stays%s", layout.tbyb & BOOT_TBYB_AND_UPDATE_FLAG_OTHER_ERASED ?
-                    "; the other partition erased (the old firmware is gone)" : "");
+    if (e) return e;
+    if (w.rc) return "the bootrom refused";
+    bought = true;
+    buy_due = false;
+    return NULL;
+}
+
+static void log_bought(const char *how) {
+    config_log("firmware: bought%s%s, it stays%s", how[0] ? " " : "", how,
+               layout.tbyb & BOOT_TBYB_AND_UPDATE_FLAG_OTHER_ERASED ?
+               "; the other partition erased (the old firmware is gone)" : "");
+}
+
+// main.c, the start gate of a cold start (a held update starts the new firmware so): SAPI stands anyway and is reset
+// right after, so the buy costs it nothing, and a Z80 with DRAM or the mapped memory of the DPI-1 does not stand again
+// 3 s later (code review 2026-12-04). The cards and core 1 run: a proper start. Failed: the main loop tries again.
+void flashop_buy_in_gate(void) {
+    if (!buy_due) return;
+    const char *e = buy_now();
+    if (!e) log_bought("in the start gate");
+    else config_log("firmware: buying in the start gate failed (%s), the main loop tries again", e);
+}
+
+// From the main loop: a firmware started by an update is bought once it has run properly for a while (Martin
+// 2026-12-04: right after a proper start, the card must work without Wi-Fi too). Until then the bootrom would go
+// back to the old one after 16.7 s (try before you buy). A failed try (core 1 waited for core 0) is repeated.
+void flashop_poll(void) {
+    if (!buy_due) return;
+    uint32_t now = time_us_32();
+    if (!loop_t0) loop_t0 = now | 1u;
+    if (now - loop_t0 < BUY_AFTER_US) return;
+    if (buy_next && (int32_t)(now - buy_next) < 0) return;
+    // DRAM in the rack or the memory of the DPI-1 mapped: SAPI held for the buy and reset after it, as for the update
+    bool hold = dpi_config.dram;
+#if defined(DPI_BOARD_DPI1)
+    hold = hold || dpi1_win_active();
+#endif
+    if (hold) flashop_hold_sapi(true);
+    const char *e = buy_now();
+    if (hold) {
+        flashop_hold_sapi(false);
+        reset_due = true;
+    }
+    if (!e) {
+        log_bought(hold ? "with SAPI held (DRAM or the memory of the DPI-1), SAPI reset" : "");
+        return;
+    }
+    if (now - loop_t0 < BUY_AFTER_US + BUY_GIVE_UP_US) {
+        if (!buy_next) config_log("firmware: buying failed (%s), trying again", e);
+        buy_next = (now + BUY_RETRY_US) | 1u;
+        return;
+    }
+    buy_due = false;
+    config_log("firmware: buying failed (%s): the old firmware comes back at the next start", e);
+}
+
+bool flashop_take_reset(void) {
+    bool r = reset_due;
+    reset_due = false;
+    return r;
 }
 
 void flashop_core1_started(void) {

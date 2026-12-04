@@ -937,6 +937,10 @@ static void c_dpi_restart(int argc, char **argv, char *raw) {
         printf("the SD card is on the PC: 'sd sapi' first\n");
         return;
     }
+    if (fwupdate_busy()) {              // it restarts into the new firmware by itself, or 'dpi update stop' first
+        printf("a firmware update runs ('dpi update'): it restarts the DPI itself; 'dpi update stop' to end it\n");
+        return;
+    }
     if (argc && sh_is(argv[0], "cold")) {   // as at power on: SAPI waits for the cards, then a reset (dpi_bus.h)
         board_request_cold();
         printf("cold: SAPI waits in WAIT until the cards run, then it is reset\n");
@@ -965,11 +969,13 @@ void commands_poll(void) {
         sapi_reset_pulse();             // a held update failed: SAPI stood too long, its DRAM or map is gone
         config_log("firmware update failed while SAPI was held: SAPI reset");
     }
-    if (!restart_due && fwupdate_reboot_base()) {
+    if (flashop_take_reset() && dpi_bus_sapi_running()) sapi_reset_pulse();     // bought with SAPI held (flashop.h)
+    if (!update_base && fwupdate_reboot_base()) {   // also when another restart waits: it goes into the new partition
         update_base = fwupdate_reboot_base();
-        commands_restart_soon();
+        if (!restart_due) commands_restart_soon();
     }
     if (!restart_due || !time_reached(restart_at)) return;
+    if (fwupdate_busy() && !update_base) return;    // a restart asked meanwhile waits for the end of the update
     debug_release();                    // page 0 and the breakpoints back to the program, it goes on
     dpi_sd_leaving();                   // RAM disk, diskettes, tape, disks: written and closed
     warm_save_now();                    // the cards as they are now, for the start (warm.h)

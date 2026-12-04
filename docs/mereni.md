@@ -3919,3 +3919,13 @@ při zápisu karty (neblokující SDIO). Popis a tabulky: [funkce/ftp.md](funkce
   - Ráno ukazovalo `commands 0`. Počítadlo se od startu DPI nenuluje, takže PMD32 od posledního startu nedostala
     žádný příkaz. Spíš to souviselo se startem po nahrání kabelem než s blokem. Kód se od rána v držení Z80 ani
     v PMD32 nezměnil. Sledovat, při opakování hned `pmd` a `bus stats`.
+- **Kontrola kódu dne** (nezávislý agent, `flashop`, `fwupdate`, Wi-Fi), opravy ověřené na DPI-1:
+  - druhá aktualizace na firmwaru ve zkoušce (verze bez potvrzení): „not confirmed yet“; zavaděč pak vrátil starý,
+    soubor `.BAD`;
+  - `dpi restart` během aktualizace: se starým firmwarem aktualizaci přerušil (chyba potvrzená), s novým odmítnut
+    a aktualizace doběhla;
+  - studený start po aktualizaci ze SD: „bought in the start gate“ před resetem SAPI (dřív se potvrzovalo až 3 s po
+    resetu a Z80 stál znovu ~80 ms);
+  - Wi-Fi: síť mimo dosah a odmítnutá síť před skutečnou jako dřív (připojeno za 7 a 13 s).
+  Neověřené na železe (chybí podmínky): opakování potvrzení a operací, když jádro 1 čeká na jádro 0; „down“ po
+  odmítnutém heslu (UniFi tak nedělá); plná karta při zápisu `AUTO.TXT`.

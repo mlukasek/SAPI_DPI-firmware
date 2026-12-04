@@ -12,6 +12,10 @@ Wi-Fi a Repository API běží současně, takt 250 MHz. Návrh NET je v [net.md
   - DPI je zkouší v tomto pořadí a zůstane u první, ke které se připojí. Na lepší síť později sama nepřechází.
   - Síť, která není v dosahu („access point not found“), střídá další hned. Odmítnutá dostane druhý pokus (po tvrdém
     restartu Pico se první pokus vždy odmítne, přístupový bod ještě zná staré spojení).
+  - Odpojení („down“) se bere jako ztráta spojení, a tedy start od první sítě, jen když předtím spojení bylo. Některé
+    přístupové body po špatném heslu odpojí a ovladač pak hlásí „down“; to se počítá k odmítnutí, jinak by se na
+    další sítě nikdy nedostalo. Když čip odmítne samotný pokus o připojení, počítá se jako nepovedený (kontrola kódu
+    2026-12-04).
   - Po ztrátě spojení a po `wifi connect` začne zase od první. Kolo přes všechny sítě se opakuje 3× po 2 s, pak jednou
     za minutu.
   - Seznam se čte znovu na začátku každého kola (změna `SECRET.INI` se projeví bez restartu), hesla zůstávají jen

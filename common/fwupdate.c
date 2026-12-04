@@ -5,12 +5,14 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 
 #include "pico/stdlib.h"
 #include "boot/picobin.h"
 #include "boot/bootrom_constants.h"
 #include "boot/picoboot_constants.h"
 #include "pico/bootrom.h"
+#include "hardware/watchdog.h"
 #include "dpi_bus.h"
 #include "ff.h"
 #include "board.h"
@@ -66,6 +68,10 @@ static bool hold;                       // SAPI held for the whole update, reset
 static const char *hold_why;
 static bool reset_due;                  // a held update failed: SAPI is to be reset (fwupdate_take_reset)
 static bool held;                       // SAPI is held now (flashop_hold_sapi)
+static uint8_t busy_tries;              // tries of one operation that did not run (again())
+static uint8_t page[PAGE];             // the data must be in RAM for the flash: blk is, but copied for clarity
+static uint32_t page_off;
+static bool page_pending;               // page waits to be written (its try did not run: again())
 static bool autom;                      // the automatic update from AUTO_PATH at the start
 static bool differ;                     // the file is not the running firmware (automatic: compared while checked)
 static uint32_t crc_file;               // CRC32 of the pages of the firmware in the file
@@ -111,17 +117,17 @@ static mark_t read_mark(void) {
 }
 
 // the mark for the file as it is now on the SD card: its firmware is written, not yet seen running
-static void write_mark(uint32_t crc, uint32_t len) {
+static bool write_mark(uint32_t crc, uint32_t len) {
     FILINFO fi;
-    if (f_stat(AUTO_PATH, &fi) != FR_OK) return;
+    if (f_stat(AUTO_PATH, &fi) != FR_OK) return false;
     FIL m;
     char b[96];
-    UINT n;
-    if (f_open(&m, AUTO_MARK, FA_WRITE | FA_CREATE_ALWAYS) != FR_OK) return;
+    UINT n = 0;
+    if (f_open(&m, AUTO_MARK, FA_WRITE | FA_CREATE_ALWAYS) != FR_OK) return false;
     snprintf(b, sizeof(b), "crc=%08lX len=%08lX size=%08lX fdt=%08lX tried", (unsigned long)crc, (unsigned long)len,
              (unsigned long)fi.fsize, (unsigned long)((uint32_t)fi.fdate << 16 | fi.ftime));
-    f_write(&m, b, (UINT)strlen(b), &n);
-    f_close(&m);
+    FRESULT w = f_write(&m, b, (UINT)strlen(b), &n);
+    return f_close(&m) == FR_OK && w == FR_OK && n == strlen(b);
 }
 
 // the file for the start is broken or its firmware did not start: out of the way, once
@@ -216,6 +222,9 @@ static bool start(const char *path, bool hold_sapi, bool automatic, const char *
     else if (!l->count) e = "the flash has no partitions: load the firmware once by cable (tools/probe_load.py --pt)";
     else if (l->boot != 0 && l->boot != 1) e = "the firmware runs from neither A nor B";
     else if (usb_disk_state() == USB_DISK_PC) e = "the SD card is on the PC: 'sd sapi' first";
+    // the running firmware is on trial (not bought yet): the other partition holds the only firmware that is
+    else if (flashop_buy_pending() || ((l->tbyb & BOOT_TBYB_AND_UPDATE_FLAG_BUY_PENDING) && !flashop_bought()))
+        e = "this firmware is new and not confirmed yet: try again in a few seconds";
     if (!e) {
         snprintf(path_, sizeof(path_), "%s", path);
         if (f_open(&f, path_, FA_READ) != FR_OK) e = "no such file";
@@ -229,6 +238,8 @@ static bool start(const char *path, bool hold_sapi, bool automatic, const char *
     part_start = l->first[target];
     part_size = l->end[target] - l->first[target];
     image_end = erased = n_ours = n_written = 0;
+    busy_tries = 0;
+    page_pending = false;
     def_page = UINT32_MAX;
     have_mark = have_def = false;
     window_n = 0;
@@ -348,6 +359,7 @@ void fwupdate_boot(bool sapi_held, void (*tick)(void)) {
         board_request_cold();           // the new firmware holds SAPI until its cards run, then resets it
         rom_reboot(REBOOT2_FLAG_REBOOT_TYPE_FLASH_UPDATE | REBOOT2_FLAG_NO_RETURN_ON_SUCCESS, 10,
                    XIP_BASE + part_start, 0);
+        watchdog_reboot(0, 0, 10);      // the bootrom refused: the old firmware again (the mark then says .BAD)
         while (true) tight_loop_contents();
     }
     boot_mode = false;                  // nothing to do, or it failed (fail: SAPI let go, reset_due)
@@ -418,6 +430,12 @@ static void check_pass(void) {
     }
 }
 
+// An operation that did not run because core 1 waits for core 0 (a block of a RAM disk, code review 2026-12-04):
+// the same one on the next pass, when the main loop has served it; true = try again
+static bool again(const char *e) {
+    return e == flashop_err_core1 && ++busy_tries <= 50;
+}
+
 static void erase_pass(void) {
     if (hold && !held) {                // SAPI stands from the first flash operation on
         flashop_hold_sapi(true);
@@ -430,7 +448,11 @@ static void erase_pass(void) {
         return;
     }
     const char *e = NULL;
-    if (!flashop_erase(part_start + erased, FLASHOP_SECTOR, &e)) { fail(e); return; }
+    if (!flashop_erase(part_start + erased, FLASHOP_SECTOR, &e)) {
+        if (!again(e)) fail(e);
+        return;
+    }
+    busy_tries = 0;
     erased += FLASHOP_SECTOR;
 }
 
@@ -443,7 +465,22 @@ static bool write_page(uint32_t off, const uint8_t *data, const char **e) {
     return true;
 }
 
+
+// false: not written now (try again on the next pass, or the update failed)
+static bool write_pending(void) {
+    const char *e = NULL;
+    if (!write_page(page_off, page, &e)) {
+        if (!again(e)) fail(e);
+        return false;
+    }
+    busy_tries = 0;
+    page_pending = false;
+    n_written++;
+    return true;
+}
+
 static void write_pass(void) {
+    if (page_pending && !write_pending()) return;
     for (int k = 0; k < WRITE_PAGES; k++) {
         int r = next_block();
         if (r == -2) { fail("the file changed while it was written"); return; }
@@ -458,11 +495,10 @@ static void write_pass(void) {
             n_written++;
             continue;
         }
-        static uint8_t page[PAGE];      // the data must be in RAM for the flash: blk is, but copied for clarity
         memcpy(page, blk.data, PAGE);
-        const char *e = NULL;
-        if (!write_page(off, page, &e)) { fail(e); return; }
-        n_written++;
+        page_off = off;
+        page_pending = true;
+        if (!write_pending()) return;
     }
 }
 
@@ -471,14 +507,23 @@ static void last_pass(void) {
     if (i < 0) { fail("the IMAGE_DEF is gone"); return; }
     def_buf[i + 7] |= (uint8_t)(PICOBIN_IMAGE_TYPE_EXE_TBYB_BITS >> 8);   // try before you buy
     const char *e = NULL;
-    if (!write_page(def_page, def_buf, &e)) { fail(e); return; }
+    if (!write_page(def_page, def_buf, &e)) {
+        if (!again(e)) fail(e);
+        return;
+    }
     close_file();
-    if (strcmp(path_, AUTO_PATH)) {     // as the file for the start until the new firmware runs (then .OLD), and an
+    if (strcasecmp(path_, AUTO_PATH)) { // as the file for the start until the new firmware runs (then .OLD), and an
         f_unlink(AUTO_PATH);            // older one waiting there must not come back
         if (f_rename(path_, AUTO_PATH) == FR_OK) config_log("firmware update: %s kept as %s until its firmware runs",
                                                             path_, AUTO_PATH);
     }
-    write_mark(crc_file, image_end);    // the next start sees whether this firmware runs (or the bootrom went back)
+    // the next start sees whether this firmware runs (or the bootrom went back); without the mark a firmware that
+    // does not start would be written again at every start (code review 2026-12-04)
+    if (!write_mark(crc_file, image_end)) {
+        auto_bad();
+        fail("/DPI/UPDATE/AUTO.TXT can not be written (the SD card full?): the file renamed to .BAD");
+        return;
+    }
     if (hold) board_request_cold();     // the new firmware holds SAPI until the cards run, then resets it
     st = S_REBOOT;
     snprintf(text, sizeof(text), "done: %s %s written into partition %c in %lu s, restarting into it", board_seen,

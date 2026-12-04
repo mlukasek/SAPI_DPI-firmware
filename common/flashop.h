@@ -56,6 +56,11 @@ const flashop_layout_t *flashop_layout(void);
 void flashop_poll(void);                // from the main loop: buy a firmware started by an update (after 3 s)
 bool flashop_buy_pending(void);         // a firmware started by an update is not bought yet
 bool flashop_bought(void);              // it bought itself in this run
+void flashop_buy_in_gate(void);         // main.c: buy in the start gate of a cold start (SAPI held, reset after)
+bool flashop_take_reset(void);          // a buy with SAPI held wants a reset of SAPI (once)
+// The error of an operation that did not run because core 1 waits for core 0 (a block of a RAM disk, a file of the
+// Repository API): the same operation again on a later pass of the main loop.
+extern const char flashop_err_core1[];
 void flashop_core1_started(void);       // devio_start: from now on core 1 parks for every operation
 uint32_t flashop_crc32(const void *src, uint32_t len);  // CRC32 as zip, by the DMA sniffer
 const uint8_t *flashop_phys(uint32_t off);      // the flash at a physical offset, not translated nor cached

@@ -187,6 +187,7 @@ static void cold_reset(uint32_t t0) {
         for (int i = 0; i < 500 && !dpi_bus_out_of_reset(DPI_GATE_RES_US); i++) sleep_ms(1);
         g = bench_check_gate();
         config_log("cold start: start gate: %s", g ? g : "the emulated cards checked before the Z80 ran");
+        flashop_buy_in_gate();      // a new firmware after a held update: bought while SAPI stands anyway (flashop.h)
     }
     devio_rdy_to_pio();             // RDY to the PIO in any case (cold_timeout may have released the WAIT meanwhile)
     uint32_t held_ms = (time_us_32() - t0) / 1000u;

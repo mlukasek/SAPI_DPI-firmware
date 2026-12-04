@@ -94,7 +94,23 @@ na `.OLD` sám.
 4. **`dpi keep`** (stav karet do `/DPI/WARM.BIN`) a **restart „flash update“** do nového oddílu.
 5. **Nový firmware se potvrdí** (`explicit_buy`) **3 s po řádném startu**. Na Wi-Fi nečeká: karta musí jít i bez ní
    a firmware může nahrát i někdo mimo Wi-Fi (Martin 2026-12-04).
+   - **Studený start** (aktualizace s podrženým SAPI, i ze SD): potvrdí se už v bráně studeného startu, když karty
+     běží a SAPI stejně stojí před resetem. SAPI se tak potom znovu nezastaví.
+   - **Když potvrzení nevyjde** (jádro 1 zrovna čeká na jádro 0, třeba na blok RAM disku), zkouší se znovu každých
+     0,25 s až 10 s.
+   - **Kdyby se potvrzovalo za běhu SAPI s DRAM nebo namapovanou pamětí DPI-1**, SAPI se na to podrží a pak resetuje.
 6. **Když se nepotvrdí** (spadne, zasekne se), zavaděč RP2350 se po 16,7 s vrátí ke starému oddílu.
+
+**Pojistky** (kontrola kódu 2026-12-04, ověřeno na DPI-1):
+- **Firmware ve zkoušce** (ještě nepotvrzený) další aktualizaci odmítne („not confirmed yet“). Mazal by jinak druhý
+  oddíl, ve kterém je jediný potvrzený firmware.
+- **`dpi restart` během aktualizace** se odmítne. Restart vyžádaný jinou cestou počká na konec aktualizace. Dřív by
+  aktualizaci přerušil a podržené SAPI pustil bez resetu.
+- **Operace s flash, která neproběhla**, protože jádro 1 čekalo na jádro 0, se zopakuje v dalším průchodu (nejvýš
+  50×), aktualizace kvůli ní neskončí chybou.
+- **`AUTO.TXT` nejde zapsat** (plná karta): aktualizace skončí chybou a soubor dostane `.BAD`. Jinak by se firmware,
+  který nenaběhne, zapisoval při každém startu znovu.
+- **Zavaděč restart do nového oddílu odmítne:** DPI se restartuje normálně do starého firmwaru.
 
 **Proč operace s flash drží Z80:**
 - Během mazání a zápisu flash vrací čtení z flash chybu sběrnice.
