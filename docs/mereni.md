@@ -3929,3 +3929,7 @@ při zápisu karty (neblokující SDIO). Popis a tabulky: [funkce/ftp.md](funkce
   - Wi-Fi: síť mimo dosah a odmítnutá síť před skutečnou jako dřív (připojeno za 7 a 13 s).
   Neověřené na železe (chybí podmínky): opakování potvrzení a operací, když jádro 1 čeká na jádro 0; „down“ po
   odmítnutém heslu (UniFi tak nedělá); plná karta při zápisu `AUTO.TXT`.
+- **Tlačítko Update firmware v prohlížeči** (Chrome bez okna, DevTools; doplněk Claude se připojil k prohlížeči, který
+  neumí otevřít okno): výběr souboru nahrazený souborem staženým z DPI, zbytek beze změny. Dialog „Update the
+  firmware“, nahrání 1,9 MB za 2,3 s s CRC32, průběh kontroly, mazání a zápisu oddílu A, „restarting into the new
+  firmware“, pak „Firmware updated: v0.5.3 runs from partition A“; celkem 66 s. Firefox zbývá (Martin).

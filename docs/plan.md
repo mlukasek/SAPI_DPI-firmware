@@ -875,7 +875,7 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
       2. **První nahrání bez Debug Probe:** USB a BOOTSEL, napřed tabulka oddílů `.uf2`, pak firmware `.uf2`
          (DPI-1L nebo DPI-1S). Kamarádi Debug Probe nemají, tohle je jejich cesta.
       3. **picotool na kartě s oddíly** (`load -x`, `tools/load.py`): kam zapíše a jestli firmware naběhne.
-      4. **Tlačítko Update firmware v prohlížeči**, v Edge i ve Firefoxu.
+      4. **Tlačítko Update firmware v prohlížeči:** ✔ Chrome (bez okna, 2026-12-04); zbývá Firefox (Martin).
       5. **Martin:** vypnout a zapnout SAPI (brána studeného startu s fyzickou ZRD-1V, zbývá od 3. 12.).
     - **Doplnit** (Martin 2026-12-04: „pusť se do bodu 2“, vzorová karta počká):
       1. ✔ **Tabulka oddílů jako `.uf2`:** `SAPI_DPI_partitions.uf2` při každém překladu (`firmware/CMakeLists.txt`).

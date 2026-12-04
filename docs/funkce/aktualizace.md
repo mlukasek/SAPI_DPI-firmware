@@ -186,7 +186,7 @@ Bez tabulky oddílů `dpi update` odmítne („load the firmware once by cable�
 
 Před veřejným vydáním (`docs/plan.md`, bod 19):
 - převést DPI-1L a DPI-1S, ověřit první nahrání přes USB a BOOTSEL (bez Debug Probe) a picotool s oddíly;
-- tlačítko Update firmware vyzkoušet v prohlížeči (Edge i Firefox).
+- tlačítko Update firmware vyzkoušet ve Firefoxu (v Chrome bez okna prošlo 2026-12-04, viz `docs/mereni.md`).
 
 Hotové 2026-12-04: tabulka oddílů jako `.uf2` (překlad, `tools/release.py`), úloha Flash a F5 ve VS Code do oddílu A.
 
