@@ -3974,3 +3974,6 @@ všechno níže šlo přes USB a SD kartu půjčenou PC (`sd pc`).
   console“.
 - **`wifi scan` bez opakování** (DPI-1L): dřív každá Martinova síť několikrát (3 AP na kanálech 1, 6, 11, každý
   i víckrát), teď 5 sítí po jednom řádku, Martinovy dvě „3 AP, ch 1, 6, 11“, a „2 hidden access points“.
+- **Testy po síti na DPI-1L:** `mcp_files_test.py` 26/26, `webfiles_test.py` 17/17 (2×; test si teď malý soubor
+  vytvoří sám, karta DPI-1L nemá `/HELLO.COM`). `ftptest_dpi.py` odmítnut „421 Too many sessions“: přihlášený byl
+  Martinův klient ze 192.168.1.188 (DPI pouští jedno spojení FTP), zopakovat.
