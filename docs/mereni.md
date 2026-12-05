@@ -3984,3 +3984,7 @@ všechno níže šlo přes USB a SD kartu půjčenou PC (`sd pc`).
   ZRMD-1) vypíše hlavičku a čeká na RQM; tyhle řadiče v rámu nejsou, sběrnice plave, čeká navěky. SAPIemu se chová
   stejně a jeho průvodci to říkají: „volby 0–2 čekají na řadič disket, který sestava nemá; pomůže stisknout 3 hned
   po resetu“. Není to chyba DPI; DPI-1 podpis po zapnutí maže, DPI-1L do paměti nevidí. Do návodu DPI-1L.
+- **BOOTSEL tlačítkem** (Martin, DPI-1L, jak to udělá kamarád): SAPI vypnuté, BOOTSEL a připojení USB, v Průzkumníku
+  `SAPI_DPI_partitions.uf2` a pak `SAPI_DPI-1L_v0.5.3-fe489c8.uf2`. DPI-1L naběhla z oddílu A („after an update“),
+  potvrzení v bráně („SAPI off or in reset“, bez resetu), Wi-Fi za 6,6 s; po zapnutí SAPI „SAPI switched on: held in
+  WAIT 301 ms; start gate: the emulated cards checked before the Z80 ran“.

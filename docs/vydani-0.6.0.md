@@ -2,8 +2,9 @@
 
 Podklady k prvnímu veřejnému vydání (`docs/plan.md` bod 19). Číslo 0.6.0 je návrh, rozhodne Martin. Než se vydá:
 
-- první nahrání přes USB a BOOTSEL a picotool s oddíly: **ověřené na DPI-1** (2026-12-04, čip RP2350 A2 jako
-  DPI-1L);
+- první nahrání přes USB a BOOTSEL a picotool s oddíly: **ověřené** na DPI-1 (2026-12-04) i DPI-1L (2026-12-05,
+  Martin tlačítkem BOOTSEL, SAPI vypnuté). Do návodu: v zapnutém rámu Pico napájí sběrnice, BOOTSEL proto jen
+  s vypnutým SAPI;
 - **DPI-1L do rámu:** převod na oddíly a regrese;
 - vzorová SD karta (Martin ji chce probrat), číslo verze, `unicard-mk3b` veřejně nebo ne.
 

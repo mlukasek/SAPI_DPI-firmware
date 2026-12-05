@@ -874,8 +874,8 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
          ZRD-1V, FTP podle Unicardu, nástroje MCP pro soubory, aktualizace po síti A ↔ B, nouzová ze SD, studený
          start s aktualizací.
       2. ✔ **První nahrání bez Debug Probe** (DPI-1, 2026-12-04): BOOTSEL, tabulka oddílů `.uf2`, disk zůstane,
-         firmware `.uf2`; zapsal do B a naběhl. DPI-1 má čip A2 jako DPI-1L (chyba E10 tím pokrytá); na DPI-1L
-         převod a regrese (Martin: později večer nebo 5. 12.).
+         firmware `.uf2`; zapsal do B a naběhl. DPI-1 má čip A2 jako DPI-1L (chyba E10 tím pokrytá). 2026-12-05
+         DPI-1L převedená přes BOOTSEL (příkazem) a Martin postup ověřil i tlačítkem (SAPI vypnuté, jen USB).
       3. ✔ **picotool na kartě s oddíly:** `load -x -f` píše do oddílu, ve kterém neběží, a spustí ho.
       4. **Tlačítko Update firmware v prohlížeči:** ✔ Chrome (bez okna, 2026-12-04); zbývá Firefox (Martin).
       5. **Martin:** vypnout a zapnout SAPI (brána studeného startu s fyzickou ZRD-1V, zbývá od 3. 12.).
