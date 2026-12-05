@@ -4001,3 +4001,26 @@ všechno níže šlo přes USB a SD kartu půjčenou PC (`sd pc`).
   `LDIR` → CGA-1V 22,78 a zpět 21,96 (21,18). Fyzický RAM disk tedy bez čekání i s DPI-1L v rámu, CGA-1V přidá asi
   1,6 taktu na zápis. Pozor: konzole CP/M je na DSM-1V jen, když je při resetu SAPI COM port (nebo telnet)
   připojený (DCD); jinak jen AND-1V.
+
+## 2026-12-05 večer: DPI-1 rev 1.2 v rámu převedená na vydání 0.6.0 (firmware, SD karta, RAM disk A:)
+
+Martin dal do rámu zase DPI-1 (místo DPI-1L) a chtěl na ní „všechno na poslední verzi“.
+
+- **Firmware:** vydaný `SAPI_DPI-1_v0.6.0.uf2` (soubor z vydání, ne z překladu) přes webové API a `dpi update`:
+  kontrola, smazání a zápis oddílu A za 17 s, restart, zpět po 30 s; „bought, it stays“, REV `DPI-1 v0.6.0`,
+  problémy 0. Před tím běžela vývojová 0.5.3 ze 4. 12. v oddílu B.
+- **SD karta na vzorovou kartu 0.6.0, jen změny:** porovnání zipů 0.5.3 a 0.6.0 dalo seznam nových a změněných
+  souborů; nahrány přes FTP `README.TXT`, `CTIMNE.TXT`, pět variant v `DPI/VARIANTY`, `RAMDISK/HRY.HEX` a `CPM.HEX`,
+  `HRY/` JetPac, SAPI-Term, WorldClock, RAMTEST, ZRDBENCH a `SAPIMAN/knihovna/perina_dse.img`. **Nenahrány**
+  `DPI/DPI.INI` (Martinova sestava) a `DPI/SECRET.INI` (ukázka by přepsala skutečnou Wi-Fi).
+- **Obrazy v použití:** `PMD32/DEMO.2MB` (D:) a `IDE/SAPI_HDD.IMG` (B:) měly obsah souborů přesně jako vzorová karta
+  0.5.3 (jiné bajty, stejné soubory), proto nahrazeny celé verzemi 0.6.0. Otevřený obraz web ani FTP nepřepíše (409):
+  DEMO.2MB `disk eject pmd A`, nahrání, `disk mount pmd A DEMO.2MB`; IDE `card off ide`, `dpi restart`, FTP (128 MB za
+  124 s), `card on ide`, `dpi restart`. `card off/on` přepsaly `DPI.INI` (jiný tvar) a `DPI.BAK`; `DPI.INI` vrácen
+  bajt po bajtu z kopie. Po nahrání staženo zpět a porovnáno: `DEMO.2MB`, `HRY.HEX` a `SAPI_HDD.IMG` shodné s kartou
+  0.6.0.
+- **Fyzická ZRMD-1 (A:):** SAPI stálo v menu ECMONu (CP/M A: nepoužívalo). `ramdisk save /ZRMD/ZRMD_2026-12-05.BIN`
+  (4 MB za 10,4 s, CRC32 BF7E23EC, záloha původního obsahu), na PC `cpmdisk.add` (SAPIemu `tools/cpmdisk.py`)
+  `DPI.COM` 0.6.0 a pět nových programů, kontrola: systémová oblast stejná, změněno 35 dříve volných bloků. Nahráno
+  jako `/ZRMD/ZRMD_2026-12-05_DPI060.BIN` (CRC32 864732E4), `ramdisk load` 18,7 s se zpětným čtením, `ramdisk verify`
+  0 rozdílů. Na A: dřív `DPI.COM` nebyl, jen stará zkušební `NDPI.COM` (16 KB), ta zůstala.

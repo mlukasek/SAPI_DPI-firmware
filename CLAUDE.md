@@ -629,6 +629,9 @@ cmake -S . -B build -G Ninja && cmake --build build
   Martin): všechny commity od 2026-10-15 mají nová čísla, tagy taky. Na jiném počítači repo **znovu naklonovat**
   (nebo bez místních změn `git fetch` a `git reset --hard origin/main`), **ne `git pull`**: sloučil by starou
   historii zpět. Do dokumentů jména sítí nepsat (`DomaciSit` apod.).
+  Spolupracovníci z rep vyřazení (osobní účet GitHubu nedovolí jen čtení), repa čtou jako veřejná. Večer DPI-1 zpět
+  v rámu na 0.6.0: firmware z vydání po síti, SD karta na vzorovou kartu 0.6.0 (jen změny, bez `DPI.INI`
+  a `SECRET.INI`), na fyzickou ZRMD-1 (A:) `DPI.COM` 0.6.0 a nové programy (`docs/mereni.md`, `sd/README.md`).
 - **Testy RAM (2026-10-24):** `tools/ramx.py` + `tests/z80/ramx.asm` (přes web DPI, přepíše paměť SAPI, běh
   náhodného kódu ověřený emulátorem) a `tests/z80/RAMTEST.COM` (`tools/gen_ramtest.py`, pod CP/M bez DPI, režimy
   běžný, H, L, rozsah, tečky, past `RST 38h`, `docs/funkce/ramtest.md`). Vadu čipu RAM-1V najde jen režim L.

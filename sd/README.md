@@ -97,6 +97,17 @@ Skript na konci kontroluje, že na kartě není `SECRET.INI`, logy, osobní zál
   `ECMON_IDE.BIN` = obraz ze zipu JPR-1ZI, `MOR62Z.BIN` = SAPIemu); `/ROM/ECMON_DPP.BIN` stažený z karty DPI
   a nahraný `tools/rom.py` do PicoROM: CP/M naběhla na AND-1V s klávesnicí.
 
+## Aktualizace používané karty na novou vzorovou kartu (2026-12-05, DPI-1)
+
+- Nahrát jen soubory, které se mezi zipy staré a nové vzorové karty změnily (porovnat obsah, ne velikost: obrazy mají
+  pevnou velikost). Nikdy `DPI/DPI.INI` (sestava majitele) a `DPI/SECRET.INI` (ukázka by přepsala skutečnou Wi-Fi).
+- Obrazy disků napřed porovnat po souborech CP/M s obrazem staré vzorové karty: když nesou jen její soubory, jdou
+  nahradit celé, jinak soubory jen doplnit.
+- Otevřený obraz web ani FTP nepřepíše (409): PMD32 `disk eject` a `disk mount`, IDE-1 `card off ide`, `dpi restart`,
+  nahrání, `card on ide`, `dpi restart` (`card off/on` mění tvar `DPI.INI`: předem si ho stáhnout a pak vrátit).
+- Fyzický RAM disk jen se SAPI v menu ECMONu: `ramdisk save` (záloha), soubory na PC do kopie, `ramdisk load`,
+  `ramdisk verify`. Podrobně `docs/mereni.md` (2026-12-05 večer).
+
 ## Ověřeno (2026-12-05, DPI-1L, karta pro 0.6.0)
 
 - Sestavení: 120 souborů, 199 MB, zip 17,6 MB; volné místo `HRY.HEX` 60 KB, `CPM.HEX` 2,4 MB, D: 1,2 MB, B: 7,2 MB.
