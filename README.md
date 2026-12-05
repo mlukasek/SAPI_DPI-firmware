@@ -378,6 +378,7 @@ návod `README.TXT`.
    ```
 
    Víc sítí DPI zkouší v tomto pořadí a zůstane u první, ke které se připojí. Po ztrátě spojení začne zase od první.
+   První síť může být i `ssid1`, `password1`. Jen sítě 2,4 GHz s heslem (WPA2), heslo do uvozovek.
 
 4. Do `DPI.INI` přidejte karty, které chcete emulovat, například:
 

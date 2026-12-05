@@ -29,13 +29,14 @@ static char ssid[64];                   // the network tried now, or connected
 static int tries;                       // rounds of automatic retries after a failed connection
 
 // More networks (Martin 2026-12-04: whoever moves often need not change the configuration): [wifi] ssid, password,
-// then ssid2, password2 ... ssid8 in /DPI/SECRET.INI, the first gap ends the list. A round tries them in this order
+// then ssid2, password2 ... ssid8 in /DPI/SECRET.INI (the first may be ssid1, password1 too), the first gap ends the list. A round tries them in this order
 // and the DPI stays with the first that connects; a lost connection starts at the first again.
 static char nets[WIFI_NETS][33];        // the SSIDs (up to 32 characters), read again at the start of every round
 static uint8_t n_nets, nets_off;        // how many; 1 when the test network of 'wifi fake' is in front of them
 static uint8_t net;                     // the one tried now (0 = the first)
 static uint8_t net_tries;               // its tries in this round: a refused or failed one gets a second
 static const char *net_file;            // where the list came from: SECRET.INI, or the old /DPI.INI of step 12
+static bool first_one;                  // the first network is written ssid1, password1 (numbered as the others)
 static char fake_ssid[33], fake_pw[64]; // test 'wifi fake': a network in front of the list, until the restart
 
 static bool retry;
@@ -137,8 +138,8 @@ bool wifi_init(void) {
     return true;
 }
 
-static void key_of(char *k, size_t size, const char *base, unsigned i) {    // ssid, ssid2, ssid3 ...
-    if (i) snprintf(k, size, "%s%u", base, i + 1u);
+static void key_of(char *k, size_t size, const char *base, unsigned i) {    // ssid (or ssid1), ssid2, ssid3 ...
+    if (i || first_one) snprintf(k, size, "%s%u", base, i + 1u);
     else snprintf(k, size, "%s", base);
 }
 
@@ -151,8 +152,15 @@ static void load_nets(void) {
     for (size_t f = 0; f < sizeof(files) / sizeof(files[0]) && n_nets == nets_off; f++) {
         for (unsigned i = 0; nets_off + i < WIFI_NETS; i++) {
             char k[8];
+            if (i == 0) first_one = false;
             key_of(k, sizeof(k), "ssid", i);
-            if (!ini_get(files[f], "wifi", k, nets[n_nets], sizeof(nets[0])) || !nets[n_nets][0]) break;
+            bool got = ini_get(files[f], "wifi", k, nets[n_nets], sizeof(nets[0])) && nets[n_nets][0];
+            if (!got && i == 0) {       // ssid1 and password1 count as ssid and password (Martin 2026-12-05)
+                first_one = true;
+                key_of(k, sizeof(k), "ssid", i);
+                got = ini_get(files[f], "wifi", k, nets[n_nets], sizeof(nets[0])) && nets[n_nets][0];
+            }
+            if (!got) break;
             n_nets++;
         }
         net_file = files[f];
