@@ -3977,3 +3977,10 @@ všechno níže šlo přes USB a SD kartu půjčenou PC (`sd pc`).
 - **Testy po síti na DPI-1L:** `mcp_files_test.py` 26/26, `webfiles_test.py` 17/17 (2×; test si teď malý soubor
   vytvoří sám, karta DPI-1L nemá `/HELLO.COM`). `ftptest_dpi.py` odmítnut „421 Too many sessions“: přihlášený byl
   Martinův klient ze 192.168.1.188 (DPI pouští jedno spojení FTP), zopakovat.
+- **Vypnutí a zapnutí SAPI s DPI-1L** (Martin): brána studeného startu drží SAPI 1,35 s, pak reset. Po krátkém
+  vypnutí ale ECMON (podpis v RAM přežil, volba se rozpadla) bez menu nabootoval volbu 0 nebo 2 a stál za „LST:
+  CENTRONIX“: `bus stats` 117 656 čtení/s portu **0Ch**, PMD32-SD 0 příkazů. 0Ch je hlavní stav (MSR) řadiče disket
+  8272 na FDC-1 / MFC-1A (SAPIemu `docs/desky/FDC-1.md`, `MFC-1A.md`): BIOS ECBIF8 / ECBIM8 (volby 0 a 2, z RAM disku
+  ZRMD-1) vypíše hlavičku a čeká na RQM; tyhle řadiče v rámu nejsou, sběrnice plave, čeká navěky. SAPIemu se chová
+  stejně a jeho průvodci to říkají: „volby 0–2 čekají na řadič disket, který sestava nemá; pomůže stisknout 3 hned
+  po resetu“. Není to chyba DPI; DPI-1 podpis po zapnutí maže, DPI-1L do paměti nevidí. Do návodu DPI-1L.

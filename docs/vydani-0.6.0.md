@@ -77,3 +77,10 @@ Dnes je tam přetažení `dpi-0.5.3-….uf2` z vydání 0.5.3. Nově (po ověře
 > DPI-1S: `SAPI_DPI-1_v0.6.0.uf2`). Další verze firmwaru se nahrávají po síti z webu DPI (Update firmware).
 
 V tabulce Stav obou README: verze firmwaru 0.6.0 a odkaz na vydání.
+
+## Do návodu DPI-1L (2026-12-05)
+
+> Po krátkém vypnutí SAPI si ECMON v RAM pamatuje, že má bootovat sám, ale uložená volba systému se může rozpadnout.
+> Pak bez menu nabootuje volbu 0, 1 nebo 2 a zasekne se za „LST: CENTRONIX“: tyto volby čekají na řadič disket
+> (FDC-1, RPD-1, MFC-1A), který sestava nemá. Pomůže stisknout `3` hned po resetu (RESET), nebo SAPI vypnout na
+> delší dobu. DPI-1 tomu brání sama (po zapnutí smaže podpis ECMONu), DPI-1L do paměti SAPI nevidí.
