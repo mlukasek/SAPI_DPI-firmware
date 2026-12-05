@@ -5,8 +5,6 @@ work/release/v<VERSION>/ with
   SAPI_DPI_partitions.uf2                     the partition table: the first loading over USB (BOOTSEL), before
                                               the firmware (docs/funkce/aktualizace.md)
   DPI.COM, DPI.HEX                            the client of the Repository API for CP/M (cpm/dpi.c)
-  RAMTEST.COM, RAMTEST.HEX                    the memory test under CP/M (tools/gen_ramtest.py)
-  ZRDBENCH.COM, ZRDBENCH.HEX                  the speed of the RAM disk and of CGA-1V (tests/z80/zrdbench.asm, pasmo)
   DPI_SD_DEMO-<V>.zip                         the demo SD card, only with --demo ZIP (tools/make_demo_sd.py)
   SHA256SUMS.txt
 
@@ -15,6 +13,8 @@ work/release/v<VERSION>/ with
 Checks first that the versions agree: DPI_VERSION of firmware/CMakeLists.txt, common/repo.h and "DPI.COM <V>" in
 cpm/dpi.com (DPI_COM_VERSION of cpm/dpi.c). Every .HEX is Intel HEX of its .COM from 0100h, start 0100h
 (tools/mkhex.py; the rule for programs of SAPI-1: the HEX is the way to SAPI without a DPI card). Standard library only.
+Other programs (RAMTEST, ZRDBENCH, the games) are only on the demo card and its disk images, not files of the release
+(Martin 2026-12-05).
 """
 import hashlib
 import os
@@ -28,7 +28,7 @@ ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 import mkhex  # noqa: E402
 
-COMS = [('cpm/dpi.com', 'DPI'), ('tests/z80/RAMTEST.COM', 'RAMTEST'), ('tests/z80/zrdbench.com', 'ZRDBENCH')]
+COMS = [('cpm/dpi.com', 'DPI')]
 CARDS = [('build', 'DPI-1L'), ('build-dpi1', 'DPI-1')]
 
 

@@ -106,7 +106,7 @@ na SD kartu (nahrání firmwaru přijde bez varování), a program může spolé
 | Skript | Co dělá |
 |---|---|
 | `probe_load.py` | firmware přes Debug Probe do oddílu A (`--pt` napoprvé i s tabulkou oddílů, `--elf` pro VS Code); napřed `dpi keep` a přejmenování souboru nouzové aktualizace |
-| `release.py`, `mkhex.py` | soubory vydání do `work/release/v<verze>/`: `.uf2` obou karet, tabulka oddílů, `DPI.COM`, `RAMTEST.COM`, `ZRDBENCH.COM` s `.HEX` (Intel HEX od 0100h), `SHA256SUMS.txt`; napřed kontrola, že verze všude souhlasí |
+| `release.py`, `mkhex.py` | soubory vydání do `work/release/v<verze>/`: `.uf2` obou karet, tabulka oddílů, `DPI.COM` a `DPI.HEX` (Intel HEX od 0100h), vzorová karta, `SHA256SUMS.txt` (ostatní programy jen na vzorové kartě); napřed kontrola, že verze všude souhlasí |
 | `load.py` | před nahráním pošle DPI `dpi keep` (změny na SD, stav karet), nahraje firmware (picotool) a resetuje SAPI s konzolí CP/M na AND-1V nebo na sériové lince, `--boot N` zvolí systém v ECMONu |
 | `web_proxy.py`, `web_i18n_check.mjs` | stránka z disku s `/api` přeposlaným do DPI (zkouška bez nahrání firmwaru); kontrola, co na české stránce zůstalo anglicky |
 | `web_embed.py` | stránku webu zabalí do firmwaru (gzip, C pole; spouští CMake) |

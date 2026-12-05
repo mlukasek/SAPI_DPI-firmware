@@ -19,10 +19,8 @@ z konzole** (`wifi add`) a **nová vzorová SD karta**.
 - `SAPI_DPI-1_v0.6.0.uf2`: firmware karty [DPI-1](https://github.com/mlukasek/SAPI_DPI-1) (i DPI-1S)
 - `SAPI_DPI_partitions.uf2`: tabulka oddílů flash, jen pro první nahrání kabelem (stejná pro obě karty)
 - `DPI.COM`, `DPI.HEX`: klient Repository API pro CP/M; `.HEX` je Intel HEX od 0100h pro SAPI bez karty DPI
-- `RAMTEST.COM`, `RAMTEST.HEX`: důkladný test RAM pod CP/M, DPI nepotřebuje
-- `ZRDBENCH.COM`, `ZRDBENCH.HEX`: rychlost RAM disku (fyzického i emulovaného) a paměti CGA-1V v taktech na bajt,
-  pro vývojáře her (potřebuje MPH-1V jako stopky)
-- `DPI_SD_DEMO-0.6.0.zip`: vzorová SD karta pro obě desky, obsah do kořene karty, návod v `README.TXT`
+- `DPI_SD_DEMO-0.6.0.zip`: vzorová SD karta pro obě desky, obsah do kořene karty, návod v `README.TXT`; další
+  programy pro CP/M jsou na ní (složka `HRY` a obrazy disků)
 - `SHA256SUMS.txt`
 
 **Nahrání: od 0.6.0 je flash rozdělená na oddíly**, aby šel firmware aktualizovat po síti. Proto se jednou nahrává
@@ -63,7 +61,9 @@ a zadáte heslo. Jen sítě 2,4 GHz s heslem (WPA2).
 - **`bench check`** ověří i fyzickou ZRD-1V v rámu.
 - **Web:** popisky tlačítek (odkud a kam jdou data); DPI-1: obrazovka CGA-1V s režimem z CONFIG a paletami her.
 - **Vzorová SD karta 0.6.0:** nové SAPI-Term (terminál pro BBS přes DPI), WorldClock (světové hodiny), JetPac,
-  RAMTEST a ZRDBENCH; nový `DPI.COM`; hry, dema a programy i na disku IDE (B:); přepsaný `README.TXT`.
+  RAMTEST (důkladný test RAM, DPI nepotřebuje) a ZRDBENCH (rychlost RAM disku a paměti CGA-1V v taktech na bajt,
+  pro vývojáře her, potřebuje MPH-1V); nový `DPI.COM`; hry, dema a programy i na disku IDE (B:); ukázkový
+  `/DPI/SECRET.INI`; přepsaný `README.TXT`.
 - **Opravy:** hlídání zapnutí podle /RES jednou (DPI-1L rev 1.2 s pull-down R2 na stole bez SAPI hlásila každé 3 s),
   `wifi connect` ke stejné síti nechával stav „connecting“, `SECRET.INI` s BOM na začátku se nenačetl.
 - **Verze:** REV `DPI-1L v0.6.0` / `DPI-1 v0.6.0`, REVD `00 06`. Repository API má navíc WIFIINFO B1h.
