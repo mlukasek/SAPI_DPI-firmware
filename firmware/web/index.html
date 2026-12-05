@@ -742,9 +742,10 @@ function pageOverview(root) {
 const resetSapi = () => confirmDo('Reset SAPI', 'SAPI starts again (/RTL for 100 ms). What is not saved in SAPI is lost.', 'Reset', 'sapi reset', true);
 const SV = s => { const t = document.createElement('template'); t.innerHTML = s.trim(); return t.content.firstChild; };
 const PART = {
+  // the D-sub turned by 90 degrees: the long edges vertical and parallel, the short ones slanted, narrower on the left
   dsub: n => SV(`<svg width="22" height="${n}" viewBox="0 0 22 ${n}"><rect x="1" y="1" width="20" height="${n - 2}" rx="4" fill="#2b2f34"/>
     <circle cx="11" cy="6.5" r="3.3" fill="#c4c8cd" stroke="#4a4f55"/><circle cx="11" cy="${n - 6.5}" r="3.3" fill="#c4c8cd" stroke="#4a4f55"/>
-    <path d="M5 13H17L16 ${n - 13}H6Z" fill="#7b8189" stroke="#15181b" stroke-width="1.2"/><path d="M7.5 16H14.5L14 ${n - 16}H8Z" fill="#2b2f34"/></svg>`),
+    <path d="M5 14.5L17 13V${n - 13}L5 ${n - 14.5}Z" fill="#7b8189" stroke="#15181b" stroke-width="1.2"/><path d="M7.5 17L14.5 16V${n - 16}L7.5 ${n - 17}Z" fill="#2b2f34"/></svg>`),
   led: (c, on) => SV(`<svg width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.3" fill="#222"/>
     <circle cx="8" cy="8" r="5" fill="${c}" opacity="${on ? 1 : .35}"/><circle cx="6.2" cy="6.2" r="1.6" fill="#fff" opacity="${on ? .6 : .2}"/></svg>`),
   hdr: (n, rows) => {                                            // a green FRB connector, pins in two rows
