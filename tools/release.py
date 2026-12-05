@@ -10,8 +10,10 @@ work/release/v<VERSION>/ with
 
     python tools/release.py VERSION [--demo ZIP]
 
-Checks first that the versions agree: DPI_VERSION of firmware/CMakeLists.txt, common/repo.h and "DPI.COM <V>" in
-cpm/dpi.com (DPI_COM_VERSION of cpm/dpi.c). Every .HEX is Intel HEX of its .COM from 0100h, start 0100h
+Checks first that the versions agree: DPI_VERSION of firmware/CMakeLists.txt and common/repo.h; "DPI.COM <X>" in
+cpm/dpi.com (DPI_COM_VERSION of cpm/dpi.c) may be older when DPI.COM did not change (0.6.1 has DPI.COM 0.6.0), never
+newer. Every release carries DPI.COM and the demo card, so the latest one has all (the demo card of an older version
+is fine: --demo sd/out/DPI_SD_DEMO-0.6.0.zip). Every .HEX is Intel HEX of its .COM from 0100h, start 0100h
 (tools/mkhex.py; the rule for programs of SAPI-1: the HEX is the way to SAPI without a DPI card). Standard library only.
 Other programs (RAMTEST, ZRDBENCH, the games) are only on the demo card and its disk images, not files of the release
 (Martin 2026-12-05).
@@ -53,8 +55,14 @@ def check_versions(v):
     if '.'.join(parts) != v:
         fail('common/repo.h has %s, not %s' % ('.'.join(parts), v))
     with open(os.path.join(ROOT, 'cpm', 'dpi.com'), 'rb') as f:
-        if ('DPI.COM %s ' % v).encode() not in f.read():
-            fail('cpm/dpi.com is not %s: DPI_COM_VERSION in cpm/dpi.c, then zcc (cpm/README.md)' % v)
+        m = re.search(rb'DPI\.COM (\d+)\.(\d+)\.(\d+) ', f.read())
+    if not m:
+        fail('cpm/dpi.com has no "DPI.COM <version>": DPI_COM_VERSION in cpm/dpi.c, then zcc (cpm/README.md)')
+    com = tuple(int(x) for x in m.groups())
+    if com > tuple(int(x) for x in v.split('.')):
+        fail('cpm/dpi.com is %d.%d.%d, newer than the firmware %s' % (com + (v,)))
+    if com != tuple(int(x) for x in v.split('.')):
+        print('DPI.COM stays %d.%d.%d (no change since)' % com)
 
 
 def main():

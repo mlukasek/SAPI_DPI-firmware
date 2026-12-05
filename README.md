@@ -31,8 +31,8 @@ výměna disket, RAM disk, správce souborů na SD, konfigurace a aktualizace fi
 stavový registr). Render z KiCadu, konektor FRB dole.</sub></p>
 <p align="center"><img src="docs/img/web_overview.jpg" alt="Web DPI-1L: přehled" width="620"></p>
 
-**Stav:** verze **0.6.1** (2026-12-05, oprava nahrávání přes web); první veřejné vydání 0.6.0
-([vydání](https://github.com/mlukasek/SAPI_DPI-firmware/releases/tag/v0.6.0)). Všechno je ověřené na
+**Stav:** verze **0.6.1** (2026-12-05, [vydání](https://github.com/mlukasek/SAPI_DPI-firmware/releases/tag/v0.6.1)): oprava nahrávání přes web; první veřejné
+vydání bylo 0.6.0 ([vydání](https://github.com/mlukasek/SAPI_DPI-firmware/releases/tag/v0.6.0)). Všechno je ověřené na
 skutečném SAPI-1 s procesorovou deskou JPR-1V (Z80), monitorem ECMON a CP/M ([docs/mereni.md](docs/mereni.md)).
 SAPI-1 měl původně procesor 8080 (deska JPR-1), s ním zatím karta vyzkoušená není. Co přinesla která verze:
 [docs/historie.md](docs/historie.md).
