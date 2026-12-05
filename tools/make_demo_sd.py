@@ -298,6 +298,11 @@ def main():
     put('CTIMNE.TXT', ctimne)
     ini = open(os.path.join(SD, 'card', 'DPI', 'DPI.INI'), encoding='utf-8').read().replace('\r\n', '\n')
     put('DPI/DPI.INI', crlf(ini).encode('utf-8'))
+    # an example SECRET.INI (Martin 2026-12-05: easier to edit than to find out its form): dummy network and password
+    secret = open(os.path.join(SD, 'card', 'DPI', 'SECRET.INI'), encoding='utf-8').read().replace('\r\n', '\n')
+    if 'ssid=MojeSit' not in secret or 'password="MojeHeslo"' not in secret:
+        raise SystemExit('sd/card/DPI/SECRET.INI must hold only the example network MojeSit / MojeHeslo')
+    put('DPI/SECRET.INI', crlf(secret).encode('utf-8'))
     for name, title, changes in VARIANTS:
         put('DPI/VARIANTY/' + name, crlf(ini_variant(ini, title, changes)).encode('utf-8'))
 
@@ -353,7 +358,7 @@ def main():
     names = []
     for base, _, files in os.walk(CARD):
         names += [os.path.relpath(os.path.join(base, n), CARD).replace(os.sep, '/') for n in files]
-    bad = [n for n in names if NOT_ON_CARD.search(n)]
+    bad = [n for n in names if NOT_ON_CARD.search(n) and n != 'DPI/SECRET.INI']     # the example only (above)
     if bad:
         raise SystemExit('not for the card: %s' % bad)
     z = os.path.join(OUT, 'DPI_SD_DEMO-%s.zip' % version())

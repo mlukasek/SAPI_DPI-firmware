@@ -33,6 +33,7 @@ firmwaru). `sd/out/` není v gitu.
 | `README.TXT` | návod pro PC (UTF-8) | `sd/card/README.TXT` |
 | `CTIMNE.TXT` | krátký návod pro `TYPE` na SAPI, bez diakritiky (BIOS posílá konzoli na DSM se 7 bity) | `sd/card/CTIMNE.TXT` |
 | `DPI/DPI.INI` | varianta A (výše) | `sd/card/DPI/DPI.INI` |
+| `DPI/SECRET.INI` | **ukázka** (od 0.6.0, Martin: snazší přepsat než zjišťovat tvar): síť `MojeSit`, heslo `MojeHeslo`, `[web] password` zakomentované; skript pustí na kartu jen tuhle ukázku | `sd/card/DPI/SECRET.INI` |
 | `DPI/VARIANTY/` | B emulovaný RAM disk, C ECMON pro IDE-1, D diskety (RPD-1, na DPI-1 MFC-1A), E ZPS-4 Peřina (PicoROM), F DPI-1 s emulací RAM-1V | `DPI.INI` + změny `VARIANTS` ve skriptu |
 | `PMD32/DEMO.2MB` | **nový** disk D:: `DPI.COM`, `HELLO.COM`, `CTIMNE.TXT`, hry a dema (bez Bad Apple) | skript, seznam her z `SAPIemu\tools\make_hry_disk.py` |
 | `PMD32/*.2MB`, `*.8SD`, `*.sap`, `images.cfg` | disky PMD32-SD ze SAPIemu; **E: musí být 8" disk** (BIOS ECMONu má pro D: DPB 2 MB, pro E: 8"): `SLUZEB_A.8SD` (= `a_sluzebni CPM.8sd`: PIP, STAT, ED, M80 …); 8" diskety RPD-1 přejmenované na `.8SD` (Peřina, ELIS, IMA, MIKOS/D) | `SAPIemu\media\pmd32sd`, `rpd-1` |

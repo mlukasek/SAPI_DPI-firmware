@@ -59,11 +59,13 @@ Jde to jen na konzoli na USB: po síti DPI soubor SECRET.INI nikdy nezapisuje.
 Když se nepřipojí: wifi scan ukáže sítě v dosahu, config log proč ("access point not found", "refused" =
 špatné heslo).
 
-Ručně: soubor /DPI/SECRET.INI (SAPI ani web ho neuvidí); víc sítí se zkouší v pořadí ssid, ssid0 až ssid9:
+Na kartě je /DPI/SECRET.INI s ukázkovou sítí MojeSit: po  wifi add  ji smažte příkazem  wifi forget MojeSit .
+Ručně: v /DPI/SECRET.INI přepište MojeSit a MojeHeslo (SAPI ani web soubor neuvidí); víc sítí se zkouší
+v pořadí ssid, ssid0 až ssid9:
 
     [wifi]
-    ssid=JmenoSite
-    password="heslo"
+    ssid=MojeSit
+    password="MojeHeslo"
     ssid2=Chalupa
     password2="heslo2"
 
