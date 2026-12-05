@@ -3995,3 +3995,9 @@ všechno níže šlo přes USB a SD kartu půjčenou PC (`sd pc`).
   chybějící `/DPI/UPDATE` skončilo „404 no such folder“ (tlačítko Update firmware by na nové kartě selhalo). Teď ji
   `config_load` vytvoří při každém startu; na DPI-1L ověřeno: složka smazaná, `dpi restart`, je zpět a nahrání do ní
   prošlo.
+- **`ZRDBENCH.COM` na kartě** (zdroj z repa PoP do `tests/z80/zrdbench.asm`, binárka shodná) a naostro: DPI-1L v rámu,
+  fyzická ZRMD-1, MPH-1V a CGA-1V. Takt CPU 3,86 MHz; takty na bajt (v závorce bez čekání): `LDIR` paměť → paměť
+  20,43 (21,18), `INIR` RAM disk → paměť 20,39 (21,14), `OTIR` 20,47 (21,22), smyčka `IN A,(C)` z 60h 24,21 (25,09),
+  `LDIR` → CGA-1V 22,78 a zpět 21,96 (21,18). Fyzický RAM disk tedy bez čekání i s DPI-1L v rámu, CGA-1V přidá asi
+  1,6 taktu na zápis. Pozor: konzole CP/M je na DSM-1V jen, když je při resetu SAPI COM port (nebo telnet)
+  připojený (DCD); jinak jen AND-1V.

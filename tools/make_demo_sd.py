@@ -52,7 +52,8 @@ CPM_COMS = [('DPI.COM', os.path.join(ROOT, 'cpm', 'dpi.com')), ('HELLO.COM', os.
 NEW_PROGS = [('SAPITERM.COM', os.path.join(UP, 'SAPI-Term', 'build', 'sapiterm.com')),         # BBS over the DPI
              ('WCLOCK.COM', os.path.join(UP, 'SAPI-WorldClock', 'build', 'wclock.com')),       # world clock, CGA-1V
              ('JETPAC.COM', os.path.join(UP, 'SAPI-JetPac', 'build', 'JETPAC.COM')),           # the port, CGA-1V
-             ('RAMTEST.COM', os.path.join(ROOT, 'tests', 'z80', 'RAMTEST.COM'))]               # memory test, no DPI
+             ('RAMTEST.COM', os.path.join(ROOT, 'tests', 'z80', 'RAMTEST.COM')),               # memory test, no DPI
+             ('ZRDBENCH.COM', os.path.join(ROOT, 'tests', 'z80', 'zrdbench.com'))]             # RAM disk speed
 
 # /PMD32: the PMD32-SD disks of SAPIemu as they are, and the 8" disks of the RPD-1 under names with .8SD
 RPD = {'CPM22P_48A_Perina.img': 'PERINA48.8SD', 'CPM22P_62A_Perina.img': 'PERINA62A.8SD',

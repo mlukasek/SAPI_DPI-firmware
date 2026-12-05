@@ -19,7 +19,8 @@ firmwaru). `sd/out/` není v gitu.
 
 - **Nové programy:** SAPI-Term (`SAPITERM.COM`, terminál pro BBS přes DPI), WorldClock (`WCLOCK.COM`), JetPac
   (`JETPAC.COM`, Martin: „drobnost na minoritní platformě, je to v pohodě“) a `RAMTEST.COM` (test paměti);
-  Ampér ne (rozdělaný). `RDBENCH.COM` ne (jen měření Repository API pro vývoj).
+  Ampér ne (rozdělaný). `RDBENCH.COM` ne (jen měření Repository API pro vývoj), místo něj `ZRDBENCH.COM`
+  (rychlost RAM disku a CGA-1V pro vývojáře her, z repa PoP, zdroj teď v `tests/z80/zrdbench.asm`).
 - **Nový `DPI.COM`** všude (D:, B:, `HRY.HEX`, `CPM.HEX`).
 - **Hry, dema a programy i na disku IDE** `/IDE/SAPI_HDD.IMG` (B:, 128 MB obraz, C: prázdný).
 - **`README.TXT` zrevidovaný:** co je zapnuté, konzole, Wi-Fi přes `wifi add`, web a FTP, aktualizace firmwaru

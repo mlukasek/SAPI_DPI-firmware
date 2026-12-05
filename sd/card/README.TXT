@@ -34,6 +34,8 @@ První start
    SAPITERM: terminál pro internetové BBS přes DPI a Wi-Fi (ANSI na CGA-1V, nebo na AND-1V).
    WCLOCK: světové hodiny na CGA-1V, čas bere z DPI.
    RAMTEST: důkladný test paměti SAPI pod CP/M (DPI nepotřebuje), kola běží do stisku klávesy.
+   ZRDBENCH: pro vývojáře her rychlost RAM disku (fyzického i emulovaného) a paměti CGA-1V v taktech Z80 na bajt
+   a skutečný takt CPU; potřebuje MPH-1V (stopky) a CGA-1V, na RAM disku nic nezmění.
 4. Bad Apple!! a všechny hry najednou jsou na RAM disku /RAMDISK/HRY.HEX (Intel HEX se součty, jako zálohy
    RAM disku). DPI ho nahraje do fyzické karty, nejdřív zálohu, v konzoli DPI:
        ramdisk save /ZRMD/MOJE.HEX
@@ -132,7 +134,7 @@ Zálohy: obrazy na kartě se při práci mění. Originály jsou v zipu vydání
 
 Autoři a poděkování
 -------------------
-DPI, firmware, porty Flappy (CGA-1V), Bomberman, FXS4, Bad Apple!! a JetPac, SAPI-Term, WorldClock a RAMTEST:
+DPI, firmware, porty Flappy (CGA-1V), Bomberman, FXS4, Bad Apple!! a JetPac, SAPI-Term, WorldClock, RAMTEST, ZRDBENCH:
 Martin Lukášek (8bity.cz).
 Libor Lasota: desky "V", programy pro CGA-1V a MPH-1V (CGATEST, CASTLE, REMBRAN, MPHTEST, SPLAY, RAT, Y1STDEMO,
 SNDDEMON), Flappy pro DGD-1V, BKP pro SAPI (původně R. Bořík), převody skladeb VGM.

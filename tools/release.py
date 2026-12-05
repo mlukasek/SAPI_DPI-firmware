@@ -6,7 +6,7 @@ work/release/v<VERSION>/ with
                                               the firmware (docs/funkce/aktualizace.md)
   DPI.COM, DPI.HEX                            the client of the Repository API for CP/M (cpm/dpi.c)
   RAMTEST.COM, RAMTEST.HEX                    the memory test under CP/M (tools/gen_ramtest.py)
-  RDBENCH.COM, RDBENCH.HEX                    the speed of the Repository API (tests/z80/rdbench.asm, pasmo)
+  ZRDBENCH.COM, ZRDBENCH.HEX                  the speed of the RAM disk and of CGA-1V (tests/z80/zrdbench.asm, pasmo)
   DPI_SD_DEMO-<V>.zip                         the demo SD card, only with --demo ZIP (tools/make_demo_sd.py)
   SHA256SUMS.txt
 
@@ -28,7 +28,7 @@ ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 import mkhex  # noqa: E402
 
-COMS = [('cpm/dpi.com', 'DPI'), ('tests/z80/RAMTEST.COM', 'RAMTEST'), ('tests/z80/rdbench.com', 'RDBENCH')]
+COMS = [('cpm/dpi.com', 'DPI'), ('tests/z80/RAMTEST.COM', 'RAMTEST'), ('tests/z80/zrdbench.com', 'ZRDBENCH')]
 CARDS = [('build', 'DPI-1L'), ('build-dpi1', 'DPI-1')]
 
 

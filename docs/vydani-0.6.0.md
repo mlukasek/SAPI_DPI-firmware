@@ -24,7 +24,8 @@ tlačítkem), **FTP server**, **správce souborů na webu** (přesun, kopie, pro
 - `SAPI_DPI_partitions.uf2`: tabulka oddílů flash, jen pro první nahrání kabelem (stejná pro obě karty)
 - `DPI.COM`, `DPI.HEX`: klient Repository API pro CP/M; `.HEX` je Intel HEX od 0100h pro SAPI bez karty DPI
 - `RAMTEST.COM`, `RAMTEST.HEX`: test RAM pod CP/M, DPI nepotřebuje
-- `RDBENCH.COM`, `RDBENCH.HEX`: jak rychle Z80 čte soubor z Repository API
+- `ZRDBENCH.COM`, `ZRDBENCH.HEX`: rychlost RAM disku (fyzického i emulovaného) a paměti CGA-1V v taktech na bajt,
+  pro vývojáře her (potřebuje MPH-1V jako stopky)
 - `DPI_SD_DEMO-0.6.0.zip`: vzorová SD karta (podle domluvy)
 - `SHA256SUMS.txt`
 

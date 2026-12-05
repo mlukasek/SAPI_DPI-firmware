@@ -14,6 +14,7 @@ Hry a dema na D: i B: (CGA-1V, MPH-1V, joystick v K4 nebo kl.):
   SPLAY BUBBLE.VGM  (TYRIAN, MONKISLA, SUPAPLEX ...)
   RAT HUBBARD.RAD   (ZAP, ORK, ERGOS ...)
   CGATEST  MPHTEST  testy karet,  RAMTEST  test pameti
+  ZRDBENCH  rychlost RAM disku a CGA-1V (MPH-1V)
   BOMBNET   BomberNet po siti (Wi-Fi DPI)
   SAPITERM  terminal pro BBS po siti (Wi-Fi DPI)
   WCLOCK    svetove hodiny (CGA-1V, cas z DPI)
