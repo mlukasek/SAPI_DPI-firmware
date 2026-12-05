@@ -1154,7 +1154,7 @@ static void add_pick(const char *a) {
     } else {
         snprintf(add_name, sizeof(add_name), "%s", a);      // a hidden network by its name
     }
-    static char q[80];
+    static char q[100];
     snprintf(q, sizeof(q), "password for '%.32s' (Enter = cancel): ", add_name);
     shell_ask(q, true, add_password);
 }
@@ -1187,7 +1187,7 @@ static void c_wifi_add(int argc, char **argv, char *raw) {
         printf("a hidden network: wifi add <name>\n");
         return;
     }
-    shell_ask("network: its number, or the name of a hidden one (Enter = cancel): ", false, add_pick);
+    shell_ask("network: number, or the name of a hidden one (Enter = cancel): ", false, add_pick);
 }
 
 // wifi forget <name>|<key>: a network out of /DPI/SECRET.INI

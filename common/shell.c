@@ -38,7 +38,7 @@ struct sh_term {
     int last_c;
     void (*ask)(const char *answer);    // shell_ask: the next line goes here, not to the commands
     bool ask_secret;                    // the answer is a password: '*' on the screen, no history, wiped
-    char ask_prompt[64];
+    char ask_prompt[112];               // a password question names a network of up to 32 characters
 };
 
 static const sh_cmd_t *user_cmds;
