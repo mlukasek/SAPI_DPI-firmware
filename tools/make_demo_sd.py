@@ -15,6 +15,9 @@ DPI.COM and HELLO.COM from cpm/. Made here:
                      'ramdisk load' into the physical card or the emulated one, and for the tools of the real hardware)
   /PMD32/DEMO.2MB    an empty PMD32-SD 2 MB disk with DPI.COM, HELLO.COM, CTIMNE.TXT and the games and demos
   /HRY/*.COM         the programs as files (DPI GET, bus run)
+  /IDE/SAPI_HDD.IMG  the disk of the IDE-1 (128 MB, 16 slots of 8 MB): B: with DPI.COM, HELLO.COM, CTIMNE.TXT and
+                     the games, demos and programs (Martin 2026-12-05), C: and the rest empty; without it the DPI
+                     would make an empty one at its first start
   /ROM/*.BIN         the monitors the variants need (PicoROM, EPROM 2716, EEPROM 28C64 of the JPR-1V), from
                      SAPIemu roms/ (ROMS below)
 CTIMNE.TXT goes without the Czech accents (the BIOS sends the console to the DSM with 7 bits, so KOI-8 letters
@@ -44,6 +47,12 @@ import make_hry_disk  # noqa: E402  (FILES: the games and demos of the RAM disk,
 ZRMD = os.path.join(MEDIA, 'zrmd-1')
 PMD = os.path.join(MEDIA, 'pmd32sd')
 CPM_COMS = [('DPI.COM', os.path.join(ROOT, 'cpm', 'dpi.com')), ('HELLO.COM', os.path.join(ROOT, 'cpm', 'hello.com'))]
+
+# New since the card of 0.5.3 (Martin 2026-12-05): on D:, B:, in /HRY and in HRY.HEX like the games
+NEW_PROGS = [('SAPITERM.COM', os.path.join(UP, 'SAPI-Term', 'build', 'sapiterm.com')),         # BBS over the DPI
+             ('WCLOCK.COM', os.path.join(UP, 'SAPI-WorldClock', 'build', 'wclock.com')),       # world clock, CGA-1V
+             ('JETPAC.COM', os.path.join(UP, 'SAPI-JetPac', 'build', 'JETPAC.COM')),           # the port, CGA-1V
+             ('RAMTEST.COM', os.path.join(ROOT, 'tests', 'z80', 'RAMTEST.COM'))]               # memory test, no DPI
 
 # /PMD32: the PMD32-SD disks of SAPIemu as they are, and the 8" disks of the RPD-1 under names with .8SD
 RPD = {'CPM22P_48A_Perina.img': 'PERINA48.8SD', 'CPM22P_62A_Perina.img': 'PERINA62A.8SD',
@@ -145,6 +154,66 @@ def pmd_add(img, data, cpmname):
         img[32 * i:32 * i + 32] = e
 
 
+# ---- the IDE disk (SAPIemu docs/desky/IDE-1.md, BIOS B3112HD): a raw image of 16 slots of 8 MB, B: slot 0, C: slot 1;
+# DPB SPT 128, BSH 6 (8 KB blocks), EXM 3, DSM 1023, DRM 767, AL0 E0h (3 blocks of directory), OFF 0. 16-bit block
+# numbers, 8 per entry = 64 KB = 4 logical extents. The DPI makes a new one the same way (common/ide_disk.c).
+I_SLOT, I_BLOCK, I_DSM, I_DRM, I_DIRB = 8 << 20, 8192, 1023, 767, 3
+
+
+def ide_add(img, base, data, cpmname):
+    name, _, ext = cpmname.upper().partition('.')
+    fcb = name.ljust(8)[:8].encode() + ext.ljust(3)[:3].encode()
+    used = set(range(I_DIRB))
+    for i in range(I_DRM + 1):
+        e = img[base + 32 * i:base + 32 * i + 32]
+        if e[0] <= 15:
+            used.update(b for b in (e[16 + 2 * k] | e[17 + 2 * k] << 8 for k in range(8)) if b)
+    free = [b for b in range(I_DIRB, I_DSM + 1) if b not in used]
+    data = data + b'\x1a' * (-len(data) % 128)
+    nb = (len(data) + I_BLOCK - 1) // I_BLOCK
+    if nb > len(free):
+        raise SystemExit('IDE B:: %s does not fit' % cpmname)
+    blocks = free[:nb]
+    for k, b in enumerate(blocks):
+        chunk = data[k * I_BLOCK:(k + 1) * I_BLOCK]
+        img[base + b * I_BLOCK:base + b * I_BLOCK + len(chunk)] = chunk
+    slots = [i for i in range(I_DRM + 1) if img[base + 32 * i] == 0xE5]
+    records = len(data) // 128
+    for j in range(max(1, (nb + 7) // 8)):
+        if not slots:
+            raise SystemExit('IDE B:: the directory is full')
+        i = slots.pop(0)
+        recs = min(512, records - j * 512)          # records in this entry (64 KB)
+        used_ext = max(1, (recs + 127) // 128)
+        ex = 4 * j + used_ext - 1
+        e = bytearray(32)
+        e[1:12] = fcb
+        e[12] = ex & 0x1F
+        e[14] = ex >> 5
+        e[15] = recs - (used_ext - 1) * 128
+        for k, b in enumerate(blocks[j * 8:(j + 1) * 8]):
+            e[16 + 2 * k], e[17 + 2 * k] = b & 0xFF, b >> 8
+        img[base + 32 * i:base + 32 * i + 32] = e
+
+
+def ide_image(files):
+    img = bytearray(16 * I_SLOT)
+    for slot in range(16):                          # every directory empty, as the DPI makes a new image
+        img[slot * I_SLOT:slot * I_SLOT + (I_DRM + 1) * 32] = b'\xe5' * ((I_DRM + 1) * 32)
+    for n, d in files:
+        ide_add(img, 0, d, n)
+    return img
+
+
+def ide_free_kb(img):
+    used = set(range(I_DIRB))
+    for i in range(I_DRM + 1):
+        e = img[32 * i:32 * i + 32]
+        if e[0] <= 15:
+            used.update(b for b in (e[16 + 2 * k] | e[17 + 2 * k] << 8 for k in range(8)) if b)
+    return (I_DSM + 1 - len(used)) * I_BLOCK // 1024
+
+
 def ini_variant(base, title, changes):
     lines = base.split('\n')
     lines.insert(0, '; ' + title)
@@ -207,6 +276,7 @@ def version():
 
 def main():
     sources = [src for _, src in CPM_COMS] + [src for _, src, _ in make_hry_disk.FILES] + [make_hry_disk.BOMBERNET]
+    sources += [src for _, src in NEW_PROGS]
     sources += [os.path.join(ZRMD, n) for n in ('hry-a-dema.bin', 'SAPI_CPM_Martin_2019-10-07_fixMFC.bin')]
     sources += [os.path.join(MEDIA, 'rpd-1', n) for n in RPD]
     sources += [os.path.join(EMU, 'roms', p) for p in ROMS.values()]
@@ -234,11 +304,13 @@ def main():
     games = [(n, make_hry_disk.load(s)) for n, s, _ in make_hry_disk.FILES]
     bombnet = ('BOMBNET.COM', open(make_hry_disk.BOMBERNET, 'rb').read())
     games.append(bombnet)
+    new = [(n, open(s, 'rb').read()) for n, s in NEW_PROGS]
+    games += new
 
     fix = open(os.path.join(ZRMD, 'SAPI_CPM_Martin_2019-10-07_fixMFC.bin'), 'rb').read()
     hry = bytearray(open(os.path.join(ZRMD, 'hry-a-dema.bin'), 'rb').read())
     hry[:0x8000] = fix[:0x8000]            # the same systems, only the RET of MFC8 fixed
-    for n, d in extra + [bombnet]:
+    for n, d in extra + [bombnet] + new:
         cpmdisk.add(hry, d, n)
     put('RAMDISK/HRY.HEX', intel_hex(bytes(hry)))
     cpm = bytearray(fix)
@@ -272,7 +344,9 @@ def main():
             copy('SAPIMAN/' + rel, os.path.join(base, n))
     for dst, src in ROMS.items():
         copy('ROM/' + dst, os.path.join(EMU, 'roms', src))
-    for d in ('IDE', 'ZRMD', 'PRINT', 'RMD'):
+    ide = ide_image(extra + games)
+    put('IDE/SAPI_HDD.IMG', bytes(ide))
+    for d in ('IDE', 'ZRMD', 'PRINT', 'RMD', 'DPI/UPDATE'):
         os.makedirs(os.path.join(CARD, d), exist_ok=True)
 
     names = []
@@ -294,9 +368,9 @@ def main():
     size = sum(os.path.getsize(os.path.join(CARD, n)) for n in names)
     print('%d files, %.1f MB on the card, %s %.1f MB' % (len(names), size / 1e6, os.path.relpath(z, ROOT),
                                                          os.path.getsize(z) / 1e6))
-    print('HRY.HEX free %d KB, CPM.HEX free %d KB, DEMO.2MB free %d KB' % (
+    print('HRY.HEX free %d KB, CPM.HEX free %d KB, DEMO.2MB free %d KB, IDE B: free %d KB' % (
         (cpmdisk.DSM + 1 - len(cpmdisk.used_blocks(hry))) * 4, (cpmdisk.DSM + 1 - len(cpmdisk.used_blocks(cpm))) * 4,
-        (P_DSM + 1 - len(pmd_used(demo))) * 2))
+        (P_DSM + 1 - len(pmd_used(demo))) * 2, ide_free_kb(ide)))
 
 
 if __name__ == '__main__':

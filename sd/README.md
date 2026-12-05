@@ -15,6 +15,16 @@ firmwaru). `sd/out/` není v gitu.
   PoP zatím ne (Martin váhá).
 - Jedna karta pro obě desky; skript a texty tady v `sd/`, binárky se skládají ze sousedních rep.
 
+## Rozhodnutí (Martin, 2026-12-05, karta pro 0.6.0)
+
+- **Nové programy:** SAPI-Term (`SAPITERM.COM`, terminál pro BBS přes DPI), WorldClock (`WCLOCK.COM`), JetPac
+  (`JETPAC.COM`, Martin: „drobnost na minoritní platformě, je to v pohodě“) a `RAMTEST.COM` (test paměti);
+  Ampér ne (rozdělaný). `RDBENCH.COM` ne (jen měření Repository API pro vývoj).
+- **Nový `DPI.COM`** všude (D:, B:, `HRY.HEX`, `CPM.HEX`).
+- **Hry, dema a programy i na disku IDE** `/IDE/SAPI_HDD.IMG` (B:, 128 MB obraz, C: prázdný).
+- **`README.TXT` zrevidovaný:** co je zapnuté, konzole, Wi-Fi přes `wifi add`, web a FTP, aktualizace firmwaru
+  (web, nouzově `/DPI/UPDATE`, poprvé BOOTSEL), krátké vypnutí u DPI-1L. `CTIMNE.TXT` v 64 sloupcích AND-1V.
+
 ## Co je na kartě
 
 | Cesta | Co | Odkud |
@@ -28,10 +38,13 @@ firmwaru). `sd/out/` není v gitu.
 | `RAMDISK/HRY.HEX` | RAM disk v Intel HEX (Martin: na skutečný hardware se nahrává lépe a má součty): CP/M, hry, Bad Apple!!, `DPI.COM` (systém ze `_fixMFC`, jinak `hry-a-dema.bin`); `ramdisk load` do fyzické karty nebo do emulované (`RD.BIN` vznikne prázdný) | `SAPIemu\media\zrmd-1` |
 | `RAMDISK/CPM.HEX` | čistý CP/M Martin 2019 (`_fixMFC`) s `DPI.COM`, Intel HEX | totéž |
 | `HRY/*.COM` | programy jako soubory (`DPI GET`, na DPI-1 `bus run`) | jako `DEMO.2MB` |
+| `IDE/SAPI_HDD.IMG` | **disk IDE-1** (od 0.6.0): B: s `DPI.COM`, `HELLO.COM`, `CTIMNE.TXT`, hrami, demy a programy, C: a ostatní sloty prázdné (16 slotů po 8 MB, DPB podle `SAPIemu\docs\desky\IDE-1.md`) | skript |
+| nové programy (od 0.6.0) | `SAPITERM.COM`, `WCLOCK.COM`, `JETPAC.COM`, `RAMTEST.COM`: na D:, B:, v `HRY/` a `HRY.HEX` | `..\SAPI-Term`, `..\SAPI-WorldClock`, `..\SAPI-JetPac` (`build/`), `tests/z80/RAMTEST.COM` |
 | `FDC/` | Peřina 48AF, 62AF, 62ZF, prázdné diskety 8", 3,5" HD, 5,25" HD (FDC-1, MFC-1A, jen DPI-1) | `SAPIemu\media\fdc-1` |
 | `SAPIMAN/` | diskety a systémy J. Bíby, knihovna (monitory v PicoROM) | `SAPIemu\media\sapiman` |
-| `ROM/` | monitory pro varianty (Martin: „součástí vzorové karty mají být i potřebné ROM“): `ECMON_DPP.BIN` (A, B, D, F), `ECMON_IDE.BIN` (C), `JPR1V_EE.BIN` (EEPROM 28C64 JPR-1V: MikroBIOS 3.0 + ECMON IDE-1), `MOR62Z.BIN` (E), `MOR62ZF.BIN`, `ELIS701.BIN`, `JB_RPD/FDC/MFC.BIN` (J. Bíba) | `SAPIemuoms` (`ROMS` ve skriptu) |
-| `IDE/`, `ZRMD/`, `PRINT/`, `RMD/` | prázdné, obrazy a zálohy vzniknou samy | |
+| `ROM/` | monitory pro varianty (Martin: „součástí vzorové karty mají být i potřebné ROM“): `ECMON_DPP.BIN` (A, B, D, F), `ECMON_IDE.BIN` (C), `JPR1V_EE.BIN` (EEPROM 28C64 JPR-1V: MikroBIOS 3.0 + ECMON IDE-1), `MOR62Z.BIN` (E), `MOR62ZF.BIN`, `ELIS701.BIN`, `JB_RPD/FDC/MFC.BIN` (J. Bíba) | `SAPIemu
+oms` (`ROMS` ve skriptu) |
+| `ZRMD/`, `PRINT/`, `RMD/`, `DPI/UPDATE/` | prázdné, zálohy a soubory vzniknou samy | |
 
 Skript na konci kontroluje, že na kartě není `SECRET.INI`, logy, osobní zálohy ani Prince of Persia
 (`NOT_ON_CARD`). Disk PMD32-SD 2 MB: SPT 64, bloky 2 KB, DSM 1019, DRM 255, adresář v blocích 0–3, OFF 0
@@ -81,3 +94,11 @@ Skript na konci kontroluje, že na kartě není `SECRET.INI`, logy, osobní zál
 - **`/ROM`** (večer): obrazy shodné s těmi, které jely v PicoROM (`ECMON_DPP.BIN` = `ECMON_2k_Martin.bin`,
   `ECMON_IDE.BIN` = obraz ze zipu JPR-1ZI, `MOR62Z.BIN` = SAPIemu); `/ROM/ECMON_DPP.BIN` stažený z karty DPI
   a nahraný `tools/rom.py` do PicoROM: CP/M naběhla na AND-1V s klávesnicí.
+
+## Ověřeno (2026-12-05, DPI-1L, karta pro 0.6.0)
+
+- Sestavení: 120 souborů, 199 MB, zip 17,6 MB; volné místo `HRY.HEX` 60 KB, `CPM.HEX` 2,4 MB, D: 1,2 MB, B: 7,2 MB.
+- **Disk IDE** nahraný přes FTP (128 MB za 143 s; web soubor této velikosti odmítá „too large“) a dočasně jako
+  disk IDE-1: `DIR B:` 48 souborů, `B:HELLO`, `B:DPI INFO` (nový `DPI.COM`, řádek Wi-Fi), `DIR C:` „No File“;
+  `FLAPPY.COM` (48 KB, EX 2) a `WCLOCK.COM` přes `DPI PUT` zpět na SD shodné s originálem (doplněné 1Ah do celého
+  záznamu). Pak zpět původní obraz DPI-1L.
