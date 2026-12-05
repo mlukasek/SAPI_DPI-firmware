@@ -342,6 +342,7 @@ bool config_load(bool sd) {
         return false;
     }
     config_log("start (%s)", start_reason());
+    f_mkdir("0:/DPI/UPDATE");           // the web, FTP and MCP put a new firmware here (fwupdate.h); FR_EXIST is fine
     move_old_secret();
     create_default();
     read_values();

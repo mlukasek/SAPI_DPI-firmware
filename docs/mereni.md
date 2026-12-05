@@ -3991,3 +3991,7 @@ všechno níže šlo přes USB a SD kartu půjčenou PC (`sd pc`).
 - **FTP na DPI-1L** (po zavření Martinova klienta): `ftptest_dpi.py` **81/81**, včetně odmítnutí `SECRET.INI`,
   obrazu v použití a QUIT; hlavní smyčka: krok přenosu nejvýš 71 ms, příkaz 54 ms. SAPI běží, problémy 0.
   Tím na DPI-1L prošly všechny testy po síti: web 17/17, MCP 26/26, FTP 81/81, aktualizace webovým API.
+- **`/DPI/UPDATE` na čisté kartě** (při přípravě vzorové karty): firmware vytvářel jen `/DPI`, nahrání z webu do
+  chybějící `/DPI/UPDATE` skončilo „404 no such folder“ (tlačítko Update firmware by na nové kartě selhalo). Teď ji
+  `config_load` vytvoří při každém startu; na DPI-1L ověřeno: složka smazaná, `dpi restart`, je zpět a nahrání do ní
+  prošlo.
