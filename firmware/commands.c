@@ -1182,13 +1182,10 @@ static void c_wifi_add(int argc, char **argv, char *raw) {
         printf("no Wi-Fi, or the scan did not start\n");
         return;
     }
+    wifi_print_aps(aps, n_aps, true);
     if (!n_aps) {
-        printf("no network in range; a hidden one: wifi add <name>\n");
+        printf("a hidden network: wifi add <name>\n");
         return;
-    }
-    for (int i = 0; i < n_aps; i++) {
-        printf("  %2d  %-32s  ch %2u  %4d dBm  %s\n", i + 1, aps[i].ssid, aps[i].channel, aps[i].rssi,
-               aps[i].open ? "open (not supported)" : "password");
     }
     shell_ask("network: its number, or the name of a hidden one (Enter = cancel): ", false, add_pick);
 }

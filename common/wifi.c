@@ -670,67 +670,87 @@ void wifi_print_status(void) {
     if (sh_detail()) sh_line("link", "%d (cyw43)", link);
 }
 
-static int scan_result(void *env, const cyw43_ev_scan_result_t *r) {
-    (void)env;
-    if (r) {
-        printf("  %-32.*s  ch %2u  RSSI %4d dBm  %s\n", r->ssid_len, r->ssid, r->channel, r->rssi,
-               r->auth_mode == 0 ? "open" : "secured");
-    }
-    return 0;
-}
-
+// 'wifi scan' (2026-12-05): each network once. The chip reports every beacon and probe answer it hears, several of each
+// access point, and a network of more access points (Martin: 3) once per each of them.
 void wifi_scan(void) {
-    if (state == WIFI_NOT_SUPPORTED) {
-        printf("no Wi-Fi\n");
+    static wifi_ap_t aps[24];
+    printf("looking for networks (up to 10 s) ...\n");
+    int n = wifi_scan_list(aps, (int)(sizeof(aps) / sizeof(aps[0])));
+    if (n < 0) {
+        printf("no Wi-Fi, or the scan did not start\n");
         return;
     }
-    cyw43_wifi_scan_options_t opts = {0};
-    if (cyw43_wifi_scan(&cyw43_state, &opts, NULL, scan_result) != 0) {
-        printf("scan failed to start\n");
-        return;
-    }
-    absolute_time_t end = make_timeout_time_ms(10000);
-    while (cyw43_wifi_scan_active(&cyw43_state) && !time_reached(end)) {
-        dpi_serve_ms(50);                   // up to 10 s: the emulated cards go on meanwhile
-    }
-    printf("scan done\n");
+    wifi_print_aps(aps, n, false);
 }
 
 // ---- wifi add, wifi forget (2026-12-05) ----
 
 static wifi_ap_t *scan_out;
-static int scan_max, scan_n;
+static int scan_max, scan_n, scan_hidden;
+static uint8_t seen[64][6];             // the BSSIDs of this scan: each access point counted once
+static int n_seen;
 
 static int scan_collect(void *env, const cyw43_ev_scan_result_t *r) {
     (void)env;
-    if (!r || !r->ssid_len || !scan_out) return 0;      // hidden networks have no name here
+    if (!r || !scan_out) return 0;
+    bool known = false;
+    for (int i = 0; i < n_seen && !known; i++) known = !memcmp(seen[i], r->bssid, 6);
+    if (!known && n_seen < (int)(sizeof(seen) / sizeof(seen[0]))) memcpy(seen[n_seen++], r->bssid, 6);
+    if (!r->ssid_len) {                                 // a hidden network: no name to offer
+        if (!known) scan_hidden++;
+        return 0;
+    }
     char name[33];
     size_t n = r->ssid_len < 32 ? r->ssid_len : 32;
     memcpy(name, r->ssid, n);
     name[n] = 0;
-    for (int i = 0; i < scan_n; i++) {
-        if (strcmp(scan_out[i].ssid, name)) continue;
-        if (r->rssi > scan_out[i].rssi) {               // more access points of one network: the strongest
-            scan_out[i].rssi = r->rssi;
-            scan_out[i].channel = (uint8_t)r->channel;
-        }
-        return 0;
+    wifi_ap_t *a = NULL;
+    for (int i = 0; i < scan_n && !a; i++) {
+        if (!strcmp(scan_out[i].ssid, name)) a = &scan_out[i];
     }
-    if (scan_n < scan_max) {
-        wifi_ap_t *a = &scan_out[scan_n++];
+    if (!a) {
+        if (scan_n >= scan_max) return 0;
+        a = &scan_out[scan_n++];
+        memset(a, 0, sizeof(*a));
         memcpy(a->ssid, name, n + 1);
         a->rssi = r->rssi;
         a->channel = (uint8_t)r->channel;
         a->open = r->auth_mode == 0;
+    } else if (r->rssi > a->rssi) {                     // the strongest access point of the network
+        a->rssi = r->rssi;
+        a->channel = (uint8_t)r->channel;
     }
+    if (!known && a->aps < 255) a->aps++;
+    if (r->channel < 16) a->chans |= (uint16_t)(1u << r->channel);
     return 0;
+}
+
+int wifi_scan_hidden(void) {
+    return scan_hidden;
+}
+
+void wifi_print_aps(const wifi_ap_t *a, int n, bool numbered) {
+    for (int i = 0; i < n; i++) {
+        char ch[40] = "";
+        size_t at = 0;
+        for (int c = 1; c < 16 && at < sizeof(ch); c++) {
+            if (a[i].chans & (1u << c)) at += (size_t)snprintf(ch + at, sizeof(ch) - at, "%s%d", at ? ", " : "", c);
+        }
+        char num[8] = "";
+        if (numbered) snprintf(num, sizeof(num), "%2d  ", i + 1);
+        printf("  %s%-32s  %4d dBm  %-8s  %u AP, ch %s\n", num, a[i].ssid, a[i].rssi,
+               a[i].open ? "open" : "password", a[i].aps ? a[i].aps : 1, ch);
+    }
+    if (!n) printf("  no network in range\n");
+    if (scan_hidden) printf("  and %d hidden access point%s (no name: 'wifi add <name>')\n", scan_hidden,
+                            scan_hidden > 1 ? "s" : "");
 }
 
 int wifi_scan_list(wifi_ap_t *out, int max) {
     if (state == WIFI_NOT_SUPPORTED) return -1;
     scan_out = out;
     scan_max = max;
-    scan_n = 0;
+    scan_n = scan_hidden = n_seen = 0;
     cyw43_wifi_scan_options_t opts = {0};
     if (cyw43_wifi_scan(&cyw43_state, &opts, NULL, scan_collect) != 0) {
         scan_out = NULL;

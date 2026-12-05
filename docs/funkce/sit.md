@@ -46,6 +46,10 @@ Wi-Fi a Repository API běží současně, takt 250 MHz. Návrh NET je v [net.md
   - `wifi forget <jméno>|<klíč>` smaže `ssidN` i `passwordN`; spojení drží až do dalšího připojení.
   - Telnet, web a MCP odmítnou („only on the USB console“): po síti se `SECRET.INI` nikdy nezapisuje.
   - `wifi` ukazuje uložené sítě vždy, i jednu, s klíči.
+- **`wifi scan`** (2026-12-05, Martin: „mám 3 AP, proč moje sítě listuje každou 2x?“): čip hlásí každý beacon
+  a odpověď na dotaz, takže jeden AP i několikrát, a síť s víc AP jednou za každý. Teď každá síť jednou: nejsilnější
+  signál, počet AP (podle BSSID) a jejich kanály („3 AP, ch 1, 6, 11“), skryté AP jedním řádkem. Stejný seznam
+  ukazuje `wifi add` (s čísly).
 
 ## Hlídání spojení (2026-11-18, `common/wifi.c`)
 

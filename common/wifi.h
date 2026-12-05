@@ -35,11 +35,15 @@ void wifi_scan(void);                   // access points in range (blocks up to 
 // 'wifi add' and 'wifi forget' (2026-12-05, the USB console only): the networks of /DPI/SECRET.INI [wifi]
 typedef struct {
     char ssid[33];
-    int16_t rssi;
-    uint8_t channel;
+    int16_t rssi;                       // the strongest of its access points
+    uint8_t channel;                    // of that one
     bool open;                          // without a password (not supported yet)
+    uint8_t aps;                        // access points (BSSIDs) of the network
+    uint16_t chans;                     // their channels, bit n = channel n
 } wifi_ap_t;
-int wifi_scan_list(wifi_ap_t *out, int max);    // access points in range, each name once, the strongest first; -1
+int wifi_scan_list(wifi_ap_t *out, int max);    // networks in range, each once, the strongest first; -1 = no scan
+int wifi_scan_hidden(void);             // hidden access points of the last scan (no name)
+void wifi_print_aps(const wifi_ap_t *a, int n, bool numbered);   // the list as 'wifi scan' and 'wifi add' show it
 const char *wifi_save(const char *ssid, const char *password, char *key, size_t ksize);  // NULL = saved as key
 const char *wifi_forget(const char *name, char *key, size_t ksize);                     // NULL = key removed
 int wifi_rssi(void);                    // dBm, 0 = not connected

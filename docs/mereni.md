@@ -3972,3 +3972,5 @@ všechno níže šlo přes USB a SD kartu půjčenou PC (`sd pc`).
   uloženo jako `ssid3`, šipka nahoru ukáže `wifi add DPI-TEST-NET` (heslo v historii není), v logu jen jméno;
   `wifi` ukázal `ssid, ssid2, ssid3`; `wifi forget DPI-TEST-NET` smazal `ssid3` i heslo; přes web „only on the USB
   console“.
+- **`wifi scan` bez opakování** (DPI-1L): dřív každá Martinova síť několikrát (3 AP na kanálech 1, 6, 11, každý
+  i víckrát), teď 5 sítí po jednom řádku, Martinovy dvě „3 AP, ch 1, 6, 11“, a „2 hidden access points“.
