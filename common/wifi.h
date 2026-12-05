@@ -31,6 +31,17 @@ const char *wifi_ssid(void);            // SSID being used ("" = none)
 const char *wifi_ip(void);              // IP address once connected, else ""
 void wifi_print_status(void);           // link, IP address, gateway, RSSI
 void wifi_scan(void);                   // access points in range (blocks up to 10 s)
+
+// 'wifi add' and 'wifi forget' (2026-12-05, the USB console only): the networks of /DPI/SECRET.INI [wifi]
+typedef struct {
+    char ssid[33];
+    int16_t rssi;
+    uint8_t channel;
+    bool open;                          // without a password (not supported yet)
+} wifi_ap_t;
+int wifi_scan_list(wifi_ap_t *out, int max);    // access points in range, each name once, the strongest first; -1
+const char *wifi_save(const char *ssid, const char *password, char *key, size_t ksize);  // NULL = saved as key
+const char *wifi_forget(const char *name, char *key, size_t ksize);                     // NULL = key removed
 int wifi_rssi(void);                    // dBm, 0 = not connected
 const char *wifi_host(void);            // the name in the network (DPI.INI [web] name, default dpi): DHCP, mDNS
 void wifi_mdns_http(uint16_t port);     // before Wi-Fi is up: announce the web page over mDNS (_http._tcp)

@@ -1117,6 +1117,96 @@ static void c_wifi_connect(int argc, char **argv, char *raw) {
     printf("%s\n", wifi_auto() ? "connecting in the background, from the first network" :
            "no [wifi] ssid/password on the SD card");
 }
+// wifi add [name]: a network into /DPI/SECRET.INI from the list of those in range (or a hidden one by its name), its
+// password typed hidden (2026-12-05, Martin: the USB console only, the network never writes SECRET.INI)
+static wifi_ap_t aps[24];
+static int n_aps;
+static char add_name[33];
+
+static void add_password(const char *pw) {
+    if (!pw || !pw[0]) {
+        printf("cancelled, nothing saved\n");
+        return;
+    }
+    char key[12];
+    const char *e = wifi_save(add_name, pw, key, sizeof(key));
+    if (e) {
+        printf("%s%s%s\n", sh_red(), e, sh_off());
+        return;
+    }
+    printf("saved in /DPI/SECRET.INI as %s; connecting from the first network ('wifi' shows how it goes)\n", key);
+    wifi_auto();
+}
+
+static void add_pick(const char *a) {
+    if (!a || !a[0]) {
+        printf("cancelled\n");
+        return;
+    }
+    char *end;
+    long n = strtol(a, &end, 10);
+    if (!*end && n >= 1 && n <= n_aps) {
+        if (aps[n - 1].open) {
+            printf("'%s' is an open network: the DPI connects only to networks with a password (WPA2)\n", aps[n - 1].ssid);
+            return;
+        }
+        snprintf(add_name, sizeof(add_name), "%s", aps[n - 1].ssid);
+    } else {
+        snprintf(add_name, sizeof(add_name), "%s", a);      // a hidden network by its name
+    }
+    static char q[80];
+    snprintf(q, sizeof(q), "password for '%.32s' (Enter = cancel): ", add_name);
+    shell_ask(q, true, add_password);
+}
+
+static bool console_only(void) {
+    if (shell_usb()) return true;
+    printf("only on the USB console: over the network the DPI never writes /DPI/SECRET.INI\n");
+    return false;
+}
+
+static void c_wifi_add(int argc, char **argv, char *raw) {
+    UNUSED;
+    if (!console_only()) return;
+    if (usb_disk_state() == USB_DISK_PC) {
+        printf("the SD card is on the PC: 'sd sapi' first\n");
+        return;
+    }
+    if (argc) {                         // a hidden network by its name ("..." for a name with spaces)
+        add_pick(argv[0]);
+        return;
+    }
+    printf("looking for networks (up to 10 s) ...\n");
+    n_aps = wifi_scan_list(aps, (int)(sizeof(aps) / sizeof(aps[0])));
+    if (n_aps < 0) {
+        printf("no Wi-Fi, or the scan did not start\n");
+        return;
+    }
+    if (!n_aps) {
+        printf("no network in range; a hidden one: wifi add <name>\n");
+        return;
+    }
+    for (int i = 0; i < n_aps; i++) {
+        printf("  %2d  %-32s  ch %2u  %4d dBm  %s\n", i + 1, aps[i].ssid, aps[i].channel, aps[i].rssi,
+               aps[i].open ? "open (not supported)" : "password");
+    }
+    shell_ask("network: its number, or the name of a hidden one (Enter = cancel): ", false, add_pick);
+}
+
+// wifi forget <name>|<key>: a network out of /DPI/SECRET.INI
+static void c_wifi_forget(int argc, char **argv, char *raw) {
+    UNUSED;
+    if (!console_only()) return;
+    if (!argc) {
+        sh_usage("wifi forget");
+        return;
+    }
+    char key[12];
+    const char *e = wifi_forget(argv[0], key, sizeof(key));
+    if (e) printf("%s\n", e);
+    else printf("removed from /DPI/SECRET.INI (%s and its password); it stays connected until the next connection\n", key);
+}
+
 // wifi fake <ssid> [password] | off: test of more networks, one in front of those of SECRET.INI (until the restart)
 static void c_wifi_fake(int argc, char **argv, char *raw) {
     UNUSED;
@@ -2240,6 +2330,10 @@ static const sh_cmd_t cmds[] = {
     {"wifi scan", NULL, "access points in range (up to 10 s)", U, c_wifi_scan, NULL},
     {"wifi connect", NULL, "connect again with the SD card settings, from the first network", U, c_wifi_connect, NULL},
     {"wifi drop", "<s>", "test: the access point gone for s seconds", E, c_wifi_drop, "wifi drop 30"},
+    {"wifi add", "[name]", "add a network: those in range to choose, the password typed hidden (USB console only)", U,
+     c_wifi_add, "wifi add"},
+    {"wifi forget", "<name>|<key>", "remove a network from /DPI/SECRET.INI (USB console only)", U, c_wifi_forget,
+     "wifi forget Chalupa"},
     {"wifi fake", "<ssid> [password]|off", "test: a network in front of those of the SD card (until the restart)", E,
      c_wifi_fake, "wifi fake NoSuchNet"},
     {"wifi watch", "[<ip>|deaf [s]]", "test of the link checks: ping <ip> every s seconds, or no group frames; "

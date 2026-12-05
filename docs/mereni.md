@@ -3965,3 +3965,10 @@ všechno níže šlo přes USB a SD kartu půjčenou PC (`sd pc`).
 - **CP/M přes COM23** (ECMON po resetu bootuje CP/M sám, konzole AND-1V i DSM-1V): nový `DPI.COM` stažený starým
   z D: jako `A:NDPI.COM`, nápověda s verzí, `NDPI INFO` „Wi-Fi: not connected“ (WIFIINFO B1h); `DIR D:`, `DIR E:`
   (PMD32-SD, 314 sektorů), `PIP B:NDPI.COM=A:NDPI.COM[V]` (IDE) bez chyby.
+- **DPI-1L po síti** (Martin doplnil domácí síť do `SECRET.INI` přes `sd pc`, DPI-1L 192.168.1.175, `dpi1l.local`):
+  aktualizace webovým API (nahrání 2,2 s, kontrola, mazání a zápis A 15 s, zpět za 27 s, potvrzení, `.OLD`).
+- **`wifi add` a `wifi forget`** na USB konzoli DPI-1L: výpis 4 sítí v dosahu; Enter u výběru zruší; číslo, pak
+  Ctrl+C u hesla: „cancelled, nothing saved“; `wifi add DPI-TEST-NET` s testovacím heslem: při psaní jen `*`,
+  uloženo jako `ssid3`, šipka nahoru ukáže `wifi add DPI-TEST-NET` (heslo v historii není), v logu jen jméno;
+  `wifi` ukázal `ssid, ssid2, ssid3`; `wifi forget DPI-TEST-NET` smazal `ssid3` i heslo; přes web „only on the USB
+  console“.

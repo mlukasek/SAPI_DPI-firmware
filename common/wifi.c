@@ -620,7 +620,7 @@ void wifi_print_status(void) {
     sh_head("Wi-Fi", "%s%s%s", up ? sh_green() : (state >= WIFI_DISCONNECTED ? sh_red() : ""), name, sh_off());
     if (state == WIFI_NOT_SUPPORTED) return;
     sh_line("network", "%s", ssid[0] ? ssid : "none ([wifi] ssid in /DPI/SECRET.INI)");
-    if (n_nets > 1) {                   // the order of trying; the DPI stays with the first that connects
+    if (n_nets) {                       // the order of trying; the DPI stays with the first that connects
         static char list[480];
         size_t at = 0;
         for (unsigned i = 0; i < n_nets && at < sizeof(list); i++) {
@@ -694,6 +694,138 @@ void wifi_scan(void) {
         dpi_serve_ms(50);                   // up to 10 s: the emulated cards go on meanwhile
     }
     printf("scan done\n");
+}
+
+// ---- wifi add, wifi forget (2026-12-05) ----
+
+static wifi_ap_t *scan_out;
+static int scan_max, scan_n;
+
+static int scan_collect(void *env, const cyw43_ev_scan_result_t *r) {
+    (void)env;
+    if (!r || !r->ssid_len || !scan_out) return 0;      // hidden networks have no name here
+    char name[33];
+    size_t n = r->ssid_len < 32 ? r->ssid_len : 32;
+    memcpy(name, r->ssid, n);
+    name[n] = 0;
+    for (int i = 0; i < scan_n; i++) {
+        if (strcmp(scan_out[i].ssid, name)) continue;
+        if (r->rssi > scan_out[i].rssi) {               // more access points of one network: the strongest
+            scan_out[i].rssi = r->rssi;
+            scan_out[i].channel = (uint8_t)r->channel;
+        }
+        return 0;
+    }
+    if (scan_n < scan_max) {
+        wifi_ap_t *a = &scan_out[scan_n++];
+        memcpy(a->ssid, name, n + 1);
+        a->rssi = r->rssi;
+        a->channel = (uint8_t)r->channel;
+        a->open = r->auth_mode == 0;
+    }
+    return 0;
+}
+
+int wifi_scan_list(wifi_ap_t *out, int max) {
+    if (state == WIFI_NOT_SUPPORTED) return -1;
+    scan_out = out;
+    scan_max = max;
+    scan_n = 0;
+    cyw43_wifi_scan_options_t opts = {0};
+    if (cyw43_wifi_scan(&cyw43_state, &opts, NULL, scan_collect) != 0) {
+        scan_out = NULL;
+        return -1;
+    }
+    absolute_time_t end = make_timeout_time_ms(10000);
+    while (cyw43_wifi_scan_active(&cyw43_state) && !time_reached(end)) {
+        dpi_serve_ms(50);                   // the emulated cards go on meanwhile
+    }
+    scan_out = NULL;
+    for (int i = 1; i < scan_n; i++) {      // the strongest first
+        for (int j = i; j > 0 && out[j].rssi > out[j - 1].rssi; j--) {
+            wifi_ap_t t = out[j];
+            out[j] = out[j - 1];
+            out[j - 1] = t;
+        }
+    }
+    return scan_n;
+}
+
+#define SECRET "0:/DPI/SECRET.INI"
+
+static void slot_key(char *k, size_t size, const char *base, int slot) {     // 0 ssid, 1-10 ssid0-ssid9
+    if (slot == 0) snprintf(k, size, "%s", base);
+    else snprintf(k, size, "%s%d", base, slot - 1);
+}
+
+// a value for the INI in quotes, so that ';', '#' and blanks stay (ini_get takes the quotes off); NULL: it has both
+static const char *quoted(const char *v, char *out, size_t size) {
+    bool dq = strchr(v, '"') != NULL, sq = strchr(v, '\'') != NULL;
+    if (dq && sq) return NULL;
+    snprintf(out, size, dq ? "'%s'" : "\"%s\"", v);
+    return out;
+}
+
+// The network into SECRET.INI: a network of that name gets the new password, a new one the key after the last used
+// (it is tried last), the first free one when ssid9 is taken. The password is not logged.
+const char *wifi_save(const char *name, const char *password, char *key, size_t ksize) {
+    size_t pl = strlen(password);
+    if (!name[0] || strlen(name) > 32) return "the name of a network has 1 to 32 characters";
+    if (pl < 8 || pl > 64) return "a WPA2 password has 8 to 63 characters (or 64 hex digits)";
+    memset(found_ssid, 0, sizeof(found_ssid));
+    ini_each(SECRET, "wifi", ssid_cb, NULL);            // no file yet: all free
+    int slot = -1, last = -1;
+    for (int k = 0; k < WIFI_SLOTS; k++) {
+        if (!found_ssid[k][0]) continue;
+        last = k;
+        if (!strcmp(found_ssid[k], name)) slot = k;
+    }
+    bool known = slot >= 0;
+    if (!known) slot = last + 1;
+    for (int k = 0; slot >= WIFI_SLOTS && k < WIFI_SLOTS; k++) {
+        if (!found_ssid[k][0]) slot = k;
+    }
+    if (slot >= WIFI_SLOTS) return "all 11 places are taken (ssid, ssid0 ... ssid9): 'wifi forget' one first";
+    static char v[100];
+    char k1[12], k2[12];
+    slot_key(k1, sizeof(k1), "ssid", slot);
+    slot_key(k2, sizeof(k2), "password", slot);
+    if (!quoted(name, v, sizeof(v))) return "the name has both kinds of quotes";
+    if (!known && ini_set(SECRET, "wifi", k1, v) != FR_OK) return "/DPI/SECRET.INI can not be written";
+    const char *q = quoted(password, v, sizeof(v));
+    FRESULT fr = q ? ini_set(SECRET, "wifi", k2, v) : FR_OK;
+    memset(v, 0, sizeof(v));
+    if (!q) return "the password has both kinds of quotes";
+    if (fr != FR_OK) return "/DPI/SECRET.INI can not be written";
+    snprintf(key, ksize, "%s", k1);
+    config_log("Wi-Fi: network '%s' %s as %s in /DPI/SECRET.INI (console)", name, known ? "has a new password" :
+               "saved", k1);
+    load_nets();
+    return NULL;
+}
+
+// The network out of SECRET.INI: its name, or its key (ssid, ssid0 ... ssid9)
+const char *wifi_forget(const char *name, char *key, size_t ksize) {
+    memset(found_ssid, 0, sizeof(found_ssid));
+    if (!ini_each(SECRET, "wifi", ssid_cb, NULL)) return "no /DPI/SECRET.INI";
+    int slot = slot_of(name, "ssid");
+    if (slot < 0 || !found_ssid[slot][0]) {
+        slot = -1;
+        for (int k = 0; k < WIFI_SLOTS && slot < 0; k++) {
+            if (found_ssid[k][0] && !strcmp(found_ssid[k], name)) slot = k;
+        }
+    }
+    if (slot < 0) return "no such network in /DPI/SECRET.INI ('wifi' lists them)";
+    char k1[12], k2[12];
+    slot_key(k1, sizeof(k1), "ssid", slot);
+    slot_key(k2, sizeof(k2), "password", slot);
+    if (ini_set(SECRET, "wifi", k1, "") != FR_OK || ini_set(SECRET, "wifi", k2, "") != FR_OK) {
+        return "/DPI/SECRET.INI can not be written";
+    }
+    snprintf(key, ksize, "%s", k1);
+    config_log("Wi-Fi: network '%s' (%s) removed from /DPI/SECRET.INI (console)", found_ssid[slot], k1);
+    load_nets();
+    return NULL;
 }
 
 int wifi_rssi(void) {

@@ -307,6 +307,8 @@ static FRESULT rewrite(const char *path, const char *section, const char *key, c
     memset(r.buf, 0, sizeof(r.buf));
     if (have) f_close(&r.f);
     FRESULT fc = f_close(&w.f);
+    memset(&r.f, 0, sizeof(r.f));       // and the sector buffers of FatFs in them
+    memset(&w.f, 0, sizeof(w.f));
     fr = r.err != FR_OK ? r.err : w.err != FR_OK ? w.err : fc;
     if (fr == FR_OK && !key && !seen) {     // nothing removed: the file stays as it was
         f_unlink(tmp);

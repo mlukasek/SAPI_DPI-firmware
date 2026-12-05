@@ -36,6 +36,9 @@ struct sh_term {
     char utf[4];                        // a UTF-8 character coming byte by byte
     uint8_t utf_n, utf_need;
     int last_c;
+    void (*ask)(const char *answer);    // shell_ask: the next line goes here, not to the commands
+    bool ask_secret;                    // the answer is a password: '*' on the screen, no history, wiped
+    char ask_prompt[64];
 };
 
 static const sh_cmd_t *user_cmds;
@@ -673,8 +676,59 @@ static stdio_driver_t shell_stdio = {
 // ---- line editing ----
 
 static void prompt(void) {
-    printf("%s%sDPI%c%s ", sh_bold(), T->expert ? sh_red() : sh_cyan(), T->expert ? '#' : '>', sh_off());
+    if (T->ask) printf("%s", T->ask_prompt);
+    else printf("%s%sDPI%c%s ", sh_bold(), T->expert ? sh_red() : sh_cyan(), T->expert ? '#' : '>', sh_off());
     T->prompt_shown = true;
+}
+
+bool shell_ask(const char *question, bool secret, void (*answer)(const char *line)) {
+    if (T == &web || !T->echo || !answer) return false;
+    T->ask = answer;
+    T->ask_secret = secret;
+    snprintf(T->ask_prompt, sizeof(T->ask_prompt), "%s", question);
+    return true;
+}
+
+bool shell_usb(void) {
+    return T == &terms[0];
+}
+
+// The answer of shell_ask: the line (NULL after Ctrl+C) to the command that asked, not to the history; a secret one
+// is wiped afterwards
+static void answer(bool cancelled) {
+    void (*cb)(const char *) = T->ask;
+    bool secret = T->ask_secret;
+    T->ask = NULL;
+    T->ask_secret = false;
+    T->line[T->len] = '\0';
+    cb(cancelled ? NULL : T->line);
+    if (secret) memset(T->line, 0, sizeof(T->line));
+    T->len = T->cur = 0;
+    T->hist_pos = -1;
+}
+
+static bool cont(char c);
+
+// A password being typed: only appending and Backspace, a '*' for each character, Ctrl+C cancels; cursor keys and
+// the rest of escape sequences do nothing (key() has taken them apart before)
+static void secret_key(int c) {
+    if (c == 0x03) {
+        printf("^C\n");
+        answer(true);
+        prompt();
+        return;
+    }
+    if (c == '\b' || c == 0x7F) {
+        if (T->len) {
+            while (T->len > 1 && cont(T->line[T->len - 1])) T->len--;
+            T->len--;
+            printf("\b \b");
+        }
+    } else if (c >= ' ' && T->len < LINE_MAX - 1) {
+        T->line[T->len++] = (char)c;
+        if (!cont((char)c)) printf("*");
+    }
+    T->cur = T->len;
 }
 
 static bool cont(char c) {                      // a UTF-8 continuation byte
@@ -880,6 +934,12 @@ static void enter(void) {
     T->prompt_shown = false;
     if (T->echo) printf("\n");
     T->line[T->len] = '\0';
+    if (T->ask) {                       // the answer to a question of the last command (shell_ask)
+        answer(false);
+        T->esc = 0;
+        if (T->echo) prompt();
+        return;
+    }
     if (T->echo) history_add();
     T->hist_pos = -1;
     shell_execute(T->line);
@@ -899,10 +959,14 @@ static void key(int c) {
         if (c >= 0x40 && c <= 0x7E) {
             T->esc_par[T->esc_n] = 0;
             T->esc = 0;
-            escape(T->esc_kind, T->esc_par, (char)c);
+            if (!T->ask_secret) escape(T->esc_kind, T->esc_par, (char)c);
         } else if (T->esc_n < sizeof(T->esc_par) - 1) {
             T->esc_par[T->esc_n++] = (char)c;
         }
+        return;
+    }
+    if (T->ask_secret && c != 0x1B) {
+        secret_key(c);
         return;
     }
     if (T->utf_need) {                                      // the rest of a UTF-8 character
@@ -924,6 +988,7 @@ static void key(int c) {
     case 0x0E: history(-1); break;                                                       // Ctrl+N
     case 0x03:                                                                           // Ctrl+C
         printf("^C\n");
+        if (T->ask) answer(true);       // the question of a command: cancelled
         T->len = T->cur = 0;
         T->hist_pos = -1;
         prompt();
@@ -939,7 +1004,7 @@ static void key(int c) {
         break;
     }
     case 0x04: erase(T->cur, next_char(T->cur)); break;                                  // Ctrl+D
-    case '\t': key_tab(); break;
+    case '\t': if (!T->ask) key_tab(); break;
     case '\b':
     case 0x7F:
         if (T->cur == T->len && T->len > 0 && !cont(T->line[T->len - 1]) && (uint8_t)T->line[T->len - 1] < 0x80) {
@@ -952,7 +1017,7 @@ static void key(int c) {
     case '?': {
         int quotes = 0;
         for (size_t i = 0; i < T->cur; i++) quotes += T->line[i] == '"';
-        if (quotes & 1) insert("?", 1);                                                  // inside "text"
+        if ((quotes & 1) || T->ask) insert("?", 1);                                      // inside "text", an answer
         else key_help();
         break;
     }

@@ -367,7 +367,18 @@ návod `README.TXT`.
 
 1. Do DPI vložte microSD kartu (FAT32 nebo exFAT).
 2. Firmware při startu vytvoří `/DPI/DPI.INI` s výchozími hodnotami a komentáři.
-3. Pro Wi-Fi vytvořte na kartě `/DPI/SECRET.INI` (v PC, ve čtečce nebo přes `sd pc`):
+3. **Wi-Fi** (síť 2,4 GHz s heslem, WPA2). Nejjednodušší je konzole na USB:
+   1. Pico připojte USB kabelem k PC a otevřete jeho COM port v terminálu (Tera Term, PuTTY; viz [Konzole](#konzole)).
+   2. Napište `wifi add`. DPI do 10 s vypíše sítě v dosahu.
+   3. Napište číslo sítě (skrytou zadejte jménem), pak heslo. Při psaní se ukazují jen hvězdičky.
+   4. DPI síť uloží do `/DPI/SECRET.INI` a připojí se. `wifi` ukáže stav, IP adresu a uložené sítě.
+
+   Další síť přidáte stejně, `wifi forget <jméno>` ji smaže. Jde to jen na konzoli na USB: po síti (telnet, web,
+   MCP) DPI `SECRET.INI` nikdy nezapisuje. Když se nepřipojí, `wifi scan` ukáže sítě v dosahu a `config log` proč
+   („access point not found“, „refused“ = špatné heslo).
+
+   Ručně: soubor `/DPI/SECRET.INI` v PC. Kartu do čtečky, nebo ji DPI půjčí PC jako disk: v konzoli `sd pc`, na SAPI
+   `DPI SDCARD PC`, na DPI-1 tlačítko 2 s; zpět `sd sapi`, `DPI SDCARD SAPI` nebo tlačítkem, ne „Vysunout“ ve Windows:
 
    ```ini
    [wifi]

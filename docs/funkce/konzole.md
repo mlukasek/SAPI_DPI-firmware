@@ -69,7 +69,7 @@ color=0
 | `tape` | `load <soubor> [wp]`, `new`, `eject`, `rewind`, `wp on\|off` | kazeta DSM-1 |
 | `ramdisk` | `flush`; `save [soubor] [addr len]`, `load <soubor> [addr]`, `verify <soubor> [addr]`, `stop` | emulovaný RAM disk ZRD-1V / ZRMD-1; `save`, `load`, `verify` pracují s fyzickou ZRD-1V jako bus master ([zrd_bm.md](zrd_bm.md)), nebo s emulovaným, když sedí na portu fyzické karty ([ramdisk_hex.md](ramdisk_hex.md)) |
 | `time` | `sync`, `set YYYY-MM-DD HH:MM[:SS]`, `rtc` | systémový čas, NTP, karta RTC |
-| `wifi` | `scan`, `connect`; expert `drop <s>`, `watch [<ip>\|deaf [s]]`, `fake <ssid> [heslo]\|off` | Wi-Fi, hlídání spojení, víc sítí |
+| `wifi` | `scan`, `connect`, `add [jméno]`, `forget <jméno>\|<klíč>` (jen USB); expert `drop <s>`, `watch [<ip>\|deaf [s]]`, `fake <ssid> [heslo]\|off` | Wi-Fi, hlídání spojení, víc sítí, přidání a smazání sítě |
 | `net` | expert `relay <host> [port] [ws\|tcp]`, `get <host> [cesta]` | síťová hra NET, HTTP GET přes TCP Repository |
 | `ftp` | | FTP server: port, relace (adresa, složka, přenos), počty od startu ([ftp.md](ftp.md), 2026-11-18) |
 | `sd` | `pc`, `sapi`; expert `spi`, `reinit`, `test`, `probe`, `stress` | SD karta ([sd.md](sd.md)) |

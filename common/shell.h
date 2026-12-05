@@ -59,6 +59,12 @@ void shell_term_poll(sh_term_t *t);         // main loop
 // Returns the length.
 size_t shell_capture(const char *line, bool expert, bool json, bool color, char *buf, size_t size);
 
+// A command asks (2026-12-05, 'wifi add'): the next line of its terminal goes to answer(), not to the commands; NULL
+// after Ctrl+C. The question shows instead of the prompt when the command ends. secret: a '*' for each character,
+// the line stays out of the history and is wiped. false: not on a terminal (the web, MCP) or echo off.
+bool shell_ask(const char *question, bool secret, void (*answer)(const char *line));
+bool shell_usb(void);                   // the command runs on the USB console (not telnet, not the web)
+
 bool shell_expert(void);
 void shell_set_expert(bool on);
 bool shell_color(void);

@@ -34,7 +34,18 @@ Wi-Fi a Repository API běží současně, takt 250 MHz. Návrh NET je v [net.md
   `CYW43_PIO_CLOCK_DIV_INT=3` (asi 42 MHz) v knihovně `dpi_net`.
 - **Úsporný režim vypnutý** (`CYW43_NONE_PM`, nastavit znovu po každém připojení): ping z PC průměr 2 ms místo 71 ms.
 - Repository API: WIFISTATUS 93h (číslování MZPico), INFO 95h bajt 3 bit 01h.
-- Konzole: `wifi`, `wifi scan`, `wifi connect`, po `expert` i `wifi drop <s>`, `wifi watch` a `wifi fake`.
+- Konzole: `wifi`, `wifi scan`, `wifi connect`, `wifi add`, `wifi forget`, po `expert` i `wifi drop <s>`,
+  `wifi watch` a `wifi fake`.
+- **`wifi add` a `wifi forget`** (Martin 2026-12-05: pohodlně z konzole, bez úprav souborů; jen konzole na USB):
+  - `wifi add` vypíše sítě v dosahu (do 10 s, každé jméno jednou, nejsilnější napřed, otevřené označené, ty firmware
+    zatím neumí), zeptá se na číslo, nebo jméno skryté sítě, pak na heslo. Totéž `wifi add <jméno>` bez hledání.
+  - Heslo: místo znaků hvězdičky, do historie nejde, buffer konzole se smaže (`shell_ask` v `common/shell.c`,
+    Ctrl+C a prázdná odpověď zruší), v logu jen jméno sítě. `ini_set` maže i buffery FatFs.
+  - Uložení do `SECRET.INI` (`wifi_save`): síť stejného jména dostane nové heslo; nová klíč za posledním použitým
+    (zkouší se poslední), když je `ssid9` obsazené, první volný. Jméno i heslo v uvozovkách. Pak `wifi connect`.
+  - `wifi forget <jméno>|<klíč>` smaže `ssidN` i `passwordN`; spojení drží až do dalšího připojení.
+  - Telnet, web a MCP odmítnou („only on the USB console“): po síti se `SECRET.INI` nikdy nezapisuje.
+  - `wifi` ukazuje uložené sítě vždy, i jednu, s klíči.
 
 ## Hlídání spojení (2026-11-18, `common/wifi.c`)
 
