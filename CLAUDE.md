@@ -624,7 +624,7 @@ cmake -S . -B build -G Ninja && cmake --build build
 - **2026-12-05: vydání 0.6.0** (první veřejné, tag `v0.6.0`, `docs/vydani-0.6.0.md`): oddíly a aktualizace po síti,
   FTP, správce souborů, víc sítí Wi-Fi a `wifi add` / `wifi forget` (jen USB konzole), WIFIINFO B1h, vzorová karta
   0.6.0 (SAPI-Term, WorldClock, JetPac, RAMTEST, ZRDBENCH, disk IDE s programy). Ověřeno na DPI-1 i DPI-1L rev 1.2.
-  Veřejná repa: SAPI_DPI-1, SAPI_DPI-1L, SAPI_DPI-firmware; `unicard-mk3b` soukromé (Martin).
+  Repa SAPI_DPI-1, SAPI_DPI-1L a SAPI_DPI-firmware **veřejná od 2026-12-05**; `unicard-mk3b` soukromé (Martin).
   **Historie přepsaná 2026-12-05** (`git filter-repo --replace-text`, jména domácích sítí Wi-Fi pryč před zveřejněním,
   Martin): všechny commity od 2026-10-15 mají nová čísla, tagy taky. Na jiném počítači repo **znovu naklonovat**
   (nebo bez místních změn `git fetch` a `git reset --hard origin/main`), **ne `git pull`**: sloučil by starou
