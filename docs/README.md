@@ -1,5 +1,14 @@
 # Dokumentace firmwaru DPI
 
+Přehled je v [README](../README.md). Hlavní stránky:
+
+| Dokument | Obsah |
+|---|---|
+| [prvni-spusteni.md](prvni-spusteni.md) | první spuštění (SD karta, Wi-Fi, `DPI.INI`) a konzole |
+| [funkce.md](funkce.md) | co firmware umí, podrobně |
+| [stavba.md](stavba.md) | co je potřeba, překlad, nahrání do Pico, struktura repozitáře, nástroje na PC |
+| [historie.md](historie.md) | plány a historie verzí |
+
 ## Funkce firmwaru
 
 | Dokument | Obsah |
@@ -12,6 +21,12 @@
 | [funkce/konzole.md](funkce/konzole.md) | konzole na USB: přivítání, režimy `DPI>` a `DPI#`, nápověda, editor řádku, barvy, stará jména |
 | [funkce/web.md](funkce/web.md) | web `http://dpi/` (stránky, API `/api/v1`, bezpečnost) a telnet konzole |
 | [funkce/benchtest.md](funkce/benchtest.md) | `bench test`: skutečný test karet v rámu bus masterem (paměti, ZRMD-1 se zálohou, MPH-1V, DSM-1V, klávesnice), otázky na webu, DPI-1 (2026-10-20) |
+| [funkce/aktualizace.md](funkce/aktualizace.md) | aktualizace firmwaru po síti (oddíly A/B, web, FTP, MCP, nouzově ze SD), první nahrání přes BOOTSEL |
+| [funkce/ftp.md](funkce/ftp.md) | FTP server: soubory SD karty po síti |
+| [funkce/terminal.md](funkce/terminal.md) | terminál na emulované sériové lince (web Terminal, MCP `cpm`) |
+| [funkce/led_tlacitko.md](funkce/led_tlacitko.md) | DPI-1: LED D3, tlačítko SW2, zprávy na obrazovce SAPI |
+| [funkce/ramtest.md](funkce/ramtest.md) | `RAMTEST.COM`: důkladný test paměti pod CP/M (bez DPI) |
+| [funkce/sapisync.md](funkce/sapisync.md) | SAPIemu podle skutečného SAPI a jeden program na obou |
 | [funkce/mcp.md](funkce/mcp.md) | MCP server `POST /mcp` pro Claude Code: nástroje, heslo, protokol (2026-10-20) |
 | [funkce/sd.md](funkce/sd.md) | SD karta: chyby, zotavení za běhu, zátěžové testy, rychlost SPI |
 | [funkce/zrd_bm.md](funkce/zrd_bm.md) | bus master: záloha a nahrání fyzické ZRD-1V (SD, `.bin`, `.hex`, PC) |
