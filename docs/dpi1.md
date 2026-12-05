@@ -112,7 +112,7 @@ Na desce nezávisí: Repository API, FatFs, síť, web, USB, konzole, konfigurac
 Deska se volí **při překladu** (`DPI_BOARD=DPI1L|DPI1`, viz [plan.md](plan.md)) a firmware ji při startu
 zkontroluje (bod 8). Každý krok samostatně, chování DPI-1L se nesmí změnit.
 
-1. **Abstrakce desky.** Hotovo a ověřeno 2026-10-17 (commity `6e21f8c`, `f11e436`, `8bc16d4`).
+1. **Abstrakce desky.** Hotovo a ověřeno 2026-10-17 (commity `8c0909f`, `a0d4857`, `d6bb566`).
    - `cmake -DDPI_BOARD=DPI1L|DPI1` (výchozí DPI1L, DPI1 zatím skončí hláškou), `common/board.h`: `DPI_BOARD_NAME`
      a `DPI_BOARD_REVD` místo „DPI-1L“ v textech (konzole, USB, mDNS, telnet, REV/REVD/INFO, IDE, web přes
      `"board"` v `/api/v1/status`).
@@ -132,7 +132,7 @@ zkontroluje (bod 8). Každý krok samostatně, chování DPI-1L se nesmí změni
      sběrnice nedotčená.
 2. **Oživení DPI-1** (po vzoru fáze 1 DPI-1L): nulování U9, padtest, LED přes latch, čtení U6 (BTN, CFG, /RES),
    pasivní sniffer. Měřit na lištách J3–J8.
-   **Hotovo 2026-10-18** (commity `26c3f38`, `120a2b6`, [mereni.md](mereni.md)), kromě snifferu:
+   **Hotovo 2026-10-18** (commity `54a652b`, `6b781c0`, [mereni.md](mereni.md)), kromě snifferu:
    - sestavení `-DDPI_BOARD=DPI1` (`build-dpi1/`): `dpi_bus_dpi1.c` (U6 `dpi1_status`, U9 `dpi1_latch_write`,
      monitor /RES 1× za ms, /RTL a LED přes U9), devio a bm v něm zatím vypnuté (tabulky portů a karty zůstávají);
    - mimo SAPI: U6 budí PB (test s nabitím PB na 00 a FF), ~BTN, CFG1, CFG2;

@@ -322,4 +322,4 @@ firmware je opravený (`common/netgame.c`, ověřeno na skutečné DPI-1L, `mere
 
 Druhé zadání SAPIemu (soubory nad složkou PC, GETCONFIG/SETCONFIG, RTC, BOOT, SDCARD, TCP a DNS): referenční
 záznamy, odpovědi a nálezy jsou v [sapiemu_dpi_repo.md](sapiemu_dpi_repo.md). Firmware cestou opravený
-(`f3e583b`): RESET zavře TCP, DNSRES po chybě bez staré IP, odmítnuté parametry si nechají svou chybu.
+(`8e50b5f`): RESET zavře TCP, DNSRES po chybě bez staré IP, odmítnuté parametry si nechají svou chybu.

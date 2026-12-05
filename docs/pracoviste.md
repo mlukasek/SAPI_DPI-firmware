@@ -14,7 +14,7 @@ Stav 2026-10-14. Karty v rámu se mění, před měřením ověřit.
   (`funkce/benchtest.md`).
 - **2026-10-20 odpoledne:** v `DPI.INI` **MFC-1A zapnutá, FDC-1 vypnutá** (Martin; stejné porty 04h–0Fh, obě sekce
   zůstaly). MCP DPI-1 v Claude Code jako `dpi1`.
-- **2026-10-22 ráno:** v rámu dál **DPI-1**, od 7:49 firmware s opravou přetečení času (`d8c307b`, nahráno přes
+- **2026-10-22 ráno:** v rámu dál **DPI-1**, od 7:49 firmware s opravou přetečení času (`f79f8bc`, nahráno přes
   `dpi keep`, CP/M běží dál). Noční test linek 23:13–7:43 v `docs/mereni.md` (22. 10.); `vcom/wrap_check.py`
   (scratchpad) ověřil, že po 71,6 min od nahrání (8:59) žádný reset karet nepřišel. Vydání **0.4.1** (22. 10.);
   DPI-1 v rámu má tentýž kód s číslem 0.4.0, DPI-1L ještě 0.4.0 bez opravy, nahrát při další výměně.
@@ -42,7 +42,7 @@ Stav 2026-10-14. Karty v rámu se mění, před měřením ověřit.
 - **20. 11. ~01:50: v rámu nová DPI-1 rev 1.2 č. 1** (THT, Pico `0F8B9233990EF2F1`, micro USB: **COM27 konzole,
   COM28 DSM-1V A**; SD „DPI1R12“ s kopií obsahu staré DPI-1, Wi-Fi: web `dpi.local`, 192.168.1.173). Hardwarový test
   prošel (`docs/mereni.md`). DPI-1S č. 1 venku (svoje SD „DPI1S1“), stará DPI-1 rev 1.0 i DPI-1L venku.
-  Na její SD (~02:20): `DPI.COM` na D: (`DEMO.2MB`) i A: (ZRMD-1) přepsaný sestavením z `cpm/dpi.c` (`84a5c59`,
+  Na její SD (~02:20): `DPI.COM` na D: (`DEMO.2MB`) i A: (ZRMD-1) přepsaný sestavením z `cpm/dpi.c` (`a471a0e`,
   13 309 B, ověřeno `DPI PUT`); stará kopie na A: byla s ním shodná (záloha ZRMD-1 před zápisem `/ZRMD/PRED1120.BIN`,
   CRC32 `1192B2CC`). Konzole CP/M na konci na COM28 (DSM), zpět na AND-1V: reset SAPI a 3.
 - **2026-12-03: v rámu DPI-1 rev 1.2 č. 1** (Debug Probe na ní; web **`dpi1.local`** (od 3. 12. odpoledne, `[web] name=dpi1`,
@@ -85,7 +85,7 @@ Stav 2026-10-14. Karty v rámu se mění, před měřením ověřit.
   a multicastem; do 11:12 vše zodpovězené.
 - **18. 11. noc: v rámu DPI-1L rev 1.2** (první kus z výroby, Pico RP2350 A2, sériové číslo A9349EB97ED566C7)
   místo rev 1.1: **192.168.1.173**, `dpi1l.local` (mDNS na ní funguje), USB konzole **COM22**, linka DSM-1 **COM23**,
-  Debug Probe COM15 na ní. Firmware z `main` po 0.5.3 (oprava hlídání /RES `15bb761`). SD karta Patriot přehozená
+  Debug Probe COM15 na ní. Firmware z `main` po 0.5.3 (oprava hlídání /RES `fbf1474`). SD karta Patriot přehozená
   z rev 1.1 (stejný `DPI.INI`, vzorová karta 0.5.3 s `name=dpi1l`). CP/M ze ZRMD-1 (A: = `/ZRMD/A_1116C.BIN`).
   **Rev 1.1 venku** bez SD karty, s 0.5.3 bez opravy (nahrát při další výměně). Regresní skripty pro rev 1.2
   (adresa, COM, verze) ve scratchpadu sezení `r12/`.

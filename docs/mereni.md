@@ -414,7 +414,7 @@ Martin: místo zastavení Z80 v dalším cyklu (`devio_hold`) chce WAIT přímo 
   Bez WAIT v OUT (posted): /IOW 616 ns, 75 600 ozvěn/s při 150 MHz.
 - **Proč ne 0 taktů:** Z80 vzorkuje WAIT asi 320 ns po strobe, RDY je dole za 140 ns. Jádro 1 by muselo odpovědět
   do asi 170 ns (40 instrukcí při 250 MHz); obsluha s tabulkou, zámkem a odpovědí to nestihne.
-- **Stará verze 13b (`5ea8348`) přeměřená teď:** RDY v L 616–824 ns (medián 664). Proti prvnímu měření 13b (544)
+- **Stará verze 13b (`3029141`) přeměřená teď:** RDY v L 616–824 ns (medián 664). Proti prvnímu měření 13b (544)
   ji zpomalil spinlock v `answer()` (asi 120 ns).
 - **Repository API (13d) při 250 MHz s `porttest`** (stav B0h, zápis dat B1h): s `spin_lock_blocking` RDY 720/704 ns;
   s lehkým zámkem `dpi_lock.h` (LDREXB/STREXB, bez zákazu přerušení) 664/576; bez `drain()` před odpovědí, když
@@ -886,7 +886,7 @@ stejného firmwaru, nová enumerace USB). Příčina neznámá. Oprava SOF z 202
 
 ## 2026-10-16: SD karta, diagnostika a zátěžové testy
 
-Podrobně v [funkce/sd.md](funkce/sd.md). Firmware `7767ed2` a dál (diagnostika `sd`, zotavení, `sd stress`).
+Podrobně v [funkce/sd.md](funkce/sd.md). Firmware `9b70c4f` a dál (diagnostika `sd`, zotavení, `sd stress`).
 - Zkouška zotavení (`sd test`, čtení RAM disku z CP/M) kartu zasekla: po prvním zotavení selhal skutečný zápis
   a karta pak na CMD0, CMD12 i datový blok se špatným CRC odpovídala jen FFh (`sd probe`). Pomohlo jen vypnutí.
   Zotavení teď kartu, která odpovídá na CMD13, neinicializuje znovu.
@@ -974,7 +974,7 @@ Analogově 1,5625 MS/s (640 ns), okna po 2 s, export binárně (skripty ve scrat
 - **Sestava:** nová DPI-1, osazená, **mimo rám SAPI**, napájená jen z USB (+5 V sběrnice chybí, takže obvody na 5 V
   U7–U12 jsou bez napětí, LVC245 na 3V3 z Pico běží). Pico 2 W nové a prázdné (RP2350 **A2**, BOOTSEL), na USB
   jako COM8 (konzole) a COM19. Debug Probe zapojený (COM15). Bez SD karty.
-- **Firmware:** sestavení pro DPI-1L (`f11e436`) s kontrolou desky (`docs/dpi1.md`, bod 8). Nahráno picotoolem.
+- **Firmware:** sestavení pro DPI-1L (`a0d4857`) s kontrolou desky (`docs/dpi1.md`, bod 8). Nahráno picotoolem.
 - **Výsledek:** `dpi` → `board WRONG BOARD`, přečtené piny **`400F00`**: GP8–11 = 1, GP22 = 1 (pull-upy 10k proti
   vnitřnímu pull-downu), GP18–21 = 0 (pull-down 1k a 4k7 proti vnitřnímu pull-upu). Přesně podpis DPI-1.
   `status`: „SAPI unknown: wrong board, bus off“, `config`: problém s přečtenými piny. devio, karty ani hlídání
@@ -1396,7 +1396,7 @@ mapě 00). ECMON i CP/M naběhly hned, ale programy v C (`DPI INFO`, `RMDT A`) p
 
 ## 2026-10-18 večer: regrese s kartou RAM-1V zpět v rámu (`devio1`, okno)
 
-Martin vrátil RAM-1V do rámu (`bus ram1v off`, `dpi restart`, SAPI vypnout, zasunout). Firmware 3ce20a7 (emulace
+Martin vrátil RAM-1V do rámu (`bus ram1v off`, `dpi restart`, SAPI vypnout, zasunout). Firmware 3f95852 (emulace
 RAM-1V). Stav: `bus ram1v` off, latch U9 00, U6 23h (MAP1 = MAP2 = 0 čte karta), SAPI běží.
 
 - **Boot CP/M** z HDD (ECMON 3) i s RPD-1 (ECMON 1) čistě.
@@ -1792,7 +1792,7 @@ Podrobně v `docs/karty/fdc1.md`. C: = emulovaná RMD-1 (nový obraz `/RMD/RMDJB
 - **Příznak (23:50):** konzole na COM8 vracela prázdno, `DIR D:` nedoběhl, web neodpovídal, DPI odpovídalo jen na ping.
   COM8 zmizel z Windows a po resetu DPI se už nevrátil („Device Descriptor Request Failed“, chce asi přepojit
   kabel; bez práv správce to nejde obnovit).
-- **Debug Probe (SWD, `openocd` + `arm-none-eabi-gdb`, ELF běžící verze 7a12175 přeložený vedle):** obě jádra
+- **Debug Probe (SWD, `openocd` + `arm-none-eabi-gdb`, ELF běžící verze 62a9fdc přeložený vedle):** obě jádra
   opakovaně na stejném místě. Jádro 0 v přerušení časovače PMD32 (`pmd32.c tick`) uvnitř `__atomic_test_and_set`
   (smyčka LDREXB/STREXB) nad hlavní smyčkou, která držela zámek DPP-1 (`warm.c` ukládal 8255, `i8255_save`).
   Jádro 1 v `dpp_read` čekalo na tentýž zámek, `ticks_locked` 2773.
@@ -1800,7 +1800,7 @@ Podrobně v `docs/karty/fdc1.md`. C: = emulovaná RMD-1 (nový obraz `/RMD/RMDJB
   (STREXB) a každým zápisem zrušilo výhradní rezervaci jádra 0. Jeho STREXB pak nikdy neprošel, ač tick zámek jen
   zkoušel. Přerušení tak neskončilo a hlavní smyčka pod ním zámek nepustila. Stačí, aby tick přišel, zatímco hlavní
   smyčka drží zámek DPP-1, a Z80 právě četl port DPP-1. Chyba od 2026-10-19 ráno (PMD32 v přerušení).
-- **Oprava (`468e76b`):** zámek test and test-and-set (čekající jen čte, zápis zkusí, až vidí 0), tick přes
+- **Oprava (`6a4bd20`):** zámek test and test-and-set (čekající jen čte, zápis zkusí, až vidí 0), tick přes
   `dpi_trylock`. Nahráno přes SWD (`openocd program ... verify reset`), protože COM8 chybí.
 - **MCP na DPI** (firmware s opravou): `initialize`, notifikace 202, `tools/list` 18 nástrojů, `show dpi`,
   `screen` (text AND-1V i s lištou `sapimem say`), `log`, GET 405. Funguje.
@@ -1844,7 +1844,7 @@ Podrobně v `docs/karty/fdc1.md`. C: = emulovaná RMD-1 (nový obraz `/RMD/RMDJB
   jaká data odešla. Hra zapisuje stále do týchž bloků, CP/M a testy RAM disku skoro ne, proto se to ukázalo až u ní.
   Opakovaný zápis pak prošel, data se neztratila. Ztratit se ale mohla při vyhození bloku z cache (`load`): když
   zápis selhal, blok se zahodil.
-- **Oprava (`a0b243c`):**
+- **Oprava (`cda0017`):**
   - `ramdisk.c`: změněný blok se zapisuje z kopie (`bounce`, 4 KB z poolu, jen když je zapisovatelný RAM disk; cache
     o 1 blok menší). Číslo generace se čte před kopií, zápis Z80 během kopírování se zapíše znovu později.
   - `ramdisk.c load`: když zápis vyhazovaného bloku selže, blok zůstane v cache a nový se načte později.
@@ -1983,7 +1983,7 @@ dalo nesmyslné znaky; výchozí hodnota nástrojů teď 115200).
 
 ## 2026-10-20 21:16: vydání 0.4.0, jméno DPI-1L, SAPIemu
 
-- Tag `v0.4.0` (anotovaný, na commitu 7fed8bc) a vydání na GitHubu „DPI firmware 0.4.0“ s `dpi-0.4.0-DPI-1L.uf2`
+- Tag `v0.4.0` (anotovaný, na commitu 6460872) a vydání na GitHubu „DPI firmware 0.4.0“ s `dpi-0.4.0-DPI-1L.uf2`
   (1 598 464 B), `dpi-0.4.0-DPI-1.uf2` (1 751 040 B) a `SHA256SUMS.txt`; v binárkách text REV `DPI-1L v0.4.0`
   a `DPI-1 v0.4.0`. Přeloženo z čistého stromu (ninja: nic k překladu).
 - DPI-1L: `DPI.INI` dostal `[web] name=dpi1l` (Martin), `dpi restart`: `dpi1l.local` → 192.168.1.184, status host
@@ -2131,7 +2131,7 @@ March C- v `bench test` 20. 10. prošel. Na DPI-1L 15. 10. týž program doběhl
 
 ## Noc 2026-10-21: Prince of Persia na DPI-1 s rychlou cestou jádra 1 (6 h 20 min)
 
-DPI-1 s firmwarem z 21. 10. 00:45 (`4b6ab2f`), ZRMD-1 venku, emulovaná ZRD-1V na 60h (`/RAMDISK/POPN1020.BIN`) a hodiny
+DPI-1 s firmwarem z 21. 10. 00:45 (`96283f6`), ZRMD-1 venku, emulovaná ZRD-1V na 60h (`/RAMDISK/POPN1020.BIN`) a hodiny
 na 70h, MPH-1V v rámu. CP/M z A:, `POP` v 1:54, úvodní smyčka bez hráče. Skript na PC každých 5 min `ramdisk`, `sd`,
 `mem` přes web (77 vzorků 1:54–8:15):
 
@@ -2213,7 +2213,7 @@ a 14h (kanál B `raw:2324`), `[card.ram1v] enable=1`; Martinovo ranní `DPI.INI`
   **0 rozdílů**. ZRDBENCH: paměť bez čekání (`LDIR` 21,17 T, `LD A,(HL)` 26,12 T, CGA-1V 23,60 / 22,75 jako s kartou),
   I/O obsluhuje jádro 1 (`INIR` z fyzické ZRMD-1 29,1 T, `OTIR` 30,2, `IN A,(C)` 32,3; s kartou RAM-1V 21,0 / 25,0 /
   25,0).
-- **Pojistka proti kartě RAM-1V v rámu** (`954402b`, `funkce/ram1v.md`): bez karty planý poplach nespustila; bus master
+- **Pojistka proti kartě RAM-1V v rámu** (`e4fd4dc`, `funkce/ram1v.md`): bez karty planý poplach nespustila; bus master
   s emulací zapnutou čte v 0000h a 8000h prázdnou sběrnici (00/FF), na F800h AND-1V (`bus map 00 probe`).
 - **Rezerva M1** (Martin zapojil kanál 11 zpět na J3 pin 14 = ~OE_D; Saleae 250 MS/s, kanály 6 /MR, 11 ~OE_D, 13 /M1,
   12 CLK 4,000 MHz, CP/M na `A>`, 0,4 s, 322 213 čtení): /MR → U3 budí **M1 196–232 ns (medián 216), čtení 208–228 ns
@@ -2222,7 +2222,7 @@ a 14h (kanál B `raw:2324`), `[card.ram1v] enable=1`; Martinovo ranní `DPI.INI`
 
 ## 2026-10-21 10:10: pojistka RAM-1V naostro, ZRDBENCH na fyzické ZRMD-1 s DPI-1 v rámu
 
-**Pojistka** (firmware `7597067`, emulace RAM-1V zapnutá, Martin vypnul SAPI, zasunul kartu RAM-1V, zapnul): log DPI
+**Pojistka** (firmware `1020b63`, emulace RAM-1V zapnutá, Martin vypnul SAPI, zasunul kartu RAM-1V, zapnul): log DPI
 1396 s „SAPI switched on: held in WAIT 488 ms; ECMON menu: signature cleared“, **1397 s** „RAM-1V emulation off: a
 memory answers in 0000h-BFFFh too (12 of 12 bytes …)“, `[card.ram1v] enable=0`, `stopped=12`, restart DPI. Po něm
 emulace vypnutá, SAPI běží z karty, hlášení na webu a v `status`. Karta a DPI budily sběrnici zároveň ~1 s.
@@ -2313,9 +2313,9 @@ nevidělo (počítadlo resetů jen ty od testu). 8255 resetuje jen `cards_reset(
 v nule“ nebo „/RES v nule v U6“. Stejný vzorek nastavoval i `dpi1_alive`, bez něhož jádro 1 na 1 ms nepouštělo
 odpovědi našich portů (Z80 by četl FFh).
 
-**Oprava (commit `7adde97`):** monitor věří stavu „neběží“ až po 3 vzorcích (3 ms) v řadě; krátký /RES po /RTL hlásí
+**Oprava (commit `f96a5fb`):** monitor věří stavu „neběží“ až po 3 vzorcích (3 ms) v řadě; krátký /RES po /RTL hlásí
 jádro 1 dál hned. Jednotlivé chybné vzorky se počítají podle důvodu (`bus pins`, řádek `monitor:`), reset karet
-z hlavní smyčky jde do `LOG.TXT`. Ověřuje se zvlášť: firmware z DPI (`c7bb5ed`) jen s touto změnou (větev
+z hlavní smyčky jde do `LOG.TXT`. Ověřuje se zvlášť: firmware z DPI (`ea55be8`) jen s touto změnou (větev
 `diag-monitor`, nahráno 16:43), zrychlený test 1,5 h a počítadla každé 2 min.
 
 ## 2026-10-21 večer: ověření opravy monitoru, Wi-Fi ve špatném stavu, nový firmware, terminál a tlačítko
@@ -2332,7 +2332,7 @@ z hlavní smyčky jde do `LOG.TXT`. Ověřuje se zvlášť: firmware z DPI (`c7b
   v DPI přitom v pořádku (přečten sondou SWD za běhu: 4 sloty volné, buffer volný). Martin kanály nemění, router je
   ladí sám v noci.
 - **Telnet 18:52–19:08:** DPI odmítala každé nové spojení (RST za 0,5 s): na lince pořád „připojený“ mrtvý klient
-  (test ukončený v 18:50, jeho zavírací paket se ztratil). Opraveno (`098ded1`): nové spojení převezme linku, TCP
+  (test ukončený v 18:50, jeho zavírací paket se ztratil). Opraveno (`86dbf53`): nové spojení převezme linku, TCP
   keepalive (20 s, 4× po 5 s). Ověřeno: druhý klient na 2323 i 23 dostane linku, první skončí.
 
 **Firmware z `main` (19:56, vše dnešní):** večerní kontrola `evening_check.py` všech 20 bodů v pořádku: LED (svítí
@@ -2351,7 +2351,7 @@ jako terminál.
 
 ## 2026-10-21 22:00: regrese DPI-1L s firmwarem z 21. 10. (terminál, telnet, monitor)
 
-DPI-1L v rámu místo DPI-1 (Martin), firmware `fde45eb` přes `tools/load.py firmware`. Rám: JPR-1V, RAM-1V,
+DPI-1L v rámu místo DPI-1 (Martin), firmware `2e56490` přes `tools/load.py firmware`. Rám: JPR-1V, RAM-1V,
 CGA-1V, AND-1V, ZRMD-1, MPH-1V; **DSM-1V venku**.
 
 **Po zapnutí binec na AND-1V:** v `DPI.INI` DPI-1L byla DSM vypnutá (`[card.dsm] enable=0`, typ DSM-1) a fyzická
@@ -2399,7 +2399,7 @@ V rámu JPR-1V, RAM-1V, AND-1V, CGA-1V, MPH-1V, DSM-1V; ZRMD-1 venku (emulovaná
 
 ## 2026-10-22 ráno: noční test linek, reset karet přesně 2^32 µs po resetu SAPI (oprava)
 
-DPI-1 v rámu, firmware z `main` (`943ec4c`), `DPI.INI` s emulovanou DSM-1V (10h `usb,telnet:2323` 115200, 14h
+DPI-1 v rámu, firmware z `main` (`0301370`), `DPI.INI` s emulovanou DSM-1V (10h `usb,telnet:2323` 115200, 14h
 `telnet:2324` 38400). Skripty `vcom_day.py 8.5 300` (kolo každých 5 min, střídavě telnet a USB: `DIR`, `TYPE D:`,
 XMODEM A na 10h a B na 14h) a `mon_sample.py` (každé 2 min `bus monitor` a počítadla USB), 23:13–7:43.
 
@@ -3630,7 +3630,7 @@ na rev 1.1), COM22 (konzole) a COM23 (linka DSM-1). V novém slotu (push-push Hi
   Zapnutí a resety v SAPI ověřit regresí.
 - Karta je z DPI-1L rev 1.1, jen přehozená; push-push slot vysouvá a zasouvá dobře (Martin).
 
-## 2026-11-18 ~01:40–01:48: DPI-1L rev 1.2 v SAPI (místo rev 1.1), firmware s opravou hlídání /RES (`15bb761`)
+## 2026-11-18 ~01:40–01:48: DPI-1L rev 1.2 v SAPI (místo rev 1.1), firmware s opravou hlídání /RES (`fbf1474`)
 
 Martin dal rev 1.2 do rámu místo rev 1.1 (karta Patriot z rev 1.1, JP1/JP2 v BM, USB a Debug Probe připojené),
 192.168.1.173, COM22/COM23. Skripty `tools/hwtest/l_full051.py` a `l_regr051.py` s adresou, COM a verzí 0.5.3
@@ -3719,7 +3719,7 @@ a zkouška DPI-1S jinde), noční zkouška s hlídáním spojení tedy zatím ne
 
 Podrobně v SAPI_DPI-1 `smd/docs/oziveni.md`. 5 kusů z JLCPCB: **2 se ohlásí na USB, 3 ne** (podezření na pájení
 plošek TP2/TP3 pod modulem nebo USB-C). Deska č. 1: Pico 2 W RP2350 A2 `CF38E8E7DE03ECEA`, prázdná flash, nahraný
-`build-dpi1/dpi.elf` z `193d2d7` (`picotool load -x … -f`), COM25 konzole, COM24 linka DSM-1, karta „DPI1S1“ se
+`build-dpi1/dpi.elf` z `94783a6` (`picotool load -x … -f`), COM25 konzole, COM24 linka DSM-1, karta „DPI1S1“ se
 vzorovým obsahem 0.5.3 bez `SECRET.INI`.
 - `dpi`: kontrola desky OK, `400F00` (jako DPI-1), VSYS 4,61 V z USB.
 - `bus pins`: U6 budí PB, `E0` (~BTN, CFG1, CFG2 = 1, /RES = 0 přes R7 10k, /HLDA, /AEN, MAP1, MAP2 plavou v 0).
@@ -3735,7 +3735,7 @@ vzorovým obsahem 0.5.3 bez `SECRET.INI`.
 
 ## 2026-11-19/20 v noci: DPI-1S č. 1 v SAPI, hardwarový test `tools/hwtest/board_test.py`
 
-FRB zapájený, rám JPR-1V, RAM-1V, CGA-1V, AND-1V, ZRMD-1, MPH-1V, firmware 0.5.3+ (`193d2d7`), jen USB (COM25
+FRB zapájený, rám JPR-1V, RAM-1V, CGA-1V, AND-1V, ZRMD-1, MPH-1V, firmware 0.5.3+ (`94783a6`), jen USB (COM25
 konzole, COM24 DSM-1V A), bez Wi-Fi. Postup a pokrytí po signálech: SAPI_DPI-1 `docs/oziveni.md`, výsledky karty
 `smd/docs/oziveni.md` tamtéž.
 
@@ -3985,7 +3985,7 @@ všechno níže šlo přes USB a SD kartu půjčenou PC (`sd pc`).
   stejně a jeho průvodci to říkají: „volby 0–2 čekají na řadič disket, který sestava nemá; pomůže stisknout 3 hned
   po resetu“. Není to chyba DPI; DPI-1 podpis po zapnutí maže, DPI-1L do paměti nevidí. Do návodu DPI-1L.
 - **BOOTSEL tlačítkem** (Martin, DPI-1L, jak to udělá kamarád): SAPI vypnuté, BOOTSEL a připojení USB, v Průzkumníku
-  `SAPI_DPI_partitions.uf2` a pak `SAPI_DPI-1L_v0.5.3-fe489c8.uf2`. DPI-1L naběhla z oddílu A („after an update“),
+  `SAPI_DPI_partitions.uf2` a pak `SAPI_DPI-1L_v0.5.3-a63bd2e.uf2`. DPI-1L naběhla z oddílu A („after an update“),
   potvrzení v bráně („SAPI off or in reset“, bez resetu), Wi-Fi za 6,6 s; po zapnutí SAPI „SAPI switched on: held in
   WAIT 301 ms; start gate: the emulated cards checked before the Z80 ran“.
 - **FTP na DPI-1L** (po zavření Martinova klienta): `ftptest_dpi.py` **81/81**, včetně odmítnutí `SECRET.INI`,

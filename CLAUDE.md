@@ -254,7 +254,7 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
   [docs/funkce/sd.md](docs/funkce/sd.md)) a USB (`usb`, SOF hlídání, `usb reconnect`). Poruchu SD se vyvolat
   nepodařilo (zátěž, Wi-Fi, XMODEM: 0 chyb); zaseknutá karta (jen FFh) se vrátí jen vypnutím. **Další postup:
   Saleae na lišty DPI-1L, měření 3V3 při zápisu a Wi-Fi** (`docs/plan_faze2.md`, konec). Záznamy zbytku Repository
-  API pro SAPIemu: `docs/sapiemu_dpi_repo.md` (opravy `f3e583b`).
+  API pro SAPIemu: `docs/sapiemu_dpi_repo.md` (opravy `8e50b5f`).
   **COM18 (druhý CDC) jednou po hodinách přestal přenášet** bez přepojení USB (DSM-1 `received` stálo, DCD
   neaktivní): pomohl restart DPI. Podezření uspání USB, úkol SOF i po `tud_resume_cb` (`docs/mereni.md`).
   Repo hry je veřejné: `github.com/mlukasek/SAPI-BomberNet`.
@@ -283,7 +283,7 @@ skripty, testovací ROM. Česky jen dokumentace (README, docs/). Licence GPLv3. 
     `/DPITEST` (`fixture`).
   - `devio`: WAIT i v OUT pro porty s `DEVIO_WRITE_WAIT` (Martin, jako Unicard a MZPico), takt **250 MHz**
     (`dpi_clock_init`, **víc než 250 MHz Martin nechce**), lehký zámek `dpi_lock.h`. Repository API 2 čekací takty,
-    jednoduché zařízení 1. Návrh, ceny a **odložená varianta fronta + `devio_hold` (commit `4e3866e`)**: `docs/devio.md`.
+    jednoduché zařízení 1. Návrh, ceny a **odložená varianta fronta + `devio_hold` (commit `1f19bba`)**: `docs/devio.md`.
   - `13e`: **`DPI.COM`** pod CP/M (`cpm/dpi.c`, z88dk `zcc +cpm`), do CP/M přes XMODEM (`tools/xmodem_send.py`,
     `DOCPM10.COM` z obrazu `ZRMD/SAPI_CPM_Martin_2019-10-07.bin`, ten je teď v ZRD-1V), příkazy CP/M z PC
     `tools/cpm_run.py` (konzole na COM17: `tools/load.py --reset serial`). Návod `cpm/README.md`.
@@ -555,7 +555,7 @@ cmake -S . -B build -G Ninja && cmake --build build
   (`docs/pracoviste.md`); web teď `dpi.local`, **MCP `dpi1` nedosáhne** (hledá `dpi1.local`), pracovat přes IP
   192.168.1.173 (`/api/v1/cmd?expert=1`). Na vzorové kartě i **BomberNet 0.3.0** (Martin: „Martin Matyáš s tím
   nebude mít problém“; D:, `/HRY`, `HRY.HEX`), **PoP dál ne** (Martin váhá). Repository API `DIR` nevypisuje skryté
-  a systémové položky (`System Volume Information`, jako web a PMD32-SD; `9890bf8`), na DPI-1 nahráno a ověřeno
+  a systémové položky (`System Volume Information`, jako web a PMD32-SD; `5a4c27f`), na DPI-1 nahráno a ověřeno
   (`DPI DIR /` přes `bus run`). **~21:45 v rámu DPI-1L** s finální 0.5.3 a BomberNetem 0.3.0 na SD
   (`docs/pracoviste.md`), v kořeni její SD vzorová karta 0.5.3 s `name=dpi1l`. **~22 h vydáno 0.5.3** (`v0.5.3`:
   `.uf2` obou desek, `DPI_SD_DEMO-0.5.3.zip`, `DPI.COM`, `RAMTEST.COM`, `RDBENCH.COM`, `SHA256SUMS.txt`; plán 12.7).
@@ -565,7 +565,7 @@ cmake -S . -B build -G Ninja && cmake --build build
   první kus (RP2350 A2) ověřený na stole i v SAPI (úplný test funkcí, regrese CP/M, XMODEM, bus master, zapnutí
   a krátké vypnutí jako rev 1.1) a teď v rámu: 192.168.1.173, COM22/COM23 (`docs/pracoviste.md`). Na stole R2 držel
   /RES v 0 a hlídání zapnutí se spouštělo každé 3 s: **opraveno** (`res_fired` v `dpi_bus_dpi1l.c` i `dpi_bus_dpi1.c`,
-  `15bb761`, nevydáno). Rev 1.1 venku s 0.5.3 bez opravy.
+  `fbf1474`, nevydáno). Rev 1.1 venku s 0.5.3 bez opravy.
 - **2026-11-18 ráno:** rev 1.2 přes noc nedostupná, UniFi: připojená celou noc (7 h 31 min). **Hlídání spojení**
   (`common/wifi.c`, `docs/funkce/sit.md`): skupinové rámce a ping na bránu, nové připojení, restart jen z pingu
   a při vypnutém SAPI; `LOG.TXT` 256 KB s datem, `config log [all]`, test `wifi watch`. Ověřeno na rev 1.2, na PC

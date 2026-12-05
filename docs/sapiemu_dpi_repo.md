@@ -9,8 +9,8 @@ a adresáře, GETCONFIG/SETCONFIG, RTC, BOOT, SDCARD, TCP a DNS. Formát jako [s
   každý bajt a stav po něm.
 - Pořídil `tools/repo_record.py` přes konzoli DPI (COM14).
 - **Commity firmwaru:**
-  - A–E, G a úklid: `7767ed2`;
-  - F (TCP a DNS): `f3e583b`, po opravách níže. A–E se oprav netýkají.
+  - A–E, G a úklid: `9b70c4f`;
+  - F (TCP a DNS): `8e50b5f`, po opravách níže. A–E se oprav netýkají.
 - Pracovní složka `/EMUTEST` je na konci smazaná. Sekci `[emutest]`, kterou nechal SETCONFIG, jsem z `DPI.INI`
   odstranil ručně (SETCONFIG s prázdnou hodnotou smaže jen klíč).
 
@@ -35,7 +35,7 @@ a adresáře, GETCONFIG/SETCONFIG, RTC, BOOT, SDCARD, TCP a DNS. Formát jako [s
 
 ## Nálezy
 
-**Opravené ve firmwaru (`f3e583b`), SAPIemu ať se chová podle opraveného:**
+**Opravené ve firmwaru (`8e50b5f`), SAPIemu ať se chová podle opraveného:**
 1. **DNSRES po neúspěšném dotazu** vracel stav 03 a k tomu IP z předchozího úspěšného dotazu. Teď `03 00 00 00 00`.
 2. **RESET 00 nezavřel otevřené TCP spojení** (TCPSTATUS po něm `01 02 …`). Teď ho zavře a zapomene odpověď DNS,
    stejně jako opouští místnost NET (TCPSTATUS `00 00 …`).

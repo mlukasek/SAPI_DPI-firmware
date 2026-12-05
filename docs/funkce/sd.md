@@ -4,7 +4,7 @@ microSD je na DPI-1L na SPI1 (GP26–GP28) a **CS (DAT3) je trvale na GND**. Vol
 sběrnice, GP23–25 a GP29 CYW43 a GP26–28 SD karta. Karta za běhu dvakrát přestala odpovídat. Šlo o stovky tisíc
 chyb FatFs 1 a pomohlo jen úplné vypnutí ([mereni.md](../mereni.md), 2026-10-15 a 16).
 
-## `common/sdhealth` (firmware od `7767ed2`)
+## `common/sdhealth` (firmware od `9b70c4f`)
 
 - **Hlášky ovladače** (`EMSG_PRINTF` knihovny no-OS-FatFS, dřív nikam) jdou do kruhového záznamu.
 - **První a poslední chyba** (kdy, kde, kód FatFs) a počty chyb. Hlásí je RAM disk, IDE, RPD-1 a Repository

@@ -6,7 +6,7 @@
 Rámec, přes který emulovaná zařízení odpovídají Z80 na svých portech (kroky 13b–13d). Kód: `common/devio.c`,
 `common/devio.pio`, `common/devio.h`. Měření: [mereni.md](mereni.md), souhrn časů: [casovani.md](casovani.md).
 
-## Jak to funguje teď (od commitu `45dbdd6`, 2026-10-15)
+## Jak to funguje teď (od commitu `b33b732`, 2026-10-15)
 
 ```
 /IOR ↓ ─► devio_read (PIO): adresa položky tabulky ─► DMA A ─► DMA B ─► položka ─► PIO
@@ -39,8 +39,8 @@ RDY je dole za 140 ns a jádro 1 by muselo odpovědět do asi 170 ns.
 
 ## Odložená varianta: zápisy bez WAIT + fronta + `devio_hold`
 
-Používala se v kroku 13d, 2. část (commit **`4e3866e`**), a pak ji nahradil WAIT v OUT (commit `45dbdd6`).
-Kód je v historii gitu: `git show 4e3866e:common/repo.c`, `git show 4e3866e:common/devio.c`.
+Používala se v kroku 13d, 2. část (commit **`1f19bba`**), a pak ji nahradil WAIT v OUT (commit `b33b732`).
+Kód je v historii gitu: `git show 1f19bba:common/repo.c`, `git show 1f19bba:common/devio.c`.
 
 - **Jak:** zápisy na porty zařízení byly vždy „posted“. Jádro 1 je bralo ze snifferu. Když zápis nešel hned zpracovat
   (jádro 0 pracovalo se SD, stránka souboru nebyla v RAM), zařadil se do fronty `queue[64]` v `repo.c`. Jádro 1 pak
