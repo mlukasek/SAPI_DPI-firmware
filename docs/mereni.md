@@ -3988,3 +3988,6 @@ všechno níže šlo přes USB a SD kartu půjčenou PC (`sd pc`).
   `SAPI_DPI_partitions.uf2` a pak `SAPI_DPI-1L_v0.5.3-fe489c8.uf2`. DPI-1L naběhla z oddílu A („after an update“),
   potvrzení v bráně („SAPI off or in reset“, bez resetu), Wi-Fi za 6,6 s; po zapnutí SAPI „SAPI switched on: held in
   WAIT 301 ms; start gate: the emulated cards checked before the Z80 ran“.
+- **FTP na DPI-1L** (po zavření Martinova klienta): `ftptest_dpi.py` **81/81**, včetně odmítnutí `SECRET.INI`,
+  obrazu v použití a QUIT; hlavní smyčka: krok přenosu nejvýš 71 ms, příkaz 54 ms. SAPI běží, problémy 0.
+  Tím na DPI-1L prošly všechny testy po síti: web 17/17, MCP 26/26, FTP 81/81, aktualizace webovým API.

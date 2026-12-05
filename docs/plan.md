@@ -870,7 +870,8 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
     hotový a ověřený na DPI-1. Repa firmwaru, DPI-1L a DPI-1 jsou zatím soukromá.
     - **Ověřit na železe (bez toho nevydávat):**
       1. **DPI-1L do rámu:** ✔ převod přes BOOTSEL a regrese bez Wi-Fi (2026-12-05: `bench check`, aktualizace ze SD
-         i z konzole, studený start, CP/M a `DPI INFO`); zbývá s Wi-Fi (web, FTP, MCP, aktualizace po síti). Co je od 3. 12. na DPI-1L jen přeložené: `bench check`
+         i z konzole, studený start, CP/M a `DPI INFO`); ✔ po síti (2026-12-05: web 17/17, MCP 26/26, FTP 81/81,
+         aktualizace webovým API). Co je od 3. 12. na DPI-1L jen přeložené: `bench check`
          ZRD-1V, FTP podle Unicardu, nástroje MCP pro soubory, aktualizace po síti A ↔ B, nouzová ze SD, studený
          start s aktualizací.
       2. ✔ **První nahrání bez Debug Probe** (DPI-1, 2026-12-04): BOOTSEL, tabulka oddílů `.uf2`, disk zůstane,
