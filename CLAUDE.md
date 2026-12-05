@@ -625,6 +625,10 @@ cmake -S . -B build -G Ninja && cmake --build build
   FTP, správce souborů, víc sítí Wi-Fi a `wifi add` / `wifi forget` (jen USB konzole), WIFIINFO B1h, vzorová karta
   0.6.0 (SAPI-Term, WorldClock, JetPac, RAMTEST, ZRDBENCH, disk IDE s programy). Ověřeno na DPI-1 i DPI-1L rev 1.2.
   Veřejná repa: SAPI_DPI-1, SAPI_DPI-1L, SAPI_DPI-firmware; `unicard-mk3b` soukromé (Martin).
+  **Historie přepsaná 2026-12-05** (`git filter-repo --replace-text`, jména domácích sítí Wi-Fi pryč před zveřejněním,
+  Martin): všechny commity od 2026-10-15 mají nová čísla, tagy taky. Na jiném počítači repo **znovu naklonovat**
+  (nebo bez místních změn `git fetch` a `git reset --hard origin/main`), **ne `git pull`**: sloučil by starou
+  historii zpět. Do dokumentů jména sítí nepsat (`DomaciSit` apod.).
 - **Testy RAM (2026-10-24):** `tools/ramx.py` + `tests/z80/ramx.asm` (přes web DPI, přepíše paměť SAPI, běh
   náhodného kódu ověřený emulátorem) a `tests/z80/RAMTEST.COM` (`tools/gen_ramtest.py`, pod CP/M bez DPI, režimy
   běžný, H, L, rozsah, tečky, past `RST 38h`, `docs/funkce/ramtest.md`). Vadu čipu RAM-1V najde jen režim L.
