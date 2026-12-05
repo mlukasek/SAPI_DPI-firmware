@@ -22,7 +22,7 @@
 
 /* The version of DPI.COM: the firmware it came with. "+" = after that release, not released yet. A release sets it
  * with DPI_VERSION (firmware/CMakeLists.txt) and common/repo.h; tools/release.py checks it is in the .COM. */
-#define DPI_COM_VERSION "0.5.3+"
+#define DPI_COM_VERSION "0.6.0"
 
 #define CMDP 0x00B0                     /* command (OUT) / status (IN) */
 #define DATP 0x00B1                     /* data */

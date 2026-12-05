@@ -620,6 +620,10 @@ cmake -S . -B build -G Ninja && cmake --build build
     přejmenuje se na `.OLD`, takže nic nahraného později kabelem nebo BOOTSEL nepřepíše. Nepovedený pokus → `.BAD`
     (CRC běžícího firmwaru přes DMA proti `AUTO.TXT`, 28 ms). Bez souboru start nic nekontroluje.
     `tools/probe_load.py` čekající soubor pro jistotu přejmenuje. LED DPI-1 bliká při aktualizaci 10 Hz.
+- **2026-12-05: vydání 0.6.0** (první veřejné, tag `v0.6.0`, `docs/vydani-0.6.0.md`): oddíly a aktualizace po síti,
+  FTP, správce souborů, víc sítí Wi-Fi a `wifi add` / `wifi forget` (jen USB konzole), WIFIINFO B1h, vzorová karta
+  0.6.0 (SAPI-Term, WorldClock, JetPac, RAMTEST, ZRDBENCH, disk IDE s programy). Ověřeno na DPI-1 i DPI-1L rev 1.2.
+  Veřejná repa: SAPI_DPI-1, SAPI_DPI-1L, SAPI_DPI-firmware; `unicard-mk3b` soukromé (Martin).
 - **Testy RAM (2026-10-24):** `tools/ramx.py` + `tests/z80/ramx.asm` (přes web DPI, přepíše paměť SAPI, běh
   náhodného kódu ověřený emulátorem) a `tests/z80/RAMTEST.COM` (`tools/gen_ramtest.py`, pod CP/M bez DPI, režimy
   běžný, H, L, rozsah, tečky, past `RST 38h`, `docs/funkce/ramtest.md`). Vadu čipu RAM-1V najde jen režim L.

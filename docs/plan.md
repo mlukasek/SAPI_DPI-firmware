@@ -866,7 +866,8 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
       nemusí měnit `DPI.INI`). ✔ Hotové týž den (bod 19).
     - **Martin 2026-12-04:** hlavní cesta je web, soubor na SD je nouzová.
 
-19. **První veřejné vydání** (Martin 2026-12-04: „co nám chybí připravit pro public release?“). Firmware po 0.5.3 je
+19. ✔ **První veřejné vydání** (Martin 2026-12-04: „co nám chybí připravit pro public release?“; vydáno 0.6.0
+    2026-12-05, `docs/vydani-0.6.0.md`). Firmware po 0.5.3 je
     hotový a ověřený na DPI-1. Repa firmwaru, DPI-1L a DPI-1 jsou zatím soukromá.
     - **Ověřit na železe (bez toho nevydávat):**
       1. **DPI-1L do rámu:** ✔ převod přes BOOTSEL a regrese bez Wi-Fi (2026-12-05: `bench check`, aktualizace ze SD
