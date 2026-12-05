@@ -96,6 +96,7 @@ na SD kartu (nahrání firmwaru přijde bez varování), a program může spolé
 | `lib/no-OS-FatFS/` | knihovna FatFs pro SD kartu (git submodul) |
 | `cpm/` | `DPI.COM` pro CP/M (z88dk) |
 | `sd/` | vzorová SD karta: `DPI.INI`, `README.TXT`, `CTIMNE.TXT`; skládá ji `tools/make_demo_sd.py` do `sd/out/` ([sd/README.md](../sd/README.md)) |
+| `tests/host/` | testy částí firmwaru na PC s náhradami Pico SDK a lwIP v `stub/` (terminál, kroky Z80, webový server `web_test.c`; příkaz je v hlavičce každého testu) |
 | `tests/z80/` | testy emulace pro CP/M (z88dk) |
 | `z80/` | testovací ROM pro oživení desky (pasmo, PicoROM) |
 | `tools/` | skripty na PC (Python): nahrání, konzole, CP/M přes sériovou linku, XMODEM, kazety, Saleae |

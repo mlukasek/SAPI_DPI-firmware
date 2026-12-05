@@ -4024,3 +4024,26 @@ Martin dal do rámu zase DPI-1 (místo DPI-1L) a chtěl na ní „všechno na po
   `DPI.COM` 0.6.0 a pět nových programů, kontrola: systémová oblast stejná, změněno 35 dříve volných bloků. Nahráno
   jako `/ZRMD/ZRMD_2026-12-05_DPI060.BIN` (CRC32 864732E4), `ramdisk load` 18,7 s se zpětným čtením, `ramdisk verify`
   0 rozdílů. Na A: dřív `DPI.COM` nebyl, jen stará zkušební `NDPI.COM` (16 KB), ta zůstala.
+
+## 2026-12-05 večer: velké soubory přes web, náhodné 413 „too large“ (DPI-1 rev 1.2)
+
+- **Otázka (Martin):** jak je to s přenosem větších souborů přes web (obraz IDE 128 MB dřív skončil „too large“).
+- **Firmware 0.6.0, bez změny:** webové API (`PUT /api/v1/file`) 20 MB nahoru 24,6 s (834 KB/s) a zpět 28,6 s
+  (716 KB/s), obsah shodný; 128 MB nahoru 156 s (839 KB/s), CRC32 na DPI = v PC. Velikost web neomezuje, „too large“
+  se nezopakovalo.
+- **Příčina z kódu:** `on_recv` ve stavu `C_READ` kopíroval celý řetěz pbuf do `rx` (2 KB); hlavičky PUT se
+  rozpoznaly až potom. lwIP má frontu mimo pořadí (`TCP_QUEUE_OOSEQ` výchozí 1): ztratí-li se první segment, po
+  jeho opakování přijde v jednom volání s až 7 dalšími (okno 8 × 1460 B). `rx` přeteče, `overflow` zůstane a odpověď
+  je 413. Python (`http.client`) posílá hlavičky a tělo jedním zápisem, prohlížeč zvlášť; obojí se může ztratit.
+- **Oprava (`common/web.c`):** kopie do `rx` se při přetečení zastaví; jsou-li v `rx` celé hlavičky PUT, `overflow`
+  se zruší a zbytek řetězu jde do kruhu nahrání (`ring_put`), okno TCP se mu otevře až po zápisu (`u_owed`), ne hned.
+  Dlouhé hlavičky (bez konce v 2 KB) dál 413.
+- **Test na PC `tests/host/web_test.c`** (gcc msys64 ucrt64 nebo MSVC, lwIP a cyw43 nahrazené v `tests/host/stub`):
+  nahrání 100 000 B po segmentech, prvních 8 segmentů v jednom řetězu, hlavičky rozdělené a pak řetěz 10 KB, 3 000 B
+  celé v prvním řetězu; kontrola odpovědi 200, `put_end` jednou, obsahu, vráceného okna TCP a přetečení kruhu;
+  hlavičky 4 KB → 413. S opravou 21/21 PASS; se starým `web.c` všechny tři řetězy „413 Payload Too Large“.
+- **Na DPI-1** (překlad s opravou po síti do oddílu B): 20 MB nahoru 844 KB/s a zpět shodně, 300 nahrání 1 B až 24 KB
+  (3,5 MB za 21 s) bez chyby s CRC32, `sapisync` 128 MB za 158 s (dřív by mu vypršel limit 120 s), testy souborů na
+  webu `tools/hwtest/webfiles_test.py` 17/17 (test si 4 MB soubor vytvoří sám, dřív chtěl obraz z karty DPI-1L).
+- **Nástroje na PC:** Python od 3.5 počítá časový limit soketu na celé `sendall`, takže pevných 60 s (`sdput.py`,
+  `sapimem.py`) nebo 120 s (`sapisync.py`) uťalo nahrání nad ~48 nebo ~95 MB. Teď 120 s a 1 s na každých 200 KB.

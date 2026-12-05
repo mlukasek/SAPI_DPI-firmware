@@ -175,6 +175,12 @@ i při startu, po skončení skriptu a restartu zpět na `dpi.local`; Windows si
   složce a přejmenuje se až po celém těle; přerušené nahrání ho smaže a starý soubor zůstane. Jedno nahrání
   naráz. Naměřeno: 4 MB za 5,5 s (760 KB/s), z prohlížeče 3 MB asi 970 KB/s, obsah ověřený stažením; hlavní
   smyčka při zápisu nejvýš 24 ms. Záznam do logu (nahráno, přerušeno).
+  **Ztracený první segment (oprava 2026-12-05):** lwIP po jeho opakování předá najednou i segmenty, které mezitím
+  přišly (fronta mimo pořadí, řetěz až 11,7 KB). Dřív se celý řetěz kopíroval do bufferu požadavku (2 KB), ten
+  přetekl a nahrání dostalo **413 „too large“**, i soubor 3 KB; náhodně, spíš u velkých souborů na horší Wi-Fi.
+  Teď jde tělo za hlavičkami PUT rovnou do kruhu nahrání a okno TCP se mu otevře až po zápisu. Test na PC
+  `tests/host/web_test.c` (lwIP nahrazené, řetězy segmentů, okno, 413 u dlouhých hlaviček): s opravou vše
+  PASS, se starým `web.c` řetězy 413. Velikost souboru web neomezuje (128 MB za 156 s, 840 KB/s).
 - Mazání, přejmenování a nová složka (2026-10-17) hlídají totéž co nahrání (`changeable`): čistá cesta, nikdy
   `SECRET.INI` ani `/DPI.INI` (ani jako nové jméno, ani pod jiným zápisem), ne složka `/DPI`, ne `~DPIUPL.TMP`;
   soubor otevřený kartou odmítne zámek FatFs (`FR_LOCKED`). Každá změna jde do logu.

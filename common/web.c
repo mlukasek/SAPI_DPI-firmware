@@ -176,8 +176,11 @@ static err_t on_recv(void *arg, struct tcp_pcb *pcb, struct pbuf *p, err_t err) 
         pbuf_free(p);
         return ERR_OK;
     }
+    uint32_t owed = 0;                  // bytes of p that went to the upload ring: their window opens when put
     if (c && c->st == C_READ) {
-        for (struct pbuf *q = p; q; q = q->next) {
+        struct pbuf *q = p;
+        uint16_t off = 0;               // where q stops fitting into rx (q NULL: all of p is in rx)
+        for (; q; q = q->next) {
             uint16_t n = q->len;
             if (c->rx_n + n > WEB_REQ_MAX) {
                 n = (uint16_t)(WEB_REQ_MAX - c->rx_n);
@@ -185,13 +188,33 @@ static err_t on_recv(void *arg, struct tcp_pcb *pcb, struct pbuf *p, err_t err) 
             }
             memcpy(c->rx + c->rx_n, q->payload, n);
             c->rx_n += n;
+            if (c->overflow) {
+                off = n;
+                break;
+            }
         }
         c->rx[c->rx_n] = 0;
         char *end = strstr(c->rx, "\r\n\r\n");
-        if (end && !strncmp(c->rx, "PUT ", 4)) put_headers(c, (size_t)(end + 4 - c->rx));
-        else if (c->overflow || complete(c)) c->st = C_READY;
+        if (end && !strncmp(c->rx, "PUT ", 4)) {
+            // A PUT: the body after the headers goes to the upload ring, also what did not fit into rx. A lost first
+            // segment comes again together with the ones queued behind it, one chain up to TCP_WND; until 2026-12-05
+            // that overflowed rx and a big upload was sometimes answered 413 "too large".
+            c->overflow = false;
+            put_headers(c, (size_t)(end + 4 - c->rx));
+            if (q && c->st == C_HEAD && c - conns == u_conn) {
+                ring_put((const uint8_t *)q->payload + off, (uint32_t)(q->len - off));
+                owed = (uint32_t)(q->len - off);
+                for (struct pbuf *r = q->next; r; r = r->next) {
+                    ring_put(r->payload, r->len);
+                    owed += r->len;
+                }
+                u_owed += owed;
+            }
+        } else if (c->overflow || complete(c)) {
+            c->st = C_READY;
+        }
     }
-    tcp_recved(pcb, p->tot_len);
+    if (p->tot_len > owed) tcp_recved(pcb, (u16_t)(p->tot_len - owed));
     pbuf_free(p);
     return ERR_OK;
 }

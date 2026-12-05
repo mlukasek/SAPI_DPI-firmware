@@ -62,9 +62,11 @@ def rmtree(d):
     delete(d)
 
 
-# a big file: the RAM disk image (4 MB)
-SRC = '/ZRMD/A_1116C.BIN'
-st, orig = get(SRC)
+# a big file of its own, 4 MB (2026-12-05: the image /ZRMD/A_1116C.BIN of the past was only on the card of the DPI-1L)
+req('/api/v1/mkdir?path=' + q('/ZRMD'), b'', 'POST')
+SRC = '/ZRMD/CPTSRC.BIN'
+orig = os.urandom(4 << 20)
+put(SRC, orig)
 crc0 = zlib.crc32(orig)
 delete('/ZRMD/CPT.BIN')
 st, s = copy(SRC, '/ZRMD/CPT.BIN')
@@ -88,6 +90,7 @@ time.sleep(0.3)
 fs = files('/ZRMD')
 check('stop in the middle: no file, no temporary file', s['state'] == 'error' and 'CPT.BIN' not in fs and '~DPICPY.TMP' not in fs,
       (s['state'], s.get('error'), s['bytes']))
+delete(SRC)
 
 # a folder with folders in it, Czech names
 rmtree('/CPT1')

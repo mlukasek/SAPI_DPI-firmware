@@ -150,7 +150,9 @@ class Dpi:
             pass                                # it is there already
 
     def upload(self, path, data):
-        self._open('/api/v1/file?overwrite=1&path=' + urllib.parse.quote(path), data, 'PUT', 120).read()
+        # the timeout bounds the whole body (sendall): 120 s and 200 KB/s more, the web takes ~840 KB/s
+        self._open('/api/v1/file?overwrite=1&path=' + urllib.parse.quote(path), data, 'PUT',
+                   120 + len(data) // (200 * 1024)).read()
 
     def download(self, path, local, size):
         tmp = local + '.part'

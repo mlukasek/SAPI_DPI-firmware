@@ -83,7 +83,8 @@ def over_web(local, path, dpi, password_env):
         data = f.read()
     req = urllib.request.Request(url, data=data, method='PUT', headers=headers)
     try:
-        urllib.request.urlopen(req, timeout=60).read()
+        # the timeout bounds the whole body (sendall): 120 s and 200 KB/s more, the web takes ~840 KB/s
+        urllib.request.urlopen(req, timeout=120 + len(data) // (200 * 1024)).read()
     except urllib.error.HTTPError as e:
         sys.exit('the DPI said %d: %s' % (e.code, e.read().decode(errors='replace').strip()))
     print('%s -> %s (%d B, over Wi-Fi)' % (os.path.basename(local), path, len(data)))

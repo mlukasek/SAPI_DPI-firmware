@@ -167,7 +167,10 @@ class Web:
         path = '/DPI/LOAD/' + name
         self.request('POST', '/api/v1/mkdir?path=/DPI/LOAD', b'', may_fail=True)     # there already: an error
         with open(local, 'rb') as f:
-            self.request('PUT', '/api/v1/file?path=%s&overwrite=1' % urllib.parse.quote(path), f.read())
+            data = f.read()
+        # the timeout bounds the whole body (sendall): 120 s and 200 KB/s more, the web takes ~840 KB/s
+        self.request('PUT', '/api/v1/file?path=%s&overwrite=1' % urllib.parse.quote(path), data,
+                     timeout=120 + len(data) // (200 * 1024))
         return path
 
 
