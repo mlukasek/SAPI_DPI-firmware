@@ -4042,7 +4042,7 @@ Martin dal do rámu zase DPI-1 (místo DPI-1L) a chtěl na ní „všechno na po
   nahrání 100 000 B po segmentech, prvních 8 segmentů v jednom řetězu, hlavičky rozdělené a pak řetěz 10 KB, 3 000 B
   celé v prvním řetězu; kontrola odpovědi 200, `put_end` jednou, obsahu, vráceného okna TCP a přetečení kruhu;
   hlavičky 4 KB → 413. S opravou 21/21 PASS; se starým `web.c` všechny tři řetězy „413 Payload Too Large“.
-- **Na DPI-1** (překlad s opravou po síti do oddílu B): 20 MB nahoru 844 KB/s a zpět shodně, 300 nahrání 1 B až 24 KB
+- **Na DPI-1** (překlad s opravou po síti do oddílu B; Martin pak: verze **0.6.1**): 20 MB nahoru 844 KB/s a zpět shodně, 300 nahrání 1 B až 24 KB
   (3,5 MB za 21 s) bez chyby s CRC32, `sapisync` 128 MB za 158 s (dřív by mu vypršel limit 120 s), testy souborů na
   webu `tools/hwtest/webfiles_test.py` 17/17 (test si 4 MB soubor vytvoří sám, dřív chtěl obraz z karty DPI-1L).
 - **Nástroje na PC:** Python od 3.5 počítá časový limit soketu na celé `sendall`, takže pevných 60 s (`sdput.py`,

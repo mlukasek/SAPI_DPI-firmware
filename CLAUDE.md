@@ -632,8 +632,9 @@ cmake -S . -B build -G Ninja && cmake --build build
   Spolupracovníci z rep vyřazení (osobní účet GitHubu nedovolí jen čtení), repa čtou jako veřejná. Večer DPI-1 zpět
   v rámu na 0.6.0: firmware z vydání po síti, SD karta na vzorovou kartu 0.6.0 (jen změny, bez `DPI.INI`
   a `SECRET.INI`), na fyzickou ZRMD-1 (A:) `DPI.COM` 0.6.0 a nové programy (`docs/mereni.md`, `sd/README.md`).
-  Po 0.6.0 (nevydáno, na DPI-1 v oddílu B): nahrání přes web bez náhodného 413 po ztraceném prvním segmentu
+  **Firmware 0.6.1** (Martin: významná oprava): nahrání přes web bez náhodného 413 po ztraceném prvním segmentu
   (`common/web.c`, test na PC `tests/host/web_test.c`), nástroje na PC s časem na nahrání podle velikosti.
+  `DPI.COM` zůstává 0.6.0 (beze změny). Na DPI-1 v rámu běží 0.6.1.
 - **Testy RAM (2026-10-24):** `tools/ramx.py` + `tests/z80/ramx.asm` (přes web DPI, přepíše paměť SAPI, běh
   náhodného kódu ověřený emulátorem) a `tests/z80/RAMTEST.COM` (`tools/gen_ramtest.py`, pod CP/M bez DPI, režimy
   běžný, H, L, rozsah, tečky, past `RST 38h`, `docs/funkce/ramtest.md`). Vadu čipu RAM-1V najde jen režim L.
