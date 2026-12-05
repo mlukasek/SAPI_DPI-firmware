@@ -869,7 +869,8 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
 19. **První veřejné vydání** (Martin 2026-12-04: „co nám chybí připravit pro public release?“). Firmware po 0.5.3 je
     hotový a ověřený na DPI-1. Repa firmwaru, DPI-1L a DPI-1 jsou zatím soukromá.
     - **Ověřit na železe (bez toho nevydávat):**
-      1. **DPI-1L do rámu:** převod na oddíly a regrese. Co je od 3. 12. na DPI-1L jen přeložené: `bench check`
+      1. **DPI-1L do rámu:** ✔ převod přes BOOTSEL a regrese bez Wi-Fi (2026-12-05: `bench check`, aktualizace ze SD
+         i z konzole, studený start, CP/M a `DPI INFO`); zbývá s Wi-Fi (web, FTP, MCP, aktualizace po síti). Co je od 3. 12. na DPI-1L jen přeložené: `bench check`
          ZRD-1V, FTP podle Unicardu, nástroje MCP pro soubory, aktualizace po síti A ↔ B, nouzová ze SD, studený
          start s aktualizací.
       2. ✔ **První nahrání bez Debug Probe** (DPI-1, 2026-12-04): BOOTSEL, tabulka oddílů `.uf2`, disk zůstane,

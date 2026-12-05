@@ -221,9 +221,9 @@ void flashop_init(void) {
 static const char *buy_now(void) {
 #if defined(DPI_TEST_NO_BUY)
     // a test build (cmake -DDPI_TEST_NO_BUY=1): never buys, the bootrom must go back after 16.7 s
-    buy_due = false;
+    buy_due = false;                    // no retries either
     config_log("firmware: a test build that does not buy itself: the old firmware comes back in a moment");
-    return NULL;
+    return "a test build";
 #endif
     uint8_t *buf = aligned_alloc(4, FLASHOP_SECTOR);    // the bootrom rewrites the sector of the buy flag through it
     if (!buf) return "no RAM for the buy";
@@ -253,7 +253,7 @@ void flashop_buy_in_gate(void) {
     if (!buy_due) return;
     const char *e = buy_now();
     if (!e) log_bought("in the start gate");
-    else config_log("firmware: buying in the start gate failed (%s), the main loop tries again", e);
+    else if (buy_due) config_log("firmware: buying in the start gate failed (%s), the main loop tries again", e);
 }
 
 // From the main loop: a firmware started by an update is bought once it has run properly for a while (Martin
@@ -280,6 +280,7 @@ void flashop_poll(void) {
         log_bought(hold ? "with SAPI held (DRAM or the memory of the DPI-1), SAPI reset" : "");
         return;
     }
+    if (!buy_due) return;               // a test build that never buys: logged already
     if (now - loop_t0 < BUY_AFTER_US + BUY_GIVE_UP_US) {
         if (!buy_next) config_log("firmware: buying failed (%s), trying again", e);
         buy_next = (now + BUY_RETRY_US) | 1u;

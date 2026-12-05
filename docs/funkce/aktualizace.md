@@ -168,7 +168,7 @@ Bez tabulky oddílů `dpi update` odmítne („load the firmware once by cable�
 
   **DPI-1 má taky čip RP2350 A2** (Martin 2026-12-04), takže cesta přes BOOTSEL je ověřená i s chybou E10 (UF2 má
   pro A2 navíc blok `absolute` na 10FFFF00h, tabulka oddílů ho dovoluje). DPI-1L zbývá jen převést a projít regresí.
-- **Stav:** DPI-1 rev 1.2 č. 1 převedená 2026-12-04, DPI-1L a DPI-1S zatím ne.
+- **Stav:** DPI-1 rev 1.2 č. 1 převedená 2026-12-04, DPI-1L rev 1.2 č. 1 2026-12-05 (BOOTSEL), DPI-1S zatím ne.
 
 ## Ověřeno 2026-12-04 (DPI-1 rev 1.2, SAPI s CP/M u `A>`)
 

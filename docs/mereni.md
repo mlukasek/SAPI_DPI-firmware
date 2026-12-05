@@ -3944,3 +3944,24 @@ při zápisu karty (neblokující SDIO). Popis a tabulky: [funkce/ftp.md](funkce
   - `picotool load -x dpi.elf -f`: „Family ID 'rp2350-arm-s' can be downloaded in partition 1“, běží z B, tabulka
     beze změny.
   - DPI-1 má čip **RP2350 A2** (Martin), stejně jako DPI-1L: cesta přes BOOTSEL je tím ověřená i s chybou E10.
+
+## 2026-12-05: DPI-1L rev 1.2 v rámu: převod na oddíly a regrese bez Wi-Fi
+
+Rám jako s DPI-1: JPR-1V, RAM-1V, CGA-1V, AND-1V, ZRMD-1, MPH-1V a DPI-1L (Pico A9349EB97ED566C7, konzole COM22,
+DSM-1V linka A na COM23). DPI-1L měla firmware z 18. 11. a na SD kartě Wi-Fi jiného místa, takže se nepřipojila;
+všechno níže šlo přes USB a SD kartu půjčenou PC (`sd pc`).
+- **Převod přes BOOTSEL** (`picotool reboot -u -f`, pak kopie na disk `RP2350`): `SAPI_DPI_partitions.uf2`, disk
+  zůstal, firmware `.uf2` (4,6 s): oddíl B, „after an update“, potvrzení. Čip A2.
+- **`bench check`:** ZRD-1V „data 60h answers (256 reads, the address as it was)“, MPH-1V „STATUS 53h: C0“,
+  JPR-1V ok, paměťové karty „cannot check“ (DPI-1L vidí jen I/O).
+- **Nouzová aktualizace ze SD** (soubor přes `sd pc`):
+  - běžící firmware jako `DPI-1L.UF2`, `dpi restart`: kontrola při startu, `.OLD`;
+  - jiný obraz (`DPI_TEST_ALT`) jako `NEW.UF2`, `dpi update NEW.UF2` v konzoli: oddíl A 14 s, potvrzení, `.OLD`;
+  - normální obraz jako `DPI-1L.UF2`, `dpi restart cold`: zápis do B 13 s se SAPI ve WAIT, potvrzení **v bráně**,
+    SAPI 1,5 s ve WAIT, reset, `.OLD`;
+  - totéž po `dpi restart`: DPI podržela SAPI sama (RDY), zápis do A, brána, reset, `.OLD`;
+  - verze bez potvrzení: zapsaná, zkouška, zavaděč vrátil B, `DPI-1L.BAD` (25 ms). Zkušební překlad přitom psal
+    do logu i „bought in the start gate“, i když nekoupil: opraveno (jen log zkušebního překladu).
+- **CP/M přes COM23** (ECMON po resetu bootuje CP/M sám, konzole AND-1V i DSM-1V): nový `DPI.COM` stažený starým
+  z D: jako `A:NDPI.COM`, nápověda s verzí, `NDPI INFO` „Wi-Fi: not connected“ (WIFIINFO B1h); `DIR D:`, `DIR E:`
+  (PMD32-SD, 314 sektorů), `PIP B:NDPI.COM=A:NDPI.COM[V]` (IDE) bez chyby.
