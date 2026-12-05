@@ -6,6 +6,10 @@
 #include "ff.h"
 #include "ini.h"
 
+// What a line may start with before its text: blanks, and the UTF-8 BOM that some editors put at the start of the
+// file (2026-12-05: a SECRET.INI made by hand must not lose its [wifi] on the first line)
+#define LEAD " \t\xEF\xBB\xBF"
+
 bool ini_get(const char *path, const char *section, const char *key, char *out, size_t size) {
     static FIL f;                       // static: the core 0 stack is small
     if (f_open(&f, path, FA_READ) != FR_OK) {
@@ -15,7 +19,7 @@ bool ini_get(const char *path, const char *section, const char *key, char *out, 
     bool in_section = false, found = false;
     size_t sl = strlen(section), kl = strlen(key);
     while (!found && f_gets(line, sizeof(line), &f)) {
-        char *p = line + strspn(line, " \t");
+        char *p = line + strspn(line, LEAD);
         p[strcspn(p, "\r\n")] = '\0';
         if (*p == ';' || *p == '#' || *p == '\0') {
             continue;
@@ -90,7 +94,7 @@ bool ini_nth(const char *path, const char *section, unsigned n, char *key, size_
     static char line[160];
     bool in_section = false, found = false;
     while (!found && f_gets(line, sizeof(line), &f)) {
-        char *p = line + strspn(line, " \t");
+        char *p = line + strspn(line, LEAD);
         p[strcspn(p, "\r\n")] = '\0';
         if (*p == ';' || *p == '#' || *p == '\0') continue;
         if (*p == '[') {
@@ -207,7 +211,7 @@ static FRESULT rewrite(const char *path, const char *section, const char *key, c
             continue;
         }
         skip = false;
-        const char *t = line + strspn(line, " \t");
+        const char *t = line + strspn(line, LEAD);
         if (*t == '[') {
             if (key && in_sec && !done) {
                 put_kv(&w, key, value);
