@@ -49,7 +49,7 @@ Podrobně [docs/funkce/aktualizace.md](https://github.com/mlukasek/SAPI_DPI-firm
   (MLSD, MFMT), obraz v použití jde stáhnout.
 - **Správce souborů na webu:** výběr položek, přesun a kopie (i přetažením), nahrání celých složek, prohlížeč (text
   KOI-8 / UTF-8, hex), adresář CP/M obrazů disků.
-- **Víc sítí Wi-Fi:** v `SECRET.INI` další `ssid2`, `password2` až `ssid8`; DPI zůstane u první, ke které se
+- **Víc sítí Wi-Fi:** v `SECRET.INI` vedle `ssid` i `ssid0` až `ssid9` (s `password0` až `password9`); DPI zůstane u první, ke které se
   připojí.
 - **Hlídání spojení Wi-Fi:** spojení, které visí, i když Wi-Fi hlásí připojení, DPI pozná (broadcast a multicast,
   ping brány) a připojí se znovu.

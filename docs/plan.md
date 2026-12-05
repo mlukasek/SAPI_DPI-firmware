@@ -888,7 +888,7 @@ Jen zapsané nápady s prvními poznámkami. Pořadí a rozsah se rozhodne, až 
       4. **Vzorová SD karta** znovu (`tools/make_demo_sd.py`), k tomu Martinovy testovací SD karty. **Martin ji chce
          probrat podrobněji**, zatím nedělat.
       5. ✔ **`DPI.COM` s vlastní verzí** (bod 17): `DPI_COM_VERSION`, v nápovědě a `DPI INFO`, ověřeno na SAPI.
-      6. ✔ **Víc sítí Wi-Fi** (Martin 2026-12-04, bod 18 „později“): `ssid2` … `ssid8` v `SECRET.INI`, první, ke které
+      6. ✔ **Víc sítí Wi-Fi** (Martin 2026-12-04, bod 18 „později“): `ssid`, `ssid0` … `ssid9` v `SECRET.INI`, první, ke které
          se připojí (`docs/funkce/sit.md`).
     - **Vydání** (návrh poznámek a textu README karet: `docs/vydani-0.6.0.md`):
       1. **Číslo verze:** doporučuji 0.6.0, protože oddíly mění způsob nahrání. `DPI_VERSION` a `common/repo.h`,

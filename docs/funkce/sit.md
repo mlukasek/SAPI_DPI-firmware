@@ -7,9 +7,12 @@ Wi-Fi a Repository API běží současně, takt 250 MHz. Návrh NET je v [net.md
 
 - Wi-Fi se připojí při startu na pozadí. SSID a heslo načte z `/DPI/SECRET.INI`,
   `[wifi] ssid, password`. Heslo se nikde nevypisuje a buffer se po použití smaže.
-- **Víc sítí** (Martin 2026-12-04: kdo se často stěhuje, nemusí měnit konfiguraci): v `[wifi]` další dvojice
-  `ssid2`, `password2` až `ssid8`, `password8`; první mezera v číslování seznam ukončí. První síť může být i
-  `ssid1`, `password1` (Martin 2026-12-05: to uživatel napíše přirozeně), platí stejně jako `ssid`, `password`.
+- **Víc sítí** (Martin 2026-12-04: kdo se často stěhuje, nemusí měnit konfiguraci): v `[wifi]` vedle `ssid`,
+  `password` i `ssid0`, `password0` až `ssid9`, `password9`, mezery v číslování nevadí (Martin 2026-12-05: platí
+  bez čísla i s čísly, zkoušet všechny). Klíče i jméno sekce bez ohledu na velikost písmen (`SSID2` = `ssid2`).
+  - Pořadí: napřed `ssid` bez čísla, pak `ssid0` … `ssid9`. Síť bez hesla se stejným číslem se přeskočí.
+  - Seznam se načte jedním průchodem sekcí (`ini_each`, ~4 ms), heslo pak jedním průchodem pro tu síť, kterou DPI
+    zrovna zkouší. `wifi` ukáže pořadí s klíči: „Doma (ssid), Chata (ssid2)“.
   - DPI je zkouší v tomto pořadí a zůstane u první, ke které se připojí. Na lepší síť později sama nepřechází.
   - Síť, která není v dosahu („access point not found“), střídá další hned. Odmítnutá dostane druhý pokus (po tvrdém
     restartu Pico se první pokus vždy odmítne, přístupový bod ještě zná staré spojení).

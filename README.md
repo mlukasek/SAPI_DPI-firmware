@@ -373,12 +373,13 @@ návod `README.TXT`.
    [wifi]
    ssid=MojeSit
    password="heslo"
-   ssid2=Chalupa           ; další sítě, nepovinné (až ssid8)
+   ssid2=Chalupa           ; další sítě, nepovinné: ssid0 až ssid9
    password2="heslo2"
    ```
 
-   Víc sítí DPI zkouší v tomto pořadí a zůstane u první, ke které se připojí. Po ztrátě spojení začne zase od první.
-   První síť může být i `ssid1`, `password1`. Jen sítě 2,4 GHz s heslem (WPA2), heslo do uvozovek.
+   Víc sítí: `ssid` bez čísla a `ssid0` až `ssid9`, každá se svým `password…` se stejným číslem, mezery
+   v číslování nevadí. DPI je zkouší v tomto pořadí (napřed `ssid`, pak podle čísla) a zůstane u první, ke které se
+   připojí. Po ztrátě spojení začne zase od první. Jen sítě 2,4 GHz s heslem (WPA2), heslo do uvozovek.
 
 4. Do `DPI.INI` přidejte karty, které chcete emulovat, například:
 
@@ -586,7 +587,7 @@ Verze jdou od nejstarší. U každé je nahoře tučně souhrn, pod ním podrobn
 | po 0.5.3 | 2026-11-18 | **Hlídání spojení Wi-Fi** (zatím nevydáno): DPI pozná spojení, které visí, i když Wi-Fi hlásí připojení (žádný broadcast ani multicast déle než 10 min a než desetinásobek obvyklé mezery, nebo brána neodpovídá na ping), znovu se připojí a jen při vypnutém SAPI se po třech marných pokusech restartuje. Do `LOG.TXT` jdou ztráty a návraty spojení, log má datum a čas a až 256 KB, `config log` ukazuje konec ([docs/funkce/sit.md](docs/funkce/sit.md)) |
 | po 0.5.3 | 2026-12-03 | **MCP: soubory a `DPI.INI`** (zatím nevydáno): nové nástroje `write_file` (text nebo base64, delší soubor po kusech), `ini_set` (jeden klíč `DPI.INI`, záloha `DPI.BAK`), `move`, `mkdir` a `copy`, se stejnými pravidly jako web; 25 nástrojů ([docs/funkce/mcp.md](docs/funkce/mcp.md)) |
 | po 0.5.3 | 2026-12-03 | **FTP podle Unicardu a rychlejší** (zatím nevydáno): MLSD, MLST a MFMT (Total Commander a FileZilla mají přesné časy a nahraný soubor si nechá svůj čas), MDTM v UTC (dřív hodina posun), **obraz v použití jde stáhnout** přes FTP i web (čte se přes kartu, jak je v tu chvíli; měnit ho dál nejde), QUIT s nepřevzatými odpověďmi skončí po 10 s, příkazy delší než 256 B v jednom segmentu už spojení nezaseknou. RETR 0,7 → 1,0 MB/s, STOR 0,9 → 1,1 MB/s. Ověřeno na DPI-1 za běhu CP/M ([docs/funkce/ftp.md](docs/funkce/ftp.md)) |
-| po 0.5.3 | 2026-12-04 | **Víc sítí Wi-Fi** (zatím nevydáno, ověřeno na DPI-1): v `SECRET.INI` další `ssid2`, `password2` až `ssid8`; DPI je zkouší v pořadí a zůstane u první, ke které se připojí, po ztrátě spojení začne zase od první ([docs/funkce/sit.md](docs/funkce/sit.md)). `DPI.COM` ukazuje svou verzi (nápověda, `DPI INFO`) a v `DPI INFO` i Wi-Fi: IP, jméno a signál (nový příkaz WIFIINFO B1h). Pro vydání: tabulka oddílů `SAPI_DPI_partitions.uf2` z překladu, `tools/release.py` (soubory vydání s `.HEX` ke každému `.COM`), úloha Flash a F5 ve VS Code do oddílu A |
+| po 0.5.3 | 2026-12-04 | **Víc sítí Wi-Fi** (zatím nevydáno, ověřeno na DPI-1): v `SECRET.INI` vedle `ssid` i `ssid0` až `ssid9` (s `password0` až `password9`); DPI je zkouší v pořadí a zůstane u první, ke které se připojí, po ztrátě spojení začne zase od první ([docs/funkce/sit.md](docs/funkce/sit.md)). `DPI.COM` ukazuje svou verzi (nápověda, `DPI INFO`) a v `DPI INFO` i Wi-Fi: IP, jméno a signál (nový příkaz WIFIINFO B1h). Pro vydání: tabulka oddílů `SAPI_DPI_partitions.uf2` z překladu, `tools/release.py` (soubory vydání s `.HEX` ke každému `.COM`), úloha Flash a F5 ve VS Code do oddílu A |
 | po 0.5.3 | 2026-12-04 | **Firmware po síti** (zatím nevydáno, ověřeno na DPI-1): `.uf2` přes web (Update firmware), FTP nebo MCP `firmware_update`; DPI ho zkontroluje (deska, UF2), zapíše do druhé poloviny flash (oddíly A/B 1,5 MB, data 1 MB) a spustí; když se nový firmware do 3 s po startu nepotvrdí, zavaděč RP2350 se po 17 s vrátí ke starému. Nouzově ze SD karty: `/DPI/UPDATE/<deska>.UF2` se hned při startu DPI zapíše, když se liší (SAPI podržené a resetované), a pak přejmenuje na `.OLD`; bez souboru start nic nekontroluje. SAPI běží dál (Z80 stojí nejvýš ~40 ms na operaci). Karta se na oddíly převádí jednou kabelem (`tools/probe_load.py --pt`) ([docs/funkce/aktualizace.md](docs/funkce/aktualizace.md)) |
 | po 0.5.3 | 2026-12-03 | **SAPIemu podle skutečného SAPI** (nástroj na PC, firmware beze změny): `tools/sapisync.py config` udělá z `DPI.INI` a profilu rámu (`tools/sapisync/rack_v.sapi`) sestavu SAPIemu, na přání s kopiemi vložených obrazů (stahuje jen změněné) a obsahem fyzické ZRD-1V, a nahraje ji do běžícího emulátoru; `run` pustí program CP/M na železe (`bus run`) i v emulátoru a ukáže obrazovky vedle sebe. Ověřeno na DPI-1 a SAPIemu 0.7.1: disky A:, B: a D: stejné (`cpm/sstest.asm`) ([docs/funkce/sapisync.md](docs/funkce/sapisync.md)) |
 | po 0.5.3 | 2026-12-03 | **Popisky tlačítek na webu** (zatím nevydáno): po najetí myší řeknou, odkud a kam jdou data, hlavně u RAM disku (Uložit / Načíst / Porovnat se zálohou na SD, Stáhnout HEX do PC, Nahrát z PC), dál disky, kazeta, SD karta, karty, Rám, Files a `DPI.INI` ([docs/funkce/web.md](docs/funkce/web.md)) |

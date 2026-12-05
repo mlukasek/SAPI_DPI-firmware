@@ -40,7 +40,7 @@ static bool have_sd;
 static const char default_ini[] =
     "; " DPI_BOARD_NAME " configuration (SAPI_DPI-firmware docs/konfigurace.md). A missing key takes its default.\r\n"
     "; Wi-Fi belongs to /DPI/SECRET.INI (hidden from the Repository API):  [wifi]  ssid=...  password=\"...\"\r\n"
-    ";   more networks: ssid2=...  password2=\"...\"  up to ssid8; the DPI stays with the first that connects\r\n"
+    ";   more networks: ssid0=...  password0=\"...\"  up to ssid9; tried after ssid, the first that connects stays\r\n"
     "\r\n"
     "[bus]\r\n"
     "dram=0                  ; 1 = DRAM refreshed by the Z80 in the rack (RAM-1, RAM-1Z): short WAIT only\r\n"

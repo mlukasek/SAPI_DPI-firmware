@@ -2,6 +2,7 @@
 
 #include <stdio.h>
 #include <string.h>
+#include <strings.h>
 
 #include "pico/stdlib.h"
 #include "pico/cyw43_arch.h"
@@ -22,21 +23,23 @@
 
 #define RETRY_FAST_MS 2000              // within a round, and the first 3 rounds
 #define RETRY_SLOW_MS 60000             // then a round once a minute, for as long as it takes
-#define WIFI_NETS     8                 // [wifi] ssid, ssid2 ... ssid8
+#define WIFI_SLOTS    11                // [wifi] ssid, ssid0 ... ssid9
+#define WIFI_NETS     (WIFI_SLOTS + 1)  // and the test network of 'wifi fake' in front
 
 static volatile uint8_t state = WIFI_INIT;
 static char ssid[64];                   // the network tried now, or connected
 static int tries;                       // rounds of automatic retries after a failed connection
 
-// More networks (Martin 2026-12-04: whoever moves often need not change the configuration): [wifi] ssid, password,
-// then ssid2, password2 ... ssid8 in /DPI/SECRET.INI (the first may be ssid1, password1 too), the first gap ends the list. A round tries them in this order
-// and the DPI stays with the first that connects; a lost connection starts at the first again.
+// More networks (Martin 2026-12-04: whoever moves often need not change the configuration; 2026-12-05: any of them,
+// numbered or not): [wifi] ssid, password, then ssid0, password0 ... ssid9, password9 in /DPI/SECRET.INI, gaps allowed.
+// A round tries them in this order and the DPI stays with the first that connects; a lost connection starts at the
+// first again. Keys without case (SSID2 = ssid2).
 static char nets[WIFI_NETS][33];        // the SSIDs (up to 32 characters), read again at the start of every round
+static int8_t net_slot[WIFI_NETS];      // its key: 0 = ssid, 1-10 = ssid0-ssid9, -1 = the test network
 static uint8_t n_nets, nets_off;        // how many; 1 when the test network of 'wifi fake' is in front of them
 static uint8_t net;                     // the one tried now (0 = the first)
 static uint8_t net_tries;               // its tries in this round: a refused or failed one gets a second
 static const char *net_file;            // where the list came from: SECRET.INI, or the old /DPI.INI of step 12
-static bool first_one;                  // the first network is written ssid1, password1 (numbered as the others)
 static char fake_ssid[33], fake_pw[64]; // test 'wifi fake': a network in front of the list, until the restart
 
 static bool retry;
@@ -138,32 +141,56 @@ bool wifi_init(void) {
     return true;
 }
 
-static void key_of(char *k, size_t size, const char *base, unsigned i) {    // ssid (or ssid1), ssid2, ssid3 ...
-    if (i || first_one) snprintf(k, size, "%s%u", base, i + 1u);
-    else snprintf(k, size, "%s", base);
+// "ssid" 0, "ssid0" ... "ssid9" 1-10 (any case); another key -1
+static int slot_of(const char *key, const char *base) {
+    size_t n = strlen(base);
+    if (strncasecmp(key, base, n)) return -1;
+    if (!key[n]) return 0;
+    if (key[n] >= '0' && key[n] <= '9' && !key[n + 1]) return 1 + (key[n] - '0');
+    return -1;
 }
 
-// The list of networks for a new round (count + 1 reads of the file, ~4 ms each); the passwords stay in the file
+static char found_ssid[WIFI_SLOTS][33];
+
+static void ssid_cb(const char *key, const char *value, void *ctx) {
+    (void)ctx;
+    int k = slot_of(key, "ssid");
+    if (k >= 0 && value[0] && !found_ssid[k][0]) snprintf(found_ssid[k], sizeof(found_ssid[k]), "%s", value);
+}
+
+// The list of networks for a new round: one pass over [wifi] (~4 ms); the passwords stay in the file
 static void load_nets(void) {
     static const char *const files[] = {"0:/DPI/SECRET.INI", "0:/DPI.INI"};    // new place first, then step 12
     nets_off = fake_ssid[0] ? 1 : 0;
-    if (nets_off) snprintf(nets[0], sizeof(nets[0]), "%s", fake_ssid);
+    if (nets_off) {
+        snprintf(nets[0], sizeof(nets[0]), "%s", fake_ssid);
+        net_slot[0] = -1;
+    }
     n_nets = nets_off;
     for (size_t f = 0; f < sizeof(files) / sizeof(files[0]) && n_nets == nets_off; f++) {
-        for (unsigned i = 0; nets_off + i < WIFI_NETS; i++) {
-            char k[8];
-            if (i == 0) first_one = false;
-            key_of(k, sizeof(k), "ssid", i);
-            bool got = ini_get(files[f], "wifi", k, nets[n_nets], sizeof(nets[0])) && nets[n_nets][0];
-            if (!got && i == 0) {       // ssid1 and password1 count as ssid and password (Martin 2026-12-05)
-                first_one = true;
-                key_of(k, sizeof(k), "ssid", i);
-                got = ini_get(files[f], "wifi", k, nets[n_nets], sizeof(nets[0])) && nets[n_nets][0];
-            }
-            if (!got) break;
-            n_nets++;
+        memset(found_ssid, 0, sizeof(found_ssid));
+        if (!ini_each(files[f], "wifi", ssid_cb, NULL)) continue;
+        for (int k = 0; k < WIFI_SLOTS; k++) {
+            if (!found_ssid[k][0]) continue;
+            snprintf(nets[n_nets], sizeof(nets[0]), "%s", found_ssid[k]);
+            net_slot[n_nets++] = (int8_t)k;
         }
         net_file = files[f];
+    }
+}
+
+typedef struct {
+    int slot;
+    char *out;
+    size_t size;
+    bool found;
+} pw_ctx_t;
+
+static void pw_cb(const char *key, const char *value, void *ctx) {
+    pw_ctx_t *c = ctx;
+    if (!c->found && slot_of(key, "password") == c->slot) {
+        snprintf(c->out, c->size, "%s", value);
+        c->found = true;
     }
 }
 
@@ -179,9 +206,8 @@ static bool try_net(void) {
             snprintf(pw, sizeof(pw), "%s", fake_pw);
             found = true;
         } else {
-            char k[12];
-            key_of(k, sizeof(k), "password", net - nets_off);
-            found = ini_get(net_file, "wifi", k, pw, sizeof(pw));
+            pw_ctx_t c = {.slot = net_slot[net], .out = pw, .size = sizeof(pw)};
+            found = ini_each(net_file, "wifi", pw_cb, &c) && c.found;
         }
         if (found) break;
     }
@@ -595,11 +621,13 @@ void wifi_print_status(void) {
     if (state == WIFI_NOT_SUPPORTED) return;
     sh_line("network", "%s", ssid[0] ? ssid : "none ([wifi] ssid in /DPI/SECRET.INI)");
     if (n_nets > 1) {                   // the order of trying; the DPI stays with the first that connects
-        char list[160];
+        static char list[480];
         size_t at = 0;
         for (unsigned i = 0; i < n_nets && at < sizeof(list); i++) {
-            at += (size_t)snprintf(list + at, sizeof(list) - at, "%s%u %s%s", i ? ", " : "", i + 1u, nets[i],
-                                   nets_off && !i ? " (test)" : "");
+            char key[8] = "test";
+            if (net_slot[i] == 0) snprintf(key, sizeof(key), "ssid");
+            else if (net_slot[i] > 0) snprintf(key, sizeof(key), "ssid%d", net_slot[i] - 1);
+            at += (size_t)snprintf(list + at, sizeof(list) - at, "%s%s (%s)", i ? ", " : "", nets[i], key);
         }
         sh_line("networks", "%s", list);
     }

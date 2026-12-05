@@ -44,7 +44,7 @@ a [emulace_karet.md](emulace_karet.md).
 ### Jeden soubor `DPI.INI` se sekcemi
 
 ```ini
-; /DPI/DPI.INI  (Wi-Fi a hesla jsou v /DPI/SECRET.INI: [wifi] ssid, password, další sítě ssid2, password2 …)
+; /DPI/DPI.INI  (Wi-Fi a hesla jsou v /DPI/SECRET.INI: [wifi] ssid, password, další sítě ssid0 … ssid9, password0 … password9)
 
 [bus]                   ; vlastnosti sestavy
 dram=0                  ; 1 = v sestavě je DRAM s refreshem ze Z80 (RAM-1, RAM-1Z): WAIT nejvýš asi 1 ms,

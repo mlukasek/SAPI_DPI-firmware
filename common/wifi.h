@@ -2,7 +2,8 @@
 //
 // The SSID and password come from the SD card: /DPI/SECRET.INI [wifi] ssid, password (docs/konfigurace.md), and
 // until the password moves there, from the old /DPI.INI of step 12. Nothing here ever prints the password.
-// More networks: ssid2, password2 ... ssid8, password8; tried in this order, the DPI stays with the first that connects.
+// More networks: ssid0, password0 ... ssid9, password9 after ssid; tried in this order, the DPI stays with the first that
+// connects.
 // At 250 MHz the CYW43 needs CYW43_PIO_CLOCK_DIV_INT=3 (SPI about 42 MHz; the chip allows 50 MHz).
 
 #pragma once

@@ -119,6 +119,43 @@ bool ini_nth(const char *path, const char *section, unsigned n, char *key, size_
     return found;
 }
 
+bool ini_each(const char *path, const char *section, void (*cb)(const char *key, const char *value, void *ctx),
+              void *ctx) {
+    static FIL f;
+    if (f_open(&f, path, FA_READ) != FR_OK) {
+        return false;
+    }
+    static char line[160];
+    bool in_section = false;
+    while (f_gets(line, sizeof(line), &f)) {
+        char *p = line + strspn(line, LEAD);
+        p[strcspn(p, "\r\n")] = '\0';
+        if (*p == ';' || *p == '#' || *p == '\0') continue;
+        if (*p == '[') {
+            in_section = section_line(p, section);
+            continue;
+        }
+        char *eq = strchr(p, '=');
+        if (!in_section || !eq) continue;
+        char *k_end = eq;
+        while (k_end > p && (k_end[-1] == ' ' || k_end[-1] == '\t')) k_end--;
+        *k_end = '\0';
+        char *v = eq + 1 + strspn(eq + 1, " \t");      // the value as ini_get gives it: blanks and quotes off
+        char *v_end = v + strlen(v);
+        while (v_end > v && (v_end[-1] == ' ' || v_end[-1] == '\t')) v_end--;
+        *v_end = '\0';
+        size_t vl = strlen(v);
+        if (vl >= 2 && ((v[0] == '"' && v[vl - 1] == '"') || (v[0] == '\'' && v[vl - 1] == '\''))) {
+            v[vl - 1] = '\0';
+            v++;
+        }
+        cb(p, v, ctx);
+    }
+    memset(line, 0, sizeof(line));      // the line may have held a password
+    f_close(&f);
+    return true;
+}
+
 // ---- rewriting a file: ini_set, ini_remove_section ----
 //
 // As MZPico rewrite_ini: line by line from path to path.TMP, which then takes its place. Nothing of the file is held

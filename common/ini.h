@@ -17,6 +17,11 @@ void ini_strip_comment(char *value);
 // Section names are compared without case here (GETCONFIG, step 15).
 bool ini_nth(const char *path, const char *section, unsigned n, char *key, size_t ksize, char *val, size_t vsize);
 
+// Every key of section in one pass (the section name without case): cb(key, value, ctx), the value as ini_get gives
+// it (blanks around and quotes taken off). The line buffer is wiped afterwards. false: no such file.
+bool ini_each(const char *path, const char *section, void (*cb)(const char *key, const char *value, void *ctx),
+              void *ctx);
+
 // Sets key in section (an empty value deletes the key), keeping comments and everything else (step 15). The file is
 // rewritten line by line (path.TMP), any size.
 FRESULT ini_set(const char *path, const char *section, const char *key, const char *value);
