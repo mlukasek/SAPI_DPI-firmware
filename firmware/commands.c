@@ -2333,7 +2333,7 @@ static const sh_cmd_t cmds[] = {
      "wifi forget Chalupa"},
     {"wifi fake", "<ssid> [password]|off", "test: a network in front of those of the SD card (until the restart)", E,
      c_wifi_fake, "wifi fake NoSuchNet"},
-    {"wifi watch", "[<ip>|deaf [s]]", "test of the link checks: ping <ip> every s seconds, or no group frames; "
+    {"wifi watch", "[<ip>|deaf [s]|nodhcp [n]]", "test of the link checks: ping <ip> every s seconds, no group frames, or n joins without an address; "
      "nothing = as normal", E, c_wifi_watch, "wifi watch 192.168.1.250"},
     {"scan", NULL, "= wifi scan", U | A, c_wifi_scan, NULL},
     {"auto", NULL, "= wifi connect", U | A, c_wifi_connect, NULL},

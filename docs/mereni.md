@@ -4101,3 +4101,30 @@ Martin dal do rámu zase DPI-1 (místo DPI-1L) a chtěl na ní „všechno na po
 - **Nalezená chyba webu:** stránka Ladění otevřená u zastaveného programu vypsala kód dvakrát (`refresh(true)`
   a `every` naráz, obě smazaly a obě doplnily). Teď napřed čtení paměti, pak celý výpis najednou a jen to novější;
   Chrome i Firefox 24 řádků, 24 různých.
+
+## 2026-12-27 večer: DPI-1 bez adresy z DHCP a SD karta s vadným místem
+
+**Wi-Fi bez adresy (našel Martin: LED pomalu bliká).** Po vypnutí a zapnutí SAPI se DPI-1 4× po sobě nedostala do sítě.
+- Konzole na USB: „connecting“, stav linky 2 (připojená, bez IP), v logu nic. Debug Probe za běhu (RAM, `dhcp_client`):
+  stav SELECTING, 10 dotazů, žádná nabídka; IP paketů přijatých 370, zahozených 363 (skupinové rámce chodí).
+- Router je v pořádku: DHCPDISCOVER z PC (neznámá MAC i MAC DPI-1) dostal nabídku do 0,3 s, pro DPI-1 192.168.1.173.
+  PC poslouchající na portu 67 slyšelo žádost jiného zařízení z Wi-Fi, žádost DPI-1 za tu dobu ne: přístupový bod
+  její rámce dál nepouštěl. `wifi connect` nepomohl (není to nové přihlášení), `wifi drop 3` ano: adresa do 7 s.
+  Příbuzné s 2026-11-18 (připojená celou noc, nedostupná).
+- **Chyba firmwaru:** stav „bez IP adresy“ neměl časový limit. Oprava v `wifi_poll`: 30 s ve stavu přihlašování nebo
+  bez adresy = odejít a připojit se znovu, první tři pokusy do logu, `wifi` to ukáže. Zkouška `wifi watch nodhcp 1`
+  (zastaví DHCP a smaže adresu, lwIP si starou jinak po novém připojení nechá): po 30 s odchod, za 6 s zpět v síti.
+  Pořadí víc sítí (druhý pokus, pak další síť) používá stejný `next_net` jako neúspěšné heslo, zvlášť nezkoušené.
+
+**SD karta „DPI1R12“ (16 GB) s vadným místem (našel Martin: `B:DPI` skončí „Bdos Err On P: Select“).**
+- `/IDE/SAPI_HDD.IMG`: 12 sektorů z prvních 1800 (28–29, 48–53, 60–63 obrazu, tedy i začátek `DPI.COM` na B:) vrací při
+  každém čtení jiné bity (50 až 137 bajtů na sektor), ostatní bezchybně. 24, 10 ani 4 MHz to nemění, CRC16 přenosu sedí
+  a žádná chyba se nehlásí: data se kazí uvnitř karty a DPI to nemá jak poznat. Kontrola disku ve Windows nic
+  nenašla (hlídá souborový systém, ne obsah).
+- Obraz byl 5. 12. v 18:16 nahraný a hned celý přečtený bez chyby. Pak ten večer několik zapnutí a vypnutí a od 5. do
+  26. 12. bez napájení. Jestli za to může vypnutí uprostřed vnitřní práce karty po zápisu 128 MB, nebo slabé
+  buňky a tři týdny bez proudu, se zpětně určit nedá.
+- **Oprava:** vadný obraz přejmenovaný na `/IDE/VADNY_SAPI_HDD.IMG` (drží vadné místo obsazené, nemazat), nový nahraný
+  a přečtený dvakrát bez rozdílu. A: (fyzická ZRMD-1, po delším vypnutí obnovená ze staršího souboru) vrácená na
+  `/ZRMD/ZRMD_2026-12-05_DPI060.BIN` (CRC32 864732E4, `verify` 0 rozdílů); stav před tím je v
+  `/ZRMD/ZRMD_2026-12-27_PRED.BIN`. `B:DPI INFO` i `DPI DIR` z A: na SAPI v pořádku.

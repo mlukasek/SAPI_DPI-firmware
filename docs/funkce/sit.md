@@ -74,6 +74,12 @@ dokud spojení není. `wifi` ukazuje ping (odezva, před kolika s), skupinové r
 po `expert` i počitadla a hranici ticha. Test (expert): `wifi watch <ip> [s]` pinguje jinou adresu (třeba nepoužitou,
 mimo DHCP), `wifi watch deaf [s]` nepočítá skupinové rámce, `wifi watch` vrátí normál (stejně jako restart DPI).
 
+**Připojená, ale bez adresy (po 0.6.2, 2026-12-27):** přístupový bod DPI přijme, ale DHCP neodpoví. Dřív DPI čekala bez
+konce a bez řádku v logu (LED pomalu bliká, `wifi` ukazovala jen „connecting“). Teď po 30 s bez adresy (nebo po 30 s
+přihlašování, které neskončí) od přístupového bodu odejde a připojí se znovu, první tři pokusy zapíše do logu. S víc
+sítěmi se to počítá jako neúspěšný pokus: po druhém jde na další síť. `wifi` mezitím ukáže „IP none yet: joined N s ago,
+DHCP has not answered“. Test (expert): `wifi watch nodhcp [n]`, dalších n připojení zůstane bez adresy.
+
 ## TCP a DNS 80h–89h (`common/net.c`)
 
 Jedno spojení TCP a DNS jako v Unicardu ([docs/unicard.md](../unicard.md) §4), s opravenými chybami:

@@ -6,6 +6,7 @@
 
 #include "pico/stdlib.h"
 #include "pico/cyw43_arch.h"
+#include "lwip/dhcp.h"
 #include "lwip/ip4_addr.h"
 #include "lwip/netif.h"
 #include "ini.h"
@@ -23,6 +24,7 @@
 
 #define RETRY_FAST_MS 2000              // within a round, and the first 3 rounds
 #define RETRY_SLOW_MS 60000             // then a round once a minute, for as long as it takes
+#define JOIN_MAX_MS   30000             // a join without an end, or joined without an address: leave and try again
 #define WIFI_SLOTS    11                // [wifi] ssid, ssid0 ... ssid9
 #define WIFI_NETS     (WIFI_SLOTS + 1)  // and the test network of 'wifi fake' in front
 
@@ -54,6 +56,17 @@ static void schedule(void) {            // within a round the next try soon; bet
 }
 
 static uint32_t join_ms, noip_ms;       // when the first connection began joining, and got its link
+
+// Joined, but no address (2026-12-27, DPI-1 after a power-off): the access point held the association and group frames
+// came, but nothing the DPI sent went on into the network, so DHCP never answered; the link stays "no IP address", no
+// event comes and the DPI waited for ever (8 min, until 'wifi drop'). A new join helps. DHCP takes 2 s here; 30 s is
+// four or five of its questions.
+static uint32_t half_ms;                // since when the link is JOIN or NOIP
+static bool half_left;                  // we left because of it: counts as a failed try of this network
+static uint8_t half_n;                  // times in a row (the log gets the first three)
+static uint32_t n_half;                 // since the start
+static uint8_t test_nodhcp;             // test 'wifi watch nodhcp [n]': so many joins get no address
+static bool test_held;                  // this join is one of them
 static char host[24] = "dpi";          // DPI.INI [web] name
 static char name_[28];                  // the name in use: host, or host-2, host-3 ... when host is taken
 static char service[40];                // the instance name of the web page: "DPI-1L dpi" (DPI_BOARD_NAME)
@@ -490,6 +503,11 @@ void wifi_watch(const char *what, uint32_t s) {
     if (what && !strcmp(what, "deaf")) {            // as if the group frames stopped coming
         deaf = true;
         quiet_ms = (s ? s : 60) * 1000u;
+    } else if (what && !strcmp(what, "nodhcp")) {   // as if DHCP did not answer: a new join, its DHCP client stopped
+        test_nodhcp = s ? (uint8_t)(s > 200 ? 200 : s) : 1;
+        cyw43_arch_lwip_begin();
+        cyw43_wifi_leave(&cyw43_state, CYW43_ITF_STA);
+        cyw43_arch_lwip_end();
     } else if (what && ip4addr_aton(what, &ping_to)) {
         ping_every_ms = (s ? s : 10) * 1000u;       // ping this address instead (one nobody has: no answers)
     }
@@ -519,7 +537,25 @@ void wifi_poll(void) {
         link_events(last_link, link, ms);
         int prev = last_link;
         last_link = link;
+        if (link == CYW43_LINK_JOIN || link == CYW43_LINK_NOIP) half_ms = ms;
+        struct netif *sta = &cyw43_state.netif[CYW43_ITF_STA];
+        if (link != CYW43_LINK_NOIP && link != CYW43_LINK_UP) {
+            if (test_held) {                    // the test is over with the end of this join
+                test_held = false;
+                cyw43_arch_lwip_begin();
+                dhcp_start(sta);
+                cyw43_arch_lwip_end();
+            }
+        } else if (test_nodhcp && !test_held) { // UP too: a known address may be back before this poll sees NOIP
+            test_nodhcp--;
+            test_held = true;
+            cyw43_arch_lwip_begin();
+            dhcp_stop(sta);                     // and the address kept from before
+            netif_set_addr(sta, IP4_ADDR_ANY4, IP4_ADDR_ANY4, IP4_ADDR_ANY4);
+            cyw43_arch_lwip_end();
+        }
         if (link == CYW43_LINK_UP) {
+            half_n = 0;
             state = WIFI_CONNECTED;
             static bool told;                   // once: how long the start took, on which try (2026-10-17: 6.1 s,
             if (!told) {                        // joining 2.9 s with the scan and WPA2, DHCP 1.9 s, try 1)
@@ -542,10 +578,12 @@ void wifi_poll(void) {
             // network again. Rounds: 3 times 2 s apart, then once a minute.
             if (want) {
                 if (link < 0) next_net(link);
+                else if (half_left) next_net(CYW43_LINK_FAIL);  // no address there: a second try, then the next network
                 else if (prev == CYW43_LINK_UP || prev == CYW43_LINK_NOIP) net = net_tries = 0;   // lost: the first
                 else if (prev == CYW43_LINK_JOIN) next_net(CYW43_LINK_FAIL);   // a join ended without an answer
                 // else DOWN after a failure, counted already: an access point that sends deauthentication with a
                 // refused password makes the driver go DOWN after BADAUTH (cyw43_ctrl.c; code review 2026-12-04)
+                half_left = false;
                 schedule();
             }
             state = want && tries < 3 ? WIFI_CONNECTING : link < 0 ? WIFI_ERROR : WIFI_DISCONNECTED;
@@ -554,6 +592,20 @@ void wifi_poll(void) {
         }
     } else if (link == CYW43_LINK_UP && state == WIFI_CONNECTING) {
         state = WIFI_CONNECTED;         // 'wifi connect' to the network it is on: the link stays up, no change comes
+    }
+    if (want && (link == CYW43_LINK_JOIN || link == CYW43_LINK_NOIP) && now - half_ms >= JOIN_MAX_MS) {
+        half_ms = now;                  // should the leave bring no event: once more after as long
+        half_left = true;
+        n_half++;
+        if (half_n < 255) half_n++;
+        if (half_n <= 3) {
+            config_log("Wi-Fi: %s: %s for %u s, leaving and joining again%s", ssid, link == CYW43_LINK_NOIP ?
+                       "joined, but no address from DHCP" : "joining without an end", JOIN_MAX_MS / 1000u,
+                       half_n == 3 ? " (no more lines until it is connected)" : "");
+        }
+        cyw43_arch_lwip_begin();
+        cyw43_wifi_leave(&cyw43_state, CYW43_ITF_STA);
+        cyw43_arch_lwip_end();
     }
     if (retry && time_reached(retry_at)) {
         // A try blocks core 0: SECRET.INI 3-5 ms, cyw43_arch_wifi_connect_async 14 ms, up to 41 ms after a failed
@@ -646,6 +698,10 @@ void wifi_print_status(void) {
         }
     }
     uint32_t now = to_ms_since_boot(get_absolute_time());
+    if (link == CYW43_LINK_NOIP) {
+        sh_line("IP", "%snone yet%s: joined %lu s ago, DHCP has not answered (a new join after %u s)", sh_red(), sh_off(),
+                (unsigned long)((now - half_ms) / 1000u), JOIN_MAX_MS / 1000u);
+    }
     if (link == CYW43_LINK_UP) {
         const ip4_addr_t *to = ip4_addr_isany_val(ping_to) ? netif_ip4_gw(&cyw43_state.netif[CYW43_ITF_STA]) : &ping_to;
         if (ping_misses) sh_line("ping", "%s%s: %u unanswered in a row%s", sh_red(), ip4addr_ntoa(to), ping_misses, sh_off());
@@ -654,6 +710,7 @@ void wifi_print_status(void) {
         sh_line("group", "broadcast and multicast: %lu since the connection, the last %lu s ago", (unsigned long)group_seen,
                 (unsigned long)((now - group_at_ms) / 1000u));
     }
+    if (n_half) sh_line("no address", "%lu times left and joined again (no answer from DHCP)", (unsigned long)n_half);
     if (n_lost || n_forced) {
         sh_line("since start", "lost %lu times, back %lu; %lu new connections because of the checks", (unsigned long)n_lost,
                 (unsigned long)n_back, (unsigned long)n_forced);

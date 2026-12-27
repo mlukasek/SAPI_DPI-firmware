@@ -21,9 +21,11 @@ bool wifi_auto(void);                   // connect in the background with the ne
 void wifi_fake(const char *ssid, const char *pw);   // test: a network in front of the list (NULL / "" = none)
 void wifi_poll(void);                   // main loop: state; after a failure or a lost access point it connects again
                                         // (rounds over the networks: 3 times 2 s apart, then once a minute); checks a link that is up
-                                        // (group frames, ping of the gateway) and connects again when it is dead
+                                        // (group frames, ping of the gateway) and connects again when it is dead;
+                                        // joined without an address for 30 s: leaves and joins again
 void wifi_watch(const char *what, uint32_t s);  // test of the checks: "<ip>" pings it every s seconds (default 10),
-                                        // "deaf" ignores group frames, quiet after s seconds (60); NULL = as normal
+                                        // "deaf" ignores group frames, quiet after s seconds (60);
+                                        // "nodhcp": the next s joins (1) get no address; NULL = as normal
 bool wifi_take_restart(void);           // the checks want a restart of the DPI (main loop: 'dpi restart')
 void wifi_drop(uint32_t s);             // test: leave the access point and pretend for s seconds it is gone
 uint8_t wifi_state(void);               // safe from core 1 (one volatile byte)
