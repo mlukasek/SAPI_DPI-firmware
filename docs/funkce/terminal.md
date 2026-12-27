@@ -9,7 +9,8 @@ konzole CP/M na kanálu A DSM-1V (10h) bez PuTTY.
 `tests/host/term_test.c` (MSVC, náhradní USB, TCP a pool; našel chybu v escapování `\u00XX`, opraveno), stránka
 proti napodobenému API se snímkem z Edge. **Na DPI ověřené 21. 10. večer** (kontrolní skript, Martin na webu); večer přibylo písmo AND-1V na canvasu
 (znakový generátor ze stránky Memory, čeština přes KOI-8, kurzor inverzně, historie kolečkem, okno 1:1) a barva
-jako propojky S1 AND-1V. Pozor: BIOS BI-3K bere klávesy z DSM-1V jen s terminálem připojeným při startu CP/M
+jako propojky S1 AND-1V. **Uložit PNG** (2026-12-27) uloží 24 řádků, které jsou vidět (i odrolovaných zpět), písmem
+AND-1V ve zvolené barvě, 832 × 608 s okrajem, soubor `SAPI-terminal-RRRRMMDD-HHMMSS.png`. Pozor: BIOS BI-3K bere klávesy z DSM-1V jen s terminálem připojeným při startu CP/M
 (otevřená stránka Terminal se počítá).
 
 ## Jak to funguje

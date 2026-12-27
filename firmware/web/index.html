@@ -1604,18 +1604,7 @@ function pageMemory(root) {
     x.putImageData(img, 0, 0);
   }
 
-  function png() {
-    const t = new Date(), p2 = v => String(v).padStart(2, '0');
-    const name = (vcard === 'cga' ? 'CGA-1V' : 'AND-1V') + '-' + t.getFullYear() + p2(t.getMonth() + 1) + p2(t.getDate()) + '-' +
-      p2(t.getHours()) + p2(t.getMinutes()) + p2(t.getSeconds()) + '.png';
-    cv.toBlob(b => {
-      const u = URL.createObjectURL(b), a = h('a', { href: u, download: name });
-      document.body.append(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(u), 60000);
-    }, 'image/png');
-  }
+  const png = () => savePng(cv, vcard === 'cga' ? 'CGA-1V' : 'AND-1V');
 
   root.append(h('section', { class: 'card', style: 'margin-top:16px' },
     h('header', {}, h('h3', {}, 'Screen'), h('span', { class: 'chip phys' }, 'from the video RAM')),
@@ -2787,6 +2776,19 @@ function pageConsole(root) {
 const KOI8_CODE = {};                   // a character of the page -> its KOI-8cs2 code, the glyph of the AND-1V
 [...KOI8].forEach((ch, i) => { if (ch !== '·') KOI8_CODE[ch] = 0xC0 + i; });
 let and1vFont = null;
+// a canvas as a file of the browser: <what>-YYYYMMDD-HHMMSS.png (the pages Memory and Terminal)
+function savePng(canvas, what) {
+  const t = new Date(), p2 = v => String(v).padStart(2, '0');
+  const name = what + '-' + t.getFullYear() + p2(t.getMonth() + 1) + p2(t.getDate()) + '-' +
+    p2(t.getHours()) + p2(t.getMinutes()) + p2(t.getSeconds()) + '.png';
+  canvas.toBlob(b => {
+    const u = URL.createObjectURL(b), a = h('a', { href: u, download: name });
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(u), 60000);
+  }, 'image/png');
+}
 function pageTerminal(root) {
   const COLS = 80, VIEW = 24, KEEP = 400;
   const sel = h('select', { class: 'f' });
@@ -2900,6 +2902,16 @@ function pageTerminal(root) {
     scr.style.display = and ? 'none' : '';
     if (and) drawCanvas(); else drawText();
   }
+  // the 24 rows shown, as the AND-1V draws them (also when the page shows its own text font), with a black margin
+  function png() {
+    const M = 16, out = h('canvas', { width: cv.width + 2 * M, height: cv.height + 2 * M }), x = out.getContext('2d');
+    drawCanvas();
+    x.fillStyle = '#000';
+    x.fillRect(0, 0, out.width, out.height);
+    x.drawImage(cv, M, M);
+    savePng(out, 'SAPI-terminal');
+    screen().focus({ preventScroll: true });
+  }
   cv.addEventListener('wheel', e => {                     // back through what scrolled away
     const first = (top == null ? vtop() : top) + Math.sign(e.deltaY) * 3;
     top = first >= vtop() ? null : Math.max(0, first);
@@ -2969,7 +2981,8 @@ function pageTerminal(root) {
   root.append(h('div', { class: 'tbar' }, h('label', {}, T('Line')), sel, h('label', {}, T('font')), fontSel,
       h('label', {}, T('ink')), inkSel,
       h('button', { class: 'btn sm', onclick: () => { send('\x03'); screen().focus({ preventScroll: true }); } }, 'Ctrl+C'),
-      h('button', { class: 'btn sm', onclick: () => { clearScr(); screen().focus({ preventScroll: true }); } }, T('Clear the screen'))),
+      h('button', { class: 'btn sm', onclick: () => { clearScr(); screen().focus({ preventScroll: true }); } }, T('Clear the screen')),
+      h('button', { class: 'btn sm', title: T('A picture of the 24 lines shown, in the font of the AND-1V'), onclick: png }, icon('down'), T('Save PNG'))),
     box,
     h('p', {}, note),
     h('p', { class: 'sub' }, T('Click the screen and type. The arrows send ^E ^X ^S ^D (WordStar), Ctrl+C is ^C. XMODEM goes over telnet or USB, not here.')));
@@ -3276,6 +3289,7 @@ const CS = {
   'LED D3: [bus] led in DPI.INI (status: Wi-Fi on, connecting blinks, a problem blinks fast)':
     'LED D3: [bus] led v DPI.INI (status: svítí = Wi-Fi, bliká = připojuje se, rychle bliká = problém)',
   // terminal
+  'A picture of the 24 lines shown, in the font of the AND-1V': 'Obrázek 24 řádků, které jsou vidět, písmem AND-1V',
   'Terminal': 'Terminál', 'Line': 'Linka', 'Clear the screen': 'Smazat obrazovku', 'font': 'písmo', 'text': 'text',
   '[… older output is gone]': '[… starší výstup už není]',
   'typed here goes to SAPI as from a terminal on {}; telnet and USB see the same':
