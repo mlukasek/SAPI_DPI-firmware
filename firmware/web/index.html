@@ -1141,6 +1141,17 @@ function pageMedia(root) {
                        d.sel ? h('span', { class: 'badge sel' }, 'selected') : null) : h('div', { class: 'empty' }, 'empty'),
       d && (d.meta || d.changed) ? h('div', { class: 'meta' }, [d.meta, d.changed ? 'changes not on the SD card yet' : ''].filter(Boolean).join(' · ')) : null),
     h('div', { class: 'acts' }, actions));
+  // the eye (2026-12-27, Martin): the image read only in the viewer of Files, on its CP/M directory when the size
+  // says a disk; an image in a drive can be read (Obraz v použití, web.md). The size comes from the list of its folder.
+  const absPath = (p, folder) => p.includes('/') ? (p.startsWith('/') ? p : '/' + p) : (folder === '/' ? '' : folder) + '/' + p;
+  async function viewImage(path) {
+    const dir = path.slice(0, path.lastIndexOf('/')) || '/', name = path.slice(path.lastIndexOf('/') + 1);
+    let f = null;
+    try { f = (await getJSON("/api/v1/files?dir=" + encodeURIComponent(dir))).files.find(x => !x.d && x.n.toUpperCase() === name.toUpperCase()); } catch (e) { }
+    if (!f) { toast(T('{} is not in the list of its folder', path), 'bad'); return; }
+    openViewer((dir === '/' ? '' : dir) + '/' + f.n, f.n, f.s, 'disk');
+  }
+  const eye = (path, title) => h('button', { class: 'btn sm ic', title: title || T('View {} (read only)', path.split('/').pop()), onclick: () => viewImage(path) }, icon('eye'));
 
   const seen = new Map();             // the last result of each RAM disk, as drawn before
   async function draw() {
@@ -1159,6 +1170,7 @@ function pageMedia(root) {
           const letter = l.l.slice(-1), d = parseDrive(l.v);
           const dir = unit === 'rpd' && d && dirOf(d.img) ? dirOf(d.img) : folder;
           return driveRow(letter, d, [
+            d ? eye(absPath(d.img, folder)) : null,
             h('button', { class: 'btn sm', title: 'Choose a disk image on the SD card for this drive.', onclick: () => mount(unit, letter, dir, filters[unit] || null, d) }, d ? 'Change' : 'Insert'),
             d ? h('button', { class: 'btn sm danger', title: 'Take the image out of the drive; the file stays on the SD card.', onclick: () => confirmDo('Eject', 'Take ' + d.img.split('/').pop() + ' out of drive ' + letter + '?', 'Eject', 'disk eject ' + unit + ' ' + letter).then(draw) }, 'Eject') : null]);
         }),
@@ -1175,6 +1187,7 @@ function pageMedia(root) {
       const d = loaded ? { img: tl.v.split(', ')[0], wp, meta: tl.v.split(', ').slice(1).filter(x => x !== 'write protected').join(' · ') } : null;
       tape.append(h('section', { class: 'card' }, h('header', {}, h('h3', {}, 'Cassette'), h('span', { class: 'chip emu' }, b.name + ' ' + b.info)),
         driveRow('▶', d, [
+          d ? eye(absPath(d.img, '/TAPE')) : null,
           h('button', { class: 'btn sm', title: 'Choose a tape (.DTP) in /TAPE on the SD card.', onclick: async () => { const r = await pickFile('Load a tape', '/TAPE', /\.DTP$/i); if (r) { await cmd('tape load TAPE/' + r.name + (r.wp ? ' wp' : '')); draw(); } } }, loaded ? 'Change' : 'Load'),
           loaded ? h('button', { class: 'btn sm', title: 'Back to the start of the tape.', onclick: () => cmd('tape rewind').then(draw) }, 'Rewind') : null,
           loaded ? h('button', { class: 'btn sm', title: 'Write protection of the tape: SAPI can only read a protected one.', onclick: () => cmd('tape wp ' + (wp ? 'off' : 'on')).then(draw) }, wp ? 'Unprotect' : 'Protect') : null,
@@ -1195,6 +1208,8 @@ function pageMedia(root) {
       const jl = b.lines.find(x => x.l === 'job');               // a job runs: only then can it be stopped
       const stop = jl && jl.v !== 'none' && !/on the web/.test(jl.v)
         ? h('button', { class: 'btn sm danger', title: 'Stop the job of the RAM disk that runs now (backup, write, compare).', onclick: () => cmd('ramdisk stop').then(draw) }, 'Stop the job') : null;
+      const il = real ? null : b.lines.find(x => x.l === 'image');   // the emulated one: its image on the SD card
+      const look = il ? eye(il.v.split(',')[0], T('View the image {} on the SD card (read only; changes of the last 4 s may not be in it yet)', il.v.split(',')[0].split('/').pop())) : null;
       rd.append(blockCard(b, { chip: real ? 'phys' : 'emu', after: h('div', { class: 'row', style: 'margin-top:12px' }, real ? [
         h('button', { class: 'btn sm', title: 'Back up the card to a file in /ZRMD on the SD card (.bin or .hex): the DPI reads it as bus master. The card does not change.', onclick: async () => { const n = await ask('Save the ' + b.name + ' to the SD card', '.bin is raw, .hex is Intel HEX; empty: /ZRMD/ZRDnnn.BIN. The job runs in the background.', '', 'Save'); if (n !== null) cmd(('ramdisk save ' + n).trim()); } }, 'Save'),
         h('button', { class: 'btn sm', title: 'Write a backup from /ZRMD on the SD card into the card (.bin: all of it, .hex: its bytes), read back after every 4 KB.', onclick: async () => { const r = await pickFile('Load a file from the SD card into the ' + b.name, '/ZRMD', /\.(bin|hex)$/i, false); if (r) cmd('ramdisk load ZRMD/' + r.name); } }, 'Load'),
@@ -1202,8 +1217,8 @@ function pageMedia(root) {
         h('button', { class: 'btn sm', title: 'Back up the card to this PC: saved to /ZRMD on the SD card as Intel HEX first, then downloaded. The card does not change.', onclick: () => realDownload(b.name) }, 'Download HEX'),
         h('button', { class: 'btn sm', title: 'Write a file from this PC (.hex or .bin) into the card: stored in /ZRMD on the SD card first, then written and read back.', onclick: () => ramUpload(true) }, 'Upload'),
         stop]
-        : b.name === 'RMD-1' ? [h('button', { class: 'btn sm', title: 'Write the changes of the RAM disk to its image on the SD card now (otherwise within 4 s).', onclick: () => cmd('ramdisk flush').then(draw) }, 'Write changes now')]
-        : [h('button', { class: 'btn sm', title: 'Download the emulated RAM disk to this PC as Intel HEX.', onclick: () => download(null, 'RAMDISK.HEX', 0, '/api/v1/ramdisk') }, 'Download HEX'),
+        : b.name === 'RMD-1' ? [look, h('button', { class: 'btn sm', title: 'Write the changes of the RAM disk to its image on the SD card now (otherwise within 4 s).', onclick: () => cmd('ramdisk flush').then(draw) }, 'Write changes now')]
+        : [look, h('button', { class: 'btn sm', title: 'Download the emulated RAM disk to this PC as Intel HEX.', onclick: () => download(null, 'RAMDISK.HEX', 0, '/api/v1/ramdisk') }, 'Download HEX'),
            h('button', { class: 'btn sm', title: 'Download the emulated RAM disk to this PC as a raw image (.bin).', onclick: () => download(null, 'RAMDISK.BIN', 0, '/api/v1/ramdisk?format=bin') }, 'Download BIN'),
            h('button', { class: 'btn sm', title: 'Write a file from this PC (.hex or .bin) into the emulated RAM disk at once; reset SAPI afterwards if CP/M runs from it.', onclick: () => ramUpload(false) }, 'Upload'),
            h('button', { class: 'btn sm', title: 'Write the changes of the RAM disk to its image on the SD card now (otherwise within 4 s).', onclick: () => cmd('ramdisk flush').then(draw) }, 'Write changes now'), stop]) }));
@@ -2228,7 +2243,7 @@ function hexRows(b, base) {
   }
   return rows;
 }
-function openViewer(path, name, total) {
+function openViewer(path, name, total, start) {               // start 'disk': on the CP/M directory, if it is a disk
   const pages = Math.max(1, Math.ceil(total / PEEK));
   let page = 0, kind = null, bytes = null, extra = [];
   const body = h('div', { class: 'vbody' }), where = h('span', { class: 'sub' });
@@ -2284,6 +2299,7 @@ function openViewer(path, name, total) {
   document.body.append(veil);
   const dk = diskKind(name, total);                           // the CP/M directory of a disk image (A4)
   if (dk) extra = [{ kind: 'disk', label: 'CP/M directory', render: () => diskView(path, dk, total) }];
+  if (dk && start === 'disk') kind = 'disk';
   load();
 }
 // ---- the CP/M directory of a disk image (2026-11-18), read through /api/v1/peek: only the directory, the browser
@@ -3089,6 +3105,8 @@ const CS = {
   '{}: copied, {} in {} s · CRC32 ok': '{}: zkopírováno, {} za {} s · CRC32 v pořádku',
   '… and more: the list is too long for the DPI': '… a další: seznam je pro DPI příliš dlouhý',
   'View {}': 'Zobrazit {}', '{} of {} · bytes {}–{} of {}': '{} z {} · bajty {}–{} z {}', 'Close': 'Zavřít',
+  'View {} (read only)': 'Prohlédnout {} (jen čtení)', '{} is not in the list of its folder': '{} není v seznamu své složky',
+  'View the image {} on the SD card (read only; changes of the last 4 s may not be in it yet)': 'Prohlédnout obraz {} na SD kartě (jen čtení; změny z posledních 4 s v něm ještě nemusí být)',
   'the first page': 'první stránka', 'the page before (PgUp)': 'předchozí stránka (PgUp)', 'the next page (PgDn)': 'další stránka (PgDn)',
   'the last page': 'poslední stránka', '^Z: the end of a CP/M text (the rest of its last record is padding)': '^Z: konec textu CP/M (zbytek posledního záznamu je výplň)',
   'CP/M directory': 'Adresář CP/M', 'user': 'uživ.', 'attributes': 'atributy', 'damaged': 'poškozená',

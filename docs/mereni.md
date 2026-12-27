@@ -4047,3 +4047,18 @@ Martin dal do rámu zase DPI-1 (místo DPI-1L) a chtěl na ní „všechno na po
   webu `tools/hwtest/webfiles_test.py` 17/17 (test si 4 MB soubor vytvoří sám, dřív chtěl obraz z karty DPI-1L).
 - **Nástroje na PC:** Python od 3.5 počítá časový limit soketu na celé `sendall`, takže pevných 60 s (`sdput.py`,
   `sapimem.py`) nebo 120 s (`sapisync.py`) uťalo nahrání nad ~48 nebo ~95 MB. Teď 120 s a 1 s na každých 200 KB.
+
+## 2026-12-27: oko u obrazů na stránce Disky a kazeta (DPI-1 rev 1.2)
+
+- **Martin:** ikonka oka k obrazům na stránce Disky a kazeta, obsah jen ke čtení jako ve Files.
+- **Web:** tlačítko oka u každé vložené diskety (PMD32-SD, RPD-1, FDC-1 / MFC-1A), u kazety a u obrazu emulovaného
+  RAM disku (řádek `image`; fyzická karta soubor nemá, oko nemá). Velikost z výpisu složky, pak `openViewer` ze
+  stránky Files s novým parametrem `start = 'disk'`: rovnou karta Adresář CP/M, když velikost odpovídá disku.
+- **Ověřeno:** stránka z disku přes `tools/web_proxy.py` a pak z firmwaru po síti na DPI-1, Chrome bez okna
+  (`tools/web_eval.mjs`): dvě oka, `DEMO.2MB` (D:, v mechanice) PMD32-SD 2MB 49 souborů, `SLUZEB_A.8SD` (E:) 8" 39
+  souborů, žádná chyba; česká kontrola `tools/web_i18n_check.mjs` bez nového nálezu. Kazeta a emulovaný RAM disk
+  nejsou v sestavě zapnuté, jejich oko vyzkoušené není.
+- **Update z GitHubu (Martinova otázka):** API vydání (`api.github.com/.../releases/latest`) posílá
+  `Access-Control-Allow-Origin: *`, stránka DPI ho tedy přečíst smí. Soubor vydání ale ne: `github.com/.../releases/download/...`
+  i API `releases/assets/<id>` (octet-stream) přesměrují na `release-assets.githubusercontent.com` a ten CORS hlavičku
+  nevrací, prohlížeč obsah stránce nevydá. Stažení by tedy musela dělat DPI sama (HTTPS: mbedTLS).

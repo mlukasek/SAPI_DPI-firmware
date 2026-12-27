@@ -634,6 +634,8 @@ cmake -S . -B build -G Ninja && cmake --build build
   a `SECRET.INI`), na fyzickou ZRMD-1 (A:) `DPI.COM` 0.6.0 a nové programy (`docs/mereni.md`, `sd/README.md`).
   **Firmware 0.6.1** (Martin: významná oprava): nahrání přes web bez náhodného 413 po ztraceném prvním segmentu
   (`common/web.c`, test na PC `tests/host/web_test.c`), nástroje na PC s časem na nahrání podle velikosti.
+  Po 0.6.1 (2026-12-27, nevydáno): oko u obrazů na stránce Disky a kazeta (prohlížeč z Files, u disku adresář
+  CP/M). Update z GitHubu: prohlížeč soubor vydání nestáhne (CORS na release-assets), `docs/mereni.md`.
   `DPI.COM` zůstává 0.6.0 (beze změny). **Vydáno 0.6.1** (tag `v0.6.1`, `docs/vydani-0.6.1.md`; ve vydání znovu
   `DPI.COM` 0.6.0 a vzorová karta 0.6.0, `release.py` připustí starší `DPI.COM`). Na DPI-1 v rámu běží 0.6.1.
 - **Testy RAM (2026-10-24):** `tools/ramx.py` + `tests/z80/ramx.asm` (přes web DPI, přepíše paměť SAPI, běh
