@@ -4048,7 +4048,7 @@ Martin dal do rámu zase DPI-1 (místo DPI-1L) a chtěl na ní „všechno na po
 - **Nástroje na PC:** Python od 3.5 počítá časový limit soketu na celé `sendall`, takže pevných 60 s (`sdput.py`,
   `sapimem.py`) nebo 120 s (`sapisync.py`) uťalo nahrání nad ~48 nebo ~95 MB. Teď 120 s a 1 s na každých 200 KB.
 
-## 2026-12-27: oko u obrazů na stránce Disky a kazeta (DPI-1 rev 1.2)
+## 2026-12-27: oko u obrazů, disk IDE a kontrola GitHubu na webu, 0.6.2 (DPI-1 rev 1.2)
 
 - **Martin:** ikonka oka k obrazům na stránce Disky a kazeta, obsah jen ke čtení jako ve Files.
 - **Web:** tlačítko oka u každé vložené diskety (PMD32-SD, RPD-1, FDC-1 / MFC-1A), u kazety a u obrazu emulovaného
