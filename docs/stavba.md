@@ -115,6 +115,7 @@ na SD kartu (nahrání firmwaru přijde bez varování), a program může spolé
 | `gen_memz80.py` | test paměti pro Z80 (`tests/z80/memz80.asm`) přeloží pro 8000h a 0100h do `firmware/memz80.h` |
 | `gen_dbgstub.py` | obsluha NMI lehkého debuggeru (`tests/z80/dbgstub.asm`, 0066h) do `firmware/dbgstub.h` |
 | `web_eval.mjs` | spustí JavaScript stránky webu v headless Chromu (Node): funkce stránky jde vyzkoušet bez klikání |
+| `web_eval_ff.mjs` | totéž ve Firefoxu bez okna; kontrola rozložení oken `hwtest/web_viewer_tabs.js` jde pustit v obou |
 | `memmap.py` | mapa paměti z překladu: RAM a flash po funkcích a modulech, halda, největší buffery |
 | `mdns_claim.py` | z PC se vydává za `<jméno>.local` (test, jak DPI řeší obsazené jméno) |
 | `dpi_console.py` | pošle příkazy do konzole DPI a vypíše odpověď (sám přepne `expert`, `--user` ne) |

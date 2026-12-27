@@ -4072,8 +4072,16 @@ Martin dal do rámu zase DPI-1 (místo DPI-1L) a chtěl na ní „všechno na po
 - **Zkontrolovat na GitHubu:** v Chrome bez okna proti skutečnému GitHubu: DPI s 0.6.1 „má poslední vydání“; s podvrženou
   verzí 0.6.0 nabídne 0.6.1 s poznámkami a `SAPI_DPI-1_v0.6.1.uf2`, s 0.7.0 řekne, že DPI má novější. Kliknutí na odkaz
   soubor stáhlo (SHA-256 stejné jako ve vydání) a stránka zůstala otevřená. Bez spojení hláška „GitHub neodpovídá“.
-  Ve Firefoxu nezkoušeno. Nepřihlášený dotaz má u GitHubu limit 60 za hodinu na adresu.
+  Nepřihlášený dotaz má u GitHubu limit 60 za hodinu na adresu.
 - **Vysvětlivka k „poznat XMODEM“ (Martin, po 0.6.2):** text tam byl, ale krátký, bez značky a stránka Emulované karty se
   každých 5 s překreslí celá, takže bublina pod myší zmizela. Teď otazník u zaškrtávátka (bublina, po kliknutí okno)
   a `every` na téhle stránce počká, dokud je myš na vysvětlivce. V Chrome bez okna na DPI-1: bez myši se prvek za 8 s
   vymění, s myší zůstane; nastavení linek zkouška nemění. Stejný otazník pak i u „UTF-8 / binary“ (Martin).
+- **Okno prohlížeče zmizelo ve Firefoxu (našel Martin, IDE a karta UTF-8):** u obrazu disku je za adresářem dlouhá řada
+  E5h, v UTF-8 tisíce znaků bez místa k zalomení. Okno je vystředěné v mřížce `.veil`, jejíž sloupec se ve Firefoxu
+  roztáhl podle té řady (asi 40 000 px), a okno tak vyjelo přes 20 000 px doprava. Chrome řadu zalomí, proto to zkoušky
+  nenašly; dělaly to všechny obrazy, i v 0.6.2. Oprava: sloupec `minmax(0, 1fr)` pro všechna okna a `overflow-wrap:
+  anywhere` u textu. Kontrola `tools/hwtest/web_viewer_tabs.js` jde pustit v Chrome i ve Firefoxu 162 (nový
+  `tools/web_eval_ff.mjs`): stará stránka 3 z 12 pohledů mimo obrazovku, nová 0.
+- **Ostatní novinky ve Firefoxu 162** (stejná zkouška jako v Chrome): oko, sloty IDE, soubor ze stránky Files
+  a Zkontrolovat na GitHubu v pořádku, žádná chyba stránky.

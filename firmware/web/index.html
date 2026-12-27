@@ -319,7 +319,9 @@ canvas.screen { max-width: 100%; image-rendering: pixelated; background: #000; b
 .tbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
 
 /* ---- dialogs, toasts ---- */
-.veil { position: fixed; inset: 0; background: rgba(0,0,0,.5); display: grid; place-items: center; z-index: 20; padding: 16px; }
+/* the column is never wider than the window: a long run of bytes without a break (an empty CP/M directory as UTF-8)
+   made it 40000 px in Firefox and the dialog, centered in it, left the screen (2026-12-27) */
+.veil { position: fixed; inset: 0; background: rgba(0,0,0,.5); display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; z-index: 20; padding: 16px; }
 .dlg { background: var(--panel); border: 1px solid var(--line2); border-radius: 14px; width: min(560px, 100%); max-height: 86vh;
        display: flex; flex-direction: column; box-shadow: 0 20px 60px rgba(0,0,0,.45); }
 .dlg header { padding: 16px 18px 6px; font-weight: 650; font-size: 16px; }
@@ -336,7 +338,7 @@ canvas.screen { max-width: 100%; image-rendering: pixelated; background: #000; b
 .dlg.view .vbar .row { display: flex; align-items: center; gap: 6px; }
 .dlg.view .vtabs { display: flex; gap: 6px; flex-wrap: wrap; }
 .dlg.view .vbody { flex: 1; overflow: auto; padding: 6px 18px 12px; border-top: 1px solid var(--line); }
-pre.vtext { white-space: pre-wrap; word-break: break-all; font: 12.5px/1.5 var(--mono); margin: 0; tab-size: 8; }
+pre.vtext { white-space: pre-wrap; word-break: break-all; overflow-wrap: anywhere; font: 12.5px/1.5 var(--mono); margin: 0; tab-size: 8; }
 .files div { display: flex; justify-content: space-between; gap: 12px; padding: 7px 12px; cursor: pointer; font: 13px var(--mono); }
 .files div:hover { background: var(--panel2); }
 .files div.on { background: color-mix(in srgb, var(--accent) 18%, var(--panel)); }
