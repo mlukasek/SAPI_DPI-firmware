@@ -4076,4 +4076,4 @@ Martin dal do rámu zase DPI-1 (místo DPI-1L) a chtěl na ní „všechno na po
 - **Vysvětlivka k „poznat XMODEM“ (Martin, po 0.6.2):** text tam byl, ale krátký, bez značky a stránka Emulované karty se
   každých 5 s překreslí celá, takže bublina pod myší zmizela. Teď otazník u zaškrtávátka (bublina, po kliknutí okno)
   a `every` na téhle stránce počká, dokud je myš na vysvětlivce. V Chrome bez okna na DPI-1: bez myši se prvek za 8 s
-  vymění, s myší zůstane; nastavení linek zkouška nemění.
+  vymění, s myší zůstane; nastavení linek zkouška nemění. Stejný otazník pak i u „UTF-8 / binary“ (Martin).
