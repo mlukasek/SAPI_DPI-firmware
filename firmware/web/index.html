@@ -1770,12 +1770,17 @@ function pageDebug(root) {
     return b;
   }
 
+  // Two refreshes may overlap (the page opens while the program is stopped): each cleared the box and each filled it,
+  // the code stood there twice (2026-12-27). So the memory first, then the whole box at once, and only the newest.
+  let codeNo = 0, stackNo = 0;
   async function disasm() {
+    const no = ++codeNo;
     const start = from.value.trim() ? parseInt(from.value, 16) & 0xFFFF : dbg.stopped ? parseInt(dbg.pc, 16) : lastStart;
     lastStart = start;
-    code.innerHTML = '';
-    if (start === null) { code.append(h('p', { class: 'empty' }, T('Stop the program, or give an address.'))); return; }
+    if (start === null) { code.innerHTML = ''; code.append(h('p', { class: 'empty' }, T('Stop the program, or give an address.'))); return; }
     const n = Math.min(128, 0x10000 - start), b = await memory(start, n), pc = dbg.stopped ? parseInt(dbg.pc, 16) : -1;
+    if (no !== codeNo) return;
+    code.innerHTML = '';
     const get = a => (a - start >= 0 && a - start < n) ? b[a - start] : 0;
     for (let a = start, k = 0; k < 24 && a - start < n - 4; k++) {
       const d = z80dis(get, a, mnem.value === 'i'), at = hex4(a), on = (dbg.bps || []).includes(at);
@@ -1831,9 +1836,11 @@ function pageDebug(root) {
   }
 
   async function stack() {
-    stackBox.innerHTML = '';
-    if (!dbg.stopped) return;
+    const no = ++stackNo;
+    if (!dbg.stopped) { stackBox.innerHTML = ''; return; }
     const sp = parseInt(dbg.sp, 16), b = await memory(sp, 16);
+    if (no !== stackNo) return;
+    stackBox.innerHTML = '';
     const w = [];
     for (let i = 0; i < 16; i += 2) w.push(hex4(b[i] | b[i + 1] << 8));
     stackBox.append(h('div', { class: 'hr' }, h('span', { class: 'ha' }, hex4(sp)), h('span', {}, w.join(' '))));

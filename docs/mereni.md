@@ -4085,3 +4085,19 @@ Martin dal do rámu zase DPI-1 (místo DPI-1L) a chtěl na ní „všechno na po
   `tools/web_eval_ff.mjs`): stará stránka 3 z 12 pohledů mimo obrazovku, nová 0.
 - **Ostatní novinky ve Firefoxu 162** (stejná zkouška jako v Chrome): oko, sloty IDE, soubor ze stránky Files
   a Zkontrolovat na GitHubu v pořádku, žádná chyba stránky.
+
+## 2026-12-27 večer: debugger přes MCP od začátku do konce (ukázka pro článek na blog), DPI-1 rev 1.2
+
+- **Zadání (Martin):** vyzkoušet hledání chyby přes MCP, v článku to přiznat jako připravenou ukázku. Program
+  (`work/mcp_demo/`, mimo git) napsal jiný asistent a schoval do něj chybu, řešení se otevřelo až po opravě.
+- **CP/M bez klávesnice:** ECMON v menu; `bus poke F792 AA 55 00` (podpis) a `bus poke 003B 03` (volba) a `sapi reset`:
+  ECMON zavede volbu 3 sám, konzole na AND-1V (linka DSM-1V bez terminálu, DCD neaktivní).
+- **Bod přerušení v programu, který se teprve spustí:** `bus load X.COM 0100`, `debug break …`, `bus run -`. `run`
+  se souborem by body v programu přepsal novým nahráním.
+- **Průběh:** `run`, `screen` (4 záznamy dvakrát, 4 chybí), bod po řazení a `peek` (seznam v pořádku, domněnka o řazení
+  vyvrácená), bod s podmínkou `A=08` v `recadr`, 5× `step` (A 08 → 10 → 20 → 40 → 80 → 00, C), `to` konec podprogramu
+  (HL = 01B8h místo 02B8h). 8 × 32 v osmi bitech. Oprava v HL, výpis správně, shodná se schovaným řešením.
+  Podruhé celé skriptem přes `POST /mcp` se snímky, bez chyby.
+- **Nalezená chyba webu:** stránka Ladění otevřená u zastaveného programu vypsala kód dvakrát (`refresh(true)`
+  a `every` naráz, obě smazaly a obě doplnily). Teď napřed čtení paměti, pak celý výpis najednou a jen to novější;
+  Chrome i Firefox 24 řádků, 24 různých.

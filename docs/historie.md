@@ -106,6 +106,7 @@ Verze jdou od nejstarší. U každé je nahoře tučně souhrn, pod ním podrobn
 | 0.6.2 | 2026-12-27 | **Zkontrolovat na GitHubu** (Martin): tlačítko v dlaždici DPI zjistí poslední vydání, u novějšího ukáže poznámky a odkaz na `.uf2` pro tuhle desku, pak Update firmware. Ptá se prohlížeč a jen po kliknutí ([funkce/aktualizace.md](funkce/aktualizace.md)) |
 | po 0.6.2 | 2026-12-27 | **Vysvětlivky k volbám linky** „UTF-8 / binary“ a „poznat XMODEM“ na stránce Emulované karty (nevydáno, Martin): otazník vedle volby, text v bublině i po kliknutí (telefon); stránka se pod myší na chvíli nepřekresluje, dřív bublinu do 5 s zavřela ([karty/dsm1.md](karty/dsm1.md)) |
 | po 0.6.2 | 2026-12-27 | **Prohlížeč obrazu ve Firefoxu** (nevydáno, našel Martin): karta UTF-8 u obrazu disku poslala okno mimo obrazovku; opraveno pro všechna okna stránky ([mereni.md](mereni.md)) |
+| po 0.6.2 | 2026-12-27 | **Stránka Ladění:** výpis kódu se zdvojil, když se stránka otevřela u zastaveného programu (dvě obnovení naráz); opraveno i u zásobníku (nevydáno) ([mereni.md](mereni.md)) |
 
 Nápady do budoucna (odposlech obrazovky AND-1V, výkon her z fyzického a emulovaného RAM disku) jsou
 v [plan.md](plan.md), sekce „Nápady do budoucna“. Debugger a důkladnější test paměti karet už jsou hotové.
