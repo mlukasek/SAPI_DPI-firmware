@@ -88,7 +88,8 @@ té chvilce). ZMODEM se nepozná. `lines` ukáže „XMODEM auto“, během pře
   (TD.MAC tam a zpět).
 
 **Nastavení za běhu (2026-10-28; DSP-1 totéž, `karty/dsp1.md`):** `lines set <port> baud <50-460800> | charset utf-8|binary | xmodem on|off`
-v konzoli (i MCP `console`) a na webu u karty na stránce Emulované karty (Emulated cards) (rychlost, UTF-8 / binary, poznat XMODEM). Platí
+v konzoli (i MCP `console`) a na webu u karty na stránce Emulované karty (Emulated cards) (rychlost, UTF-8 / binary, poznat XMODEM;
+co zaškrtávátko dělá, řekne otazník vedle něj, 2026-12-27). Platí
 hned bez restartu DPI a zapíše se do `DPI.INI` (`LOG.TXT`: „DPI.INI [card.dsm] … applies now and saved“). Na
 panelu emulované DSM-1V v obrázku rámu je u každé linky místo K3/K2 port, rychlost a převod (`UTF-8` nebo `BIN`,
 s rozpoznáváním XMODEMu `… XM`; při přenosu oranžově `XMODEM`). Rychlost odpovídá propojkám skutečné karty: jak

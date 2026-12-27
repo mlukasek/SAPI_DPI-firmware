@@ -104,6 +104,7 @@ Verze jdou od nejstarší. U každé je nahoře tučně souhrn, pod ním podrobn
 | 0.6.2 | 2026-12-27 | **Oko u obrazů na stránce Disky a kazeta** (Martin): u každé vložené diskety, kazety a u obrazu emulovaného RAM disku otevře prohlížeč ze stránky Files jen ke čtení, u disku rovnou na adresáři CP/M (obraz v mechanice jde číst, viz 0.6.0). Ověřeno na DPI-1 v Chrome bez okna: `DEMO.2MB` 49 souborů, `SLUZEB_A.8SD` 39 ([funkce/web.md](funkce/web.md)) |
 | 0.6.2 | 2026-12-27 | **Disk IDE na stránce Disky a kazeta a v prohlížeči** (Martin): obraz karty IDE-1 s okem; prohlížeč (i na stránce Files) ukáže adresář CP/M každého z 16 slotů po 8 MB, B: je slot 0 a C: slot 1 ([funkce/web.md](funkce/web.md)) |
 | 0.6.2 | 2026-12-27 | **Zkontrolovat na GitHubu** (Martin): tlačítko v dlaždici DPI zjistí poslední vydání, u novějšího ukáže poznámky a odkaz na `.uf2` pro tuhle desku, pak Update firmware. Ptá se prohlížeč a jen po kliknutí ([funkce/aktualizace.md](funkce/aktualizace.md)) |
+| po 0.6.2 | 2026-12-27 | **Vysvětlivka k „poznat XMODEM“** na stránce Emulované karty (nevydáno, Martin): otazník u zaškrtávátka, text v bublině i po kliknutí (telefon); stránka se pod myší na chvíli nepřekresluje, dřív bublinu do 5 s zavřela ([karty/dsm1.md](karty/dsm1.md)) |
 
 Nápady do budoucna (odposlech obrazovky AND-1V, výkon her z fyzického a emulovaného RAM disku) jsou
 v [plan.md](plan.md), sekce „Nápady do budoucna“. Debugger a důkladnější test paměti karet už jsou hotové.

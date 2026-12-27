@@ -104,6 +104,10 @@ dl.kv dd.ok { color: var(--good); }
 dl.kv dd.bad { color: var(--bad); }
 .big { font-size: 26px; font-weight: 650; letter-spacing: .2px; line-height: 1.2; }
 .sub { color: var(--muted); font-size: 12.5px; }
+.xmhelp, .xmhelp label { display: inline-flex; align-items: center; gap: 4px; }
+.xmhelp .q { width: 18px; height: 18px; padding: 0; margin-left: 2px; border-radius: 50%; border: 1px solid var(--line2); background: var(--panel2);
+             color: var(--muted); font: 600 11px/1 inherit; cursor: help; }
+.xmhelp .q:hover, .xmhelp .q:focus-visible { color: var(--text); border-color: var(--accent); }
 .tile { display: flex; flex-direction: column; gap: 8px; }
 .tile .label { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .8px; display: flex; align-items: center; gap: 8px; }
 .row { display: flex; gap: 8px; flex-wrap: wrap; }
@@ -1095,6 +1099,14 @@ async function checkGitHub() {
 const BAUDS = [1200, 2400, 4800, 9600, 19200, 38400, 57600, 115200, 230400, 460800];   // 921600 only in DPI.INI
 const DSP_BAUDS = [200, 300, 600, 1200, 2400, 4800, 9600];      // the switch SA3 / SA4 at x16
 const dspLine = x => x && x[0] ? [x[0], x[1], -1, x[2], x[3], x[4]] : null;    // a DSP-1 line in the DSM-1 form
+// what the checkbox does (docs/karty/dsm1.md): on hover, and on a click of the question mark (a phone has no hover)
+const XM_HELP = 'XMODEM carries files between SAPI and the PC over this line: the programs DOPC… and DOCPM… under CP/M, File → Transfer → XMODEM in Tera Term.' +
+  '\n\nChecked: the DPI recognizes a transfer by itself. Until it ends, the conversion of Czech letters (UTF-8) is off and only the protocol goes to the PC, not the messages of the program between the packets. Without that the file may come damaged or the transfer may stop.' +
+  '\n\nUnchecked: the DPI does not look for transfers, as a real card. A file then goes through only with binary, and the messages of the program may spoil it.' +
+  '\n\nZMODEM is not recognized. It applies at once and is saved in DPI.INI.';
+function xmHelp() {
+  return dialog('XMODEM', h('div', {}, T(XM_HELP).split('\n\n').map(t => h('p', {}, t))), [{ label: 'Close', value: null, cls: 'primary' }]);
+}
 function lineControls(mine, bauds, redo) {
   if (!mine.length) return null;
   const set = async (x, what, v) => {
@@ -1110,8 +1122,9 @@ function lineControls(mine, bauds, redo) {
     h('select', { class: 'f dsmbaud', title: T('the speed of the line (the jumpers of a real card)'), onchange: e => set(x, 'baud', e.target.value) },
       [...new Set([...bauds, x[1]])].sort((a, b) => a - b).map(v => h('option', { value: v, selected: v === x[1] || null }, v + ' Bd'))),
     x[3] ? [h('span', { class: 'sub' }, 'telnet'), two(x, x[3] === 2)] : h('span', { class: 'sub' }, 'no telnet side: bytes as they are'),
-    h('label', { class: 'sub', style: 'display:flex;align-items:center;gap:4px', title: T('during a transfer the conversion is off and only the protocol goes to the PC (the text of the program between the packets is dropped)') },
-      h('input', { type: 'checkbox', checked: x[4] || null, onchange: e => set(x, 'xmodem', e.target.checked ? 'on' : 'off') }), 'recognize XMODEM'),
+    h('span', { class: 'sub xmhelp', title: T(XM_HELP) },
+      h('label', {}, h('input', { type: 'checkbox', checked: x[4] || null, onchange: e => set(x, 'xmodem', e.target.checked ? 'on' : 'off') }), 'recognize XMODEM'),
+      h('button', { class: 'q', 'aria-label': T('What it does'), onclick: xmHelp }, '?')),
     x[5] ? h('span', { class: 'badge sel' }, 'XMODEM now') : null)));
 }
 function dsmControls(name, redo) {
@@ -1132,9 +1145,10 @@ function pageCards(root) {
     h('span', { class: 'sub' }, 'the same as the switch "expert" at the top right')), lines);
   const want = decodeURIComponent(location.hash.split('/')[1] || '');
   let first = true;
-  const redo = async () => { await refreshStatus(); if (current.tick) await current.tick(); };
-  every(async () => {
+  const redo = async () => { await refreshStatus(); if (current.tick) await current.tick(true); };
+  every(async now => {
     if (document.activeElement && document.activeElement.classList.contains('dsmbaud')) return;   // a speed being chosen
+    if (now !== true && box.querySelector('.xmhelp:hover')) return;     // a redraw would close the tooltip being read
     const [v, l] = await Promise.all([view('cards', expert).catch(e => { toast(e.message, 'bad'); return null; }), view('lines').catch(() => [])]);
     if (!v) return;
     lines.innerHTML = '';
@@ -3339,8 +3353,11 @@ const CS_T = { '{} drive {}': '{} mechanika {}', 'line {} {}h': 'linka {} {}h', 
   'no telnet side, bytes as they are': 'bez telnetu, bajty beze změny',
   'binary (no conversion)': 'binary (bez převodu)', 'XMODEM recognized': 'XMODEM se pozná sám', 'an XMODEM transfer now': 'právě přenos XMODEM',
   'Czech letters as UTF-8 on telnet': 'čeština jako UTF-8 na telnetu', 'the speed of the line (the jumpers of a real card)': 'rychlost linky (propojky skutečné karty)',
-  'during a transfer the conversion is off and only the protocol goes to the PC (the text of the program between the packets is dropped)':
-    'během přenosu je převod vypnutý a do PC jde jen protokol (text programu mezi pakety se zahodí)' };
+  'What it does': 'Co to dělá',
+  [XM_HELP]: 'XMODEM přenáší po této lince soubory mezi SAPI a PC: v CP/M programy DOPC… a DOCPM…, v Tera Termu File → Transfer → XMODEM.' +
+    '\n\nZaškrtnuto: DPI přenos sama pozná. Dokud neskončí, vypne převod češtiny (UTF-8) a do PC pouští jen protokol, ne hlášky programu mezi pakety. Bez toho by soubor mohl dojít poškozený nebo by se přenos zasekl.' +
+    '\n\nNezaškrtnuto: DPI přenosy nehlídá, jako skutečná karta. Soubor pak projde jen s volbou binary a hlášky programu mu mohou uškodit.' +
+    '\n\nZMODEM se nepozná. Platí hned a uloží se do DPI.INI.' };
 
 const I18N_SKIP = '.kv, pre, .term, .hexv, textarea, .fw, script, style';
 let LANG = store.get('lang', '') || (/^(cs|sk)\b/i.test((navigator.languages || [navigator.language || ''])[0] || '') ? 'cs' : 'en');
