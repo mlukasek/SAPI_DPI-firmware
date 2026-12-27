@@ -4128,3 +4128,6 @@ Martin dal do rámu zase DPI-1 (místo DPI-1L) a chtěl na ní „všechno na po
   a přečtený dvakrát bez rozdílu. A: (fyzická ZRMD-1, po delším vypnutí obnovená ze staršího souboru) vrácená na
   `/ZRMD/ZRMD_2026-12-05_DPI060.BIN` (CRC32 864732E4, `verify` 0 rozdílů); stav před tím je v
   `/ZRMD/ZRMD_2026-12-27_PRED.BIN`. `B:DPI INFO` i `DPI DIR` z A: na SAPI v pořádku.
+- **Celá karta zkontrolovaná:** 449 souborů (924 MB s vadným obrazem, ten se nečetl), špatný žádný. 360 stejných jako
+  kopie na PC (i nový obraz IDE, celých 128 MB), 4 Intel HEX se správnými součty, 85 přečtených dvakrát stejně. U těch
+  85 to říká jen, že se čtou stále stejně, s předlohou je porovnat nešlo. Volné místo karty zkontrolované není.
