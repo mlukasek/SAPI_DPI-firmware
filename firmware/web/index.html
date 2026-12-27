@@ -160,6 +160,9 @@ table.files tr.dropto td, .crumbs a.dropto { background: color-mix(in srgb, var(
 .btn.danger { color: var(--bad); }
 .btn.danger:hover { border-color: var(--bad); }
 .btn.sm { padding: 3px 9px; font-size: 12px; }
+/* a button with only an icon (the eye on Disks & tape, 2026-12-27): an svg in a flex button has no width of its own */
+.btn.ic { padding: 3px 6px; }
+.btn.ic svg { width: 16px; height: 16px; flex: none; }
 .btn:disabled { opacity: .5; cursor: default; }
 
 /* ---- the rack: front panels as in the SAPI-1 of Libor Lasota (as SAPIemu draws them) ---- */

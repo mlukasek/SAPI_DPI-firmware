@@ -4058,6 +4058,9 @@ Martin dal do rámu zase DPI-1 (místo DPI-1L) a chtěl na ní „všechno na po
   (`tools/web_eval.mjs`): dvě oka, `DEMO.2MB` (D:, v mechanice) PMD32-SD 2MB 49 souborů, `SLUZEB_A.8SD` (E:) 8" 39
   souborů, žádná chyba; česká kontrola `tools/web_i18n_check.mjs` bez nového nálezu. Kazeta a emulovaný RAM disk
   nejsou v sestavě zapnuté, jejich oko vyzkoušené není.
+- **Prázdné tlačítko (Martin, snímek):** SVG ikony má velikost v CSS jen v tabulce souborů a pár lištách, v kartě
+  mechaniky měla nulovou šířku. Obecné pravidlo `.btn.ic svg` (16 px) pro tlačítka jen s ikonou; snímek z Chrome bez
+  okna na DPI-1: oko vidět u obou disket.
 - **Update z GitHubu (Martinova otázka):** API vydání (`api.github.com/.../releases/latest`) posílá
   `Access-Control-Allow-Origin: *`, stránka DPI ho tedy přečíst smí. Soubor vydání ale ne: `github.com/.../releases/download/...`
   i API `releases/assets/<id>` (octet-stream) přesměrují na `release-assets.githubusercontent.com` a ten CORS hlavičku
