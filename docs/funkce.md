@@ -126,7 +126,7 @@ konzole: web, telnet i USB tak říkají vždy totéž. Popis, API a poučení z
 | **Overview** | SAPI (reset), DPI (verze, restart), čas z NTP, Wi-Fi se signálem, SD karta, USB; **rám SAPI** jako čelní panely karet: zdroj ZDR s tlačítkem RESET, fyzické karty z `[bench]`, DPI-1L a karty, které emuluje (klik otevře detail), vypnuté karty zašedlé (klik je zapne), u linek DSM-1 a DSP-1 port a rychlost, u kazety KAZ, VSYS na dlaždici DPI; vypnuté emulované karty jde přepínačem nad rámem skrýt; na panelu DPI-1 svítí LED D3 podle stavu |
 | **Cards** | stav emulovaných karet, po přepnutí *expert* i registry a čítače; **Disable / Enable** karty (nastavení zůstane v `DPI.INI`); kdo je na sériových linkách (DCD) |
 | **Memory** | jen DPI-1: paměť SAPI (RAM, obrazovka AND-1V, CGA-1V) jako hex a text (KOI-8), zápis bajtu kliknutím, stažení BIN/HEX, nahrání souboru (`.bin`, `.com`, Intel HEX) a spuštění; **obraz AND-1V a CGA-1V** z videopaměti, uložení jako PNG |
-| **Disks & tape** | **oko** u obrazu: obsah jen ke čtení (u disku adresář CP/M); diskety PMD32-SD a RPD-1, kazeta DSM-1: vložit (výběr ze souborů na SD), vysunout, ochrana proti zápisu, zápis změn; **RAM disk** stáhnout a nahrát (Intel HEX nebo BIN, emulovaný i fyzický), záloha, porovnání, výsledek úlohy zeleně nebo červeně a oznámení, když doběhne |
+| **Disks & tape** | **oko** u obrazu: obsah jen ke čtení (u disku adresář CP/M, u disku IDE po slotech B:, C: …); disk IDE; diskety PMD32-SD a RPD-1, kazeta DSM-1: vložit (výběr ze souborů na SD), vysunout, ochrana proti zápisu, zápis změn; **RAM disk** stáhnout a nahrát (Intel HEX nebo BIN, emulovaný i fyzický), záloha, porovnání, výsledek úlohy zeleně nebo červeně a oznámení, když doběhne |
 | **Files** | **správce souborů na SD**: procházení složek, stažení a nahrání (tlačítko i přetažení myší, s průběhem), přejmenování, smazání, nová složka. Soubory, které má emulovaná karta otevřené, jsou označené *in use* |
 | **Ports** | mapa všech 256 portů: emulované karty, fyzické karty, kolize |
 | **Rack** | fyzické karty v rámu (`bench`), jestli opravdu odpovídají (`bench check`, tlačítko Check now) |
@@ -180,6 +180,8 @@ z <code>[bench]</code> vpravo, na panelu DPI-1 svítí LED D3 (Wi-Fi) a 3V3.</su
   - **Na webu** v dlaždici DPI tlačítko **Update firmware**: vybereš `.uf2` z PC, DPI ho zkontroluje (deska, UF2),
     zapíše do druhé poloviny flash a restartuje se do něj. Nový firmware, který nenaběhne, zavaděč RP2350 sám
     vymění zpět za starý. SAPI přitom běží dál; s dynamickou RAM nebo namapovanou RAM-1V stojí a pak se resetuje.
+  - Tlačítko **Check on GitHub** zjistí, jestli je novější vydání, ukáže poznámky a odkaz na `.uf2` pro tuhle desku
+    (ptá se prohlížeč, DPI na internet nechodí).
   - Jde to i z konzole (`dpi update`, soubor přes FTP) a z MCP (`firmware_update`).
   - **Nouzově ze SD karty**, bez sítě: soubor `/DPI/UPDATE/DPI-1L.UF2` (DPI-1: `DPI-1.UF2`) se zapíše při startu DPI,
     když se liší od běžícího firmwaru (jako `unicard.app` u Unicardu). Poslouží jednou: pak se přejmenuje na `.OLD`,

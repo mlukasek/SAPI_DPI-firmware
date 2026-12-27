@@ -12,6 +12,13 @@ kamarád bez sítě), viz níže.
   - vybereš `.uf2` z PC;
   - web ho nahraje do `/DPI/UPDATE`, spustí aktualizaci a ukazuje průběh;
   - po restartu napíše, jaká verze běží a z kterého oddílu.
+- **Nová verze na GitHubu** (2026-12-27): v téže dlaždici **Check on GitHub** (Zkontrolovat na GitHubu):
+  - prohlížeč se zeptá API GitHubu na poslední vydání `mlukasek/SAPI_DPI-firmware`, jen po kliknutí; DPI sama na
+    internet nechodí a PC musí mít přístup na internet;
+  - když je vydání novější, ukáže poznámky a odkaz na `.uf2` pro tuhle desku. Soubor se stáhne do PC a nahraje
+    se tlačítkem Update firmware ve stejném okně;
+  - rovnou do DPI to nejde: server, ze kterého GitHub soubory posílá, stránce čtení nepovolí (chybí CORS);
+  - text z GitHubu se vkládá jen jako text a odkaz se bere jen z vydání tohoto repa.
 - **Konzole:**
   - `dpi update SOUBOR.uf2` (jméno v `/DPI/UPDATE`, nebo celá cesta);
   - `dpi update` ukáže stav, `dpi update stop` zastaví;

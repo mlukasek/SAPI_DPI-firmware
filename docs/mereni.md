@@ -4065,3 +4065,11 @@ Martin dal do rámu zase DPI-1 (místo DPI-1L) a chtěl na ní „všechno na po
   `Access-Control-Allow-Origin: *`, stránka DPI ho tedy přečíst smí. Soubor vydání ale ne: `github.com/.../releases/download/...`
   i API `releases/assets/<id>` (octet-stream) přesměrují na `release-assets.githubusercontent.com` a ten CORS hlavičku
   nevrací, prohlížeč obsah stránce nevydá. Stažení by tedy musela dělat DPI sama (HTTPS: mbedTLS).
+- **Disk IDE (Martin: přidat i IDE):** stránka bere obraz z výpisu karet (`IDE-1`, řádek `disk`). Prohlížeč pozná obraz
+  podle velikosti (násobek 8 MB, 16 až 128 MB) a nabídne sloty; adresář slotu je 768 položek = 24 KB na začátku slotu,
+  EXM 3 a bloky 8 KB počítá stejný kód jako u ostatních disků. Na DPI-1 `/IDE/SAPI_HDD.IMG` v použití: B: 49 souborů,
+  769,9 KB (stejné jako D: ze vzorové karty), C: a slot 15 prázdné; totéž ze stránky Files.
+- **Zkontrolovat na GitHubu:** v Chrome bez okna proti skutečnému GitHubu: DPI s 0.6.1 „má poslední vydání“; s podvrženou
+  verzí 0.6.0 nabídne 0.6.1 s poznámkami a `SAPI_DPI-1_v0.6.1.uf2`, s 0.7.0 řekne, že DPI má novější. Kliknutí na odkaz
+  soubor stáhlo (SHA-256 stejné jako ve vydání) a stránka zůstala otevřená. Bez spojení hláška „GitHub neodpovídá“.
+  Ve Firefoxu nezkoušeno. Nepřihlášený dotaz má u GitHubu limit 60 za hodinu na adresu.

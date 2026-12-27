@@ -256,7 +256,7 @@ table.t td { padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-a
 table.t tr:last-child td { border-bottom: 0; }
 table.t td.m { font-family: var(--mono); font-size: 13px; }
 /* the name keeps at least 170 px (not broken in the middle); the buttons wrap when they do not fit */
-.drive { display: grid; grid-template-columns: 34px minmax(170px, 1fr) minmax(0, max-content); align-items: center; gap: 12px; padding: 10px 0;
+.drive { display: grid; grid-template-columns: 34px minmax(110px, 1fr) minmax(0, max-content); align-items: center; gap: 12px; padding: 10px 0;
          border-bottom: 1px solid var(--line); }
 .drive:last-of-type { border-bottom: 0; }
 .letter { width: 34px; height: 34px; border-radius: 8px; display: grid; place-items: center; font: 700 15px var(--mono);
@@ -320,6 +320,10 @@ canvas.screen { max-width: 100%; image-rendering: pixelated; background: #000; b
 .dlg header { padding: 16px 18px 6px; font-weight: 650; font-size: 16px; }
 .dlg .body { padding: 6px 18px 12px; overflow: auto; }
 .dlg .body p:first-child { margin-top: 4px; }
+.dlg .notes { max-height: 38vh; overflow: auto; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; font-size: 13px; line-height: 1.45; }
+.dlg .notes > div { margin: 3px 0; overflow-wrap: anywhere; }
+.dlg a.btn { text-decoration: none; }
+.dlg a.btn svg { width: 16px; height: 16px; flex: none; }
 .dlg footer { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 18px; border-top: 1px solid var(--line); }
 .files { border: 1px solid var(--line); border-radius: 10px; max-height: 46vh; overflow: auto; }
 .dlg.view { width: min(1120px, 100%); height: 88vh; }
@@ -724,7 +728,8 @@ function pageOverview(root) {
         [h('button', { class: 'btn', title: 'Reset SAPI through /RTL, like its RESET button.', disabled: !S.sapi, onclick: resetSapi }, 'Reset SAPI')]),
       tile(board(), !S.board_ok ? 'bad' : S.vsys && S.vsys[1] && S.vsys[1] < 4400 ? 'warn' : 'ok', 'v' + S.fw, 'up ' + uptime(S.up) + ' · ' + S.mhz + ' MHz' +
         (S.vsys && S.vsys[0] ? ' · VSYS ' + (S.vsys[0] / 1000).toFixed(2) + ' V (lowest ' + (S.vsys[1] / 1000).toFixed(2) + ')' : ''), [h('button', { class: 'btn', title: 'Start the firmware of the DPI again; SAPI runs on and the emulated cards try to keep their state.', onclick: restartDPI }, 'Restart DPI'),
-        h('button', { class: 'btn', title: 'A new firmware from a .uf2 file of the PC: the DPI checks it, writes it into the other half of its flash and starts it; the old one comes back if the new one does not start properly.', onclick: updateFirmware }, 'Update firmware')]),
+        h('button', { class: 'btn', title: 'A new firmware from a .uf2 file of the PC: the DPI checks it, writes it into the other half of its flash and starts it; the old one comes back if the new one does not start properly.', onclick: updateFirmware }, 'Update firmware'),
+        h('button', { class: 'btn', title: 'Ask GitHub for the latest release of the firmware. The browser asks, the DPI does not go to the internet.', onclick: checkGitHub }, 'Check on GitHub')]),
       tile('Time', S.time_src === 'not set' ? 'warn' : 'ok', S.time.slice(11, 19), S.time.slice(0, 10) + ' · from ' + S.time_src,
         [h('button', { class: 'btn', title: 'Ask the NTP server for the time now.', onclick: () => cmd('time sync') }, 'Sync now')]),
       tile('Wi-Fi', S.wifi.state === 'connected' ? 'ok' : 'warn', S.wifi.ip || S.wifi.state,
@@ -1039,6 +1044,51 @@ async function updateFirmware() {
   else toast(T('The DPI runs v{} from partition {}: the new firmware did not start, the old one came back.', st.fw, part), 'bad', true);
 }
 
+// The latest release on GitHub (2026-12-27, Martin): asked by the browser and only on a click, the DPI itself does not
+// go to the internet. The page may read the API, but not the .uf2 (the server of the files sends no CORS header), so
+// the file goes to the PC as any download and then through Update firmware. What GitHub says is put in as text only.
+const GH = 'mlukasek/SAPI_DPI-firmware';
+function releaseNotes(md) {                                   // Markdown as plain lines, without its marks
+  const plain = t => t.replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/\*\*|`/g, '');
+  return h('div', { class: 'fw notes' }, String(md || '').split(/\r?\n/).filter(l => l.trim()).map(l => {
+    const m = /^(\s*)- (.*)$/.exec(l);
+    return m ? h('div', { style: 'padding-left:' + (14 + 8 * m[1].length) + 'px;text-indent:-12px' }, '•  ' + plain(m[2])) : h('div', {}, plain(l));
+  }));
+}
+async function checkGitHub() {
+  const ver = v => ((/(\d+)\.(\d+)\.(\d+)/.exec(v || '') || []).slice(1).map(Number));
+  let r;
+  try {
+    const a = await fetch('https://api.github.com/repos/' + GH + '/releases/latest', { credentials: 'omit', referrerPolicy: 'no-referrer',
+      signal: AbortSignal.timeout ? AbortSignal.timeout(15000) : undefined });
+    if (!a.ok) throw new Error(a.status === 403 || a.status === 429 ? T('too many questions from this network, try again in an hour') : 'HTTP ' + a.status);
+    r = await a.json();
+  } catch (e) { toast(T('GitHub does not answer: {}', e.message), 'bad', true); return; }
+  const mine = ver(S.fw), last = ver(r.tag_name);
+  if (last.length !== 3 || mine.length !== 3) { toast(T('GitHub does not answer: {}', 'tag ' + r.tag_name), 'bad', true); return; }
+  const diff = last[0] - mine[0] || last[1] - mine[1] || last[2] - mine[2];
+  const v = last.join('.'), day = String(r.published_at || '').slice(0, 10);
+  // the file for this board, only from the releases of this repository
+  const f = (r.assets || []).find(x => x.name === 'SAPI_' + board() + '_v' + v + '.uf2' &&
+    String(x.browser_download_url).startsWith('https://github.com/' + GH + '/releases/download/'));
+  const page = h('a', { href: 'https://github.com/' + GH + '/releases/tag/v' + v, target: '_blank', rel: 'noreferrer' }, 'The release on GitHub');
+  if (diff <= 0) {
+    await dialog('The firmware on GitHub', h('div', {},
+      h('p', {}, diff ? T('The DPI runs v{}, newer than the latest release v{} ({}).', S.fw, v, day) : T('The DPI runs the latest release, v{} ({}).', v, day)),
+      h('p', {}, page)), [{ label: 'Close', value: false, cls: 'primary' }]);
+    return;
+  }
+  const go = await dialog(T('A new firmware: v{}', v), h('div', {},
+    h('p', {}, T('GitHub has v{} ({}), the DPI runs v{}.', v, day, S.fw)),
+    releaseNotes(r.body),
+    f ? h('p', {}, '1. ', h('a', { class: 'btn', href: f.browser_download_url, rel: 'noreferrer' }, icon('down'), h('span', { class: 'fw' }, f.name + ', ' + size(f.size))))
+      : h('p', { class: 'empty' }, T('The release has no file for the {}.', board())),
+    f ? h('p', {}, '2. ', T('When it is in the PC: Update firmware, and choose the file.')) : null,
+    h('p', {}, page)),
+    [{ label: 'Close', value: false }, ...(f ? [{ label: 'Update firmware', value: true, cls: 'primary' }] : [])]);
+  if (go) updateFirmware();
+}
+
 // ---- cards
 // the lines of an emulated DSM-1 or DSP-1 card at once (lines set, saved in DPI.INI; 2026-10-28). A line as the
 // status gives DSM-1 lines: [port, baud, card, charset (0 no telnet, 1 binary, 2 UTF-8), XMODEM recognized, a transfer]
@@ -1123,7 +1173,8 @@ function pageCards(root) {
 // ---- disks & tape
 function pageMedia(root) {
   const disks = h('div', { class: 'grid wide' }), tape = h('div', { class: 'grid wide' }), rd = h('div', { class: 'grid wide' });
-  root.append(h('h2', {}, 'Floppy drives'), disks, h('h2', {}, 'Cassette'), tape, h('h2', {}, 'RAM disk'), rd);
+  const ide = h('div', { class: 'grid wide' });
+  root.append(h('h2', {}, 'Floppy drives'), disks, h('h2', {}, 'IDE disk'), ide, h('h2', {}, 'Cassette'), tape, h('h2', {}, 'RAM disk'), rd);
   const parseDrive = v => {
     if (v === 'empty') return null;
     const parts = v.replace(' (selected)', '').split(', ');
@@ -1158,7 +1209,8 @@ function pageMedia(root) {
 
   const seen = new Map();             // the last result of each RAM disk, as drawn before
   async function draw() {
-    const [v, tv, rv] = await Promise.all([view('disk', expert).catch(() => []), view('tape', expert).catch(() => []), view('ramdisk', expert).catch(() => [])]);
+    const [v, tv, rv, cv] = await Promise.all([view('disk', expert).catch(() => []), view('tape', expert).catch(() => []), view('ramdisk', expert).catch(() => []),
+      view('cards', false).catch(() => [])]);
     disks.innerHTML = '';
     for (const b of v) {
       const unit = units[b.name] || null;
@@ -1181,6 +1233,18 @@ function pageMedia(root) {
         unit === 'rpd' ? h('div', { class: 'row', style: 'margin-top:12px' }, h('button', { class: 'btn sm', title: 'Write the changed tracks of the floppy images to the SD card now.', onclick: () => cmd('disk flush') }, 'Write changes now')) : null));
     }
     if (!v.length) disks.append(h('p', { class: 'empty' }, 'no floppy controller emulated (DPI.INI)'));
+
+    // the disk of each IDE-1: the image stands in DPI.INI and stays in, so only the eye (2026-12-27)
+    ide.innerHTML = '';
+    const ides = cv.filter(b => /^IDE-1/.test(b.name));
+    for (const b of ides) {
+      const dl = b.lines.find(l => l.l === 'disk'), p = dl && dl.v !== 'none' ? dl.v.split(', ') : null;
+      const d = p ? { img: p[0], wp: p.includes('read only'), meta: p.slice(1).filter(x => x !== 'read only').join(' · ') } : null;
+      ide.append(h('section', { class: 'card' }, h('header', {}, h('h3', { class: 'fw' }, b.name), h('span', { class: 'fw chip emu' }, b.info)),
+        driveRow('HD', d, [d ? eye(absPath(d.img, '/IDE')) : null]),
+        h('p', { class: 'sub', style: 'margin:10px 0 0' }, 'CP/M has B: and C: on it. Another image: image= of the card in DPI.INI (Configuration), then restart the DPI.')));
+    }
+    if (!ides.length) ide.append(h('p', { class: 'empty' }, 'no IDE-1 emulated (DPI.INI [card.ide] type=IDE-1)'));
 
     tape.innerHTML = '';
     if (!tv.length) tape.append(h('p', { class: 'empty' }, 'no DSM-1 with a cassette (DPI.INI [card.dsm] type=DSM-1)'));
@@ -2318,7 +2382,26 @@ function diskKind(name, total) {
     layouts: [i => (2 * 26 + XLT6[i] - 1) * 128, lin(2 * 26 * 128)] };    // skew 6, or without it
   if (total === 262144) return { label: 'RMD-1 256 KB', n: 16, block: 1024, p16: false, layouts: [i => (i % 4) * 65536 + Math.floor(i / 4) * 128] };
   if (total === 1048576) return { label: 'RMD-1 1 MB', n: 32, block: 2048, p16: true, layouts: [i => (i % 16) * 65536 + Math.floor(i / 16) * 128] };
+  if (total > SLOT && total % SLOT === 0 && total <= 16 * SLOT) return { slots: total / SLOT, slot: 0, views: [] };   // slotView
   return null;
+}
+// the disk of the IDE-1 (2026-12-27; BIOS B3112HD, docs/karty/ide1.md): slots of 8 MB, each a CP/M disk of its own with
+// 8 KB blocks and 768 directory entries at its start. CP/M has slot 0 as B: and slot 1 as C:. A slot is read when chosen.
+const SLOT = 8 << 20;
+function slotView(path, dk, total) {
+  const bar = h('div', { class: 'vtabs', style: 'margin-bottom:8px' }), body = h('div', {});
+  const draw = () => {
+    bar.innerHTML = '';
+    for (let i = 0; i < dk.slots; i++) bar.append(h('button', { class: 'btn sm' + (i === dk.slot ? ' primary' : ''),
+      title: T('slot {} of the image: a CP/M disk of 8 MB', i), onclick: () => { dk.slot = i; draw(); } }, i < 2 ? 'BC'[i] + ':' : 'slot ' + i));
+    const k = dk.slot;
+    if (!dk.views[k]) dk.views[k] = { label: T('IDE disk, slot {}', k) + (k < 2 ? ' (' + 'BC'[k] + ':)' : ''), n: 192, block: 8192, p16: true,
+      layouts: [i => k * SLOT + i * 128] };
+    body.innerHTML = '';
+    body.append(diskView(path, dk.views[k], total));
+  };
+  draw();
+  return h('div', {}, bar, body);
 }
 async function peekRanges(path, addrs) {                      // the records at addrs (128 B each), few requests
   const want = [...new Set(addrs)].sort((a, b) => a - b), got = new Map();
@@ -2363,6 +2446,7 @@ function parseDir(recs, dk) {
   return { files: [...files.values()].sort((a, b) => a.u - b.u || a.name.localeCompare(b.name)), score };
 }
 function diskView(path, dk, total) {
+  if (dk.slots) return slotView(path, dk, total);
   const out = h('div', {}, h('p', { class: 'sub' }, T('{} · reading the directory …', T(dk.label))));
   (async () => {
     try {
@@ -2961,6 +3045,16 @@ const CS = {
   'It applies when the DPI starts again.': 'Platí po novém startu DPI.', 'Remove and restart': 'Odebrat a restartovat',
   'Restart the DPI': 'Restartovat DPI', 'Restart': 'Restartovat',
   // the firmware over the network (2026-12-04)
+  'Check on GitHub': 'Zkontrolovat na GitHubu', 'The firmware on GitHub': 'Firmware na GitHubu',
+  'Ask GitHub for the latest release of the firmware. The browser asks, the DPI does not go to the internet.':
+    'Zeptat se GitHubu na poslední vydání firmwaru. Ptá se prohlížeč, DPI na internet nechodí.',
+  'GitHub does not answer: {}': 'GitHub neodpovídá: {}', 'too many questions from this network, try again in an hour': 'příliš mnoho dotazů z této sítě, zkuste to za hodinu',
+  'The release on GitHub': 'Vydání na GitHubu', 'A new firmware: v{}': 'Nový firmware: v{}',
+  'The DPI runs the latest release, v{} ({}).': 'DPI má poslední vydání, v{} ({}).',
+  'The DPI runs v{}, newer than the latest release v{} ({}).': 'DPI má v{}, novější než poslední vydání v{} ({}).',
+  'GitHub has v{} ({}), the DPI runs v{}.': 'Na GitHubu je v{} ({}), DPI má v{}.',
+  'The release has no file for the {}.': 'Vydání nemá soubor pro {}.',
+  'When it is in the PC: Update firmware, and choose the file.': 'Až bude v PC: Aktualizovat firmware a vybrat ten soubor.',
   'Update firmware': 'Aktualizovat firmware', 'Update the firmware': 'Aktualizace firmwaru', 'Update': 'Aktualizovat',
   'A new firmware from a .uf2 file of the PC: the DPI checks it, writes it into the other half of its flash and starts it; the old one comes back if the new one does not start properly.':
     'Nový firmware ze souboru .uf2 v PC: DPI ho zkontroluje, zapíše do druhé poloviny své flash a spustí; když nový nenaběhne správně, vrátí se starý.',
@@ -2981,6 +3075,10 @@ const CS = {
   'Enable': 'Zapnout', 'Disable': 'Vypnout', 'Remove': 'Odebrat',
   'Disabled, settings kept in DPI.INI ({})': 'Vypnuté, nastavení zůstává v DPI.INI ({})',
   // disks and tape
+  'IDE disk': 'Disk IDE', 'no IDE-1 emulated (DPI.INI [card.ide] type=IDE-1)': 'žádná emulovaná IDE-1 (DPI.INI [card.ide] type=IDE-1)',
+  'CP/M has B: and C: on it. Another image: image= of the card in DPI.INI (Configuration), then restart the DPI.':
+    'CP/M na něm má disky B: a C:. Jiný obraz: image= u karty v DPI.INI (Konfigurace), pak restart DPI.',
+  'IDE disk, slot {}': 'Disk IDE, slot {}', 'slot {} of the image: a CP/M disk of 8 MB': 'slot {} obrazu: disk CP/M o 8 MB',
   'Floppy drives': 'Disketové mechaniky', 'Cassette': 'Kazeta', 'empty': 'prázdná', 'selected': 'vybraná',
   'changes not on the SD card yet': 'změny ještě nejsou na SD kartě', '{} · changes not on the SD card yet': '{} · změny ještě nejsou na SD kartě',
   'Change': 'Vyměnit', 'Eject': 'Vysunout', 'Take {} out of drive {}?': 'Vysunout {} z mechaniky {}?',
