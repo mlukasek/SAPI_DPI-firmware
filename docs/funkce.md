@@ -115,7 +115,7 @@ Rozdíly desek a stav po krocích: [dpi1.md](dpi1.md), časování a měření v
 ## Web a telnet
 
 Stránka v prohlížeči na `http://dpi.local/` (mDNS; `http://dpi/`, když router zná jména svých klientů, nebo IP
-adresa). Jeden soubor bez knihoven a bez písem z internetu (188 KB, ve firmwaru 56 KB gzip), světlý i tmavý vzhled,
+adresa). Jeden soubor bez knihoven a bez písem z internetu (270 KB, ve firmwaru 83 KB gzip), světlý i tmavý vzhled,
 funguje i na telefonu. **Česky nebo anglicky:** podle jazyka prohlížeče, nebo tlačítkem CZ / EN vpravo nahoře
 (výpisy firmwaru zůstávají anglicky jako v konzoli). Pohledy jsou výpisy příkazů konzole, které firmware posílá jako JSON, akce jsou příkazy
 konzole: web, telnet i USB tak říkají vždy totéž. Popis, API a poučení z vývoje v
@@ -152,13 +152,13 @@ z <code>[bench]</code> vpravo, na panelu DPI-1 svítí LED D3 (Wi-Fi) a 3V3.</su
 
 - **Soubory bezpečně:** nahrávaný soubor jde do dočasného souboru a na své jméno se přejmenuje až celý, takže
   přerušený přenos starý soubor nepoškodí. Existující soubor se přepíše jen po potvrzení. Obraz, který má emulovaná
-  karta otevřený, nejde stáhnout, přepsat ani smazat. Nahrání asi 0,8–1 MB/s, stažení asi 0,9 MB/s.
+  karta otevřený, jde prohlédnout a stáhnout, ale ne přepsat ani smazat. Nahrání asi 0,8–1 MB/s, stažení asi 0,9 MB/s.
 - **Kontrola celého přenosu:** každé stažení i nahrání má CRC32 celého souboru, které spočítá DPI i prohlížeč.
   Při neshodě se stažený soubor neuloží a web to ohlásí červeně. Wi-Fi, TCP, řádky Intel HEX i bloky SD karty
   (CRC16) mají navíc vlastní kontroly ([funkce/web.md](funkce/web.md)).
 - **FTP** (2026-11-18): `ftp://dpi.local/` pro Total Commander, Salamander, FileZillu i Průzkumník; heslo jako web,
   české názvy (UTF-8), pasivní i aktivní režim, nejvýš 2 relace, stejná pravidla jako web (`SECRET.INI` nikdy,
-  obraz v použití ne, nahrávání přes dočasný soubor). Asi 660 KB/s ze DPI, 820 KB/s do DPI. `[ftp] port`
+  obraz v použití jen stáhnout, nahrávání přes dočasný soubor). Asi 830 KB/s ze DPI, 900 KB/s do DPI. `[ftp] port`
   ([funkce/ftp.md](funkce/ftp.md)).
 - **Jméno v síti** `[web] name` v `DPI.INI` (výchozí `dpi`). Když jsou v síti dvě DPI-1L se stejným jménem, druhé
   si samo vezme `dpi-2`, `dpi-3` …, zapíše to do logu a ukáže na webu.
@@ -207,5 +207,6 @@ z <code>[bench]</code> vpravo, na panelu DPI-1 svítí LED D3 (Wi-Fi) a 3V3.</su
   `cards`, fyzické v rámu `bench`), obrazy disků, RAM disk, Wi-Fi, čas, SD karta, restart DPI
   ([funkce/konzole.md](funkce/konzole.md)).
 - **Konfigurace** v `/DPI/DPI.INI`, log v `/DPI/LOG.TXT`. Ze SAPI jde číst i měnit (GETCONFIG/SETCONFIG).
-- **Paměť:** 497 KB z 512 KB RAM je statických (40 % cache RAM disku), halda má 15 KB. Mapu po funkcích
+- **Paměť:** z 512 KB RAM je asi 280 KB pevných, halda má 32 KB a zbytek (na DPI-1 152 KB) si berou zapnuté karty
+  a cache RAM disku; co nikdo nepotřebuje, má cache. Mapu po funkcích
   vypíše `python tools/memmap.py`, volnou haldu za běhu `dpi` po `expert` ([funkce/pamet.md](funkce/pamet.md)).
