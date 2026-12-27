@@ -639,8 +639,13 @@ cmake -S . -B build -G Ninja && cmake --build build
   odkaz na `.uf2`, pak Update firmware; přímo do DPI to kvůli CORS na release-assets nejde), `docs/mereni.md`.
   **Po 0.6.2 (2026-12-27, nevydáno, 0.6.3 až na pokyn: Martin ještě zkouší a píše článek na blog):** otazníky
   s vysvětlivkou u „UTF-8 / binary“ a „poznat XMODEM“ (`hint()` na stránce Emulované karty), oprava okna prohlížeče
-  obrazu ve Firefoxu (karta UTF-8 ho poslala mimo obrazovku, je to i ve vydané 0.6.2). **Změny webu zkoušet v Chrome
+  obrazu ve Firefoxu (karta UTF-8 ho poslala mimo obrazovku, je to i ve vydané 0.6.2); stránka Ladění už nevypisuje kód
+  dvakrát; terminál má **Uložit PNG**; **Wi-Fi: připojená bez adresy z DHCP** se po 30 s sama odpojí a připojí (dřív
+  čekala bez konce, je to i v 0.6.2; test `wifi watch nodhcp`). **Změny webu zkoušet v Chrome
   i ve Firefoxu:** `tools/web_eval.mjs`, `tools/web_eval_ff.mjs`, `tools/hwtest/web_viewer_tabs.js`. Na DPI-1 to běží.
+  **SD karta v DPI-1 („DPI1R12“) má vadné místo** (2026-12-27): data se kazila uvnitř karty bez hlášení chyby, Martin ji
+  má vyměnit. `/IDE/VADNY_SAPI_HDD.IMG` drží vadné místo, nemazat a na novou kartu nekopírovat. Ostatních 449 souborů
+  v pořádku (`docs/mereni.md`). Ukázka MCP s debuggerem pro článek: `work/mcp_demo/` (jen na tomto PC, mimo git).
   `DPI.COM` zůstává 0.6.0 (beze změny). **Vydáno 0.6.1** (tag `v0.6.1`, `docs/vydani-0.6.1.md`; ve vydání znovu
   `DPI.COM` 0.6.0 a vzorová karta 0.6.0, `release.py` připustí starší `DPI.COM`). Na DPI-1 v rámu běží 0.6.2.
 - **Testy RAM (2026-10-24):** `tools/ramx.py` + `tests/z80/ramx.asm` (přes web DPI, přepíše paměť SAPI, běh
